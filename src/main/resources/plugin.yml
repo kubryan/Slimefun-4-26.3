@@ -1,0 +1,17 @@
+name: SFUtilityBridge
+version: '${version}'
+main: com.kubryan.sfutilitybridge.SFUtilityBridge
+api-version: '1.20'
+depend:
+  - Slimefun
+
+commands:
+  sfbridge:
+    description: 開啟 SFUtilityBridge 主選單
+    usage: /sfbridge
+    permission: sfutilitybridge.use
+
+permissions:
+  sfutilitybridge.use:
+    description: 允許使用 /sfbridge 開啟 GUI 主選單
+    default: true

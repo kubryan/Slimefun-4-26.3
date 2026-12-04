@@ -1,0 +1,146 @@
+messages:
+  prefix: "&8[&6SFBridge&8] &r"
+  player-only: "&c此指令僅限遊戲內玩家執行。"
+  no-permission: "&c你沒有使用此指令的權限。"
+  feature-not-enabled: "&e此功能尚未啟用，將於後續階段實作。"
+  chat-input-prompt: "&e請直接在聊天室輸入目標玩家名稱（輸入 &fcancel &e或 &f取消 &e以中止）："
+  chat-input-cancelled: "&7已取消輸入目標玩家名稱。"
+  chat-input-invalid: "&c玩家名稱格式無效，不可為空白或包含空格。"
+  chat-input-recorded: "&a已暫存目標玩家名稱：&f%target% &7（TPA 傳送功能尚未啟用，將於後續階段實作）"
+
+gui:
+  filler:
+    enabled: true
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+
+  main-menu:
+    title: "&8&lSFUtilityBridge &7| &f主選單"
+    size: 54
+    items:
+      home:
+        slot: 11
+        material: RED_BED
+        name: "&a&l家園系統"
+        lore:
+          - "&7管理與傳送至個人家園"
+          - "&e點擊開啟家園管理選單"
+      teleport:
+        slot: 13
+        material: ENDER_PEARL
+        name: "&b&l傳送系統"
+        lore:
+          - "&7向其他玩家發送或回應傳送請求"
+          - "&e點擊開啟玩家傳送選單"
+      warp:
+        slot: 15
+        material: COMPASS
+        name: "&e&l地點管理"
+        lore:
+          - "&7瀏覽與管理伺服器傳送地點"
+          - "&c（功能尚未啟用）"
+      back:
+        slot: 29
+        material: RECOVERY_COMPASS
+        name: "&d&l返回系統"
+        lore:
+          - "&7返回上一次傳送或死亡位置"
+          - "&c（功能尚未啟用）"
+      rtp:
+        slot: 31
+        material: FIREWORK_ROCKET
+        name: "&6&l隨機傳送"
+        lore:
+          - "&7隨機傳送至世界中的安全地點"
+          - "&c（功能尚未啟用）"
+      player-info:
+        slot: 33
+        material: PLAYER_HEAD
+        name: "&3&l玩家資訊"
+        lore:
+          - "&7檢視個人狀態與統計資訊"
+          - "&c（功能尚未啟用）"
+      close:
+        slot: 49
+        material: BARRIER
+        name: "&c&l關閉選單"
+        lore:
+          - "&7點擊關閉介面"
+
+  home-menu:
+    title: "&8&lSFUtilityBridge &7| &a家園系統"
+    size: 27
+    items:
+      view-homes:
+        slot: 10
+        material: BOOK
+        name: "&a&l查看家園"
+        lore:
+          - "&7檢視目前已設定的家園清單"
+          - "&c（功能尚未啟用）"
+      set-home:
+        slot: 12
+        material: LIME_BED
+        name: "&2&l設定家園"
+        lore:
+          - "&7將目前位置設為家園點"
+          - "&c（功能尚未啟用）"
+      delete-home:
+        slot: 14
+        material: TNT
+        name: "&c&l刪除家園"
+        lore:
+          - "&7移除指定的家園位置"
+          - "&c（功能尚未啟用）"
+      teleport-home:
+        slot: 16
+        material: ENDER_EYE
+        name: "&b&l傳送至家園"
+        lore:
+          - "&7傳送至已儲存的家園位置"
+          - "&c（功能尚未啟用）"
+      back-main:
+        slot: 22
+        material: ARROW
+        name: "&7&l返回主選單"
+        lore:
+          - "&7回到 SFUtilityBridge 主選單"
+
+  teleport-menu:
+    title: "&8&lSFUtilityBridge &7| &b傳送系統"
+    size: 27
+    items:
+      input-player:
+        slot: 10
+        material: NAME_TAG
+        name: "&e&l輸入玩家名稱"
+        lore:
+          - "&7目前目標玩家：&f%target%"
+          - "&e點擊後於聊天室輸入目標玩家名稱"
+      send-tpa:
+        slot: 12
+        material: ENDER_PEARL
+        name: "&b&l發送 TPA 請求"
+        lore:
+          - "&7目標玩家：&f%target%"
+          - "&c（功能尚未啟用）"
+      accept-tpa:
+        slot: 14
+        material: LIME_WOOL
+        name: "&a&l接受傳送請求"
+        lore:
+          - "&7接受其他玩家的傳送請求"
+          - "&c（功能尚未啟用）"
+      deny-tpa:
+        slot: 16
+        material: RED_WOOL
+        name: "&c&l拒絕傳送請求"
+        lore:
+          - "&7拒絕其他玩家的傳送請求"
+          - "&c（功能尚未啟用）"
+      back-main:
+        slot: 22
+        material: ARROW
+        name: "&7&l返回主選單"
+        lore:
+          - "&7回到 SFUtilityBridge 主選單"
