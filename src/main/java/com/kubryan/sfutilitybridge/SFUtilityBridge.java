@@ -1,9 +1,13 @@
 package com.kubryan.sfutilitybridge;
 
 import com.kubryan.sfutilitybridge.command.MainCommand;
+import com.kubryan.sfutilitybridge.gui.MenuSessionManager;
+import com.kubryan.sfutilitybridge.input.ChatInputManager;
 import com.kubryan.sfutilitybridge.listener.GUIListener;
+import com.kubryan.sfutilitybridge.service.ServiceManager;
 import io.github.thebusybiscuit.slimefun4.api.SlimefunAddon;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -11,6 +15,10 @@ import org.jetbrains.annotations.Nullable;
 public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
 
     private static SFUtilityBridge instance;
+
+    private ServiceManager serviceManager;
+    private ChatInputManager chatInputManager;
+    private MenuSessionManager menuSessionManager;
     private GUIListener guiListener;
 
     @Override
@@ -18,24 +26,43 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         instance = this;
         saveDefaultConfig();
 
+        this.serviceManager = new ServiceManager(this);
+        this.chatInputManager = new ChatInputManager(this);
+        this.menuSessionManager = new MenuSessionManager();
+        this.guiListener = new GUIListener(this);
+
         registerListeners();
         registerCommands();
 
-        getLogger().info("SFUtilityBridge 已啟用（GUI 系統已載入）。");
+        getLogger().info("SFUtilityBridge 已啟用（GUI 與服務框架已載入）。");
     }
 
     @Override
     public void onDisable() {
-        if (guiListener != null) {
-            guiListener.clearAllSessions();
+        if (chatInputManager != null) {
+            chatInputManager.clearAll();
+        }
+        if (menuSessionManager != null) {
+            menuSessionManager.clearAll();
         }
         instance = null;
         getLogger().info("SFUtilityBridge 已停用。");
     }
 
+    public void reloadPlugin() {
+        reloadConfig();
+        if (chatInputManager != null) {
+            chatInputManager.clearAll();
+        }
+        if (serviceManager != null) {
+            serviceManager.reload();
+        }
+    }
+
     private void registerListeners() {
-        this.guiListener = new GUIListener(this);
-        getServer().getPluginManager().registerEvents(this.guiListener, this);
+        PluginManager pluginManager = getServer().getPluginManager();
+        pluginManager.registerEvents(this.guiListener, this);
+        pluginManager.registerEvents(this.chatInputManager, this);
     }
 
     private void registerCommands() {
@@ -53,6 +80,18 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         return instance;
     }
 
+    public ServiceManager getServiceManager() {
+        return serviceManager;
+    }
+
+    public ChatInputManager getChatInputManager() {
+        return chatInputManager;
+    }
+
+    public MenuSessionManager getMenuSessionManager() {
+        return menuSessionManager;
+    }
+
     public GUIListener getGuiListener() {
         return guiListener;
     }
@@ -64,7 +103,6 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
 
     @Override
     public @Nullable String getBugTrackerURL() {
-        // 請保留你原本專案設定的 URL（若原本為 null 則維持 null）
         return null;
     }
 }

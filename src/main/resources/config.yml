@@ -107,24 +107,39 @@ gui:
           - "&7回到 SFUtilityBridge 主選單"
   services:
     home:
-      provider: auto          # auto | essentials | command | native | disabled
-      commands:
-        list: "homes"
-        set: "sethome %home%"
-        delete: "delhome %home%"
-        teleport: "home %home%"
+      provider: disabled
     teleport:
-      provider: command       # command | native | disabled
-      commands:
-        tpa: "tpa %target%"
-        accept: "tpaccept"
-        deny: "tpdeny"
+      provider: disabled
     warp:
       provider: disabled
     back:
       provider: disabled
     rtp:
-      provider: disabled        -
+      provider: disabled
+    player-info:
+      provider: disabled
+
+  input:
+    timeout-seconds: 30
+
+  messages:
+    prefix: "&8[&6SFBridge&8] &r"
+    player-only: "&c此指令僅限遊戲內玩家執行。"
+    no-permission: "&c你沒有使用此指令的權限。"
+    reload-success: "&a已重新載入 SFUtilityBridge 設定檔與服務模組。"
+    internal-error: "&c執行功能時發生內部錯誤，請聯繫管理員。"
+    feature-not-enabled: "&e此功能尚未啟用，將於後續階段實作。"
+    on-cooldown: "&e此功能冷卻中，請於 &f%seconds% &e秒後再試。"
+    chat-input-prompt: "&e請直接在聊天室輸入目標玩家名稱（輸入 &fcancel &e或 &f取消 &e以中止）："
+    chat-input-cancelled: "&7已取消本次輸入。"
+    chat-input-timeout: "&e輸入已逾時（%seconds% 秒），操作已自動取消。"
+    chat-input-invalid: "&c玩家名稱格式無效（限 3~16 字元，僅支援英數字、底線與基岩版前綴）。"
+    chat-input-recorded: "&a已設定目標玩家名稱：&f%target%"
+    tpa-no-target: "&c尚未設定目標玩家，請先點擊「輸入玩家名稱」。"
+    home-input-set: "&e請輸入要設定的家園名稱（輸入 &fcancel &e或 &f取消 &e以中止）："
+    home-input-delete: "&e請輸入要刪除的家園名稱（輸入 &fcancel &e或 &f取消 &e以中止）："
+    home-input-teleport: "&e請輸入要傳送的家園名稱（輸入 &fcancel &e或 &f取消 &e以中止）："
+    home-input-invalid: "&c家園名稱格式無效（限 1~16 字元，僅支援中英文、數字、底線與連字號）。"
 
   teleport-menu:
     title: "&8&lSFUtilityBridge &7| &b傳送系統"

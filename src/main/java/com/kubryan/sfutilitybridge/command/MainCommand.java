@@ -12,10 +12,12 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 public class MainCommand implements CommandExecutor, TabCompleter {
 
     public static final String PERMISSION_USE = "sfutilitybridge.use";
+    public static final String PERMISSION_ADMIN = "sfutilitybridge.admin";
 
     private final SFUtilityBridge plugin;
 
@@ -30,6 +32,27 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             @NotNull String label,
             @NotNull String[] args
     ) {
+        if (args.length > 0 && args[0].equalsIgnoreCase("reload")) {
+            if (!sender.hasPermission(PERMISSION_ADMIN)) {
+                BaseMenu.sendConfigMessage(
+                        plugin,
+                        sender,
+                        "messages.no-permission",
+                        "&c你沒有使用此指令的權限。"
+                );
+                return true;
+            }
+
+            plugin.reloadPlugin();
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    sender,
+                    "messages.reload-success",
+                    "&a已重新載入 SFUtilityBridge 設定檔與服務模組。"
+            );
+            return true;
+        }
+
         if (!(sender instanceof Player player)) {
             BaseMenu.sendConfigMessage(
                     plugin,
@@ -61,6 +84,12 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             @NotNull String alias,
             @NotNull String[] args
     ) {
+        if (args.length == 1 && sender.hasPermission(PERMISSION_ADMIN)) {
+            String prefix = args[0].toLowerCase(Locale.ROOT);
+            if ("reload".startsWith(prefix)) {
+                return List.of("reload");
+            }
+        }
         return Collections.emptyList();
     }
 }

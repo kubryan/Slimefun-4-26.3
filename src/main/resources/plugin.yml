@@ -7,11 +7,14 @@ depend:
 
 commands:
   sfbridge:
-    description: 開啟 SFUtilityBridge 主選單
-    usage: /sfbridge
+    description: 開啟 SFUtilityBridge 主選單或重載設定
+    usage: /sfbridge [reload]
     permission: sfutilitybridge.use
 
 permissions:
   sfutilitybridge.use:
     description: 允許使用 /sfbridge 開啟 GUI 主選單
     default: true
+  sfutilitybridge.admin:
+    description: 允許使用 /sfbridge reload 等管理指令
+    default: op

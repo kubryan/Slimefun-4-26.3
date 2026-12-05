@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.gui;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.service.ServiceManager;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -94,10 +95,15 @@ public class MainMenu extends BaseMenu {
         }
 
         Player player = (Player) event.getWhoClicked();
+        ServiceManager services = plugin.getServiceManager();
+
         switch (action) {
             case "home" -> new HomeMenu(plugin, player).open();
             case "teleport" -> new TeleportMenu(plugin, player).open();
-            case "warp", "back", "rtp", "player-info" -> sendFeatureNotEnabled(player);
+            case "warp" -> executeServiceAction(player, services.getWarpService().viewWarps(player), true);
+            case "back" -> executeServiceAction(player, services.getBackService().teleportBack(player), true);
+            case "rtp" -> executeServiceAction(player, services.getRtpService().randomTeleport(player), true);
+            case "player-info" -> executeServiceAction(player, services.getPlayerInfoService().showPlayerInfo(player), false);
             case "close" -> player.closeInventory();
             default -> {
             }
