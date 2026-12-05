@@ -105,6 +105,26 @@ gui:
         name: "&7&l返回主選單"
         lore:
           - "&7回到 SFUtilityBridge 主選單"
+  services:
+    home:
+      provider: auto          # auto | essentials | command | native | disabled
+      commands:
+        list: "homes"
+        set: "sethome %home%"
+        delete: "delhome %home%"
+        teleport: "home %home%"
+    teleport:
+      provider: command       # command | native | disabled
+      commands:
+        tpa: "tpa %target%"
+        accept: "tpaccept"
+        deny: "tpdeny"
+    warp:
+      provider: disabled
+    back:
+      provider: disabled
+    rtp:
+      provider: disabled        -
 
   teleport-menu:
     title: "&8&lSFUtilityBridge &7| &b傳送系統"
