@@ -1,18 +1,235 @@
+services:
+  home:
+    provider: auto
+  teleport:
+    provider: auto
+  warp:
+    provider: auto
+  back:
+    provider: auto
+  rtp:
+    provider: auto
+  player-info:
+    provider: auto
+
+input:
+  timeout-seconds: 30
+
+cooldowns:
+  home-teleport: 5
+  warp-teleport: 5
+  tpa-send: 10
+  back: 15
+  rtp: 60
+
+durability-guard:
+  enabled: true
+  default-enabled: true
+  warn-threshold-percent: 10
+  warn-cooldown-ms: 2000
+  block-notify-cooldown-ms: 1200
+  play-sound: true
+
+tpa-notify:
+  enabled: true
+  request-timeout-seconds: 120   # 建議與 EssentialsX 的 tpa-accept-cancellation 一致
+  java-clickable-chat: true
+  show-title-for-bedrock: true
+  show-title-for-java: false
+  show-actionbar: true
+  play-sound: true
+
+world-aliases:
+  world: "主世界"
+  world_nether: "地獄"
+  world_the_end: "終界"
+  resource: "資源界"
+
+warps:
+  # 一般玩家可創建的地標上限（管理員 OP 或具 sfutilitybridge.warp.unlimited 權限無限制）
+  max-per-player: 5
+
+bedrock-forms:
+  # 是否啟用基岩版 (Floodgate / Cumulus) 原生表單介面
+  enabled: true
+  # 開啟家園系統時是否改用原生表單（含原生輸入框與刪除確認窗）
+  home-menu: true
+  # 開啟地點管理時是否改用原生表單（含額度顯示與原生建立框）
+  warp-menu: true
+  # 收到 TPA / TPAHere 請求時，若未開啟容器介面是否自動彈出確認視窗
+  tpa-popup: true
+
+rtp:
+  free-uses: 3
+  diamond-cost: 5
+  min-radius: 500
+  max-radius: 5000
+  max-attempts: 15
+  # 留空代表僅限一般主世界（防止傳送到地獄基岩屋頂）；要指定多個世界可填 world、resource 等
+  allowed-worlds: []
+
+slimefun:
+  guide-group:
+    enabled: true
+    # 排序權重：數值越小越靠前（-100 會排在第 2 排第 1 格，其他分類自動往後順延）
+    tier: -100
+    material: RECOVERY_COMPASS
+    name: "&b&l實用橋接終端"
+    lore:
+      - "&7整合家園、傳送、地標與玩家資訊的隨身終端"
+      - ""
+      - "&e▸ 點擊開啟 &7SFUtilityBridge 主選單"
+
 messages:
   prefix: "&8[&6SFBridge&8] &r"
   player-only: "&c此指令僅限遊戲內玩家執行。"
-  no-permission: "&c你沒有使用此指令的權限。"
-  feature-not-enabled: "&e此功能尚未啟用，將於後續階段實作。"
+  no-permission: "&c你沒有使用此功能的權限。"
+  reload-success: "&a已重新載入 SFUtilityBridge 設定檔與服務模組。"
+  internal-error: "&c執行功能時發生內部錯誤，請聯繫管理員。"
+  command-failed: "&c指令執行失敗，請確認目標功能是否已啟用。"
+  feature-not-enabled: "&e此功能尚未啟用。"
+  on-cooldown: "&e此功能冷卻中，請於 &f%seconds% &e秒後再試。"
+  terminal-disabled: "&e實用橋接終端目前已停用。"
+
+  home-input-search: "&e請輸入要搜尋的家園或世界關鍵字（輸入 &f- &e清除篩選，輸入 &fcancel &e取消）："
+
+  warp-input-search: "&e請輸入要搜尋的地標、創建者或世界關鍵字（輸入 &f- &e清除篩選，輸入 &fcancel &e取消）："
+  durability-guard-enabled: "&a已開啟工具耐久防爆保護（剩餘最後 1 點耐久時將自動攔截）。"
+
+  durability-guard-disabled: "&e已關閉工具耐久防爆保護。"
+
+  tpa-no-pending: "&7目前沒有待回應的傳送請求。"
+
+  research-disabled: "&c伺服器目前已停用黏液科技研究系統。"
+  research-not-enough-xp: "&c經驗等級不足！解鎖 &f%research% &c需要 &e%cost% 級&c。"
+  research-unlocked: "&a已成功解鎖研究：&f%research%&a！"
+  trash-filter-enabled: "&a已開啟隨身雜物自動銷毀。"
+  trash-filter-disabled: "&e已暫停隨身雜物自動銷毀。"
+  trash-filter-added-vanilla: "&a已將該原版物品類型加入自動銷毀清單（僅銷毀無附魔、無特殊標籤的純原版物品）。"
+  trash-filter-added-sf: "&a已確認並將黏液科技物品加入自動銷毀清單。"
+  trash-filter-removed: "&e已從自動銷毀清單移除該物品。"
+  trash-filter-duplicate: "&e此物品已經在你的自動銷毀清單中。"
+  trash-filter-limit: "&c你的過濾清單已達上限（最多 %max% 項）。"
+  trash-filter-common-added: "&a已批次加入 &f%count% &a種常見挖礦雜物。"
+  trash-filter-common-none: "&e常見挖礦雜物皆已在清單中，或清單已達上限。"
+  trash-filter-cleared: "&e已清空所有自動銷毀清單項目。"
+
+  # 聊天輸入
   chat-input-prompt: "&e請直接在聊天室輸入目標玩家名稱（輸入 &fcancel &e或 &f取消 &e以中止）："
-  chat-input-cancelled: "&7已取消輸入目標玩家名稱。"
-  chat-input-invalid: "&c玩家名稱格式無效，不可為空白或包含空格。"
-  chat-input-recorded: "&a已暫存目標玩家名稱：&f%target% &7（TPA 傳送功能尚未啟用，將於後續階段實作）"
+  chat-input-cancelled: "&7已取消本次輸入。"
+  chat-input-timeout: "&e輸入已逾時（%seconds% 秒），操作已自動取消。"
+  chat-input-invalid: "&c玩家名稱格式無效。"
+  chat-input-recorded: "&a已設定目標玩家名稱：&f%target%"
+  tpa-no-target: "&c尚未設定目標玩家。"
+
+  home-invalid-world: "&c家園 &f%home% &c所在的世界目前無法前往。"
+  warp-invalid-world: "&c地標 &f%warp% &c所在的世界目前無法前往。"
+
+  # Home 服務
+  home-input-set: "&e請輸入要設定的家園名稱（輸入 &fcancel &e或 &f取消 &e以中止）："
+  home-input-delete: "&e請輸入要刪除的家園名稱（輸入 &fcancel &e或 &f取消 &e以中止）："
+  home-input-teleport: "&e請輸入要傳送的家園名稱（輸入 &fcancel &e或 &f取消 &e以中止）："
+  home-input-invalid: "&c家園名稱格式無效（限 1~16 字元，僅支援中英文、數字、底線與連字號）。"
+  home-list: "&a你的家園清單（%count%）：&f%homes%"
+  home-list-empty: "&e你目前尚未設定任何家園。"
+  home-not-found: "&c找不到名為 &f%home% &c的家園。"
+  home-set-requested: "&a已送出設定家園 &f%home% &a的請求。"
+  home-delete-requested: "&a已送出刪除家園 &f%home% &a的請求。"
+  home-teleport-requested: "&a正在傳送至家園：&f%home%"
+
+  # Teleport / TPA 服務
+  tpa-self: "&c你無法向自己發送傳送請求。"
+  tpa-target-offline: "&c找不到在線玩家：&f%target%"
+  tpa-target-disabled: "&c玩家 &f%target% &c目前已關閉接收傳送請求。"
+  tpa-target-ignored: "&c你無法向 &f%target% &c發送傳送請求。"
+  tpa-sent: "&a已向 &f%target% &a發送傳送請求。"
+  tpahere-sent: "&a已向 &f%target% &a發送邀請傳送請求（TPAHere）。"
+  tpa-accept-requested: "&a已執行接受傳送請求。"
+  tpa-deny-requested: "&e已執行拒絕傳送請求。"
+
+  # Warp 服務
+  warp-input-create: "&e請輸入要創建的地標名稱（輸入 &fcancel &e或 &f取消 &e以中止）："
+  warp-input-teleport: "&e請輸入要傳送的地標名稱（輸入 &fcancel &e或 &f取消 &e以中止）："
+  warp-input-invalid: "&c地標名稱格式無效（限 1~16 字元，僅支援中英文、數字、底線與連字號）。"
+  warp-list: "&e可用地標清單（%count%）：&f%warps%"
+  warp-list-empty: "&e目前沒有可用的傳送地標。"
+  warp-not-found: "&c找不到地標 &f%warp% &c或你沒有前往權限。"
+  warp-already-exists: "&c地標 &f%warp% &c已存在，請使用其他名稱（或先刪除舊地標）。"
+  warp-limit-reached: "&c你已達到個人地標上限（&f%max% &c個），請先刪除舊地標再建立。"
+  warp-created: "&a已成功建立地標：&f%warp% &7（目前已使用 &e%used%&7/&e%max% &7個額度）"
+  warp-created-admin: "&a已成功建立地標：&f%warp% &7（管理員無上限）"
+  warp-delete-not-owner: "&c你只能刪除自己創建的地標（此地標由 &f%owner% &c創建）。"
+  warp-deleted: "&a已成功刪除地標：&f%warp%"
+  warp-teleport-requested: "&a正在傳送至地標：&f%warp%"
+
+  hud-enabled: "&a已開啟原版資訊顯示 (HUD)。"
+  hud-disabled: "&e已關閉原版資訊顯示 (HUD)。"
+
+  trash-filter-clean-empty-list: "&e你的過濾清單目前是空的，請先點擊背包物品加入過濾清單。"
+  trash-filter-cleaned: "&a已清理背包中的雜物（共清理 &f%stacks% &a格、&f%items% &a個物品）。"
+  trash-filter-clean-none: "&e背包中沒有符合過濾清單的雜物。"
+
+  # Back / RTP 服務
+  back-no-location: "&e目前沒有可返回的先前位置。"
+  back-requested: "&a正在返回上一次的位置..."
+  rtp-world-disabled: "&c目前所在的世界無法使用隨機傳送。"
+  rtp-already-searching: "&e正在為你搜尋安全的傳送地點，請稍候..."
+  rtp-no-safe-location: "&c暫時找不到安全的隨機傳送地點，請稍後再試（未扣除任何費用與次數）。"
+  rtp-failed: "&c隨機傳送失敗或被取消，已退還費用與次數。"
+  rtp-requested: "&a正在搜尋安全的隨機傳送地點..."
+  rtp-requested-free: "&a已隨機傳送至 &f(%x%, %y%, %z%) &7（免費次數剩餘 &e%remaining%&7/&e%max% &7次）"
+  rtp-requested-paid: "&a已消耗 &b%cost% 顆原版鑽石&a，隨機傳送至 &f(%x%, %y%, %z%)"
+  rtp-not-enough-diamonds: "&c免費隨機傳送已用完，需要 &b%cost% 顆原版鑽石&c（目前背包只有 &e%owned% &c顆，不含黏液科技或特殊物品）。"
+
+  # PlayerInfo (LuckPerms) 服務
+  player-info-display: "&6&l玩家資訊 &7| &f%player%\n&7▪ 權限組：&e%group%\n&7▪ 前綴：&r%prefix%\n&7▪ 後綴：&r%suffix%\n&7▪ 世界：&b%world% &8| &7延遲：&a%ping%ms"
+
+hud:
+  enabled: true
+  default-enabled: true
+  # 偵測更新頻率（Tick，2 = 每 0.1 秒更新一次，讓挖掘進度條平滑推進）
+  update-interval-ticks: 2
+  max-distance: 5.0
+  yield-to-slimehud: true
+  show-blocks: true
+  show-entities: true
+  show-dropped-items: true
+  show-harvest-info: true
+  show-mining-progress: true
+
+research:
+  enabled: true
+
+trash-filter:
+  enabled: true
+  default-enabled: true
+  max-entries: 36
+  play-destroy-sound: false
+  actionbar-notify: true
 
 gui:
+  sounds-enabled: true
   filler:
     enabled: true
     material: GRAY_STAINED_GLASS_PANE
     name: " "
+
+  confirm-delete-menu:
+    size: 27
+    items:
+      confirm:
+        slot: 11
+        material: LIME_CONCRETE
+        name: "&a&l✔ 確認刪除"
+        lore:
+          - "&7點擊立即永久刪除目標項目"
+          - "&c⚠ 刪除後將無法復原"
+      cancel:
+        slot: 15
+        material: RED_CONCRETE
+        name: "&c&l✘ 取消返回"
+        lore:
+          - "&7保留項目並返回上一頁"
 
   main-menu:
     title: "&8&lSFUtilityBridge &7| &f主選單"
@@ -30,152 +247,124 @@ gui:
         material: ENDER_PEARL
         name: "&b&l傳送系統"
         lore:
-          - "&7向其他玩家發送或回應傳送請求"
+          - "&7點擊線上玩家頭顱發送 TPA 請求"
           - "&e點擊開啟玩家傳送選單"
       warp:
         slot: 15
         material: COMPASS
         name: "&e&l地點管理"
         lore:
-          - "&7瀏覽與管理伺服器傳送地點"
-          - "&c（功能尚未啟用）"
+          - "&7瀏覽、傳送與創建公開傳送地標"
+          - "&e點擊開啟地點管理選單"
       back:
         slot: 29
         material: RECOVERY_COMPASS
         name: "&d&l返回系統"
         lore:
           - "&7返回上一次傳送或死亡位置"
-          - "&c（功能尚未啟用）"
+          - "&e點擊立即返回"
       rtp:
         slot: 31
         material: FIREWORK_ROCKET
         name: "&6&l隨機傳送"
         lore:
-          - "&7隨機傳送至世界中的安全地點"
-          - "&c（功能尚未啟用）"
+          - "&7以自身位置為中心隨機傳送至安全地點"
+          - "&e點擊開始隨機傳送"
       player-info:
         slot: 33
         material: PLAYER_HEAD
         name: "&3&l玩家資訊"
         lore:
-          - "&7檢視個人狀態與統計資訊"
-          - "&c（功能尚未啟用）"
+          - "&7檢視權限組、稱號與個人狀態"
+          - "&e點擊查看個人資訊"
       close:
         slot: 49
         material: BARRIER
         name: "&c&l關閉選單"
         lore:
           - "&7點擊關閉介面"
+      hud-toggle:
+          slot: 47
+      research:
+          slot: 50
+      trash-filter:
+          slot: 51
 
   home-menu:
     title: "&8&lSFUtilityBridge &7| &a家園系統"
-    size: 27
+    size: 54
     items:
-      view-homes:
-        slot: 10
-        material: BOOK
-        name: "&a&l查看家園"
-        lore:
-          - "&7檢視目前已設定的家園清單"
-          - "&c（功能尚未啟用）"
       set-home:
-        slot: 12
+        slot: 47
         material: LIME_BED
-        name: "&2&l設定家園"
+        name: "&2&l設定新家園"
         lore:
-          - "&7將目前位置設為家園點"
-          - "&c（功能尚未啟用）"
-      delete-home:
-        slot: 14
-        material: TNT
-        name: "&c&l刪除家園"
-        lore:
-          - "&7移除指定的家園位置"
-          - "&c（功能尚未啟用）"
-      teleport-home:
-        slot: 16
-        material: ENDER_EYE
-        name: "&b&l傳送至家園"
-        lore:
-          - "&7傳送至已儲存的家園位置"
-          - "&c（功能尚未啟用）"
+          - "&7將目前腳下位置設為家園點"
+          - "&e▸ 點擊後於聊天室輸入家園名稱"
       back-main:
-        slot: 22
+        slot: 49
         material: ARROW
         name: "&7&l返回主選單"
         lore:
           - "&7回到 SFUtilityBridge 主選單"
-  services:
-    home:
-      provider: disabled
-    teleport:
-      provider: disabled
-    warp:
-      provider: disabled
-    back:
-      provider: disabled
-    rtp:
-      provider: disabled
-    player-info:
-      provider: disabled
+      refresh-homes:
+        slot: 51
+        material: SUNFLOWER
+        name: "&e&l重新整理清單"
+        lore:
+          - "&7重新載入你的家園清單"
 
-  input:
-    timeout-seconds: 30
-
-  messages:
-    prefix: "&8[&6SFBridge&8] &r"
-    player-only: "&c此指令僅限遊戲內玩家執行。"
-    no-permission: "&c你沒有使用此指令的權限。"
-    reload-success: "&a已重新載入 SFUtilityBridge 設定檔與服務模組。"
-    internal-error: "&c執行功能時發生內部錯誤，請聯繫管理員。"
-    feature-not-enabled: "&e此功能尚未啟用，將於後續階段實作。"
-    on-cooldown: "&e此功能冷卻中，請於 &f%seconds% &e秒後再試。"
-    chat-input-prompt: "&e請直接在聊天室輸入目標玩家名稱（輸入 &fcancel &e或 &f取消 &e以中止）："
-    chat-input-cancelled: "&7已取消本次輸入。"
-    chat-input-timeout: "&e輸入已逾時（%seconds% 秒），操作已自動取消。"
-    chat-input-invalid: "&c玩家名稱格式無效（限 3~16 字元，僅支援英數字、底線與基岩版前綴）。"
-    chat-input-recorded: "&a已設定目標玩家名稱：&f%target%"
-    tpa-no-target: "&c尚未設定目標玩家，請先點擊「輸入玩家名稱」。"
-    home-input-set: "&e請輸入要設定的家園名稱（輸入 &fcancel &e或 &f取消 &e以中止）："
-    home-input-delete: "&e請輸入要刪除的家園名稱（輸入 &fcancel &e或 &f取消 &e以中止）："
-    home-input-teleport: "&e請輸入要傳送的家園名稱（輸入 &fcancel &e或 &f取消 &e以中止）："
-    home-input-invalid: "&c家園名稱格式無效（限 1~16 字元，僅支援中英文、數字、底線與連字號）。"
+  warp-menu:
+    title: "&8&lSFUtilityBridge &7| &e地點管理"
+    size: 54
+    items:
+      create-warp:
+        slot: 47
+        material: EMERALD
+        name: "&a&l創建新地標"
+        lore:
+          - "&7將腳下位置設為公開傳送地標"
+          - "&e▸ 點擊後於聊天室輸入地標名稱"
+      back-main:
+        slot: 49
+        material: ARROW
+        name: "&7&l返回主選單"
+        lore:
+          - "&7回到 SFUtilityBridge 主選單"
+      refresh-warps:
+        slot: 51
+        material: SUNFLOWER
+        name: "&e&l重新整理清單"
+        lore:
+          - "&7重新載入目前所有可用地標"
 
   teleport-menu:
     title: "&8&lSFUtilityBridge &7| &b傳送系統"
-    size: 27
+    size: 54
     items:
-      input-player:
-        slot: 10
-        material: NAME_TAG
-        name: "&e&l輸入玩家名稱"
-        lore:
-          - "&7目前目標玩家：&f%target%"
-          - "&e點擊後於聊天室輸入目標玩家名稱"
-      send-tpa:
-        slot: 12
-        material: ENDER_PEARL
-        name: "&b&l發送 TPA 請求"
-        lore:
-          - "&7目標玩家：&f%target%"
-          - "&c（功能尚未啟用）"
       accept-tpa:
-        slot: 14
+        slot: 46
         material: LIME_WOOL
         name: "&a&l接受傳送請求"
         lore:
           - "&7接受其他玩家的傳送請求"
-          - "&c（功能尚未啟用）"
+          - "&e點擊接受"
       deny-tpa:
-        slot: 16
+        slot: 47
         material: RED_WOOL
         name: "&c&l拒絕傳送請求"
         lore:
           - "&7拒絕其他玩家的傳送請求"
-          - "&c（功能尚未啟用）"
+          - "&e點擊拒絕"
       back-main:
-        slot: 22
+        slot: 49
         material: ARROW
         name: "&7&l返回主選單"
         lore:
           - "&7回到 SFUtilityBridge 主選單"
+      refresh-players:
+        slot: 51
+        material: SUNFLOWER
+        name: "&e&l重新整理清單"
+        lore:
+          - "&7重新載入目前在線玩家列表"

@@ -18,6 +18,10 @@ import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -26,16 +30,37 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.UnaryOperator;
 import java.util.logging.Level;
+import org.bukkit.Sound;
 
 public abstract class BaseMenu implements InventoryHolder {
 
-    private static final LegacyComponentSerializer LEGACY_SERIALIZER =
-            LegacyComponentSerializer.legacyAmpersand();
+    private static final LegacyComponentSerializer LEGACY_SERIALIZER = LegacyComponentSerializer.builder()
+            .character('&')
+            .hexColors()
+            .useUnusualXRepeatedCharacterHexFormat()
+            .build();
+
+    private static final LegacyComponentSerializer SECTION_SERIALIZER =
+            LegacyComponentSerializer.legacySection();
+
+    public void handleBottomClick(InventoryClickEvent event) {
+        // 子類別可依需求覆寫點擊玩家自身背包的行為
+    }
+
+    public static Component colorizeLegacySection(String text) {
+        if (text == null || text.isEmpty()) {
+            return Component.empty();
+        }
+        return Component.empty()
+                .decoration(TextDecoration.ITALIC, false)
+                .append(SECTION_SERIALIZER.deserialize(text));
+    }
 
     protected final SFUtilityBridge plugin;
     protected final Player viewer;
     protected final Inventory inventory;
     protected final Map<Integer, String> slotActions = new HashMap<>();
+    private static final Set<UUID> PENDING_SERVICE_ACTIONS = new HashSet<>();
 
     protected BaseMenu(SFUtilityBridge plugin, Player viewer, String menuPath, String defaultTitle, int defaultSize) {
         this.plugin = plugin;
@@ -72,38 +97,6 @@ public abstract class BaseMenu implements InventoryHolder {
         return inventory;
     }
 
-    protected void executeServiceAction(
-            Player player,
-            CompletableFuture<ServiceResult> future,
-            boolean closeOnSuccess
-    ) {
-        future.whenComplete((result, throwable) ->
-                plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    if (throwable != null) {
-                        plugin.getLogger().log(Level.SEVERE, "執行服務動作時發生非預期錯誤", throwable);
-                        if (player.isOnline()) {
-                            sendConfigMessage(
-                                    plugin,
-                                    player,
-                                    "messages.internal-error",
-                                    "&c執行功能時發生內部錯誤，請聯繫管理員。"
-                            );
-                        }
-                        return;
-                    }
-
-                    if (!player.isOnline() || result == null) {
-                        return;
-                    }
-
-                    sendResult(plugin, player, result);
-                    if (closeOnSuccess && result.status() == ServiceResult.Status.SUCCESS) {
-                        player.closeInventory();
-                    }
-                })
-        );
-    }
-
     protected void registerButton(
             ConfigurationSection itemsSection,
             String actionKey,
@@ -133,6 +126,140 @@ public abstract class BaseMenu implements InventoryHolder {
 
         inventory.setItem(slot, item);
         slotActions.put(slot, actionKey);
+    }
+
+    protected boolean checkAndNotifyCooldown(Player player, String cooldownKey) {
+        if (cooldownKey == null || cooldownKey.isBlank()) {
+            return false;
+        }
+
+        long remaining = plugin.getCooldownManager().getRemainingSeconds(player, cooldownKey);
+        if (remaining > 0L) {
+            playErrorSound(player);
+            sendConfigMessage(
+                    plugin,
+                    player,
+                    "messages.on-cooldown",
+                    "&e此功能冷卻中，請於 &f%seconds% &e秒後再試。",
+                    text -> text.replace("%seconds%", String.valueOf(remaining))
+            );
+            return true;
+        }
+        return false;
+    }
+
+    protected void executeServiceAction(
+            Player player,
+            CompletableFuture<ServiceResult> future,
+            boolean closeOnSuccess
+    ) {
+        UUID uuid = player.getUniqueId();
+        if (!PENDING_SERVICE_ACTIONS.add(uuid)) {
+            return;
+        }
+
+        future.whenComplete((result, throwable) ->
+                plugin.getServer().getScheduler().runTask(plugin, () -> {
+                    PENDING_SERVICE_ACTIONS.remove(uuid);
+                    if (throwable != null) {
+                        plugin.getLogger().log(Level.SEVERE, "執行服務動作時發生非預期錯誤", throwable);
+                        if (player.isOnline()) {
+                            playErrorSound(player);
+                            sendConfigMessage(
+                                    plugin,
+                                    player,
+                                    "messages.internal-error",
+                                    "&c執行功能時發生內部錯誤，請聯繫管理員。"
+                            );
+                        }
+                        return;
+                    }
+
+                    if (!player.isOnline() || result == null) {
+                        return;
+                    }
+
+                    playResultSound(player, result.status());
+                    sendResult(plugin, player, result);
+                    if (closeOnSuccess && result.status() == ServiceResult.Status.SUCCESS) {
+                        player.closeInventory();
+                    }
+                })
+        );
+    }
+
+    protected void executeServiceAction(
+            Player player,
+            String cooldownKey,
+            Supplier<CompletableFuture<ServiceResult>> actionSupplier,
+            boolean closeOnSuccess
+    ) {
+        if (checkAndNotifyCooldown(player, cooldownKey)) {
+            return;
+        }
+
+        UUID uuid = player.getUniqueId();
+        if (!PENDING_SERVICE_ACTIONS.add(uuid)) {
+            return;
+        }
+
+        CompletableFuture<ServiceResult> future;
+        try {
+            future = actionSupplier.get();
+        } catch (Throwable ex) {
+            PENDING_SERVICE_ACTIONS.remove(uuid);
+            plugin.getLogger().log(Level.SEVERE, "啟動服務動作時發生非預期錯誤", ex);
+            return;
+        }
+
+        future.whenComplete((result, throwable) ->
+                plugin.getServer().getScheduler().runTask(plugin, () -> {
+                    PENDING_SERVICE_ACTIONS.remove(uuid);
+                    if (throwable != null) {
+                        plugin.getLogger().log(Level.SEVERE, "執行服務動作時發生非預期錯誤", throwable);
+                        if (player.isOnline()) {
+                            playErrorSound(player);
+                            sendConfigMessage(
+                                    plugin,
+                                    player,
+                                    "messages.internal-error",
+                                    "&c執行功能時發生內部錯誤，請聯繫管理員。"
+                            );
+                        }
+                        return;
+                    }
+
+                    if (!player.isOnline() || result == null) {
+                        return;
+                    }
+
+                    if (result.status() == ServiceResult.Status.SUCCESS) {
+                        plugin.getCooldownManager().applyCooldown(player, cooldownKey);
+                    }
+
+                    playResultSound(player, result.status());
+                    sendResult(plugin, player, result);
+                    if (closeOnSuccess && result.status() == ServiceResult.Status.SUCCESS) {
+                        player.closeInventory();
+                    }
+                })
+        );
+    }
+
+    public static String formatWorldDisplay(SFUtilityBridge plugin, String rawWorldName, boolean validWorld) {
+        if (rawWorldName == null || rawWorldName.isBlank()) {
+            return "&c未知世界";
+        }
+        String alias = plugin.getConfig().getString("world-aliases." + rawWorldName);
+        if (alias == null || alias.isBlank()) {
+            alias = switch (rawWorldName) {
+                case "world" -> "主世界";
+                case "world_nether" -> "地獄";
+                case "world_the_end" -> "終界";
+                default -> rawWorldName;
+            };
+        }
+        return validWorld ? alias : alias + " &c(未載入)";
     }
 
     protected void fillBackground() {
@@ -270,5 +397,37 @@ public abstract class BaseMenu implements InventoryHolder {
             return;
         }
         sender.sendMessage(LEGACY_SERIALIZER.deserialize(prefix + textMapper.apply(body)));
+    }
+
+    protected void playClickSound(Player player) {
+        if (player != null && plugin.getConfig().getBoolean("gui.sounds-enabled", true)) {
+            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
+        }
+    }
+
+    protected void playToggleSound(Player player, boolean enabled) {
+        if (player != null && plugin.getConfig().getBoolean("gui.sounds-enabled", true)) {
+            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, enabled ? 1.5f : 0.8f);
+        }
+    }
+
+    protected void playSuccessSound(Player player) {
+        if (player != null && plugin.getConfig().getBoolean("gui.sounds-enabled", true)) {
+            player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.2f);
+        }
+    }
+
+    protected void playErrorSound(Player player) {
+        if (player != null && plugin.getConfig().getBoolean("gui.sounds-enabled", true)) {
+            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
+        }
+    }
+
+    protected void playResultSound(Player player, ServiceResult.Status status) {
+        if (status == ServiceResult.Status.SUCCESS) {
+            playSuccessSound(player);
+        } else {
+            playErrorSound(player);
+        }
     }
 }

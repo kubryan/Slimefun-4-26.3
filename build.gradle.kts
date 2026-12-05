@@ -1,4 +1,3 @@
-
 plugins {
     java
 }
@@ -8,34 +7,51 @@ version = "1.0.0"
 
 repositories {
     mavenCentral()
-
-    // Paper API
-    maven {
-        url = uri("https://repo.papermc.io/repository/maven-public/")
-    }
-
-    // Slimefun4 API
-    maven {
-        url = uri("https://jitpack.io")
+    maven("https://repo.papermc.io/repository/maven-public/")
+    maven("https://repo.essentialsx.net/releases/")
+    maven("https://jitpack.io") {
+        content {
+            includeGroupByRegex("com\\.github\\..*")
+        }
     }
 }
 
 dependencies {
-    // Paper API：提供 Bukkit / Paper 開發介面
-    compileOnly("io.papermc.paper:paper-api:1.20.4-R0.1-SNAPSHOT")
+    // Paper 26.3 API
+    compileOnly("io.papermc.paper:paper-api:26.3.build.+")
 
-    // Slimefun4 API
-    compileOnly("com.github.Slimefun:Slimefun4:RC-37")
+    // EssentialsX（關閉傳遞依賴，避免拉進舊版 Paper API）
+    compileOnly("net.essentialsx:EssentialsX:2.21.2") {
+        isTransitive = false
+    }
+
+    // LuckPerms API
+    compileOnly("net.luckperms:api:5.5")
+
+    // Slimefun4 API（排除舊版 Bukkit / Paper 傳遞依賴）
+    compileOnly("com.github.Slimefun:Slimefun4:RC-37") {
+        exclude(group = "io.papermc.paper", module = "paper-api")
+        exclude(group = "org.spigotmc", module = "spigot-api")
+        exclude(group = "org.bukkit", module = "bukkit")
+    }
 }
 
 java {
     toolchain {
         languageVersion.set(JavaLanguageVersion.of(25))
     }
+}
 
-    // 以 Java 17 作為插件的最低位元碼目標
-    tasks.withType<JavaCompile>().configureEach {
-        options.encoding = "UTF-8"
-        options.release.set(17)
+tasks.withType<JavaCompile>().configureEach {
+    options.encoding = "UTF-8"
+    options.release.set(25)
+}
+
+tasks.processResources {
+    val props = mapOf("version" to version)
+    inputs.properties(props)
+    filteringCharset = "UTF-8"
+    filesMatching("plugin.yml") {
+        expand(props)
     }
 }

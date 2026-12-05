@@ -13,13 +13,25 @@ public interface HomeService {
         return false;
     }
 
-    CompletableFuture<ServiceResult> viewHomes(Player player);
-
     CompletableFuture<List<String>> listHomes(Player player);
+
+    CompletableFuture<ServiceResult> viewHomes(Player player);
 
     CompletableFuture<ServiceResult> setHome(Player player, String homeName);
 
     CompletableFuture<ServiceResult> deleteHome(Player player, String homeName);
 
     CompletableFuture<ServiceResult> teleportHome(Player player, String homeName);
+
+    default List<HomeEntry> getHomeEntries(Player player) {
+        return listHomes(player).getNow(List.of()).stream()
+                .map(name -> new HomeEntry(name, "unknown", 0, 0, 0, false))
+                .toList();
+    }
+
+    record HomeEntry(String name, String worldName, int x, int y, int z, boolean validWorld) {
+        public String formatCoords() {
+            return validWorld ? (x + ", " + y + ", " + z) : "無法取得";
+        }
+    }
 }

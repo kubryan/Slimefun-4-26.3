@@ -1,15 +1,20 @@
 name: SFUtilityBridge
 version: '${version}'
 main: com.kubryan.sfutilitybridge.SFUtilityBridge
-api-version: '1.20'
+api-version: '26.3'
 depend:
   - Slimefun
+softdepend:
+  - Essentials
+  - LuckPerms
+  - floodgate
+  - Geyser-Spigot
+  - SlimeHUD
 
 commands:
   sfbridge:
     description: 開啟 SFUtilityBridge 主選單或重載設定
     usage: /sfbridge [reload]
-    permission: sfutilitybridge.use
 
 permissions:
   sfutilitybridge.use:
@@ -17,4 +22,13 @@ permissions:
     default: true
   sfutilitybridge.admin:
     description: 允許使用 /sfbridge reload 等管理指令
+    default: op
+  sfutilitybridge.cooldown.bypass:
+    description: 繞過所有傳送與功能的冷卻限制
+    default: op
+  sfutilitybridge.warp.admin:
+    description: 允許管理與刪除任何玩家創建的地標
+    default: op
+  sfutilitybridge.warp.unlimited:
+    description: 創建地標不受個人數量上限限制
     default: op

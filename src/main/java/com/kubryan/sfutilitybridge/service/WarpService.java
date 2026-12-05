@@ -4,6 +4,7 @@ import org.bukkit.entity.Player;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.UUID;
 
 public interface WarpService {
 
@@ -18,4 +19,50 @@ public interface WarpService {
     CompletableFuture<List<String>> listWarps(Player player);
 
     CompletableFuture<ServiceResult> teleportWarp(Player player, String warpName);
+
+    record WarpEntry(
+            String name,
+            UUID ownerUuid,
+            String ownerName,
+            boolean canDelete,
+            String worldName,
+            int x,
+            int y,
+            int z,
+            boolean validWorld
+    ) {
+        public String formatCoords() {
+            return validWorld ? (x + ", " + y + ", " + z) : "無法取得";
+        }
+    }
+
+    default List<WarpEntry> getWarpEntries(Player viewer) {
+        return List.of();
+    }
+
+    default int getOwnedWarpCount(Player player) {
+        return 0;
+    }
+
+    default int getMaxWarpsPerPlayer() {
+        return 5;
+    }
+
+    default boolean isWarpAdmin(Player player) {
+        return player != null && (player.isOp()
+                || player.hasPermission("sfutilitybridge.warp.admin"));
+    }
+
+    default boolean hasUnlimitedWarps(Player player) {
+        return isWarpAdmin(player)
+                || (player != null && player.hasPermission("sfutilitybridge.warp.unlimited"));
+    }
+
+    default CompletableFuture<ServiceResult> createWarp(Player player, String warpName) {
+        return CompletableFuture.completedFuture(ServiceResult.notEnabled());
+    }
+
+    default CompletableFuture<ServiceResult> deleteWarp(Player player, String warpName) {
+        return CompletableFuture.completedFuture(ServiceResult.notEnabled());
+    }
 }

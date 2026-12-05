@@ -1,0 +1,783 @@
+package com.kubryan.sfutilitybridge.hud;
+
+import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.FluidCollisionMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Tag;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.block.Beehive;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.BrewingStand;
+import org.bukkit.block.Container;
+import org.bukkit.block.CreatureSpawner;
+import org.bukkit.block.Furnace;
+import org.bukkit.block.data.Ageable;
+import org.bukkit.block.data.AnaloguePowerable;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Levelled;
+import org.bukkit.block.data.Powerable;
+import org.bukkit.block.data.type.Comparator;
+import org.bukkit.block.data.type.Repeater;
+import org.bukkit.block.data.type.RespawnAnchor;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Tameable;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDamageAbortEvent;
+import org.bukkit.event.block.BlockDamageEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.RayTraceResult;
+import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
+import java.lang.reflect.Method;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Objects;
+
+public class JadeHudManager implements Listener {
+
+    private static final LegacyComponentSerializer SECTION_SERIALIZER =
+            LegacyComponentSerializer.legacySection();
+
+    private final SFUtilityBridge plugin;
+    private final NamespacedKey hudEnabledKey;
+    private static final int HIDE_GRACE_POLLS = 2;
+    private final Map<UUID, BossBar> activeBars = new ConcurrentHashMap<>();
+    private final Map<UUID, HudSnapshot> lastSnapshots = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> missCounts = new ConcurrentHashMap<>();
+    private final Map<UUID, MiningSession> miningSessions = new ConcurrentHashMap<>();
+    private BukkitTask pollTask;
+    private Method cacheHasBlockMethod;
+    private Method cacheGetSfItemMethod;
+    private Method cacheGetBlockMethod;
+    private Method blockDataGetSfIdMethod;
+    private Method blockStorageHasInfoMethod;
+    private Method blockStorageCheckMethod;
+    private Method blockStorageCheckIdMethod;
+    private boolean sfReflectionInitialized = false;
+
+    public JadeHudManager(SFUtilityBridge plugin) {
+        this.plugin = plugin;
+        this.hudEnabledKey = new NamespacedKey(plugin, "jade_hud_enabled");
+    }
+
+    public void start() {
+        stop();
+        if (!isFeatureEnabled()) {
+            return;
+        }
+        long intervalTicks = Math.max(1L, plugin.getConfig().getLong("hud.update-interval-ticks", 2L));
+        this.pollTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickAllPlayers, intervalTicks, intervalTicks);
+    }
+
+    public void reload() {
+        clearAllBars();
+        miningSessions.clear();
+        start();
+    }
+
+    public void shutdown() {
+        stop();
+        clearAllBars();
+        miningSessions.clear();
+    }
+
+    private void stop() {
+        if (this.pollTask != null) {
+            this.pollTask.cancel();
+            this.pollTask = null;
+        }
+    }
+
+    public boolean isFeatureEnabled() {
+        return plugin.getConfig().getBoolean("hud.enabled", true);
+    }
+
+    public boolean isSlimeHudInstalled() {
+        return Bukkit.getPluginManager().isPluginEnabled("SlimeHUD");
+    }
+
+    public boolean isHudEnabledFor(Player player) {
+        if (player == null || !isFeatureEnabled()) {
+            return false;
+        }
+        PersistentDataContainer pdc = player.getPersistentDataContainer();
+        Byte stored = pdc.get(hudEnabledKey, PersistentDataType.BYTE);
+        if (stored == null) {
+            return plugin.getConfig().getBoolean("hud.default-enabled", true);
+        }
+        return stored == (byte) 1;
+    }
+
+    public boolean toggleHud(Player player) {
+        boolean nextState = !isHudEnabledFor(player);
+        player.getPersistentDataContainer().set(
+                hudEnabledKey,
+                PersistentDataType.BYTE,
+                nextState ? (byte) 1 : (byte) 0
+        );
+        if (!nextState) {
+            miningSessions.remove(player.getUniqueId());
+            hideBar(player);
+        }
+        return nextState;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockDamage(BlockDamageEvent event) {
+        if (!isFeatureEnabled() || !plugin.getConfig().getBoolean("hud.show-mining-progress", true)) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (!isHudEnabledFor(player) || event.getInstaBreak()) {
+            return;
+        }
+
+        Block block = event.getBlock();
+        // 每次重新開始挖掘都以 0.0f 覆寫，避免中斷後重挖沿用舊進度
+        miningSessions.put(player.getUniqueId(), new MiningSession(
+                block.getWorld().getUID(),
+                block.getX(),
+                block.getY(),
+                block.getZ(),
+                Bukkit.getCurrentTick(),
+                0.0f
+        ));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onItemHeldChange(PlayerItemHeldEvent event) {
+        miningSessions.remove(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onBlockDamageAbort(BlockDamageAbortEvent event) {
+        UUID uuid = event.getPlayer().getUniqueId();
+        MiningSession session = miningSessions.get(uuid);
+        if (session != null && session.matches(event.getBlock())) {
+            miningSessions.remove(uuid);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockBreak(BlockBreakEvent event) {
+        UUID uuid = event.getPlayer().getUniqueId();
+        MiningSession session = miningSessions.get(uuid);
+        if (session != null && session.matches(event.getBlock())) {
+            miningSessions.remove(uuid);
+        }
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        UUID uuid = event.getPlayer().getUniqueId();
+        miningSessions.remove(uuid);
+        hideBar(event.getPlayer());
+    }
+
+    private void clearAllBars() {
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            hideBar(online);
+        }
+        activeBars.clear();
+        lastSnapshots.clear();
+        missCounts.clear();
+    }
+
+    private void hideBar(Player player) {
+        if (player == null) {
+            return;
+        }
+        UUID uuid = player.getUniqueId();
+        lastSnapshots.remove(uuid);
+        missCounts.remove(uuid);
+        BossBar bar = activeBars.remove(uuid);
+        if (bar != null) {
+            player.hideBossBar(bar);
+        }
+    }
+
+    private void tickAllPlayers() {
+        if (!isFeatureEnabled()) {
+            clearAllBars();
+            return;
+        }
+
+        double maxDistance = Math.max(2.0, Math.min(10.0, plugin.getConfig().getDouble("hud.max-distance", 5.0)));
+        boolean yieldToSlimeHud = plugin.getConfig().getBoolean("hud.yield-to-slimehud", true) && isSlimeHudInstalled();
+
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            UUID uuid = player.getUniqueId();
+            if (!player.isOnline() || !isHudEnabledFor(player)) {
+                miningSessions.remove(uuid);
+                hideBar(player);
+                continue;
+            }
+
+            HudSnapshot snapshot = inspectTarget(player, maxDistance, yieldToSlimeHud);
+            if (snapshot == null) {
+                if (activeBars.containsKey(uuid)) {
+                    int misses = missCounts.getOrDefault(uuid, 0) + 1;
+                    if (misses < HIDE_GRACE_POLLS) {
+                        missCounts.put(uuid, misses);
+                        continue;
+                    }
+                }
+                hideBar(player);
+                continue;
+            }
+
+            missCounts.remove(uuid);
+            showOrUpdateBar(player, snapshot);
+        }
+    }
+
+    private void showOrUpdateBar(Player player, HudSnapshot snapshot) {
+        UUID uuid = player.getUniqueId();
+        float clampedProgress = Math.max(0.0f, Math.min(1.0f, snapshot.progress()));
+        HudSnapshot normalized = new HudSnapshot(snapshot.title(), clampedProgress, snapshot.color());
+
+        BossBar existing = activeBars.get(uuid);
+        if (existing == null) {
+            BossBar created = BossBar.bossBar(
+                    normalized.title(),
+                    normalized.progress(),
+                    normalized.color(),
+                    BossBar.Overlay.PROGRESS
+            );
+            activeBars.put(uuid, created);
+            lastSnapshots.put(uuid, normalized);
+            player.showBossBar(created);
+            return;
+        }
+
+        HudSnapshot prev = lastSnapshots.get(uuid);
+        if (prev != null
+                && prev.color() == normalized.color()
+                && Math.abs(prev.progress() - normalized.progress()) < 0.005f
+                && Objects.equals(prev.title(), normalized.title())) {
+            return;
+        }
+
+        lastSnapshots.put(uuid, normalized);
+        existing.name(normalized.title());
+        existing.progress(normalized.progress());
+        existing.color(normalized.color());
+    }
+
+    private HudSnapshot inspectTarget(Player player, double maxDistance, boolean yieldToSlimeHud) {
+        boolean showItems = plugin.getConfig().getBoolean("hud.show-dropped-items", true);
+        boolean showEntities = plugin.getConfig().getBoolean("hud.show-entities", true);
+
+        RayTraceResult result = player.getWorld().rayTrace(
+                player.getEyeLocation(),
+                player.getEyeLocation().getDirection(),
+                maxDistance,
+                FluidCollisionMode.NEVER,
+                false,
+                0.15,
+                entity -> !entity.getUniqueId().equals(player.getUniqueId())
+                        && !(entity instanceof ArmorStand)
+                        && ((showItems && entity instanceof Item) || (showEntities && entity instanceof LivingEntity))
+                        && (!(entity instanceof Player targetPlayer) || player.canSee(targetPlayer))
+        );
+
+        if (result == null) {
+            miningSessions.remove(player.getUniqueId());
+            return null;
+        }
+
+        Entity hitEntity = result.getHitEntity();
+        if (hitEntity != null) {
+            miningSessions.remove(player.getUniqueId());
+            if (hitEntity instanceof Item droppedItem && showItems) {
+                return buildDroppedItemSnapshot(droppedItem);
+            }
+            if (hitEntity instanceof LivingEntity living && showEntities) {
+                return buildLivingEntitySnapshot(living);
+            }
+        }
+
+        Block hitBlock = result.getHitBlock();
+        if (hitBlock != null && !hitBlock.getType().isAir() && plugin.getConfig().getBoolean("hud.show-blocks", true)) {
+            SlimefunItem sfBlock = resolveSlimefunItem(hitBlock.getLocation());
+            if (sfBlock != null || isSlimefunBlock(hitBlock.getLocation())) {
+                if (yieldToSlimeHud) {
+                    miningSessions.remove(player.getUniqueId());
+                    return null;
+                }
+                if (sfBlock != null) {
+                    return buildSlimefunBlockSnapshot(player, hitBlock, sfBlock);
+                }
+            }
+            return buildBlockSnapshot(player, hitBlock);
+        }
+
+        miningSessions.remove(player.getUniqueId());
+        return null;
+    }
+
+    private Float resolveMiningProgress(Player player, Block block) {
+        UUID uuid = player.getUniqueId();
+        MiningSession session = miningSessions.get(uuid);
+        if (session == null) {
+            return null;
+        }
+        if (!session.matches(block)) {
+            miningSessions.remove(uuid);
+            return null;
+        }
+
+        int currentTick = Bukkit.getCurrentTick();
+        int deltaTicks = Math.max(0, currentTick - session.lastTick());
+        float speedPerTick = Math.max(0.0f, block.getBreakSpeed(player));
+        float updatedProgress = Math.min(1.0f, session.progress() + (deltaTicks * speedPerTick));
+
+        miningSessions.put(uuid, new MiningSession(
+                session.worldId(),
+                session.x(),
+                session.y(),
+                session.z(),
+                currentTick,
+                updatedProgress
+        ));
+        return updatedProgress;
+    }
+
+    private HudSnapshot buildDroppedItemSnapshot(Item droppedItem) {
+        ItemStack stack = droppedItem.getItemStack();
+        if (stack.getType().isAir()) {
+            return null;
+        }
+
+        Component itemName;
+        BossBar.Color color;
+        SlimefunItem sfItem = SlimefunItem.getByItem(stack);
+        if (sfItem != null) {
+            itemName = SECTION_SERIALIZER.deserialize(sfItem.getItemName());
+            color = BossBar.Color.PURPLE;
+        } else {
+            itemName = Component.translatable(stack.translationKey()).color(NamedTextColor.AQUA);
+            color = BossBar.Color.BLUE;
+        }
+
+        Component title = itemName
+                .append(BaseMenu.colorizeItemText(" &7×&f" + stack.getAmount()))
+                .append(BaseMenu.colorizeItemText(" &8| &7掉落物"));
+
+        return new HudSnapshot(title, 1.0f, color);
+    }
+
+    private HudSnapshot buildLivingEntitySnapshot(LivingEntity living) {
+        Component name = living.customName() != null
+                ? living.customName()
+                : Component.translatable(living.getType().translationKey()).color(NamedTextColor.WHITE);
+
+        double health = Math.max(0.0, living.getHealth());
+        AttributeInstance maxAttr = living.getAttribute(Attribute.MAX_HEALTH);
+        double maxHealth = (maxAttr != null && maxAttr.getValue() > 0.0) ? maxAttr.getValue() : Math.max(1.0, health);
+        float ratio = (float) Math.max(0.0, Math.min(1.0, health / maxHealth));
+
+        String hpText = String.format(Locale.ROOT, "%.1f / %.1f", health, maxHealth);
+        Component title = name
+                .append(BaseMenu.colorizeItemText(" &8| &c❤ &f" + hpText));
+
+        if (living instanceof Tameable tameable && tameable.isTamed() && tameable.getOwner() != null) {
+            String ownerName = tameable.getOwner().getName();
+            if (ownerName != null && !ownerName.isBlank()) {
+                title = title.append(BaseMenu.colorizeItemText(" &8| &7主人: &e" + ownerName));
+            }
+        }
+
+        BossBar.Color color = ratio > 0.5f
+                ? BossBar.Color.GREEN
+                : (ratio > 0.25f ? BossBar.Color.YELLOW : BossBar.Color.RED);
+
+        return new HudSnapshot(title, ratio, color);
+    }
+
+    private HudSnapshot buildBlockSnapshot(Player player, Block block) {
+        Material type = block.getType();
+        BlockData data = block.getBlockData();
+
+        Component title = Component.translatable(block.translationKey()).color(NamedTextColor.WHITE);
+        float progress = 1.0f;
+        BossBar.Color color = BossBar.Color.GREEN;
+
+        // 1. 農作物與可成長方塊進度
+        if (data instanceof Ageable ageable && isGrowableCrop(type)) {
+            int age = ageable.getAge();
+            int maxAge = Math.max(1, ageable.getMaximumAge());
+            progress = (float) age / maxAge;
+            if (age >= maxAge) {
+                title = title.append(BaseMenu.colorizeItemText(" &8| &a✔ 已成熟"));
+                color = BossBar.Color.GREEN;
+            } else {
+                int percent = Math.round(progress * 100f);
+                title = title.append(BaseMenu.colorizeItemText(" &8| &7生長進度: &e" + percent + "%"));
+                color = BossBar.Color.YELLOW;
+            }
+        }
+        // 2. 紅石元件狀態
+        else if (data instanceof Repeater repeater) {
+            title = title.append(BaseMenu.colorizeItemText(
+                    " &8| &7延遲: &e" + repeater.getDelay() + " 檔 &8| " + (repeater.isPowered() ? "&c開啟" : "&7關閉")
+            ));
+            color = repeater.isPowered() ? BossBar.Color.RED : BossBar.Color.WHITE;
+        } else if (data instanceof Comparator comparator) {
+            String mode = (comparator.getMode() == Comparator.Mode.SUBTRACT) ? "&d減法" : "&b比較";
+            title = title.append(BaseMenu.colorizeItemText(
+                    " &8| &7模式: " + mode + " &8| " + (comparator.isPowered() ? "&c開啟" : "&7關閉")
+            ));
+            color = comparator.isPowered() ? BossBar.Color.RED : BossBar.Color.WHITE;
+        } else if (data instanceof AnaloguePowerable analogue) {
+            int power = analogue.getPower();
+            int maxPower = Math.max(1, analogue.getMaximumPower());
+            progress = (float) power / maxPower;
+            title = title.append(BaseMenu.colorizeItemText(" &8| &c訊號強度: &f" + power + "&7/" + maxPower));
+            color = power > 0 ? BossBar.Color.RED : BossBar.Color.WHITE;
+        } else if (data instanceof Powerable powerable) {
+            boolean powered = powerable.isPowered();
+            title = title.append(BaseMenu.colorizeItemText(" &8| &7狀態: " + (powered ? "&a開啟" : "&7關閉")));
+            color = powered ? BossBar.Color.GREEN : BossBar.Color.WHITE;
+        }
+        // 3. 重生錨 / 堆肥桶 / 鍋釜 / 蜂箱
+        else if (data instanceof RespawnAnchor anchor) {
+            int charges = anchor.getCharges();
+            int maxCharges = Math.max(1, anchor.getMaximumCharges());
+            progress = (float) charges / maxCharges;
+            title = title.append(BaseMenu.colorizeItemText(" &8| &d充能: &f" + charges + "&7/" + maxCharges));
+            color = BossBar.Color.PURPLE;
+        } else if (type == Material.COMPOSTER && data instanceof Levelled levelled) {
+            int level = levelled.getLevel();
+            int maxLevel = Math.max(1, levelled.getMaximumLevel());
+            progress = (float) level / maxLevel;
+            title = title.append(BaseMenu.colorizeItemText(" &8| &7堆肥層數: &e" + level + "&7/" + maxLevel));
+            color = BossBar.Color.YELLOW;
+        } else if ((type == Material.WATER_CAULDRON || type == Material.POWDER_SNOW_CAULDRON) && data instanceof Levelled levelled) {
+            int level = levelled.getLevel();
+            int maxLevel = Math.max(1, levelled.getMaximumLevel());
+            progress = (float) level / maxLevel;
+            title = title.append(BaseMenu.colorizeItemText(" &8| &b容量: &f" + level + "&7/" + maxLevel));
+            color = BossBar.Color.BLUE;
+        } else if (data instanceof org.bukkit.block.data.type.Beehive hiveData) {
+            int honey = hiveData.getHoneyLevel();
+            int maxHoney = Math.max(1, hiveData.getMaximumHoneyLevel());
+            progress = (float) honey / maxHoney;
+            BlockState rawState = block.getState(false);
+            if (rawState instanceof Beehive beehiveState) {
+                title = title.append(BaseMenu.colorizeItemText(
+                        " &8| &6蜂蜜: &f" + honey + "&7/" + maxHoney
+                                + " &8| &e蜜蜂: &f" + beehiveState.getEntityCount() + "&7/" + beehiveState.getMaxEntities()
+                ));
+            } else {
+                title = title.append(BaseMenu.colorizeItemText(" &8| &6蜂蜜: &f" + honey + "&7/" + maxHoney));
+            }
+            color = BossBar.Color.YELLOW;
+        }
+        // 4. 儲存容器、熔爐、釀造台、生怪磚
+        else {
+            BlockState state = block.getState(false);
+            if (state instanceof Furnace furnace) {
+                int cookTime = furnace.getCookTime();
+                int cookTotal = furnace.getCookTimeTotal();
+                if (furnace.getBurnTime() > 0 && cookTotal > 0) {
+                    progress = (float) cookTime / cookTotal;
+                    int percent = Math.min(100, Math.round(progress * 100f));
+                    title = title.append(BaseMenu.colorizeItemText(" &8| &6冶煉進度: &f" + percent + "%"));
+                    color = BossBar.Color.YELLOW;
+                } else {
+                    title = title.append(BaseMenu.colorizeItemText(" &8| &7閒置中"));
+                    color = BossBar.Color.WHITE;
+                }
+            } else if (state instanceof Container container) {
+                Inventory inv = container.getInventory();
+                int totalSlots = inv.getSize();
+                int usedSlots = 0;
+                for (int i = 0; i < totalSlots; i++) {
+                    ItemStack item = inv.getItem(i);
+                    if (item != null && !item.getType().isAir()) {
+                        usedSlots++;
+                    }
+                }
+                progress = totalSlots > 0 ? (float) usedSlots / totalSlots : 0.0f;
+                title = title.append(BaseMenu.colorizeItemText(" &8| &7容量: &e" + usedSlots + "&7/" + totalSlots + " 格"));
+                color = BossBar.Color.BLUE;
+            } else if (state instanceof BrewingStand stand) {
+                title = title.append(BaseMenu.colorizeItemText(
+                        " &8| &7燃料: &e" + stand.getFuelLevel()
+                                + " &8| " + (stand.getBrewingTime() > 0 ? "&d釀造中" : "&7閒置")
+                ));
+                color = BossBar.Color.PURPLE;
+            } else if (state instanceof CreatureSpawner spawner && spawner.getSpawnedType() != null) {
+                title = title
+                        .append(BaseMenu.colorizeItemText(" &8| &7生成: &e"))
+                        .append(Component.translatable(spawner.getSpawnedType().translationKey()).color(NamedTextColor.YELLOW));
+                color = BossBar.Color.PURPLE;
+            }
+        }
+
+        // 5. 採集工具與可破壞提示
+        if (plugin.getConfig().getBoolean("hud.show-harvest-info", true)) {
+            String harvestSuffix = resolveHarvestSuffix(player.getInventory().getItemInMainHand(), block);
+            if (!harvestSuffix.isEmpty()) {
+                title = title.append(BaseMenu.colorizeItemText(harvestSuffix));
+            }
+        }
+
+        // 6. 挖掘中即時時間條覆蓋（優先顯示挖掘進度）
+        if (plugin.getConfig().getBoolean("hud.show-mining-progress", true)) {
+            Float miningProgress = resolveMiningProgress(player, block);
+            if (miningProgress != null) {
+                progress = miningProgress;
+                int percent = Math.min(100, Math.round(miningProgress * 100f));
+                title = title.append(BaseMenu.colorizeItemText(" &8| &6⛏ 挖掘: &f" + percent + "%"));
+                color = miningProgress >= 0.8f ? BossBar.Color.GREEN : BossBar.Color.YELLOW;
+            }
+        }
+
+        return new HudSnapshot(title, progress, color);
+    }
+
+    private HudSnapshot buildSlimefunBlockSnapshot(Player player, Block block, SlimefunItem sfItem) {
+        Component title = SECTION_SERIALIZER.deserialize(sfItem.getItemName())
+                .append(BaseMenu.colorizeItemText(" &8[&dSF&8]"));
+        float progress = 1.0f;
+        BossBar.Color color = BossBar.Color.PURPLE;
+
+        if (sfItem instanceof EnergyNetComponent energyComponent) {
+            try {
+                int capacity = energyComponent.getCapacity();
+                if (capacity > 0) {
+                    int charge = Math.max(0, energyComponent.getCharge(block.getLocation()));
+                    progress = Math.max(0.0f, Math.min(1.0f, (float) charge / capacity));
+                    title = title.append(BaseMenu.colorizeItemText(
+                            " &8| &e⚡ &f" + formatEnergy(charge) + "&7/&f" + formatEnergy(capacity) + " J"
+                    ));
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+
+        if (plugin.getConfig().getBoolean("hud.show-harvest-info", true)) {
+            String harvestSuffix = resolveHarvestSuffix(player.getInventory().getItemInMainHand(), block);
+            if (!harvestSuffix.isEmpty()) {
+                title = title.append(BaseMenu.colorizeItemText(harvestSuffix));
+            }
+        }
+
+        if (plugin.getConfig().getBoolean("hud.show-mining-progress", true)) {
+            Float miningProgress = resolveMiningProgress(player, block);
+            if (miningProgress != null) {
+                progress = miningProgress;
+                int percent = Math.min(100, Math.round(miningProgress * 100f));
+                title = title.append(BaseMenu.colorizeItemText(" &8| &6⛏ 挖掘: &f" + percent + "%"));
+                color = miningProgress >= 0.8f ? BossBar.Color.GREEN : BossBar.Color.YELLOW;
+            }
+        }
+
+        return new HudSnapshot(title, progress, color);
+    }
+
+    private SlimefunItem resolveSlimefunItem(Location location) {
+        if (location == null) {
+            return null;
+        }
+        initSlimefunReflection();
+        try {
+            if (cacheGetSfItemMethod != null) {
+                Object result = cacheGetSfItemMethod.invoke(null, location);
+                if (result instanceof SlimefunItem sfItem) {
+                    return sfItem;
+                }
+            }
+            if (cacheGetBlockMethod != null && blockDataGetSfIdMethod != null) {
+                Object blockData = cacheGetBlockMethod.invoke(null, location);
+                if (blockData != null) {
+                    Object rawId = blockDataGetSfIdMethod.invoke(blockData);
+                    if (rawId instanceof String sfId && !sfId.isBlank()) {
+                        SlimefunItem sfItem = SlimefunItem.getById(sfId);
+                        if (sfItem != null) {
+                            return sfItem;
+                        }
+                    }
+                }
+            }
+            if (blockStorageCheckMethod != null) {
+                Object result = blockStorageCheckMethod.invoke(null, location);
+                if (result instanceof SlimefunItem sfItem) {
+                    return sfItem;
+                }
+            }
+            if (blockStorageCheckIdMethod != null) {
+                Object rawId = blockStorageCheckIdMethod.invoke(null, location);
+                if (rawId instanceof String sfId && !sfId.isBlank()) {
+                    SlimefunItem sfItem = SlimefunItem.getById(sfId);
+                    if (sfItem != null) {
+                        return sfItem;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private String formatEnergy(int joules) {
+        if (joules >= 1_000_000) {
+            return String.format(Locale.ROOT, "%.2fM", joules / 1_000_000.0);
+        }
+        if (joules >= 1_000) {
+            return String.format(Locale.ROOT, "%.1fk", joules / 1_000.0);
+        }
+        return String.valueOf(joules);
+    }
+
+    private String resolveHarvestSuffix(ItemStack tool, Block block) {
+        Material type = block.getType();
+        if (type.getHardness() < 0.0f) {
+            return " &8| &c✖ 無法破壞";
+        }
+
+        String preferredToolName = resolvePreferredToolLabel(type);
+        boolean canDrop = !block.getDrops(tool).isEmpty();
+        boolean isPreferred = block.isPreferredTool(tool);
+
+        if (canDrop) {
+            if (preferredToolName != null && !isPreferred) {
+                return " &8| &a✔ 可採集 &7(建議: &e" + preferredToolName + "&7)";
+            }
+            return " &8| &a✔ 可採集";
+        } else {
+            if (preferredToolName != null) {
+                return " &8| &c✘ 無法採集 &7(需要: &e" + preferredToolName + "&7)";
+            }
+            return " &8| &c✘ 無法採集";
+        }
+    }
+
+    private String resolvePreferredToolLabel(Material type) {
+        if (Tag.MINEABLE_PICKAXE.isTagged(type)) {
+            return "鎬";
+        }
+        if (Tag.MINEABLE_AXE.isTagged(type)) {
+            return "斧";
+        }
+        if (Tag.MINEABLE_SHOVEL.isTagged(type)) {
+            return "鏟";
+        }
+        if (Tag.MINEABLE_HOE.isTagged(type)) {
+            return "鋤";
+        }
+        if (Tag.LEAVES.isTagged(type) || Tag.WOOL.isTagged(type) || type == Material.COBWEB) {
+            return "剪刀";
+        }
+        return null;
+    }
+
+    private boolean isGrowableCrop(Material type) {
+        return switch (type) {
+            case WHEAT, CARROTS, POTATOES, BEETROOTS, NETHER_WART,
+                 COCOA, SWEET_BERRY_BUSH, TORCHFLOWER_CROP, PITCHER_CROP,
+                 MELON_STEM, PUMPKIN_STEM -> true;
+            default -> Tag.SAPLINGS.isTagged(type);
+        };
+    }
+
+    private boolean isSlimefunBlock(Location location) {
+        if (location == null) {
+            return false;
+        }
+        if (resolveSlimefunItem(location) != null) {
+            return true;
+        }
+        initSlimefunReflection();
+        try {
+            if (cacheHasBlockMethod != null) {
+                Object result = cacheHasBlockMethod.invoke(null, location);
+                if (Boolean.TRUE.equals(result)) {
+                    return true;
+                }
+            }
+            if (blockStorageHasInfoMethod != null) {
+                Object result = blockStorageHasInfoMethod.invoke(null, location);
+                if (Boolean.TRUE.equals(result)) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private void initSlimefunReflection() {
+        if (sfReflectionInitialized) {
+            return;
+        }
+        sfReflectionInitialized = true;
+        try {
+            Class<?> cacheUtils = Class.forName("com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils");
+            cacheHasBlockMethod = cacheUtils.getMethod("hasBlock", Location.class);
+            try {
+                cacheGetSfItemMethod = cacheUtils.getMethod("getSfItem", Location.class);
+            } catch (Throwable ignored) {
+            }
+            try {
+                cacheGetBlockMethod = cacheUtils.getMethod("getBlock", Location.class);
+                blockDataGetSfIdMethod = cacheGetBlockMethod.getReturnType().getMethod("getSfId");
+            } catch (Throwable ignored) {
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            Class<?> blockStorage = Class.forName("me.mrCookieSlime.Slimefun.api.BlockStorage");
+            blockStorageHasInfoMethod = blockStorage.getMethod("hasBlockInfo", Location.class);
+            try {
+                blockStorageCheckMethod = blockStorage.getMethod("check", Location.class);
+            } catch (Throwable ignored) {
+            }
+            try {
+                blockStorageCheckIdMethod = blockStorage.getMethod("checkID", Location.class);
+            } catch (Throwable ignored) {
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private record MiningSession(UUID worldId, int x, int y, int z, int lastTick, float progress) {
+        boolean matches(Block block) {
+            return block != null
+                    && block.getWorld().getUID().equals(worldId)
+                    && block.getX() == x
+                    && block.getY() == y
+                    && block.getZ() == z;
+        }
+    }
+
+    private record HudSnapshot(Component title, float progress, BossBar.Color color) {
+    }
+}

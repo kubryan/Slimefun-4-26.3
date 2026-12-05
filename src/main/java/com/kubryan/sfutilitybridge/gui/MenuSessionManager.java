@@ -8,16 +8,12 @@ public class MenuSessionManager {
 
     private final Map<UUID, String> selectedTeleportTargets = new ConcurrentHashMap<>();
 
-    public void setSelectedTarget(UUID playerId, String targetName) {
-        if (targetName == null || targetName.isBlank()) {
-            selectedTeleportTargets.remove(playerId);
-        } else {
-            selectedTeleportTargets.put(playerId, targetName);
-        }
-    }
-
     public String getSelectedTarget(UUID playerId) {
         return selectedTeleportTargets.get(playerId);
+    }
+
+    public void onClose(org.bukkit.entity.Player player, BaseMenu menu) {
+        // 預留選單關閉時的狀態追蹤掛鉤；傳送目標保留至玩家離線或手動覆蓋
     }
 
     public void clearPlayer(UUID playerId) {
