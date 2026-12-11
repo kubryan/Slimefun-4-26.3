@@ -1,0 +1,181 @@
+# ==============================================================================
+# SFUtilityBridge 選單版面、槽位與圖示設定檔 (gui.yml)
+# ==============================================================================
+
+sounds-enabled: true
+
+filler:
+  enabled: true
+  material: GRAY_STAINED_GLASS_PANE
+  name: " "
+
+confirm-delete-menu:
+  size: 27
+  items:
+    confirm:
+      slot: 11
+      material: LIME_CONCRETE
+      name: "&a&l[確認] 確認刪除"
+      lore:
+        - "&7點擊立即永久刪除目標項目"
+        - "&c[警告] 刪除後將無法復原"
+    cancel:
+      slot: 15
+      material: RED_CONCRETE
+      name: "&c&l[取消] 取消返回"
+      lore:
+        - "&7保留項目並返回上一頁"
+
+main-menu:
+  title: "&8&lSFUtilityBridge &7| &f主選單"
+  size: 54
+  items:
+    home:
+      slot: 11
+      material: RED_BED
+      name: "&a&l家園系統"
+      lore:
+        - "&7管理與傳送至個人家園"
+        - "&e點擊開啟家園管理選單"
+    teleport:
+      slot: 13
+      material: ENDER_PEARL
+      name: "&b&l傳送系統"
+      lore:
+        - "&7點擊線上玩家頭顱發送 TPA 請求"
+        - "&e點擊開啟玩家傳送選單"
+    warp:
+      slot: 15
+      material: COMPASS
+      name: "&e&l地點管理"
+      lore:
+        - "&7瀏覽、傳送與創建公開傳送地標"
+        - "&e點擊開啟地點管理選單"
+    linked-inventory:
+      slot: 22
+    back:
+      slot: 29
+      material: RECOVERY_COMPASS
+      name: "&d&l返回系統"
+      lore:
+        - "&7返回上一次傳送或死亡位置"
+        - "&e點擊立即返回"
+    rtp:
+      slot: 31
+      material: FIREWORK_ROCKET
+      name: "&6&l隨機傳送"
+      lore:
+        - "&7以自身位置為中心隨機傳送至安全地點"
+        - "&e點擊開始隨機傳送"
+    player-info:
+      slot: 33
+      material: PLAYER_HEAD
+      name: "&3&l玩家資訊"
+      lore:
+        - "&7檢視權限組、稱號與個人狀態"
+        - "&e點擊查看個人資訊"
+    auto-sort:
+      slot: 34
+    head-equip-guard:
+      slot: 46
+    hud-toggle:
+      slot: 47
+    close:
+      slot: 49
+      material: BARRIER
+      name: "&c&l關閉選單"
+      lore:
+        - "&7點擊關閉介面"
+    research:
+      slot: 50
+    trash-filter:
+      slot: 51
+    research-sync:
+      slot: 52
+
+home-menu:
+  title: "&8&lSFUtilityBridge &7| &a家園系統"
+  size: 54
+  items:
+    set-home:
+      slot: 47
+      material: LIME_BED
+      name: "&2&l設定新家園"
+      lore:
+        - "&7將目前腳下位置設為家園點"
+        - "&e▸ 點擊後於聊天室輸入家園名稱"
+    back-main:
+      slot: 49
+      material: ARROW
+      name: "&7&l返回主選單"
+      lore:
+        - "&7回到 SFUtilityBridge 主選單"
+    refresh-homes:
+      slot: 51
+      material: SUNFLOWER
+      name: "&e&l重新整理清單"
+      lore:
+        - "&7重新載入你的家園清單"
+
+warp-menu:
+  title: "&8&lSFUtilityBridge &7| &e地點管理"
+  size: 54
+  items:
+    create-warp:
+      slot: 47
+      material: EMERALD
+      name: "&a&l創建新地標"
+      lore:
+        - "&7將腳下位置設為公開傳送地標"
+        - "&e▸ 點擊後於聊天室輸入地標名稱"
+    back-main:
+      slot: 49
+      material: ARROW
+      name: "&7&l返回主選單"
+      lore:
+        - "&7回到 SFUtilityBridge 主選單"
+    refresh-warps:
+      slot: 51
+      material: SUNFLOWER
+      name: "&e&l重新整理清單"
+      lore:
+        - "&7重新載入目前所有可用地標"
+
+scoreboard-settings-menu:
+  title: "&8&lSFUtilityBridge &7| &3計分板設定"
+  size: 54
+
+teleport-menu:
+  title: "&8&lSFUtilityBridge &7| &b傳送系統"
+  size: 54
+  items:
+    accept-tpa:
+      slot: 46
+      material: LIME_WOOL
+      name: "&a&l接受傳送請求"
+      lore:
+        - "&7接受其他玩家的傳送請求"
+        - "&e點擊接受"
+    deny-tpa:
+      slot: 47
+      material: RED_WOOL
+      name: "&c&l拒絕傳送請求"
+      lore:
+        - "&7拒絕其他玩家的傳送請求"
+        - "&e點擊拒絕"
+    back-main:
+      slot: 49
+      material: ARROW
+      name: "&7&l返回主選單"
+      lore:
+        - "&7回到 SFUtilityBridge 主選單"
+    refresh-players:
+      slot: 51
+      material: SUNFLOWER
+      name: "&e&l重新整理清單"
+      lore:
+        - "&7重新載入目前在線玩家列表"
+
+auto-sort-menu:
+  title: "&8&lSFUtilityBridge &7| &e自動整理設定"
+  size: 54

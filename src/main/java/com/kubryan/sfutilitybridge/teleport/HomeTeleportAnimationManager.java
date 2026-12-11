@@ -1,0 +1,1077 @@
+package com.kubryan.sfutilitybridge.teleport;
+
+import com.destroystokyo.paper.event.player.PlayerStopSpectatingEntityEvent;
+import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import com.kubryan.sfutilitybridge.input.InputValidator;
+import com.kubryan.sfutilitybridge.service.ServiceResult;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.title.Title;
+import org.bukkit.*;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
+import org.jetbrains.annotations.Nullable;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Home 無縫傳送鏡頭動畫管理器（科技錨點風）：
+ * 歸航協議 3 秒倒數 -> 升空 -> 最高點淡出切換 -> 淡入 -> 俯衝降落 -> 狀態恢復。
+ */
+public class HomeTeleportAnimationManager implements Listener {
+
+    private static final double EYE_HEIGHT_OFFSET = 1.62;
+    private static final float APEX_PITCH = 78.0f;
+    private static final double FADE_DRIFT_HEIGHT = 4.0;
+    private static final int CHUNK_LOAD_TIMEOUT_TICKS = 60;
+
+    private static final Particle.DustOptions CYAN_DUST =
+            new Particle.DustOptions(Color.fromRGB(0, 220, 255), 1.05f);
+    private static final Particle.DustOptions BRIGHT_CYAN_DUST =
+            new Particle.DustOptions(Color.fromRGB(165, 250, 255), 1.35f);
+    private static final Particle.DustOptions DEEP_CYAN_DUST =
+            new Particle.DustOptions(Color.fromRGB(20, 145, 220), 1.15f);
+
+    private final SFUtilityBridge plugin;
+    private final NamespacedKey playerToggleKey;
+    private final Map<UUID, HomeTeleportAnimationSession> sessions = new ConcurrentHashMap<>();
+    private final Set<UUID> internalTeleports = ConcurrentHashMap.newKeySet();
+
+    private BukkitTask tickTask;
+
+    // 可配置參數
+    private boolean featureEnabled;
+    private boolean defaultPlayerEnabled;
+    private int waitDurationTicks;
+    private double ascentHeight;
+    private int ascentDurationTicks;
+    private int fadeOutDurationTicks;
+    private int fadeInDurationTicks;
+    private int descentDurationTicks;
+    private boolean cancelOnMoveDuringWait;
+    private double waitMoveThresholdSquared;
+    private boolean cancelOnDamageDuringWait;
+    private boolean bedrockUseDirectSpectator;
+    private boolean soundsEnabled;
+    private boolean particlesEnabled;
+    private double javaParticleDensity;
+    private double bedrockParticleDensity;
+    private boolean onlyVisibleToTeleportingPlayer;
+
+    public HomeTeleportAnimationManager(SFUtilityBridge plugin) {
+        this.plugin = Objects.requireNonNull(plugin, "plugin");
+        this.playerToggleKey = new NamespacedKey(plugin, "home_tp_anim_enabled");
+        reload();
+    }
+
+    public void reload() {
+        var cfg = plugin.getConfig();
+        this.featureEnabled = cfg.getBoolean("home-teleport-animation.enabled", true);
+        this.defaultPlayerEnabled = cfg.getBoolean("home-teleport-animation.default-player-enabled", true);
+        this.waitDurationTicks = Math.max(20, cfg.getInt("home-teleport-animation.wait-duration-ticks", 60));
+        this.ascentHeight = Math.clamp(cfg.getDouble("home-teleport-animation.ascent-height", 80.0), 20.0, 200.0);
+        this.ascentDurationTicks = Math.max(10, cfg.getInt("home-teleport-animation.ascent-duration-ticks", 30));
+        this.fadeOutDurationTicks = Math.max(6, cfg.getInt("home-teleport-animation.fade-out-duration-ticks", 10));
+        this.fadeInDurationTicks = Math.max(6, cfg.getInt("home-teleport-animation.fade-in-duration-ticks", 10));
+        this.descentDurationTicks = Math.max(10, cfg.getInt("home-teleport-animation.descent-duration-ticks", 30));
+        this.cancelOnMoveDuringWait = cfg.getBoolean("home-teleport-animation.cancel-on-move-during-wait", true);
+        double threshold = Math.max(0.15, cfg.getDouble("home-teleport-animation.wait-move-threshold", 0.6));
+        this.waitMoveThresholdSquared = threshold * threshold;
+        this.cancelOnDamageDuringWait = cfg.getBoolean("home-teleport-animation.cancel-on-damage-during-wait", true);
+        this.bedrockUseDirectSpectator = cfg.getBoolean("home-teleport-animation.bedrock-use-direct-spectator", true);
+
+        this.soundsEnabled = cfg.getBoolean("home-teleport-animation.effects.sounds", true);
+        this.particlesEnabled = cfg.getBoolean("home-teleport-animation.effects.particles", true);
+        this.javaParticleDensity = Math.clamp(cfg.getDouble("home-teleport-animation.effects.particle-density", 1.0), 0.1, 2.0);
+        this.bedrockParticleDensity = Math.clamp(cfg.getDouble("home-teleport-animation.effects.bedrock-particle-density", 0.5), 0.1, 1.5);
+        this.onlyVisibleToTeleportingPlayer = cfg.getBoolean("home-teleport-animation.effects.only-visible-to-teleporting-player", true);
+
+        if (!featureEnabled) {
+            abortAllSessions();
+        }
+    }
+
+    public void shutdown() {
+        stopTickTask();
+        abortAllSessions();
+    }
+
+    public boolean isFeatureEnabled() {
+        return featureEnabled;
+    }
+
+    public boolean isAnimationEnabledFor(Player player) {
+        if (!featureEnabled || player == null) {
+            return false;
+        }
+        Byte stored = player.getPersistentDataContainer().get(playerToggleKey, PersistentDataType.BYTE);
+        return (stored == null) ? defaultPlayerEnabled : stored == (byte) 1;
+    }
+
+    public boolean toggleAnimationFor(Player player) {
+        boolean next = !isAnimationEnabledFor(player);
+        player.getPersistentDataContainer().set(playerToggleKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
+        return next;
+    }
+
+    public boolean isAnimating(Player player) {
+        return player != null && sessions.containsKey(player.getUniqueId());
+    }
+
+    /**
+     * 啟動一次 Home 歸航協議與無縫鏡頭動畫。
+     */
+    public CompletableFuture<ServiceResult> startHomeTeleport(
+            Player player,
+            String homeDisplayName,
+            Location destinationLocation,
+            @Nullable Runnable onArrivalRecorder
+    ) {
+        if (player == null || !player.isOnline()) {
+            return CompletableFuture.completedFuture(ServiceResult.fail("messages.internal-error", "&c玩家已離線。"));
+        }
+        if (isAnimating(player)) {
+            return CompletableFuture.completedFuture(ServiceResult.fail(
+                    "messages.home-teleport-in-progress",
+                    "&e你目前正在進行家園傳送，請稍候。"
+            ));
+        }
+        if (player.isDead() || player.isSleeping()) {
+            return CompletableFuture.completedFuture(ServiceResult.fail(
+                    "messages.home-teleport-invalid-state",
+                    "&c目前狀態無法啟動歸航協議。"
+            ));
+        }
+        if (destinationLocation == null
+                || destinationLocation.getWorld() == null
+                || Bukkit.getWorld(destinationLocation.getWorld().getUID()) == null) {
+            return CompletableFuture.completedFuture(ServiceResult.fail(
+                    "messages.home-invalid-world",
+                    "&c家園 &f%home% &c所在的世界目前無法前往。",
+                    Map.of("%home%", homeDisplayName)
+            ));
+        }
+
+        player.closeInventory();
+
+        Location origin = player.getLocation().clone();
+        Location dest = destinationLocation.clone();
+        boolean bedrock = InputValidator.isBedrockPlayer(player);
+
+        double originApexY = computeSafeApexY(origin);
+        double destApexY = computeSafeApexY(dest);
+
+        CompletableFuture<Chunk> chunkFuture = dest.getWorld().getChunkAtAsync(dest.getBlockX() >> 4, dest.getBlockZ() >> 4);
+        CompletableFuture<ServiceResult> resultFuture = new CompletableFuture<>();
+
+        HomeTeleportAnimationSession session = new HomeTeleportAnimationSession(
+                player.getUniqueId(),
+                homeDisplayName,
+                origin,
+                dest,
+                bedrock,
+                originApexY,
+                destApexY,
+                resultFuture,
+                onArrivalRecorder,
+                chunkFuture
+        );
+
+        sessions.put(player.getUniqueId(), session);
+        ensureTickTaskRunning();
+        return resultFuture;
+    }
+
+    // =========================================================================
+    // 主排程與狀態機
+    // =========================================================================
+
+    private void ensureTickTaskRunning() {
+        if (tickTask == null || tickTask.isCancelled()) {
+            tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickAllSessions, 0L, 1L);
+        }
+    }
+
+    private void stopTickTask() {
+        if (tickTask != null) {
+            tickTask.cancel();
+            tickTask = null;
+        }
+    }
+
+    private void tickAllSessions() {
+        if (sessions.isEmpty()) {
+            stopTickTask();
+            return;
+        }
+
+        for (HomeTeleportAnimationSession session : new ArrayList<>(sessions.values())) {
+            if (session.isFinished()) {
+                sessions.remove(session.playerUuid());
+                continue;
+            }
+            Player player = Bukkit.getPlayer(session.playerUuid());
+            if (player == null || !player.isOnline()) {
+                cleanupDisconnectedSession(session);
+                continue;
+            }
+
+            switch (session.phase()) {
+                case WAITING -> tickWaiting(player, session);
+                case ASCENDING -> tickAscending(player, session);
+                case FADING_OUT -> tickFadingOut(player, session);
+                case SWITCHING -> tickSwitching(player, session);
+                case FADING_IN -> tickFadingIn(player, session);
+                case DESCENDING -> tickDescending(player, session);
+            }
+        }
+    }
+
+    private void tickWaiting(Player player, HomeTeleportAnimationSession session) {
+        if (player.isDead() || player.isSleeping()) {
+            cancelSession(player, session, "messages.home-teleport-invalid-state", "&c狀態變更，已中止歸航協議。");
+            return;
+        }
+
+        // 等待期間檢查是否移動過遠或切換世界
+        if (cancelOnMoveDuringWait) {
+            Location current = player.getLocation();
+            Location origin = session.originLocation();
+            if (current.getWorld() == null
+                    || origin.getWorld() == null
+                    || !current.getWorld().equals(origin.getWorld())
+                    || current.distanceSquared(origin) > waitMoveThresholdSquared) {
+                cancelSession(player, session, "messages.home-teleport-cancelled-move", "&e偵測到移動，已中止歸航協議。");
+                return;
+            }
+        }
+
+        int tick = session.phaseTick();
+        int remaining = waitDurationTicks - tick;
+
+        if (remaining > 0 && remaining % 20 == 0) {
+            int seconds = remaining / 20;
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    player,
+                    "messages.home-teleport-protocol-countdown",
+                    "&b歸航協議啟動&7，&f正在與 %home% 錨點建立聯繫&7…… &e%seconds%",
+                    text -> text
+                            .replace("%home%", session.homeDisplayName())
+                            .replace("%seconds%", String.valueOf(seconds))
+            );
+            playCountdownBeep(player, seconds);
+            spawnWaitingRing(player, session, tick, true);
+        } else if (tick % 2 == 0) {
+            spawnWaitingRing(player, session, tick, false);
+        }
+
+        if (tick >= waitDurationTicks) {
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    player,
+                    "messages.home-teleport-protocol-linked",
+                    "&a聯繫成功，航道已開啟。",
+                    text -> text.replace("%home%", session.homeDisplayName())
+            );
+            playLinkEstablishedSound(player);
+            spawnLinkBurstAndBeam(player, session);
+            beginAscent(player, session);
+            return;
+        }
+
+        session.incrementPhaseTick();
+    }
+
+    private void beginAscent(Player player, HomeTeleportAnimationSession session) {
+        if (player.isInsideVehicle()) {
+            player.leaveVehicle();
+        }
+
+        Location liveOrigin = player.getLocation().clone();
+        session.capturePlayerState(
+                player.getGameMode(),
+                player.getAllowFlight(),
+                player.isFlying(),
+                player.getFlySpeed(),
+                player.getWalkSpeed(),
+                player.isInvulnerable(),
+                liveOrigin.getPitch()
+        );
+
+        player.setFallDistance(0.0f);
+        player.setVelocity(new Vector(0, 0, 0));
+        player.setInvulnerable(true);
+        player.setGameMode(GameMode.SPECTATOR);
+        player.setFlySpeed(0.0f);
+
+        Location eyeStart = liveOrigin.clone().add(0, EYE_HEIGHT_OFFSET, 0);
+        if (shouldUseCameraEntity(session)) {
+            spawnAndAttachCamera(player, session, eyeStart);
+        } else {
+            internalTeleport(player, liveOrigin);
+        }
+
+        playTakeoffSound(player);
+        session.transitionTo(HomeTeleportAnimationSession.Phase.ASCENDING);
+    }
+
+    private void tickAscending(Player player, HomeTeleportAnimationSession session) {
+        int tick = session.phaseTick();
+        double progress = Math.min(1.0, (double) tick / ascentDurationTicks);
+        double eased = easeInOutCubic(progress);
+
+        Location origin = session.originLocation();
+        double startY = origin.getY() + (shouldUseCameraEntity(session) ? EYE_HEIGHT_OFFSET : 0.0);
+        double targetY = session.originApexY();
+        double y = lerp(startY, targetY, eased);
+        float pitch = (float) lerp(session.startAscentPitch(), APEX_PITCH, easeOutCubic(progress));
+
+        Location cameraLoc = new Location(origin.getWorld(), origin.getX(), y, origin.getZ(), origin.getYaw(), pitch);
+        moveCamera(player, session, cameraLoc);
+
+        if (tick % 2 == 0) {
+            spawnAscentSpeedLines(player, session, cameraLoc, progress);
+        }
+        if (tick % 10 == 0 && tick > 0) {
+            playAscentWindStep(player, progress);
+        }
+
+        if (tick >= ascentDurationTicks) {
+            applyFadeDarkness(player, fadeOutDurationTicks + fadeInDurationTicks + 14);
+            sendFadeTitle(player, fadeOutDurationTicks, 8, fadeInDurationTicks);
+            playApexGatherSound(player);
+            session.transitionTo(HomeTeleportAnimationSession.Phase.FADING_OUT);
+            return;
+        }
+
+        session.incrementPhaseTick();
+    }
+
+    private void tickFadingOut(Player player, HomeTeleportAnimationSession session) {
+        int tick = session.phaseTick();
+        double progress = Math.min(1.0, (double) tick / fadeOutDurationTicks);
+
+        Location origin = session.originLocation();
+        double y = Math.min(
+                origin.getWorld().getMaxHeight() - 1.5,
+                session.originApexY() + (FADE_DRIFT_HEIGHT * progress)
+        );
+        Location cameraLoc = new Location(origin.getWorld(), origin.getX(), y, origin.getZ(), origin.getYaw(), APEX_PITCH);
+        moveCamera(player, session, cameraLoc);
+
+        if (tick % 2 == 0) {
+            spawnApexGatherRing(player, session, cameraLoc, progress);
+        }
+
+        if (tick >= fadeOutDurationTicks) {
+            session.transitionTo(HomeTeleportAnimationSession.Phase.SWITCHING);
+            return;
+        }
+
+        session.incrementPhaseTick();
+    }
+
+    private void tickSwitching(Player player, HomeTeleportAnimationSession session) {
+        Location dest = session.destinationLocation();
+        if (dest.getWorld() == null || Bukkit.getWorld(dest.getWorld().getUID()) == null) {
+            abortSession(player, session, "messages.home-invalid-world", "&c家園 &f%home% &c所在的世界目前已失效。");
+            return;
+        }
+
+        CompletableFuture<Chunk> chunkFuture = session.destinationChunkFuture();
+        if (chunkFuture != null && !chunkFuture.isDone() && session.phaseTick() < CHUNK_LOAD_TIMEOUT_TICKS) {
+            session.incrementPhaseTick();
+            return;
+        }
+
+        // 畫面完全遮蔽後，切換鏡頭與玩家至 Home 上方（同世界與跨世界皆走同一路徑）
+        detachAndRemoveCamera(player, session);
+
+        Location destApex = new Location(
+                dest.getWorld(),
+                dest.getX(),
+                session.destinationApexY() + FADE_DRIFT_HEIGHT,
+                dest.getZ(),
+                dest.getYaw(),
+                APEX_PITCH
+        );
+
+        internalTeleport(player, destApex);
+        session.markSwitchedToDestination();
+
+        if (shouldUseCameraEntity(session)) {
+            spawnAndAttachCamera(player, session, destApex);
+        }
+
+        // 淡入前於 Home 地面點亮科技錨點落點粒子環
+        spawnLandingAnchorRing(player, session, 0);
+        session.transitionTo(HomeTeleportAnimationSession.Phase.FADING_IN);
+    }
+
+    private void tickFadingIn(Player player, HomeTeleportAnimationSession session) {
+        int tick = session.phaseTick();
+        double progress = Math.min(1.0, (double) tick / fadeInDurationTicks);
+
+        if (tick == 2) {
+            clearFadeDarkness(player);
+        }
+
+        Location dest = session.destinationLocation();
+        double y = session.destinationApexY() + (FADE_DRIFT_HEIGHT * (1.0 - progress));
+        Location cameraLoc = new Location(dest.getWorld(), dest.getX(), y, dest.getZ(), dest.getYaw(), APEX_PITCH);
+        moveCamera(player, session, cameraLoc);
+
+        if (tick % 2 == 0) {
+            spawnLandingAnchorRing(player, session, tick);
+        }
+
+        if (tick >= fadeInDurationTicks) {
+            playDescentSound(player);
+            session.transitionTo(HomeTeleportAnimationSession.Phase.DESCENDING);
+            return;
+        }
+
+        session.incrementPhaseTick();
+    }
+
+    private void tickDescending(Player player, HomeTeleportAnimationSession session) {
+        int tick = session.phaseTick();
+        double progress = Math.min(1.0, (double) tick / descentDurationTicks);
+        double eased = easeOutCubic(progress);
+
+        Location dest = session.destinationLocation();
+        double startY = session.destinationApexY();
+        double endY = dest.getY() + (shouldUseCameraEntity(session) ? EYE_HEIGHT_OFFSET : 0.0);
+        double y = lerp(startY, endY, eased);
+
+        // 俯衝後半段平滑抬頭回到 Home 保存的原始朝向
+        double pitchT = Math.clamp((progress - 0.35) / 0.65, 0.0, 1.0);
+        float pitch = (float) lerp(APEX_PITCH, dest.getPitch(), easeInOutCubic(pitchT));
+        float yaw = dest.getYaw();
+
+        Location cameraLoc = new Location(dest.getWorld(), dest.getX(), y, dest.getZ(), yaw, pitch);
+        moveCamera(player, session, cameraLoc);
+
+        if (tick % 2 == 0) {
+            spawnLandingAnchorRing(player, session, tick + fadeInDurationTicks);
+        }
+
+        if (tick >= descentDurationTicks) {
+            finishSessionSuccess(player, session);
+            return;
+        }
+
+        session.incrementPhaseTick();
+    }
+
+    // =========================================================================
+    // 完成、取消與狀態安全恢復
+    // =========================================================================
+
+    private void finishSessionSuccess(Player player, HomeTeleportAnimationSession session) {
+        if (session.isFinished()) {
+            return;
+        }
+        session.markFinished();
+        sessions.remove(session.playerUuid());
+
+        detachAndRemoveCamera(player, session);
+        clearFadeDarkness(player);
+        stopLoopingSounds(player);
+
+        Location dest = session.destinationLocation();
+        internalTeleport(player, dest);
+        restorePlayerState(player, session);
+
+        if (session.onArrivalRecorder() != null) {
+            try {
+                session.onArrivalRecorder().run();
+            } catch (Exception ignored) {
+            }
+        }
+
+        playLandingSound(player);
+        spawnLandingExpandWave(player, session);
+
+        session.completeFuture(ServiceResult.ok(
+                "messages.home-teleport-arrived",
+                "&a已抵達家園：&f%home%",
+                Map.of("%home%", session.homeDisplayName())
+        ));
+    }
+
+    private void cancelSession(Player player, HomeTeleportAnimationSession session, String msgKey, String defaultMsg) {
+        if (session.isFinished()) {
+            return;
+        }
+        session.markFinished();
+        sessions.remove(session.playerUuid());
+
+        detachAndRemoveCamera(player, session);
+        clearFadeDarkness(player);
+        stopLoopingSounds(player);
+        restorePlayerState(player, session);
+
+        session.completeFuture(ServiceResult.fail(
+                msgKey,
+                defaultMsg,
+                Map.of("%home%", session.homeDisplayName())
+        ));
+    }
+
+    private void abortSession(Player player, HomeTeleportAnimationSession session, String msgKey, String defaultMsg) {
+        if (session.isFinished()) {
+            return;
+        }
+        session.markFinished();
+        sessions.remove(session.playerUuid());
+
+        detachAndRemoveCamera(player, session);
+        clearFadeDarkness(player);
+        stopLoopingSounds(player);
+
+        Location safeReturn = session.hasSwitchedToDestination()
+                ? session.destinationLocation()
+                : session.originLocation();
+        if (safeReturn.getWorld() != null && Bukkit.getWorld(safeReturn.getWorld().getUID()) != null) {
+            internalTeleport(player, safeReturn);
+        }
+        restorePlayerState(player, session);
+
+        session.completeFuture(ServiceResult.fail(
+                msgKey,
+                defaultMsg,
+                Map.of("%home%", session.homeDisplayName())
+        ));
+    }
+
+    private void cleanupDisconnectedSession(HomeTeleportAnimationSession session) {
+        if (session.isFinished()) {
+            return;
+        }
+        session.markFinished();
+        sessions.remove(session.playerUuid());
+
+        ArmorStand cam = session.cameraEntity();
+        if (cam != null && !cam.isDead()) {
+            cam.remove();
+        }
+        session.setCameraEntity(null);
+        session.completeFuture(ServiceResult.fail("messages.internal-error", "&c傳送已因離線中止。"));
+    }
+
+    private void abortAllSessions() {
+        for (HomeTeleportAnimationSession session : new ArrayList<>(sessions.values())) {
+            Player player = Bukkit.getPlayer(session.playerUuid());
+            if (player != null && player.isOnline()) {
+                abortSession(player, session, "messages.home-teleport-cancelled-plugin", "&e傳送動畫已中止並恢復原位置。");
+            } else {
+                cleanupDisconnectedSession(session);
+            }
+        }
+        sessions.clear();
+    }
+
+    private void restorePlayerState(Player player, HomeTeleportAnimationSession session) {
+        if (!session.isStateCaptured() || !player.isOnline()) {
+            return;
+        }
+        player.setGameMode(session.originalGameMode());
+        player.setAllowFlight(session.originalAllowFlight());
+        if (session.originalAllowFlight()) {
+            player.setFlying(session.originalFlying());
+        } else {
+            player.setFlying(false);
+        }
+        player.setFlySpeed(session.originalFlySpeed());
+        player.setWalkSpeed(session.originalWalkSpeed());
+        player.setInvulnerable(session.originalInvulnerable());
+        player.setFallDistance(0.0f);
+        player.setVelocity(new Vector(0, 0, 0));
+    }
+
+    // =========================================================================
+    // 鏡頭實體與安全傳送操作
+    // =========================================================================
+
+    private boolean shouldUseCameraEntity(HomeTeleportAnimationSession session) {
+        return !(session.isBedrockPlayer() && bedrockUseDirectSpectator);
+    }
+
+    private void spawnAndAttachCamera(Player player, HomeTeleportAnimationSession session, Location spawnLoc) {
+        detachAndRemoveCamera(player, session);
+        World world = spawnLoc.getWorld();
+        if (world == null) {
+            return;
+        }
+
+        ArmorStand stand = world.spawn(spawnLoc, ArmorStand.class, entity -> {
+            entity.setVisible(false);
+            entity.setVisibleByDefault(false);
+            entity.setGravity(false);
+            entity.setMarker(true);
+            entity.setInvulnerable(true);
+            entity.setSilent(true);
+            entity.setPersistent(false);
+            entity.setCollidable(false);
+            entity.setBasePlate(false);
+            entity.setSmall(true);
+        });
+
+        player.showEntity(plugin, stand);
+        session.setCameraEntity(stand);
+        player.setSpectatorTarget(stand);
+    }
+
+    private void moveCamera(Player player, HomeTeleportAnimationSession session, Location targetLoc) {
+        if (shouldUseCameraEntity(session)) {
+            ArmorStand cam = session.cameraEntity();
+            if (cam == null || cam.isDead() || !cam.getWorld().equals(targetLoc.getWorld())) {
+                spawnAndAttachCamera(player, session, targetLoc);
+                return;
+            }
+            cam.teleport(targetLoc);
+            cam.setRotation(targetLoc.getYaw(), targetLoc.getPitch());
+            if (!cam.equals(player.getSpectatorTarget())) {
+                player.setSpectatorTarget(cam);
+            }
+        } else {
+            internalTeleport(player, targetLoc);
+        }
+    }
+
+    private void detachAndRemoveCamera(Player player, HomeTeleportAnimationSession session) {
+        ArmorStand cam = session.cameraEntity();
+        if (player != null && player.isOnline() && player.getGameMode() == GameMode.SPECTATOR) {
+            if (cam != null && cam.equals(player.getSpectatorTarget())) {
+                player.setSpectatorTarget(null);
+            }
+        }
+        if (cam != null && !cam.isDead()) {
+            cam.remove();
+        }
+        session.setCameraEntity(null);
+    }
+
+    private void internalTeleport(Player player, Location location) {
+        UUID uuid = player.getUniqueId();
+        internalTeleports.add(uuid);
+        try {
+            player.teleport(location);
+        } finally {
+            internalTeleports.remove(uuid);
+        }
+    }
+
+    private double computeSafeApexY(Location base) {
+        World world = base.getWorld();
+        if (world == null) {
+            return base.getY() + ascentHeight;
+        }
+        double ceiling = world.getMaxHeight() - FADE_DRIFT_HEIGHT - 2.0;
+        if (world.getEnvironment() == World.Environment.NETHER && base.getY() < 126.0) {
+            ceiling = Math.min(ceiling, 122.0 - FADE_DRIFT_HEIGHT);
+        }
+        return Math.min(base.getY() + ascentHeight, Math.max(base.getY() + 12.0, ceiling));
+    }
+
+    // =========================================================================
+    // 畫面淡出／淡入與科技錨點特效（粒子與音效）
+    // =========================================================================
+
+    private void applyFadeDarkness(Player player, int durationTicks) {
+        player.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, durationTicks, 0, false, false, false));
+        player.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, durationTicks, 0, false, false, false));
+    }
+
+    private void clearFadeDarkness(Player player) {
+        if (!player.isOnline()) {
+            return;
+        }
+        player.removePotionEffect(PotionEffectType.BLINDNESS);
+        player.removePotionEffect(PotionEffectType.DARKNESS);
+        player.clearTitle();
+    }
+
+    private void sendFadeTitle(Player player, int fadeInTicks, int stayTicks, int fadeOutTicks) {
+        Title title = Title.title(
+                Component.empty(),
+                BaseMenu.colorizeItemText("&8[ &b航道躍遷中 &8]"),
+                Title.Times.times(
+                        Duration.ofMillis(fadeInTicks * 50L),
+                        Duration.ofMillis(stayTicks * 50L),
+                        Duration.ofMillis(fadeOutTicks * 50L)
+                )
+        );
+        player.showTitle(title);
+    }
+
+    private double densityFor(HomeTeleportAnimationSession session) {
+        return session.isBedrockPlayer() ? bedrockParticleDensity : javaParticleDensity;
+    }
+
+    private void spawnWaitingRing(Player player, HomeTeleportAnimationSession session, int tick, boolean pulse) {
+        if (!particlesEnabled) {
+            return;
+        }
+        Location center = player.getLocation();
+        double progress = Math.min(1.0, (double) tick / waitDurationTicks);
+        double radius = lerp(1.55, 0.72, progress);
+        int points = Math.max(6, (int) Math.round((pulse ? 20 : 14) * densityFor(session)));
+        double angleOffset = tick * 0.14;
+        Particle.DustOptions dust = pulse ? BRIGHT_CYAN_DUST : CYAN_DUST;
+
+        for (int i = 0; i < points; i++) {
+            double angle = angleOffset + (2.0 * Math.PI * i / points);
+            double x = center.getX() + Math.cos(angle) * radius;
+            double z = center.getZ() + Math.sin(angle) * radius;
+            emitDust(player, center.getWorld(), x, center.getY() + 0.12, z, dust);
+            if (pulse && i % 4 == 0) {
+                emitParticle(player, center.getWorld(), Particle.ELECTRIC_SPARK, x, center.getY() + 0.25, z, 0.0, 0.04, 0.0);
+            }
+        }
+    }
+
+    private void spawnLinkBurstAndBeam(Player player, HomeTeleportAnimationSession session) {
+        if (!particlesEnabled) {
+            return;
+        }
+        Location center = player.getLocation();
+        double density = densityFor(session);
+
+        // 粒子環向上爆開
+        int ringPoints = Math.max(8, (int) Math.round(24 * density));
+        for (int i = 0; i < ringPoints; i++) {
+            double angle = (2.0 * Math.PI * i / ringPoints);
+            double x = center.getX() + Math.cos(angle) * 0.85;
+            double z = center.getZ() + Math.sin(angle) * 0.85;
+            emitDust(player, center.getWorld(), x, center.getY() + 0.2, z, BRIGHT_CYAN_DUST);
+            emitParticle(player, center.getWorld(), Particle.END_ROD, x, center.getY() + 0.3, z, 0.0, 0.25, 0.0);
+        }
+
+        // 細光柱向上延伸
+        int beamSteps = Math.max(8, (int) Math.round(18 * density));
+        for (int i = 0; i < beamSteps; i++) {
+            double y = center.getY() + 0.4 + (i * 0.65);
+            emitParticle(player, center.getWorld(), Particle.END_ROD, center.getX(), y, center.getZ(), 0.0, 0.0, 0.0);
+            if (i % 2 == 0) {
+                emitDust(player, center.getWorld(), center.getX(), y, center.getZ(), BRIGHT_CYAN_DUST);
+            }
+        }
+    }
+
+    private void spawnAscentSpeedLines(Player player, HomeTeleportAnimationSession session, Location cameraLoc, double progress) {
+        if (!particlesEnabled) {
+            return;
+        }
+        int pairs = Math.max(1, (int) Math.round(3 * densityFor(session)));
+        double yawRad = Math.toRadians(cameraLoc.getYaw());
+        double rightX = Math.cos(yawRad);
+        double rightZ = Math.sin(yawRad);
+
+        for (int i = 0; i < pairs; i++) {
+            double side = (i % 2 == 0) ? 1.0 : -1.0;
+            double lateral = (2.4 + (i * 0.55)) * side;
+            double offsetY = 1.5 - (i * 1.1);
+            double x = cameraLoc.getX() + rightX * lateral;
+            double z = cameraLoc.getZ() + rightZ * lateral;
+            double y = cameraLoc.getY() + offsetY;
+            emitParticle(player, cameraLoc.getWorld(), Particle.END_ROD, x, y, z, 0.0, -0.35 - (0.35 * progress), 0.0);
+        }
+    }
+
+    private void spawnApexGatherRing(Player player, HomeTeleportAnimationSession session, Location cameraLoc, double progress) {
+        if (!particlesEnabled) {
+            return;
+        }
+        double radius = lerp(2.8, 0.65, progress);
+        int points = Math.max(6, (int) Math.round(14 * densityFor(session)));
+        for (int i = 0; i < points; i++) {
+            double angle = (2.0 * Math.PI * i / points) + (progress * Math.PI);
+            double x = cameraLoc.getX() + Math.cos(angle) * radius;
+            double z = cameraLoc.getZ() + Math.sin(angle) * radius;
+            emitDust(player, cameraLoc.getWorld(), x, cameraLoc.getY() - 2.2, z, DEEP_CYAN_DUST);
+        }
+    }
+
+    private void spawnLandingAnchorRing(Player player, HomeTeleportAnimationSession session, int animTick) {
+        if (!particlesEnabled) {
+            return;
+        }
+        Location dest = session.destinationLocation();
+        int points = Math.max(8, (int) Math.round(18 * densityFor(session)));
+        double angleOffset = animTick * 0.12;
+        for (int i = 0; i < points; i++) {
+            double angle = angleOffset + (2.0 * Math.PI * i / points);
+            double x = dest.getX() + Math.cos(angle) * 1.25;
+            double z = dest.getZ() + Math.sin(angle) * 1.25;
+            emitDust(player, dest.getWorld(), x, dest.getY() + 0.15, z, CYAN_DUST);
+            if (i % 6 == 0) {
+                emitParticle(player, dest.getWorld(), Particle.SOUL_FIRE_FLAME, x, dest.getY() + 0.2, z, 0.0, 0.03, 0.0);
+            }
+        }
+    }
+
+    private void spawnLandingExpandWave(Player player, HomeTeleportAnimationSession session) {
+        if (!particlesEnabled) {
+            return;
+        }
+        Location dest = session.destinationLocation();
+        double density = densityFor(session);
+        int steps = 5;
+        for (int step = 0; step < steps; step++) {
+            final int currentStep = step;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!player.isOnline() || dest.getWorld() == null) {
+                    return;
+                }
+                double radius = 0.8 + (currentStep * 0.65);
+                int points = Math.max(8, (int) Math.round(20 * density));
+                Particle.DustOptions dust = (currentStep <= 1) ? BRIGHT_CYAN_DUST : CYAN_DUST;
+                for (int i = 0; i < points; i++) {
+                    double angle = (2.0 * Math.PI * i / points);
+                    double x = dest.getX() + Math.cos(angle) * radius;
+                    double z = dest.getZ() + Math.sin(angle) * radius;
+                    emitDust(player, dest.getWorld(), x, dest.getY() + 0.15, z, dust);
+                }
+            }, step * 2L);
+        }
+    }
+
+    private void emitDust(Player player, World world, double x, double y, double z, Particle.DustOptions dust) {
+        if (world == null) {
+            return;
+        }
+        if (onlyVisibleToTeleportingPlayer) {
+            player.spawnParticle(Particle.DUST, x, y, z, 1, 0, 0, 0, 0, dust);
+        } else {
+            world.spawnParticle(Particle.DUST, x, y, z, 1, 0, 0, 0, 0, dust);
+        }
+    }
+
+    private void emitParticle(Player player, World world, Particle particle, double x, double y, double z, double ox, double oy, double oz) {
+        if (world == null) {
+            return;
+        }
+        if (onlyVisibleToTeleportingPlayer) {
+            player.spawnParticle(particle, x, y, z, 0, ox, oy, oz, 1.0);
+        } else {
+            world.spawnParticle(particle, x, y, z, 0, ox, oy, oz, 1.0);
+        }
+    }
+
+    private void playCountdownBeep(Player player, int secondsLeft) {
+        if (!soundsEnabled) {
+            return;
+        }
+        float pitch = switch (secondsLeft) {
+            case 3 -> 1.15f;
+            case 2 -> 1.40f;
+            default -> 1.65f;
+        };
+        player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 0.55f, pitch);
+    }
+
+    private void playLinkEstablishedSound(Player player) {
+        if (!soundsEnabled) {
+            return;
+        }
+        player.playSound(player.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 0.7f, 1.55f);
+        player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.45f, 1.4f);
+    }
+
+    private void playTakeoffSound(Player player) {
+        if (!soundsEnabled) {
+            return;
+        }
+        player.playSound(player.getLocation(), Sound.ITEM_TRIDENT_RIPTIDE_1, 0.45f, 1.35f);
+        player.playSound(player.getLocation(), Sound.ITEM_ELYTRA_FLYING, 0.4f, 1.0f);
+    }
+
+    private void playAscentWindStep(Player player, double progress) {
+        if (!soundsEnabled) {
+            return;
+        }
+        float vol = (float) lerp(0.25, 0.60, progress);
+        float pitch = (float) lerp(1.1, 1.65, progress);
+        player.playSound(player.getLocation(), Sound.ITEM_TRIDENT_RIPTIDE_1, vol, pitch);
+    }
+
+    private void playApexGatherSound(Player player) {
+        if (!soundsEnabled) {
+            return;
+        }
+        player.playSound(player.getLocation(), Sound.BLOCK_CONDUIT_ACTIVATE, 0.5f, 1.75f);
+    }
+
+    private void playDescentSound(Player player) {
+        if (!soundsEnabled) {
+            return;
+        }
+        player.playSound(player.getLocation(), Sound.ITEM_TRIDENT_RIPTIDE_2, 0.5f, 1.25f);
+    }
+
+    private void playLandingSound(Player player) {
+        if (!soundsEnabled) {
+            return;
+        }
+        player.playSound(player.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.6f, 1.55f);
+    }
+
+    private void stopLoopingSounds(Player player) {
+        if (player.isOnline()) {
+            player.stopSound(Sound.ITEM_ELYTRA_FLYING);
+        }
+    }
+
+    // =========================================================================
+    // 安全防呆與外部干擾事件監聽
+    // =========================================================================
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onStopSpectating(PlayerStopSpectatingEntityEvent event) {
+        HomeTeleportAnimationSession session = sessions.get(event.getPlayer().getUniqueId());
+        if (session != null && session.isInFlight()
+                && session.cameraEntity() != null
+                && session.cameraEntity().equals(event.getSpectatorTarget())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityDamage(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        HomeTeleportAnimationSession session = sessions.get(player.getUniqueId());
+        if (session == null) {
+            return;
+        }
+        if (session.isInFlight()) {
+            event.setCancelled(true);
+        } else if (cancelOnDamageDuringWait) {
+            cancelSession(player, session, "messages.home-teleport-cancelled-damage", "&c受到傷害，已中止歸航協議。");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        Player player = event.getPlayer();
+        HomeTeleportAnimationSession session = sessions.get(player.getUniqueId());
+        if (session == null) {
+            return;
+        }
+        if (session.isInFlight()) {
+            detachAndRemoveCamera(player, session);
+            clearFadeDarkness(player);
+            Location safeReturn = session.hasSwitchedToDestination()
+                    ? session.destinationLocation()
+                    : session.originLocation();
+            if (safeReturn.getWorld() != null && Bukkit.getWorld(safeReturn.getWorld().getUID()) != null) {
+                internalTeleport(player, safeReturn);
+            }
+            restorePlayerState(player, session);
+        }
+        cleanupDisconnectedSession(session);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerDeath(PlayerDeathEvent event) {
+        Player player = event.getEntity();
+        HomeTeleportAnimationSession session = sessions.get(player.getUniqueId());
+        if (session != null) {
+            cancelSession(player, session, "messages.home-teleport-invalid-state", "&c角色死亡，已中止歸航協議。");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlayerTeleport(PlayerTeleportEvent event) {
+        Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
+        HomeTeleportAnimationSession session = sessions.get(uuid);
+        if (session == null || internalTeleports.contains(uuid)) {
+            return;
+        }
+        if (event.getCause() == PlayerTeleportEvent.TeleportCause.SPECTATE) {
+            return;
+        }
+        // 外部插件介入傳送時，立即安全結束動畫並釋放狀態，不與外部傳送衝突
+        cancelSession(player, session, "messages.home-teleport-cancelled-external", "&e偵測到外部傳送介入，已中止歸航協議。");
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onInventoryOpen(InventoryOpenEvent event) {
+        if (event.getPlayer() instanceof Player player && isAnimating(player)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlayerInteract(PlayerInteractEvent event) {
+        HomeTeleportAnimationSession session = sessions.get(event.getPlayer().getUniqueId());
+        if (session != null && session.isInFlight()) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlayerDropItem(PlayerDropItemEvent event) {
+        if (isAnimating(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlayerCommand(PlayerCommandPreprocessEvent event) {
+        HomeTeleportAnimationSession session = sessions.get(event.getPlayer().getUniqueId());
+        if (session != null && session.isInFlight()) {
+            event.setCancelled(true);
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    event.getPlayer(),
+                    "messages.home-teleport-in-progress",
+                    "&e你目前正在進行家園傳送，請稍候。"
+            );
+        }
+    }
+
+    // =========================================================================
+    // 數學緩動工具
+    // =========================================================================
+
+    private static double lerp(double a, double b, double t) {
+        return a + (b - a) * t;
+    }
+
+    private static double easeInOutCubic(double t) {
+        return t < 0.5 ? 4.0 * t * t * t : 1.0 - Math.pow(-2.0 * t + 2.0, 3) / 2.0;
+    }
+
+    private static double easeOutCubic(double t) {
+        return 1.0 - Math.pow(1.0 - t, 3);
+    }
+}

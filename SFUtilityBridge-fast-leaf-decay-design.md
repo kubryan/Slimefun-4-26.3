@@ -1,6 +1,6 @@
-# SFUtilityBridge 樹葉快速腐爛設計文件(已完成)
+# SFUtilityBridge 樹葉快速腐爛設計文件（已完成）
 
-> 狀態：設計討論稿，尚未開始實作。  
+> 狀態：已完成實作（實作檔案：`leafdecay/FastLeafDecayConfig.java`、`leafdecay/FastLeafDecayManager.java`，已整合至 `chop/TreeChopManager.java`；領地保護已預留 `setRegionDecayChecker` 掛鉤）。  
 > 日期：2026-12-10  
 > 專案：SFUtilityBridge（Paper 26.3 / Java 25，Slimefun4 addon）
 

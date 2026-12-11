@@ -94,7 +94,7 @@ public class WarpMenu extends BaseMenu {
 
     @Override
     protected void setupItems() {
-        ConfigurationSection itemsSection = plugin.getConfig().getConfigurationSection(MENU_PATH + ".items");
+        ConfigurationSection itemsSection = getItemsSection(MENU_PATH);
         WarpService warpService = plugin.getServiceManager().getWarpService();
         boolean hasFilter = !searchQuery.isEmpty();
 

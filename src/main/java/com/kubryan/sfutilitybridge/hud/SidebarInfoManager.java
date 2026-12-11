@@ -1,16 +1,24 @@
 package com.kubryan.sfutilitybridge.hud;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import com.kubryan.sfutilitybridge.service.RtpService;
+import io.papermc.paper.scoreboard.numbers.NumberFormat;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
+import org.bukkit.World;
 import org.bukkit.block.Biome;
+import org.bukkit.block.Block;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.scoreboard.Criteria;
@@ -21,7 +29,10 @@ import org.bukkit.scoreboard.ScoreboardManager;
 import org.bukkit.scoreboard.Team;
 
 import java.text.DecimalFormat;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -29,33 +40,42 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class SidebarInfoManager implements Listener {
 
+    private static final int MAX_MINECRAFT_LINES = 15;
+    private static final int SETTINGS_FORMAT_VERSION = 1;
+    private static final String DIVIDER_LINE = "&8&m----------------------";
     private static final DecimalFormat TPS_FORMAT = new DecimalFormat("0.0");
+
+    // 15 組唯一不可見 entry，對應 Minecraft 側邊計分板最大 15 行限制
     private static final String[] LINE_ENTRIES = {
-            ChatColor.BLACK.toString() + ChatColor.RESET,
-            ChatColor.DARK_BLUE.toString() + ChatColor.RESET,
-            ChatColor.DARK_GREEN.toString() + ChatColor.RESET,
-            ChatColor.DARK_AQUA.toString() + ChatColor.RESET,
-            ChatColor.DARK_RED.toString() + ChatColor.RESET,
-            ChatColor.DARK_PURPLE.toString() + ChatColor.RESET,
-            ChatColor.GOLD.toString() + ChatColor.RESET,
-            ChatColor.GRAY.toString() + ChatColor.RESET
+            "\u00a70\u00a7r", "\u00a71\u00a7r", "\u00a72\u00a7r", "\u00a73\u00a7r", "\u00a74\u00a7r",
+            "\u00a75\u00a7r", "\u00a76\u00a7r", "\u00a77\u00a7r", "\u00a78\u00a7r", "\u00a79\u00a7r",
+            "\u00a7a\u00a7r", "\u00a7b\u00a7r", "\u00a7c\u00a7r", "\u00a7d\u00a7r", "\u00a7e\u00a7r"
     };
 
     private static final Map<String, String> BIOME_NAMES = createBiomeNameMap();
 
     private final SFUtilityBridge plugin;
     private final NamespacedKey toggleKey;
+    private final NamespacedKey moduleOverridesKey;
+    private final NamespacedKey settingsVersionKey;
+
     private final Map<UUID, PlayerBoard> boards = new ConcurrentHashMap<>();
+    private final Map<UUID, PlayerSidebarPrefs> prefsCache = new ConcurrentHashMap<>();
+    private final Map<ScoreboardModule, ModuleAdminConfig> moduleConfigs = new EnumMap<>(ScoreboardModule.class);
 
     private BukkitTask updateTask;
     private boolean featureEnabled;
     private boolean defaultEnabled;
     private long updateIntervalTicks;
-    private String boardTitle;
+    private int maxLines;
+    private String rawBoardTitle;
 
     public SidebarInfoManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
+        // 沿用既有總開關鍵名，確保舊玩家設定不遺失
         this.toggleKey = new NamespacedKey(plugin, "sidebar_info_enabled");
+        this.moduleOverridesKey = new NamespacedKey(plugin, "sidebar_module_overrides");
+        this.settingsVersionKey = new NamespacedKey(plugin, "sidebar_settings_version");
         loadConfig();
     }
 
@@ -63,10 +83,30 @@ public class SidebarInfoManager implements Listener {
         this.featureEnabled = plugin.getConfig().getBoolean("sidebar.enabled", true);
         this.defaultEnabled = plugin.getConfig().getBoolean("sidebar.default-enabled", true);
         this.updateIntervalTicks = Math.max(5L, plugin.getConfig().getLong("sidebar.update-ticks", 10L));
-        this.boardTitle = ChatColor.translateAlternateColorCodes(
-                '&',
-                plugin.getConfig().getString("sidebar.title", "&b&l✦ 探索與狀態資訊 ✦")
-        );
+        this.maxLines = Math.clamp(plugin.getConfig().getInt("sidebar.max-lines", MAX_MINECRAFT_LINES), 1, MAX_MINECRAFT_LINES);
+        this.rawBoardTitle = plugin.getConfig().getString("sidebar.title", "&b&l✦ 探索與狀態資訊 ✦");
+
+        moduleConfigs.clear();
+        ConfigurationSection modulesSec = plugin.getConfig().getConfigurationSection("sidebar.modules");
+        for (ScoreboardModule module : ScoreboardModule.values()) {
+            ConfigurationSection entry = findModuleConfigSection(modulesSec, module);
+            boolean adminEnabled = (entry != null) ? entry.getBoolean("enabled", true) : true;
+            boolean modDefault = (entry != null)
+                    ? entry.getBoolean("default-enabled", module.fallbackDefaultEnabled())
+                    : module.fallbackDefaultEnabled();
+            moduleConfigs.put(module, new ModuleAdminConfig(adminEnabled, modDefault));
+        }
+    }
+
+    private static ConfigurationSection findModuleConfigSection(ConfigurationSection parent, ScoreboardModule module) {
+        if (parent == null) {
+            return null;
+        }
+        ConfigurationSection byConfigKey = parent.getConfigurationSection(module.configKey());
+        if (byConfigKey != null) {
+            return byConfigKey;
+        }
+        return parent.getConfigurationSection(module.id());
     }
 
     public void start() {
@@ -75,20 +115,19 @@ public class SidebarInfoManager implements Listener {
             return;
         }
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (isSidebarEnabledFor(player)) {
-                setupBoard(player);
-            }
+            refreshPlayerBoard(player);
         }
         this.updateTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickAll, 5L, updateIntervalTicks);
     }
 
     public void reload() {
         loadConfig();
+        prefsCache.clear();
         if (!featureEnabled) {
             shutdown();
             return;
         }
-        for (UUID uuid : boards.keySet()) {
+        for (UUID uuid : new ArrayList<>(boards.keySet())) {
             Player player = Bukkit.getPlayer(uuid);
             if (player != null && player.isOnline()) {
                 removeBoard(player);
@@ -104,6 +143,7 @@ public class SidebarInfoManager implements Listener {
             removeBoard(player);
         }
         boards.clear();
+        prefsCache.clear();
     }
 
     private void stopTask() {
@@ -113,32 +153,178 @@ public class SidebarInfoManager implements Listener {
         }
     }
 
+    // =========================================================================
+    // 玩家與管理員設定存取
+    // =========================================================================
+
     public boolean isFeatureEnabled() {
         return featureEnabled;
+    }
+
+    public int getMaxLines() {
+        return maxLines;
+    }
+
+    public boolean isModuleAdminEnabled(ScoreboardModule module) {
+        if (!featureEnabled || module == null) {
+            return false;
+        }
+        ModuleAdminConfig cfg = moduleConfigs.get(module);
+        return cfg == null || cfg.adminEnabled();
+    }
+
+    public boolean isModuleDefaultEnabled(ScoreboardModule module) {
+        if (module == null) {
+            return false;
+        }
+        ModuleAdminConfig cfg = moduleConfigs.get(module);
+        return cfg != null ? cfg.defaultEnabled() : module.fallbackDefaultEnabled();
     }
 
     public boolean isSidebarEnabledFor(Player player) {
         if (!featureEnabled || player == null) {
             return false;
         }
-        Byte stored = player.getPersistentDataContainer().get(toggleKey, PersistentDataType.BYTE);
-        if (stored == null) {
-            return defaultEnabled;
-        }
-        return stored == (byte) 1;
+        Boolean stored = getPrefs(player).masterOverride();
+        return stored != null ? stored : defaultEnabled;
     }
 
-    public boolean toggleSidebar(Player player) {
-        boolean next = !isSidebarEnabledFor(player);
-        player.getPersistentDataContainer().set(toggleKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
-        if (next) {
-            setupBoard(player);
-            updateBoard(player);
-        } else {
-            removeBoard(player);
+    public boolean isModuleEnabledFor(Player player, ScoreboardModule module) {
+        if (!isModuleAdminEnabled(module) || player == null) {
+            return false;
         }
+        Boolean override = getPrefs(player).moduleOverrides().get(module);
+        return override != null ? override : isModuleDefaultEnabled(module);
+    }
+
+    public int getEnabledModuleCount(Player player) {
+        int count = 0;
+        for (ScoreboardModule module : ScoreboardModule.values()) {
+            if (isModuleEnabledFor(player, module)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public int getAdminEnabledModuleCount() {
+        int count = 0;
+        for (ScoreboardModule module : ScoreboardModule.values()) {
+            if (isModuleAdminEnabled(module)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * 切換計分板總開關；關閉時隱藏計分板但保留各模組的個人選擇。
+     */
+    public boolean toggleSidebar(Player player) {
+        PlayerSidebarPrefs current = getPrefs(player);
+        boolean next = !isSidebarEnabledFor(player);
+        PersistentDataContainer pdc = player.getPersistentDataContainer();
+        pdc.set(toggleKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
+        pdc.set(settingsVersionKey, PersistentDataType.INTEGER, SETTINGS_FORMAT_VERSION);
+
+        prefsCache.put(player.getUniqueId(), new PlayerSidebarPrefs(next, current.moduleOverrides()));
+        refreshPlayerBoard(player);
         return next;
     }
+
+    /**
+     * 切換單一模組開關並立即刷新計分板。
+     */
+    public boolean toggleModule(Player player, ScoreboardModule module) {
+        if (player == null || module == null || !isModuleAdminEnabled(module)) {
+            return false;
+        }
+        PlayerSidebarPrefs current = getPrefs(player);
+        boolean next = !isModuleEnabledFor(player, module);
+
+        Map<ScoreboardModule, Boolean> updatedOverrides = new EnumMap<>(ScoreboardModule.class);
+        updatedOverrides.putAll(current.moduleOverrides());
+        if (next == isModuleDefaultEnabled(module)) {
+            updatedOverrides.remove(module);
+        } else {
+            updatedOverrides.put(module, next);
+        }
+
+        saveModuleOverridesToPdc(player, updatedOverrides);
+        prefsCache.put(player.getUniqueId(), new PlayerSidebarPrefs(current.masterOverride(), updatedOverrides));
+        refreshPlayerBoard(player);
+        return next;
+    }
+
+    /**
+     * 恢復預設：同時清除個人總開關與模組覆寫，回到管理員設定檔預設值。
+     */
+    public void resetPlayerSettings(Player player) {
+        if (player == null) {
+            return;
+        }
+        PersistentDataContainer pdc = player.getPersistentDataContainer();
+        pdc.remove(toggleKey);
+        pdc.remove(moduleOverridesKey);
+        pdc.set(settingsVersionKey, PersistentDataType.INTEGER, SETTINGS_FORMAT_VERSION);
+
+        prefsCache.put(player.getUniqueId(), new PlayerSidebarPrefs(null, new EnumMap<>(ScoreboardModule.class)));
+        refreshPlayerBoard(player);
+    }
+
+    private PlayerSidebarPrefs getPrefs(Player player) {
+        return prefsCache.computeIfAbsent(player.getUniqueId(), uuid -> loadPrefsFromPdc(player));
+    }
+
+    private PlayerSidebarPrefs loadPrefsFromPdc(Player player) {
+        PersistentDataContainer pdc = player.getPersistentDataContainer();
+        Byte masterByte = pdc.get(toggleKey, PersistentDataType.BYTE);
+        Boolean masterOverride = (masterByte == null) ? null : (masterByte == (byte) 1);
+
+        Map<ScoreboardModule, Boolean> overrides = new EnumMap<>(ScoreboardModule.class);
+        String rawOverrides = pdc.get(moduleOverridesKey, PersistentDataType.STRING);
+        if (rawOverrides != null && !rawOverrides.isBlank()) {
+            for (String token : rawOverrides.split(",")) {
+                int sep = token.indexOf(':');
+                if (sep <= 0 || sep >= token.length() - 1) {
+                    continue;
+                }
+                ScoreboardModule module = ScoreboardModule.fromKey(token.substring(0, sep));
+                if (module == null) {
+                    // 安全忽略未知模組 ID
+                    continue;
+                }
+                String flag = token.substring(sep + 1).trim();
+                if ("1".equals(flag) || "true".equalsIgnoreCase(flag)) {
+                    overrides.put(module, true);
+                } else if ("0".equals(flag) || "false".equalsIgnoreCase(flag)) {
+                    overrides.put(module, false);
+                }
+            }
+        }
+        return new PlayerSidebarPrefs(masterOverride, overrides);
+    }
+
+    private void saveModuleOverridesToPdc(Player player, Map<ScoreboardModule, Boolean> overrides) {
+        PersistentDataContainer pdc = player.getPersistentDataContainer();
+        pdc.set(settingsVersionKey, PersistentDataType.INTEGER, SETTINGS_FORMAT_VERSION);
+        if (overrides.isEmpty()) {
+            pdc.remove(moduleOverridesKey);
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<ScoreboardModule, Boolean> entry : overrides.entrySet()) {
+            if (!sb.isEmpty()) {
+                sb.append(',');
+            }
+            sb.append(entry.getKey().id()).append(':').append(Boolean.TRUE.equals(entry.getValue()) ? '1' : '0');
+        }
+        pdc.set(moduleOverridesKey, PersistentDataType.STRING, sb.toString());
+    }
+
+    // =========================================================================
+    // 事件監聽與定時刷新
+    // =========================================================================
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
@@ -147,109 +333,328 @@ public class SidebarInfoManager implements Listener {
         }
         Player player = event.getPlayer();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (player.isOnline() && isSidebarEnabledFor(player)) {
-                setupBoard(player);
-                updateBoard(player);
+            if (player.isOnline()) {
+                refreshPlayerBoard(player);
             }
         }, 5L);
     }
 
     @EventHandler
+    public void onPlayerChangedWorld(PlayerChangedWorldEvent event) {
+        if (!featureEnabled) {
+            return;
+        }
+        Player player = event.getPlayer();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (player.isOnline()) {
+                refreshPlayerBoard(player);
+            }
+        });
+    }
+
+    @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
-        boards.remove(event.getPlayer().getUniqueId());
+        UUID uuid = event.getPlayer().getUniqueId();
+        boards.remove(uuid);
+        prefsCache.remove(uuid);
     }
 
     private void tickAll() {
         if (!featureEnabled) {
             return;
         }
-        double rawTps = Bukkit.getTPS()[0];
-        String formattedTps = formatTps(rawTps);
+        String formattedTps = formatTps(Bukkit.getTPS()[0]);
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (plugin.getQuestManager() != null) {
                 plugin.getQuestManager().recordPlayerExploration(player, player.getLocation());
             }
-
-            if (!isSidebarEnabledFor(player)) {
-                if (boards.containsKey(player.getUniqueId())) {
-                    removeBoard(player);
-                }
-                continue;
-            }
-            if (!boards.containsKey(player.getUniqueId())) {
-                setupBoard(player);
-            }
             updateBoardWithTps(player, formattedTps);
         }
     }
 
-    private void setupBoard(Player player) {
-        ScoreboardManager manager = Bukkit.getScoreboardManager();
-        if (manager == null) {
+    public void refreshPlayerBoard(Player player) {
+        if (player == null || !player.isOnline()) {
             return;
         }
-        Scoreboard board = manager.getNewScoreboard();
-        Objective obj = board.registerNewObjective("sfub_info", Criteria.DUMMY, boardTitle);
-        obj.setDisplaySlot(DisplaySlot.SIDEBAR);
+        updateBoardWithTps(player, formatTps(Bukkit.getTPS()[0]));
+    }
 
-        Team[] teams = new Team[LINE_ENTRIES.length];
-        for (int i = 0; i < LINE_ENTRIES.length; i++) {
+    // =========================================================================
+    // 計分板建立、渲染與 15 行硬性保護
+    // =========================================================================
+
+    private boolean setupBoard(Player player) {
+        ScoreboardManager manager = Bukkit.getScoreboardManager();
+        if (manager == null) {
+            return false;
+        }
+        // 不強制覆蓋其他插件已經指派給玩家的獨立計分板
+        Scoreboard mainBoard = manager.getMainScoreboard();
+        if (!player.getScoreboard().equals(mainBoard) && !boards.containsKey(player.getUniqueId())) {
+            return false;
+        }
+
+        Scoreboard board = manager.getNewScoreboard();
+        Objective obj = board.registerNewObjective("sfub_info", Criteria.DUMMY, BaseMenu.colorizeTitle(rawBoardTitle));
+        obj.setDisplaySlot(DisplaySlot.SIDEBAR);
+        obj.numberFormat(NumberFormat.blank());
+
+        Team[] teams = new Team[MAX_MINECRAFT_LINES];
+        for (int i = 0; i < MAX_MINECRAFT_LINES; i++) {
             Team team = board.registerNewTeam("sfub_l_" + i);
-            String entry = LINE_ENTRIES[i];
-            team.addEntry(entry);
-            obj.getScore(entry).setScore(LINE_ENTRIES.length - i);
+            team.addEntry(LINE_ENTRIES[i]);
             teams[i] = team;
         }
 
         player.setScoreboard(board);
-        boards.put(player.getUniqueId(), new PlayerBoard(board, teams));
+        boards.put(player.getUniqueId(), new PlayerBoard(board, obj, teams));
+        return true;
     }
 
     private void removeBoard(Player player) {
-        boards.remove(player.getUniqueId());
+        PlayerBoard removed = boards.remove(player.getUniqueId());
         ScoreboardManager manager = Bukkit.getScoreboardManager();
-        if (manager != null && player.isOnline()) {
+        if (removed != null && manager != null && player.isOnline()
+                && player.getScoreboard().equals(removed.scoreboard)) {
             player.setScoreboard(manager.getMainScoreboard());
         }
     }
 
-    private void updateBoard(Player player) {
-        updateBoardWithTps(player, formatTps(Bukkit.getTPS()[0]));
-    }
-
     private void updateBoardWithTps(Player player, String formattedTps) {
-        PlayerBoard pb = boards.get(player.getUniqueId());
-        if (pb == null) {
+        if (!featureEnabled || !isSidebarEnabledFor(player)) {
+            if (boards.containsKey(player.getUniqueId())) {
+                removeBoard(player);
+            }
             return;
         }
 
-        Location loc = player.getLocation();
-        String worldKey = loc.getWorld() != null ? loc.getWorld().getName() : "unknown";
-        String worldDisplay = plugin.getConfig().getString("worlds." + worldKey, worldKey);
-        String facing = getCardinalDirection(loc.getYaw());
+        List<String> lines = buildLinesForPlayer(player, formattedTps);
+        if (lines.isEmpty()) {
+            // 所有模組均關閉時直接隱藏計分板，避免只剩空標題
+            if (boards.containsKey(player.getUniqueId())) {
+                removeBoard(player);
+            }
+            return;
+        }
 
-        Biome biome = loc.getBlock().getBiome();
-        String biomeId = biome.getKey().getKey().toLowerCase(Locale.ROOT);
-        String biomeDisplay = translateBiome(biomeId);
-        String geoHint = resolveSlimefunGeoHint(biomeId);
-        String pingDisplay = formatPing(Math.max(0, player.getPing()));
+        PlayerBoard pb = boards.get(player.getUniqueId());
+        if (pb == null) {
+            if (!setupBoard(player)) {
+                return;
+            }
+            pb = boards.get(player.getUniqueId());
+            if (pb == null) {
+                return;
+            }
+        } else if (!player.getScoreboard().equals(pb.scoreboard)) {
+            // 若其他插件中途接管計分板，不強行搶回
+            boards.remove(player.getUniqueId());
+            return;
+        }
 
-        setLine(pb.teams[0], "&8&m----------------------");
-        setLine(pb.teams[1], "&7世界：&f" + worldDisplay);
-        setLine(pb.teams[2], "&7座標：&a" + loc.getBlockX() + "&7, &a" + loc.getBlockY() + "&7, &a" + loc.getBlockZ() + " &8[" + facing + "]");
-        setLine(pb.teams[3], "&7生態：&e" + biomeDisplay);
-        setLine(pb.teams[4], "&7資源：&6" + geoHint);
-        setLine(pb.teams[5], " ");
-        setLine(pb.teams[6], "&7TPS：" + formattedTps + " &8| &7延遲：" + pingDisplay);
-        setLine(pb.teams[7], "&8&m----------------------");
+        int newCount = Math.min(lines.size(), maxLines);
+        boolean lineCountChanged = (newCount != pb.activeLineCount);
+
+        for (int i = 0; i < newCount; i++) {
+            String rawText = lines.get(i);
+            if (!rawText.equals(pb.lastRawLines[i])) {
+                pb.teams[i].prefix(BaseMenu.colorizeTitle(rawText));
+                pb.lastRawLines[i] = rawText;
+            }
+            if (lineCountChanged) {
+                pb.objective.getScore(LINE_ENTRIES[i]).setScore(newCount - i);
+            }
+        }
+
+        for (int i = newCount; i < pb.activeLineCount; i++) {
+            pb.scoreboard.resetScores(LINE_ENTRIES[i]);
+            pb.lastRawLines[i] = null;
+        }
+
+        pb.activeLineCount = newCount;
     }
 
-    private static void setLine(Team team, String text) {
-        String colored = ChatColor.translateAlternateColorCodes('&', text);
-        if (!colored.equals(team.getPrefix())) {
-            team.setPrefix(colored);
+    private List<String> buildLinesForPlayer(Player player, String formattedTps) {
+        Location loc = player.getLocation();
+        World world = loc.getWorld();
+
+        List<String> bodyBeforePerf = new ArrayList<>(ScoreboardModule.values().length);
+        String perfLine = null;
+
+        String cachedBiomeId = null;
+
+        for (ScoreboardModule module : ScoreboardModule.values()) {
+            if (!isModuleEnabledFor(player, module)) {
+                continue;
+            }
+            String rendered = switch (module) {
+                case WORLD -> "&7世界：&f" + resolveWorldDisplay(world);
+                case COORDINATES -> "&7座標：&a" + loc.getBlockX() + "&7, &a" + loc.getBlockY()
+                        + "&7, &a" + loc.getBlockZ() + " &8[" + getCardinalDirection(loc.getYaw()) + "]";
+                case BIOME -> {
+                    if (cachedBiomeId == null) {
+                        cachedBiomeId = resolveBiomeId(loc);
+                    }
+                    yield "&7生態：&e" + translateBiome(cachedBiomeId);
+                }
+                case GEO_RESOURCE -> {
+                    if (cachedBiomeId == null) {
+                        cachedBiomeId = resolveBiomeId(loc);
+                    }
+                    yield "&7資源：&6" + resolveSlimefunGeoHint(cachedBiomeId);
+                }
+                case TIME_WEATHER -> "&7時間：&f" + formatTimeWeather(world);
+                case LIGHT_LEVEL -> "&7光照：" + formatLightLevel(loc);
+                case ONLINE_PLAYERS -> "&7在線：&b" + countVisibleOnlinePlayers(player) + " &8/ &7" + Bukkit.getMaxPlayers();
+                case EXPERIENCE_LEVEL -> "&7等級：" + formatExperienceLevel(player);
+                case INVENTORY_FREE_SLOTS -> "&7空位：" + formatInventoryFreeSlots(player);
+                case RTP_FREE_USES -> "&7RTP：" + formatRtpFreeUses(player);
+                case SERVER_PERFORMANCE -> "&7TPS：" + formattedTps + " &8| &7延遲：" + formatPing(Math.max(0, player.getPing()));
+            };
+
+            if (module == ScoreboardModule.SERVER_PERFORMANCE) {
+                perfLine = rendered;
+            } else {
+                bodyBeforePerf.add(rendered);
+            }
         }
+
+        int totalModuleLines = bodyBeforePerf.size() + (perfLine != null ? 1 : 0);
+        if (totalModuleLines == 0) {
+            return List.of();
+        }
+
+        // 嚴格計算行數上限（空白行與分隔線皆計入 maxLines，絕不超過 15 行）
+        boolean includeDividers = (totalModuleLines + 2 <= maxLines);
+        int usedLines = totalModuleLines + (includeDividers ? 2 : 0);
+        boolean includeBlankBeforePerf = (perfLine != null && !bodyBeforePerf.isEmpty() && (usedLines + 1 <= maxLines));
+
+        List<String> finalLines = new ArrayList<>(Math.min(maxLines, usedLines + (includeBlankBeforePerf ? 1 : 0)));
+        if (includeDividers) {
+            finalLines.add(DIVIDER_LINE);
+        }
+        finalLines.addAll(bodyBeforePerf);
+        if (includeBlankBeforePerf) {
+            finalLines.add(" ");
+        }
+        if (perfLine != null) {
+            finalLines.add(perfLine);
+        }
+        if (includeDividers) {
+            finalLines.add(DIVIDER_LINE);
+        }
+
+        if (finalLines.size() > maxLines) {
+            return new ArrayList<>(finalLines.subList(0, maxLines));
+        }
+        return finalLines;
+    }
+
+    // =========================================================================
+    // 各模組資料來源格式化
+    // =========================================================================
+
+    private String resolveWorldDisplay(World world) {
+        if (world == null) {
+            return "unknown";
+        }
+        String worldKey = world.getName();
+        String alias = plugin.getConfig().getString("world-aliases." + worldKey);
+        if (alias != null && !alias.isBlank()) {
+            return alias;
+        }
+        String legacy = plugin.getConfig().getString("worlds." + worldKey);
+        if (legacy != null && !legacy.isBlank()) {
+            return legacy;
+        }
+        return worldKey;
+    }
+
+    private static String resolveBiomeId(Location loc) {
+        Biome biome = loc.getBlock().getBiome();
+        return biome.getKey().getKey().toLowerCase(Locale.ROOT);
+    }
+
+    private static String formatTimeWeather(World world) {
+        if (world == null || world.getEnvironment() != World.Environment.NORMAL) {
+            return "&8無晝夜循環";
+        }
+        long adjusted = (world.getTime() + 6000L) % 24000L;
+        int hours = (int) (adjusted / 1000L);
+        int minutes = (int) ((adjusted % 1000L) * 60L / 1000L);
+        String timeStr = String.format(Locale.ROOT, "%02d:%02d", hours, minutes);
+
+        String weather;
+        if (world.isThundering()) {
+            weather = "&c雷雨";
+        } else if (world.hasStorm()) {
+            weather = "&b雨天";
+        } else {
+            weather = "&e晴天";
+        }
+        return "&f" + timeStr + " &8(" + weather + "&8)";
+    }
+
+    private static String formatLightLevel(Location loc) {
+        Block block = loc.getBlock();
+        int total = block.getLightLevel();
+        int fromBlocks = block.getLightFromBlocks();
+        String color;
+        if (total <= 0) {
+            color = "&c";
+        } else if (total <= 7) {
+            color = "&e";
+        } else {
+            color = "&a";
+        }
+        return color + total + " &8(方塊 " + fromBlocks + ")";
+    }
+
+    private static long countVisibleOnlinePlayers(Player viewer) {
+        return Bukkit.getOnlinePlayers().stream()
+                .filter(viewer::canSee)
+                .count();
+    }
+
+    private static String formatExperienceLevel(Player player) {
+        int level = player.getLevel();
+        int percent = Math.clamp(Math.round(player.getExp() * 100.0f), 0, 100);
+        return "&aLv." + level + " &8(" + percent + "%)";
+    }
+
+    private static String formatInventoryFreeSlots(Player player) {
+        ItemStack[] storage = player.getInventory().getStorageContents();
+        int totalSlots = storage.length; // 主背包 + 快捷欄共 36 格，不含盔甲與副手
+        int free = 0;
+        for (ItemStack item : storage) {
+            if (item == null || item.getType().isAir()) {
+                free++;
+            }
+        }
+        String color;
+        if (free == 0) {
+            color = "&c";
+        } else if (free <= 4) {
+            color = "&e";
+        } else {
+            color = "&a";
+        }
+        return color + free + " &8/ &7" + totalSlots + " 格";
+    }
+
+    private String formatRtpFreeUses(Player player) {
+        if (plugin.getServiceManager() == null) {
+            return "&8未啟用";
+        }
+        RtpService rtp = plugin.getServiceManager().getRtpService();
+        if (rtp == null || !rtp.isEnabled()) {
+            return "&8未啟用";
+        }
+        int remaining = rtp.getRemainingFreeUses(player);
+        int max = rtp.getMaxFreeUses();
+        String color = remaining > 0 ? "&a" : "&e";
+        return color + remaining + " &8/ &7" + max + " 次免費";
     }
 
     private static String formatTps(double rawTps) {
@@ -400,7 +805,24 @@ public class SidebarInfoManager implements Listener {
         return translateBiome(biomeId);
     }
 
+    private record ModuleAdminConfig(boolean adminEnabled, boolean defaultEnabled) {}
 
+    private record PlayerSidebarPrefs(
+            Boolean masterOverride,
+            Map<ScoreboardModule, Boolean> moduleOverrides
+    ) {}
 
-    private record PlayerBoard(Scoreboard scoreboard, Team[] teams) {}
+    private static final class PlayerBoard {
+        final Scoreboard scoreboard;
+        final Objective objective;
+        final Team[] teams;
+        final String[] lastRawLines = new String[MAX_MINECRAFT_LINES];
+        int activeLineCount = 0;
+
+        private PlayerBoard(Scoreboard scoreboard, Objective objective, Team[] teams) {
+            this.scoreboard = scoreboard;
+            this.objective = objective;
+            this.teams = teams;
+        }
+    }
 }

@@ -9,6 +9,7 @@ import com.kubryan.sfutilitybridge.cooldown.CooldownManager;
 import com.kubryan.sfutilitybridge.durability.DurabilityGuardManager;
 import com.kubryan.sfutilitybridge.durability.HeadEquipGuardManager;
 import com.kubryan.sfutilitybridge.filter.TrashFilterManager;
+import com.kubryan.sfutilitybridge.harvest.RightClickHarvestManager;
 import com.kubryan.sfutilitybridge.gui.LinkedInventoryMenu;
 import com.kubryan.sfutilitybridge.gui.MenuSessionManager;
 import com.kubryan.sfutilitybridge.hud.JadeHudManager;
@@ -22,12 +23,14 @@ import com.kubryan.sfutilitybridge.network.NetworkBindingManager;
 import com.kubryan.sfutilitybridge.network.NetworkTerminalMenu;
 import com.kubryan.sfutilitybridge.network.NetworkTransferService;
 import com.kubryan.sfutilitybridge.network.WirelessRemoteListener;
+import com.kubryan.sfutilitybridge.config.ConfigManager;
 import com.kubryan.sfutilitybridge.quest.QuestManager;
 import com.kubryan.sfutilitybridge.research.ResearchSyncManager;
 import com.kubryan.sfutilitybridge.restock.AutoRestockManager;
 import com.kubryan.sfutilitybridge.service.ServiceManager;
 import com.kubryan.sfutilitybridge.slimefun.MultiblockBatchListener;
 import com.kubryan.sfutilitybridge.slimefun.SlimefunRegistry;
+import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
 import com.kubryan.sfutilitybridge.tpa.EssentialsTpaListener;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
 import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
@@ -39,8 +42,10 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
+import com.kubryan.sfutilitybridge.listener.MenuShortcutListener;
 import org.jetbrains.annotations.Nullable;
 import com.kubryan.sfutilitybridge.leafdecay.FastLeafDecayManager;
+import com.kubryan.sfutilitybridge.sort.AutoSortManager;
 
 import java.io.File;
 import java.io.IOException;
@@ -79,12 +84,17 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     private NetworkTransferService networkTransferService;
     private NetworkTerminalMenu networkTerminalMenu;
     private FastLeafDecayManager fastLeafDecayManager;
+    private AutoSortManager autoSortManager;
+    private RightClickHarvestManager rightClickHarvestManager;
+    private ConfigManager configManager;
+    private HomeTeleportAnimationManager homeTeleportAnimationManager;
 
     @Override
     public void onEnable() {
         instance = this;
         saveDefaultConfig();
         mergeDefaultConfig();
+        this.configManager = new ConfigManager(this);
 
         this.serviceManager = new ServiceManager(this);
         this.chatInputManager = new ChatInputManager(this);
@@ -96,6 +106,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.treeChopManager = new TreeChopManager(this);
         this.veinMinerManager = new VeinMinerManager(this);
         this.autoRestockManager = new AutoRestockManager(this);
+        this.autoSortManager = new AutoSortManager(this);
+        this.rightClickHarvestManager = new RightClickHarvestManager(this);
+        this.homeTeleportAnimationManager = new HomeTeleportAnimationManager(this);
         this.waypointManager = new WaypointManager(this);
         this.questManager = new QuestManager(this);
         this.trashFilterManager = new TrashFilterManager(this);
@@ -129,6 +142,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         pm.registerEvents(this.treeChopManager, this);
         pm.registerEvents(this.veinMinerManager, this);
         pm.registerEvents(this.autoRestockManager, this);
+        pm.registerEvents(this.autoSortManager, this);
+        pm.registerEvents(this.rightClickHarvestManager, this);
+        pm.registerEvents(this.homeTeleportAnimationManager, this);
         pm.registerEvents(this.waypointManager, this);
         pm.registerEvents(this.headEquipGuardManager, this);
         pm.registerEvents(this.researchSyncManager, this);
@@ -147,6 +163,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
 
     @Override
     public void onDisable() {
+        if (homeTeleportAnimationManager != null) {
+            homeTeleportAnimationManager.shutdown();
+        }
         if (linkedInventoryManager != null) {
             linkedInventoryManager.shutdown();
         }
@@ -200,6 +219,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         GUIListener.closeAllMenus();
         reloadConfig();
         mergeDefaultConfig();
+        if (configManager != null) {
+            configManager.reload();
+        }
         if (chatInputManager != null) {
             chatInputManager.clearAll();
         }
@@ -226,6 +248,15 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         }
         if (autoRestockManager != null) {
             autoRestockManager.reload();
+        }
+        if (autoSortManager != null) {
+            autoSortManager.reload();
+        }
+        if (rightClickHarvestManager != null) {
+            rightClickHarvestManager.reload();
+        }
+        if (homeTeleportAnimationManager != null) {
+            homeTeleportAnimationManager.reload();
         }
         if (waypointManager != null) {
             waypointManager.reload();
@@ -296,6 +327,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         pluginManager.registerEvents(this.trashFilterManager, this);
         pluginManager.registerEvents(this.durabilityGuardManager, this);
         pluginManager.registerEvents(this.tpaRequestManager, this);
+        pluginManager.registerEvents(new MenuShortcutListener(this), this);
 
         if (pluginManager.isPluginEnabled("Essentials")) {
             pluginManager.registerEvents(new EssentialsTpaListener(this.tpaRequestManager), this);
@@ -349,6 +381,13 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public NetworkTransferService getNetworkTransferService() { return networkTransferService; }
     public NetworkTerminalMenu getNetworkTerminalMenu() { return networkTerminalMenu; }
     public FastLeafDecayManager getFastLeafDecayManager() { return fastLeafDecayManager; }
+    public AutoSortManager getAutoSortManager() { return autoSortManager; }
+    public RightClickHarvestManager getRightClickHarvestManager() { return rightClickHarvestManager; }
+    public ConfigManager getConfigManager() { return configManager; }
+    public HomeTeleportAnimationManager getHomeTeleportAnimationManager() { return homeTeleportAnimationManager; }
+
+
+
 
     @Override
     public @NotNull JavaPlugin getJavaPlugin() { return this; }

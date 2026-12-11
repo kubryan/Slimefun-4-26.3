@@ -3,7 +3,7 @@
 > 本版取代先前簡報。先前簡報中「領地要整合現成插件還是自行開發」「目前沒有 Scoreboard」等前提已被 2026-12-10 的定案推翻，不要再依舊前提實作。
 > 開始前先讀 `SFUtilityBridge-Gemini-agy-rules.md`，並依 `SFUtilityBridge-friday-implementation-order.md` 的階段順序進行；每一項的完整規格以對應設計文件為準，本簡報只作索引。
 
-## 階段 0：先同步部署版本原始碼
+## 階段 0：先同步部署版本原始碼（已完成）
 
 GitHub `main` 目前落後伺服器部署版本：部署版已有 Scoreboard（主選單「未知地圖」）、漸進式砍樹、連鎖、個人探索路徑點與快捷欄自動補充，但 repo 裡找不到對應程式。
 
@@ -15,13 +15,13 @@ GitHub `main` 目前落後伺服器部署版本：部署版已有 Scoreboard（�
 
 ## 實作順序與設計文件
 
-1. 蹲下 + F 開啟 SFU 菜單 — `SFUtilityBridge-sneak-f-menu-design.md`
+1. 蹲下 + F 開啟 SFU 菜單（已完成） — `SFUtilityBridge-sneak-f-menu-design.md`
    - Java 玩家蹲下 + F 開啟菜單並取消副手交換；只按 F 維持原行為；全服固定啟用，不提供管理員或玩家開關。
-2. 樹葉快速腐爛 — `SFUtilityBridge-fast-leaf-decay-design.md`
+2. 樹葉快速腐爛（已完成） — `SFUtilityBridge-fast-leaf-decay-design.md`
    - 整合進現有漸進式砍樹；失去支撐的樹葉 1～3 秒內腐爛；不誤刪玩家放置或仍有支撐的樹葉。
-3. 右鍵收取農作物並補種 — `SFUtilityBridge-right-click-harvest-design.md`
+3. 右鍵收取農作物並補種（已完成） — `SFUtilityBridge-right-click-harvest-design.md`
    - 支援所有可辨識的 Slimefun 作物（ExoticGarden 優先）；只收單格；補種從本次掉落扣一顆；任何物品可收穫但骨粉與催熟物品除外；只有鋤頭幸運生效；掉落全掉地上。
-4. Scoreboard 模組化 — `SFUtilityBridge-scoreboard-design.md`
+4. Scoreboard 模組化（已完成第一版） — `SFUtilityBridge-scoreboard-design.md`
    - 玩家逐項開關模組；現有模組預設開啟，新增模組預設關閉；點擊「未知地圖」開啟設定；不超過 15 行上限；領地模組待領地完成後加入。
 5. 領地系統 — `SFUtilityBridge-land-design.md`
    - 自行開發（不整合現成領地插件）、不要飛行；兩點選區、全高度；面積由有效遊玩時間成長（初始 400、每小時 +50、上限 10,000）；選區支援菜單與專用圈地工具；完整 Flags（整個領地與指定玩家）；預留子領地架構；設定另用專用 YAML；每人最多 5 塊、最小 5×5；預設所有世界可圈地；粒子顯示邊界。
@@ -31,7 +31,7 @@ GitHub `main` 目前落後伺服器部署版本：部署版已有 Scoreboard（�
    - 放在領地之後，先有領地權限 API 再接，避免重改。
 7. 個人探索路徑點擴充 — `SFUtilityBridge-waypoint-expansion-design.md`
    - 擴充部署版已有路徑點，不要另建導航系統；目前位置與手動輸入座標都能建立，手動輸入可選世界、預設目前世界；分享給指定玩家並由對方接受後存入對方清單；可保存多個、同時只導航一個；到達後自動停止並保留標記；不在目標世界時暫停並提示，回到該世界自動恢復。
-8. 自動整理 — `SFUtilityBridge-auto-sort-design.md`
+8. 自動整理（已完成） — `SFUtilityBridge-auto-sort-design.md`
    - 背包與目前開啟的儲存型容器都能整理，排除功能性與機器介面；依大分類排序、同分類依名稱，玩家可在 GUI 調整大分類順序；完整物品資料相同才合併；整理背包永遠不動快捷欄；開啟時自動整理預設都關閉；手動快捷操作為 Shift + 右鍵點擊空格；GUI 只含自動整理與快捷操作、不含快速轉移；基岩版用原生表單提供等效設定。
 9. 製作材料規劃器 — `SFUtilityBridge-material-planner-design.md`
    - 主選單新增入口；全部 Slimefun 物品顯示並以 lore 標記研究狀態；支援名稱與 ID 搜尋、分類瀏覽與搜尋歷史；可切換直接／基礎材料並調整目標數量；顯示總需求、背包已有與缺少；基礎材料智慧扣除背包已有中間產物；無法拆解材料保留並標記；可保存多個規劃且須手動按保存；須適配基岩版。

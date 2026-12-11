@@ -29,6 +29,10 @@ public interface HomeService {
                 .toList();
     }
 
+    default CompletableFuture<ServiceResult> renameHome(Player player, String oldName, String newName) {
+        return CompletableFuture.completedFuture(ServiceResult.notEnabled());
+    }
+
     record HomeEntry(String name, String worldName, int x, int y, int z, boolean validWorld) {
         public String formatCoords() {
             return validWorld ? (x + ", " + y + ", " + z) : "無法取得";

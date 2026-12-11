@@ -409,9 +409,14 @@ public class JadeHudManager implements Listener {
         double currentHealth = Math.max(0.0, Math.min(maxHealth, entity.getHealth()));
         float healthRatio = (float) Math.max(0.0, Math.min(1.0, currentHealth / maxHealth));
 
-        Component nameComponent = (entity.customName() != null)
-                ? entity.customName()
-                : Component.translatable(entity.getType().translationKey(), NamedTextColor.WHITE);
+        Component nameComponent;
+        if (entity instanceof Player targetPlayer) {
+            nameComponent = Component.text(targetPlayer.getName(), NamedTextColor.WHITE);
+        } else if (entity.customName() != null) {
+            nameComponent = entity.customName();
+        } else {
+            nameComponent = Component.translatable(entity.getType().translationKey(), NamedTextColor.WHITE);
+        }
 
         String healthText = String.format(" §8| §c❤ %.1f§7/§c%.1f", currentHealth, maxHealth);
         Component title = nameComponent.append(Component.text(healthText));
@@ -495,7 +500,20 @@ public class JadeHudManager implements Listener {
                 color = BossBar.Color.YELLOW;
             }
         }
-        // 2. 紅石元件狀態
+        // 2. 門／活板門／柵欄門（優先判斷 Openable 實際開闔狀態，同時標註紅石供電）
+        else if (data instanceof org.bukkit.block.data.type.Door
+                || data instanceof org.bukkit.block.data.type.TrapDoor
+                || data instanceof org.bukkit.block.data.type.Gate) {
+            boolean open = ((org.bukkit.block.data.Openable) data).isOpen();
+            boolean powered = (data instanceof Powerable p) && p.isPowered();
+            String status = open ? "&a開啟" : "&7關閉";
+            if (powered) {
+                status += " &8| &c紅石供電";
+            }
+            title = title.append(BaseMenu.colorizeItemText(" &8| &7狀態: " + status));
+            color = open ? BossBar.Color.GREEN : (powered ? BossBar.Color.RED : BossBar.Color.WHITE);
+        }
+        // 3. 紅石元件狀態（中繼器、比較器、紅石線／感壓板、紅石燈／火把／銅燈、活塞、拉桿／按鈕等）
         else if (data instanceof Repeater repeater) {
             title = title.append(BaseMenu.colorizeItemText(
                     " &8| &7延遲: &e" + repeater.getDelay() + " 檔 &8| " + (repeater.isPowered() ? "&c開啟" : "&7關閉")
@@ -513,12 +531,20 @@ public class JadeHudManager implements Listener {
             progress = (float) power / maxPower;
             title = title.append(BaseMenu.colorizeItemText(" &8| &c訊號強度: &f" + power + "&7/" + maxPower));
             color = power > 0 ? BossBar.Color.RED : BossBar.Color.WHITE;
+        } else if (data instanceof org.bukkit.block.data.type.Piston piston) {
+            boolean extended = piston.isExtended();
+            title = title.append(BaseMenu.colorizeItemText(" &8| &7狀態: " + (extended ? "&a伸出" : "&7縮回")));
+            color = extended ? BossBar.Color.GREEN : BossBar.Color.WHITE;
+        } else if (data instanceof org.bukkit.block.data.Lightable lightable && isRedstoneLightable(type)) {
+            boolean lit = lightable.isLit();
+            title = title.append(BaseMenu.colorizeItemText(" &8| &7狀態: " + (lit ? "&c亮起" : "&7熄滅")));
+            color = lit ? BossBar.Color.RED : BossBar.Color.WHITE;
         } else if (data instanceof Powerable powerable) {
             boolean powered = powerable.isPowered();
             title = title.append(BaseMenu.colorizeItemText(" &8| &7狀態: " + (powered ? "&a開啟" : "&7關閉")));
             color = powered ? BossBar.Color.GREEN : BossBar.Color.WHITE;
         }
-        // 3. 重生錨 / 堆肥桶 / 鍋釜 / 蜂箱
+        // 4. 重生錨 / 堆肥桶 / 鍋釜 / 蜂箱
         else if (data instanceof RespawnAnchor anchor) {
             int charges = anchor.getCharges();
             int maxCharges = Math.max(1, anchor.getMaximumCharges());
@@ -552,7 +578,7 @@ public class JadeHudManager implements Listener {
             }
             color = BossBar.Color.YELLOW;
         }
-        // 4. 儲存容器、熔爐、釀造台、生怪磚
+        // 5. 儲存容器、熔爐、釀造台、生怪磚
         else {
             BlockState state = block.getState(false);
             if (state instanceof Furnace furnace) {
@@ -580,6 +606,10 @@ public class JadeHudManager implements Listener {
                 progress = totalSlots > 0 ? (float) usedSlots / totalSlots : 0.0f;
                 title = title.append(BaseMenu.colorizeItemText(" &8| &7容量: &e" + usedSlots + "&7/" + totalSlots + " 格"));
                 color = BossBar.Color.BLUE;
+                if (data instanceof org.bukkit.block.data.type.Hopper hopper && !hopper.isEnabled()) {
+                    title = title.append(BaseMenu.colorizeItemText(" &8| &c紅石鎖定"));
+                    color = BossBar.Color.RED;
+                }
             } else if (state instanceof BrewingStand stand) {
                 title = title.append(BaseMenu.colorizeItemText(
                         " &8| &7燃料: &e" + stand.getFuelLevel()
@@ -594,7 +624,7 @@ public class JadeHudManager implements Listener {
             }
         }
 
-        // 5. 採集工具與可破壞提示
+        // 6. 採集工具與可破壞提示
         if (plugin.getConfig().getBoolean("hud.show-harvest-info", true)) {
             String harvestSuffix = resolveHarvestSuffix(player.getInventory().getItemInMainHand(), block);
             if (!harvestSuffix.isEmpty()) {
@@ -602,7 +632,7 @@ public class JadeHudManager implements Listener {
             }
         }
 
-        // 6. 挖掘中即時時間條覆蓋（優先顯示挖掘進度）
+        // 7. 挖掘中即時時間條覆蓋（優先顯示挖掘進度）
         if (plugin.getConfig().getBoolean("hud.show-mining-progress", true)) {
             Float miningProgress = resolveMiningProgress(player, block);
             if (miningProgress != null) {
@@ -614,6 +644,13 @@ public class JadeHudManager implements Listener {
         }
 
         return new HudSnapshot(title, progress, color);
+    }
+
+    private static boolean isRedstoneLightable(Material type) {
+        return type == Material.REDSTONE_LAMP
+                || type == Material.REDSTONE_TORCH
+                || type == Material.REDSTONE_WALL_TORCH
+                || type.name().endsWith("COPPER_BULB");
     }
 
     private HudSnapshot buildSlimefunBlockSnapshot(Player player, Block block, SlimefunItem sfItem) {

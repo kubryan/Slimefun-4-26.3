@@ -1,6 +1,6 @@
-# SFUtilityBridge 右鍵收取農作物設計文件
+# SFUtilityBridge 右鍵收取農作物設計文件（已完成）
 
-> 狀態：設計討論稿，尚未開始實作。  
+> 狀態：已完成實作（實作檔案：`harvest/CropAdapter.java`、`harvest/VanillaCropAdapter.java`、`harvest/SlimefunCropAdapter.java`、`harvest/RightClickHarvestManager.java`，已於 `SFUtilityBridge.java` 註冊；領地權限已預留 `setRegionHarvestChecker` 掛鉤）。  
 > 日期：2026-12-10  
 > 專案：SFUtilityBridge（Paper 26.3 / Java 25，Slimefun4 addon）
 

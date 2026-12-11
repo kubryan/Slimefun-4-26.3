@@ -8,7 +8,15 @@ import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.gui.HomeMenu;
 import com.kubryan.sfutilitybridge.gui.MainMenu;
 import com.kubryan.sfutilitybridge.gui.QuestMenu;
+import com.kubryan.sfutilitybridge.durability.HeadEquipGuardManager;
+import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuide;
+import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuideMode;
 import com.kubryan.sfutilitybridge.gui.ResearchMenu;
+import com.kubryan.sfutilitybridge.gui.ScoreboardSettingsMenu;
+import com.kubryan.sfutilitybridge.hud.ScoreboardModule;
+import com.kubryan.sfutilitybridge.gui.AutoSortMenu;
+import com.kubryan.sfutilitybridge.sort.AutoSortManager;
+import com.kubryan.sfutilitybridge.sort.SortCategory;
 import com.kubryan.sfutilitybridge.gui.TeleportMenu;
 import com.kubryan.sfutilitybridge.gui.TrashFilterMenu;
 import com.kubryan.sfutilitybridge.gui.WarpMenu;
@@ -164,51 +172,53 @@ public class BedrockFormManager {
         }
 
         ServiceManager services = plugin.getServiceManager();
+        TpaRequestManager tpaManager = plugin.getTpaRequestManager();
+        int pendingTpa = (tpaManager != null && tpaManager.isFeatureEnabled())
+                ? tpaManager.getPendingRequests(player.getUniqueId()).size()
+                : 0;
+
         List<String> buttons = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
 
-        // 1. 家園系統
-        HomeService homeService = services.getHomeService();
-        if (homeService.isEnabled()) {
-            int homeCount = homeService.getHomeEntries(player).size();
-            buttons.add("§2§l[家園] 家園系統§r\n§8已設定 " + homeCount + " 個個人家園");
-            actions.add(() -> {
-                playClickSound(player);
-                new HomeMenu(plugin, player).open();
-            });
-        }
+        // 1. 傳送與導航
+        String tpBadge = pendingTpa > 0 ? " §6[§e" + pendingTpa + " 筆待回應§6]" : "";
+        buttons.add("§b§l[分類] 傳送與導航" + tpBadge + "§r\n§8家園、TPA、公開地標、返回、RTP 與探索路徑點");
+        actions.add(() -> {
+            playClickSound(player);
+            openCategoryForm(player, MainMenu.Category.TELEPORT);
+        });
 
-        // 2. 傳送系統
-        TeleportService teleportService = services.getTeleportService();
-        if (teleportService.isEnabled()) {
-            TpaRequestManager tpaManager = plugin.getTpaRequestManager();
-            int pendingCount = (tpaManager != null && tpaManager.isFeatureEnabled())
-                    ? tpaManager.getPendingRequests(player.getUniqueId()).size()
-                    : 0;
-            String tpTitle = pendingCount > 0
-                    ? "§b§l[傳送] 傳送系統 §6[§e" + pendingCount + " 筆待回應§6]"
-                    : "§b§l[傳送] 傳送系統";
-            buttons.add(tpTitle + "§r\n§8發送 TPA / TPAHere 或回應傳送請求");
-            actions.add(() -> {
-                playClickSound(player);
-                new TeleportMenu(plugin, player).open();
-            });
-        }
+        // 2. 生存與背包
+        buttons.add("§a§l[分類] 生存與背包§r\n§8連鎖砍樹、挖礦、自動補貨、整理、雜物與防護");
+        actions.add(() -> {
+            playClickSound(player);
+            openCategoryForm(player, MainMenu.Category.SURVIVAL);
+        });
 
-        // 3. 地點管理
-        WarpService warpService = services.getWarpService();
-        if (warpService.isEnabled()) {
-            int warpCount = warpService.getWarpEntries(player).size();
-            buttons.add("§e§l[地標] 地點管理§r\n§8瀏覽與建立公開地標（共 " + warpCount + " 個）");
-            actions.add(() -> {
-                playClickSound(player);
-                new WarpMenu(plugin, player).open();
-            });
-        }
+        // 3. 黏液科技與網路
+        buttons.add("§d§l[分類] 黏液科技與網路§r\n§8指南書、科技研究助手與 AE2 網路便捷終端");
+        actions.add(() -> {
+            playClickSound(player);
+            openCategoryForm(player, MainMenu.Category.SLIMEFUN);
+        });
 
-        // 4. 返回系統
+        // 4. 探索與資訊
+        buttons.add("§3§l[分類] 探索與資訊§r\n§8開荒任務書、探索計分板、準心 HUD 與玩家資訊");
+        actions.add(() -> {
+            playClickSound(player);
+            openCategoryForm(player, MainMenu.Category.EXPLORATION);
+        });
+
+        // 5. 帳號與跨平台
+        buttons.add("§5§l[分類] 帳號與跨平台§r\n§8跨平台科技研究同步與雙向跨帳號背包");
+        actions.add(() -> {
+            playClickSound(player);
+            openCategoryForm(player, MainMenu.Category.ACCOUNT);
+        });
+
+        // 快捷：返回上個位置
         if (services.getBackService().isEnabled()) {
-            buttons.add("§d§l[返回] 返回上個位置§r\n§8回到上一次傳送或死亡地點");
+            buttons.add("§d§l[捷徑] 返回上個位置§r\n§8立即回到上一次傳送或死亡地點");
             actions.add(() -> executeServiceAction(
                     player,
                     "back",
@@ -216,227 +226,34 @@ public class BedrockFormManager {
             ));
         }
 
-        // 5. 隨機傳送 (RTP)
-        RtpService rtpService = services.getRtpService();
-        if (rtpService.isEnabled()) {
-            int freeLeft = rtpService.getRemainingFreeUses(player);
-            int maxFree = rtpService.getMaxFreeUses();
-            int diamondCost = rtpService.getDiamondCost();
-            int ownedDiamonds = countPlainVanillaDiamonds(player);
-            String rtpSub = freeLeft > 0
-                    ? "§8免費剩餘 " + freeLeft + "/" + maxFree + " 次（鑽石 " + ownedDiamonds + " 顆）"
-                    : "§8每次消耗 " + diamondCost + " 顆原版鑽石（目前 " + ownedDiamonds + " 顆）";
-            buttons.add("§6§l[RTP] 隨機傳送§r\n" + rtpSub);
-            actions.add(() -> executeServiceAction(
-                    player,
-                    "rtp",
-                    () -> rtpService.randomTeleport(player)
-            ));
-        }
-
-        // 6. SFU 任務書
-        QuestManager questManager = plugin.getQuestManager();
-        if (questManager != null && questManager.isFeatureEnabled()) {
-            int claimed = questManager.getClaimedCount(player.getUniqueId());
-            int total = questManager.getTotalQuestCount();
-            buttons.add("§6§l[任務] SFU 開荒任務書§r\n§8已完成 " + claimed + " / " + total + " 項開荒導引");
+        // 快捷：一鍵整理主背包
+        AutoSortManager sortManager = plugin.getAutoSortManager();
+        if (sortManager != null && sortManager.isFeatureEnabled()) {
+            buttons.add("§e§l[捷徑] 一鍵整理主背包§r\n§8依個人大分類規則整理主背包（不動快捷欄）");
             actions.add(() -> {
-                playClickSound(player);
-                new QuestMenu(plugin, player).open();
-            });
-        }
-
-        // 7. 個人探索路徑點
-        WaypointManager waypointManager = plugin.getWaypointManager();
-        if (waypointManager != null && waypointManager.isFeatureEnabled()) {
-            int wpCount = waypointManager.getWaypoints(player.getUniqueId()).size();
-            buttons.add("§b§l[導航] 個人探索路徑點§r\n§8已記錄 " + wpCount + " / " + waypointManager.getMaxWaypointsPerPlayer() + " 個羅盤地標");
-            actions.add(() -> {
-                playClickSound(player);
-                new WaypointMenu(plugin, player).open();
-            });
-        }
-
-        // 8. AE2 網路便捷終端
-        if (Bukkit.getPluginManager().isPluginEnabled("Networks") && plugin.getNetworkTerminalMenu() != null) {
-            buttons.add("§3§l[終端] AE2 網路便捷終端§r\n§8遠程瀏覽與提取已綁定網路的物品");
-            actions.add(() -> {
-                playClickSound(player);
-                plugin.getNetworkTerminalMenu().open(player);
-            });
-        }
-
-        // 9. 探索資訊記分板開關
-        SidebarInfoManager sidebarManager = plugin.getSidebarInfoManager();
-        if (sidebarManager != null && sidebarManager.isFeatureEnabled()) {
-            boolean sbOn = sidebarManager.isSidebarEnabledFor(player);
-            buttons.add("§3§l[記分板] 探索資訊記分板 §7[" + (sbOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8即時顯示世界、座標方位、生態域與地理資源");
-            actions.add(() -> {
-                boolean next = sidebarManager.toggleSidebar(player);
-                playToggleSound(player, next);
+                boolean changed = sortManager.sortPlayerMainInventory(player);
+                if (changed) {
+                    playSuccessSound(player);
+                } else {
+                    playClickSound(player);
+                }
                 BaseMenu.sendConfigMessage(
                         plugin,
                         player,
-                        next ? "messages.sidebar-info-enabled" : "messages.sidebar-info-disabled",
-                        next ? "&a已開啟右側探索資訊記分板。" : "&e已關閉右側探索資訊記分板。"
+                        changed ? "messages.auto-sort-manual-done" : "messages.auto-sort-manual-unchanged",
+                        changed ? "&a已完成主背包整理！" : "&7你的主背包目前已經是整齊狀態。"
                 );
-                openMainForm(player);
             });
         }
 
-        // 10. 漸進式連鎖砍樹開關
-        TreeChopManager chopManager = plugin.getTreeChopManager();
-        if (chopManager != null && chopManager.isFeatureEnabled()) {
-            boolean chopOn = chopManager.isChopEnabledFor(player);
-            buttons.add("§2§l[砍樹] 漸進式連鎖砍樹 §7[" + (chopOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8手持斧頭砍擊樹幹自動整棵砍倒");
-            actions.add(() -> {
-                boolean next = chopManager.toggleChop(player);
-                playToggleSound(player, next);
-                BaseMenu.sendConfigMessage(
-                        plugin,
-                        player,
-                        next ? "messages.tree-chop-enabled" : "messages.tree-chop-disabled",
-                        next ? "&a已開啟漸進式連鎖砍樹。" : "&e已關閉漸進式連鎖砍樹。"
-                );
-                openMainForm(player);
-            });
-        }
-
-        // 11. 礦脈連鎖挖礦開關
-        VeinMinerManager veinManager = plugin.getVeinMinerManager();
-        if (veinManager != null && veinManager.isFeatureEnabled()) {
-            boolean veinOn = veinManager.isVeinMinerEnabledFor(player);
-            buttons.add("§b§l[挖礦] 礦脈連鎖挖礦 §7[" + (veinOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8潛行持鎬挖礦自動連鎖開採相連礦脈");
-            actions.add(() -> {
-                boolean next = veinManager.toggleVeinMiner(player);
-                playToggleSound(player, next);
-                BaseMenu.sendConfigMessage(
-                        plugin,
-                        player,
-                        next ? "messages.vein-miner-enabled" : "messages.vein-miner-disabled",
-                        next ? "&a已開啟礦脈連鎖挖礦。" : "&e已關閉礦脈連鎖挖礦。"
-                );
-                openMainForm(player);
-            });
-        }
-
-        // 12. 快捷欄自動補貨開關
-        AutoRestockManager restockManager = plugin.getAutoRestockManager();
-        if (restockManager != null && restockManager.isFeatureEnabled()) {
-            boolean restockOn = restockManager.isRestockEnabledFor(player);
-            buttons.add("§a§l[補貨] 快捷欄自動補貨 §7[" + (restockOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8方塊用盡或工具損壞時自動從背包補充");
-            actions.add(() -> {
-                boolean next = restockManager.toggleRestock(player);
-                playToggleSound(player, next);
-                BaseMenu.sendConfigMessage(
-                        plugin,
-                        player,
-                        next ? "messages.auto-restock-enabled" : "messages.auto-restock-disabled",
-                        next ? "&a已開啟快捷欄自動補貨。" : "&e已關閉快捷欄自動補貨。"
-                );
-                openMainForm(player);
-            });
-        }
-
-        // 13. 玩家資訊
-        if (services.getPlayerInfoService().isEnabled()) {
-            String worldDisplay = toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, player.getWorld().getName(), true));
-            buttons.add("§3§l[資訊] 玩家資訊§r\n§8" + worldDisplay + " · 延遲 " + Math.max(0, player.getPing()) + "ms");
-            actions.add(() -> executeServiceAction(
-                    player,
-                    null,
-                    () -> services.getPlayerInfoService().showPlayerInfo(player)
-            ));
-        }
-
-        // 14. 原版資訊顯示 (HUD) 開關
-        JadeHudManager hudManager = plugin.getJadeHudManager();
-        if (hudManager != null && hudManager.isFeatureEnabled()) {
-            boolean hudOn = hudManager.isHudEnabledFor(player);
-            buttons.add("§b§l[HUD] 準心資訊顯示 §7[" + (hudOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8點擊切換準心方塊與生物提示");
-            actions.add(() -> {
-                boolean next = hudManager.toggleHud(player);
-                playToggleSound(player, next);
-                BaseMenu.sendConfigMessage(
-                        plugin,
-                        player,
-                        next ? "messages.hud-enabled" : "messages.hud-disabled",
-                        next ? "&a已開啟原版資訊顯示 (HUD)。" : "&e已關閉原版資訊顯示 (HUD)。"
-                );
-                openMainForm(player);
-            });
-        }
-
-        // 15. 工具耐久防爆保護開關
-        DurabilityGuardManager guardManager = plugin.getDurabilityGuardManager();
-        if (guardManager != null && guardManager.isFeatureEnabled()) {
-            boolean guardOn = guardManager.isGuardEnabledFor(player);
-            buttons.add("§e§l[防爆] 耐久防爆保護 §7[" + (guardOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8點擊切換剩餘 1 點耐久自動攔截");
-            actions.add(() -> {
-                boolean next = guardManager.toggleGuard(player);
-                playToggleSound(player, next);
-                BaseMenu.sendConfigMessage(
-                        plugin,
-                        player,
-                        next ? "messages.durability-guard-enabled" : "messages.durability-guard-disabled",
-                        next ? "&a已開啟工具耐久防爆保護（剩餘最後 1 點耐久時將自動攔截）。" : "&e已關閉工具耐久防爆保護。"
-                );
-                openMainForm(player);
-            });
-        }
-
-        // 16. 隨身雜物過濾器
-        TrashFilterManager filterManager = plugin.getTrashFilterManager();
-        if (filterManager != null && filterManager.isFeatureEnabled()) {
-            boolean filterOn = filterManager.isFilterEnabledFor(player);
-            int entryCount = filterManager.getEntries(player).size();
-            buttons.add("§6§l[過濾] 隨身雜物過濾器 §7[" + (filterOn ? "§a開啟" : "§c暫停") + "§7]§r\n§8管理自動銷毀清單（目前 " + entryCount + " 項規則）");
-            actions.add(() -> {
-                playClickSound(player);
-                new TrashFilterMenu(plugin, player).open();
-            });
-        }
-
-        // 17. 科技研究助手
-        if (plugin.getConfig().getBoolean("research.enabled", true)) {
-            buttons.add("§d§l[研究] 科技研究助手§r\n§8檢視並一鍵解鎖黏液科技研究");
-            actions.add(() -> {
-                playClickSound(player);
-                new ResearchMenu(plugin, player).open();
-            });
-        }
-
-        // 18. 科技研究同步 & 跨帳號背包
-        ResearchSyncManager syncManager = plugin.getResearchSyncManager();
-        if (syncManager != null && syncManager.isFeatureEnabled()) {
-            Optional<ResearchSyncManager.LinkedAccount> linkedOpt = syncManager.getLinkedAccount(player.getUniqueId());
-            String syncSubtitle = linkedOpt
-                    .map(acc -> "§a已綁定：" + toBedrockSafeText(acc.partnerName()) + " §8(點擊同步或管理)")
-                    .orElse("§8尚未綁定 · 點擊產生或輸入 6 位數配對碼");
-            buttons.add("§5§l[同步] 科技研究同步§r\n" + syncSubtitle);
-            actions.add(() -> {
-                playClickSound(player);
-                openResearchSyncForm(player);
-            });
-        }
-
-        LinkedInventoryManager invManager = plugin.getLinkedInventoryManager();
-        if (invManager != null && invManager.isFeatureEnabled()) {
-            buttons.add("§e§l[互通] 跨帳號背包§r\n§8開啟雙向綁定帳號的 54 格互通背包");
-            actions.add(() -> {
-                playClickSound(player);
-                openLinkedInventoryForm(player);
-            });
-        }
-
-        // 19. 關閉選單
+        // 關閉選單
         buttons.add("§c§l[關閉] 關閉選單");
         actions.add(() -> playClickSound(player));
 
         return sendSimpleForm(
                 player,
                 "§8§lSFUtilityBridge §7| §f主選單",
-                "§7歡迎使用實用橋接終端，請選擇要執行的功能：",
+                "§7請選擇要開啟的功能分類，或直接使用下方常用捷徑：",
                 buttons,
                 clickedIndex -> {
                     if (clickedIndex >= 0 && clickedIndex < actions.size()) {
@@ -444,6 +261,563 @@ public class BedrockFormManager {
                     }
                 },
                 null
+        );
+    }
+
+    public boolean openCategoryForm(Player player, MainMenu.Category category) {
+        if (!mainMenuFormsEnabled || !isAvailableFor(player) || category == null) {
+            return false;
+        }
+
+        ServiceManager services = plugin.getServiceManager();
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        switch (category) {
+            case TELEPORT -> {
+                HomeService homeService = services.getHomeService();
+                if (homeService.isEnabled()) {
+                    int homeCount = homeService.getHomeEntries(player).size();
+                    buttons.add("§2§l[家園] 家園系統§r\n§8已設定 " + homeCount + " 個個人家園");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        new HomeMenu(plugin, player).open();
+                    });
+                }
+
+                if (services.getTeleportService().isEnabled()) {
+                    TpaRequestManager tpaManager = plugin.getTpaRequestManager();
+                    int pendingCount = (tpaManager != null && tpaManager.isFeatureEnabled())
+                            ? tpaManager.getPendingRequests(player.getUniqueId()).size()
+                            : 0;
+                    String tpTitle = pendingCount > 0
+                            ? "§b§l[傳送] 傳送系統 §6[§e" + pendingCount + " 筆待回應§6]"
+                            : "§b§l[傳送] 傳送系統";
+                    buttons.add(tpTitle + "§r\n§8發送 TPA / TPAHere 或回應傳送請求");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        new TeleportMenu(plugin, player).open();
+                    });
+                }
+
+                WarpService warpService = services.getWarpService();
+                if (warpService.isEnabled()) {
+                    int warpCount = warpService.getWarpEntries(player).size();
+                    buttons.add("§e§l[地標] 地點管理§r\n§8瀏覽與建立公開地標（共 " + warpCount + " 個）");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        new WarpMenu(plugin, player).open();
+                    });
+                }
+
+                if (services.getBackService().isEnabled()) {
+                    buttons.add("§d§l[返回] 返回上個位置§r\n§8回到上一次傳送或死亡地點");
+                    actions.add(() -> executeServiceAction(
+                            player,
+                            "back",
+                            () -> services.getBackService().teleportBack(player)
+                    ));
+                }
+
+                RtpService rtpService = services.getRtpService();
+                if (rtpService.isEnabled()) {
+                    int freeLeft = rtpService.getRemainingFreeUses(player);
+                    int maxFree = rtpService.getMaxFreeUses();
+                    int diamondCost = rtpService.getDiamondCost();
+                    int ownedDiamonds = countPlainVanillaDiamonds(player);
+                    String rtpSub = freeLeft > 0
+                            ? "§8免費剩餘 " + freeLeft + "/" + maxFree + " 次（鑽石 " + ownedDiamonds + " 顆）"
+                            : "§8每次消耗 " + diamondCost + " 顆原版鑽石（目前 " + ownedDiamonds + " 顆）";
+                    buttons.add("§6§l[RTP] 隨機傳送§r\n" + rtpSub);
+                    actions.add(() -> executeServiceAction(
+                            player,
+                            "rtp",
+                            () -> rtpService.randomTeleport(player)
+                    ));
+                }
+
+                WaypointManager waypointManager = plugin.getWaypointManager();
+                if (waypointManager != null && waypointManager.isFeatureEnabled()) {
+                    int wpCount = waypointManager.getWaypoints(player.getUniqueId()).size();
+                    buttons.add("§b§l[導航] 個人探索路徑點§r\n§8已記錄 " + wpCount + " / " + waypointManager.getMaxWaypointsPerPlayer() + " 個羅盤地標");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        new WaypointMenu(plugin, player).open();
+                    });
+                }
+            }
+            case SURVIVAL -> {
+                TreeChopManager chopManager = plugin.getTreeChopManager();
+                if (chopManager != null && chopManager.isFeatureEnabled()) {
+                    boolean chopOn = chopManager.isChopEnabledFor(player);
+                    buttons.add("§2§l[砍樹] 漸進式連鎖砍樹 §7[" + (chopOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8手持斧頭砍擊樹幹自動整棵砍倒");
+                    actions.add(() -> {
+                        boolean next = chopManager.toggleChop(player);
+                        playToggleSound(player, next);
+                        BaseMenu.sendConfigMessage(plugin, player,
+                                next ? "messages.tree-chop-enabled" : "messages.tree-chop-disabled",
+                                next ? "&a已開啟漸進式連鎖砍樹。" : "&e已關閉漸進式連鎖砍樹。");
+                        openCategoryForm(player, category);
+                    });
+                }
+
+                VeinMinerManager veinManager = plugin.getVeinMinerManager();
+                if (veinManager != null && veinManager.isFeatureEnabled()) {
+                    boolean veinOn = veinManager.isVeinMinerEnabledFor(player);
+                    buttons.add("§b§l[挖礦] 礦脈連鎖挖礦 §7[" + (veinOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8潛行持鎬挖礦自動連鎖開採相連礦脈");
+                    actions.add(() -> {
+                        boolean next = veinManager.toggleVeinMiner(player);
+                        playToggleSound(player, next);
+                        BaseMenu.sendConfigMessage(plugin, player,
+                                next ? "messages.vein-miner-enabled" : "messages.vein-miner-disabled",
+                                next ? "&a已開啟礦脈連鎖挖礦。" : "&e已關閉礦脈連鎖挖礦。");
+                        openCategoryForm(player, category);
+                    });
+                }
+
+                AutoRestockManager restockManager = plugin.getAutoRestockManager();
+                if (restockManager != null && restockManager.isFeatureEnabled()) {
+                    boolean restockOn = restockManager.isRestockEnabledFor(player);
+                    buttons.add("§a§l[補貨] 快捷欄自動補貨 §7[" + (restockOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8方塊用盡或工具損壞時自動從背包補充");
+                    actions.add(() -> {
+                        boolean next = restockManager.toggleRestock(player);
+                        playToggleSound(player, next);
+                        BaseMenu.sendConfigMessage(plugin, player,
+                                next ? "messages.auto-restock-enabled" : "messages.auto-restock-disabled",
+                                next ? "&a已開啟快捷欄自動補貨。" : "&e已關閉快捷欄自動補貨。");
+                        openCategoryForm(player, category);
+                    });
+                }
+
+                AutoSortManager sortManager = plugin.getAutoSortManager();
+                if (sortManager != null && sortManager.isFeatureEnabled()) {
+                    AutoSortManager.PlayerSortSettings sortSettings = sortManager.getSettings(player);
+                    buttons.add("§e§l[整理] 自動整理設定§r\n§8背包：" + (sortSettings.inventoryAutoSort() ? "§a開" : "§c關")
+                            + " §8· 容器：" + (sortSettings.containerAutoSort() ? "§a開" : "§c關") + " · 點擊調整分類順序");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        new AutoSortMenu(plugin, player).open();
+                    });
+                }
+
+                TrashFilterManager filterManager = plugin.getTrashFilterManager();
+                if (filterManager != null && filterManager.isFeatureEnabled()) {
+                    boolean filterOn = filterManager.isFilterEnabledFor(player);
+                    int entryCount = filterManager.getEntries(player).size();
+                    buttons.add("§6§l[過濾] 隨身雜物過濾器 §7[" + (filterOn ? "§a開啟" : "§c暫停") + "§7]§r\n§8管理自動銷毀清單（目前 " + entryCount + " 項規則）");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        new TrashFilterMenu(plugin, player).open();
+                    });
+                }
+
+                DurabilityGuardManager guardManager = plugin.getDurabilityGuardManager();
+                if (guardManager != null && guardManager.isFeatureEnabled()) {
+                    boolean guardOn = guardManager.isGuardEnabledFor(player);
+                    buttons.add("§e§l[防爆] 耐久防爆保護 §7[" + (guardOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8點擊切換剩餘 1 點耐久自動攔截");
+                    actions.add(() -> {
+                        boolean next = guardManager.toggleGuard(player);
+                        playToggleSound(player, next);
+                        BaseMenu.sendConfigMessage(plugin, player,
+                                next ? "messages.durability-guard-enabled" : "messages.durability-guard-disabled",
+                                next ? "&a已開啟工具耐久防爆保護（剩餘最後 1 點耐久時將自動攔截）。" : "&e已關閉工具耐久防爆保護。");
+                        openCategoryForm(player, category);
+                    });
+                }
+
+                HeadEquipGuardManager headGuard = plugin.getHeadEquipGuardManager();
+                if (headGuard != null && headGuard.isFeatureEnabled()) {
+                    boolean headOn = headGuard.isGuardEnabledFor(player);
+                    buttons.add("§a§l[頭飾] 防誤戴頭飾保護 §7[" + (headOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8整理背包時防止頭顱飛上頭盔格");
+                    actions.add(() -> {
+                        boolean next = headGuard.toggleGuard(player);
+                        playToggleSound(player, next);
+                        BaseMenu.sendConfigMessage(plugin, player,
+                                next ? "messages.head-equip-guard-enabled" : "messages.head-equip-guard-disabled",
+                                next ? "&a已開啟防誤戴頭飾保護（Shift 點擊頭顱將正常整理至背包）。" : "&e已關閉防誤戴頭飾保護。");
+                        openCategoryForm(player, category);
+                    });
+                }
+            }
+            case SLIMEFUN -> {
+                if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+                    buttons.add("§a§l[指南] 黏液科技指南書§r\n§8免攜帶實體書，點擊立即開啟");
+                    actions.add(() -> {
+                        player.playSound(player.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1.0f, 1.0f);
+                        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                            if (player.isOnline()) {
+                                SlimefunGuide.openGuide(player, SlimefunGuideMode.SURVIVAL_MODE);
+                            }
+                        }, 2L);
+                    });
+                }
+
+                if (plugin.getConfig().getBoolean("research.enabled", true)) {
+                    buttons.add("§d§l[研究] 科技研究助手§r\n§8檢視並一鍵解鎖黏液科技研究");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        new ResearchMenu(plugin, player).open();
+                    });
+                }
+
+                if (Bukkit.getPluginManager().isPluginEnabled("Networks") && plugin.getNetworkTerminalMenu() != null) {
+                    buttons.add("§3§l[終端] AE2 網路便捷終端§r\n§8遠程瀏覽與提取已綁定網路的物品");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        plugin.getNetworkTerminalMenu().open(player);
+                    });
+                }
+            }
+            case EXPLORATION -> {
+                QuestManager questManager = plugin.getQuestManager();
+                if (questManager != null && questManager.isFeatureEnabled()) {
+                    int claimed = questManager.getClaimedCount(player.getUniqueId());
+                    int total = questManager.getTotalQuestCount();
+                    buttons.add("§6§l[任務] SFU 開荒任務書§r\n§8已完成 " + claimed + " / " + total + " 項開荒導引");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        new QuestMenu(plugin, player).open();
+                    });
+                }
+
+                SidebarInfoManager sidebarManager = plugin.getSidebarInfoManager();
+                if (sidebarManager != null && sidebarManager.isFeatureEnabled()) {
+                    boolean sbOn = sidebarManager.isSidebarEnabledFor(player);
+                    int enabledCount = sidebarManager.getEnabledModuleCount(player);
+                    int totalCount = sidebarManager.getAdminEnabledModuleCount();
+                    buttons.add("§3§l[記分板] 探索資訊記分板 §7[" + (sbOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8已開 "
+                            + enabledCount + "/" + totalCount + " 項模組 · 點擊自訂顯示內容");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        new ScoreboardSettingsMenu(plugin, player).open();
+                    });
+                }
+
+                JadeHudManager hudManager = plugin.getJadeHudManager();
+                if (hudManager != null && hudManager.isFeatureEnabled()) {
+                    boolean hudOn = hudManager.isHudEnabledFor(player);
+                    buttons.add("§b§l[HUD] 準心資訊顯示 §7[" + (hudOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8點擊切換準心方塊與生物提示");
+                    actions.add(() -> {
+                        boolean next = hudManager.toggleHud(player);
+                        playToggleSound(player, next);
+                        BaseMenu.sendConfigMessage(plugin, player,
+                                next ? "messages.hud-enabled" : "messages.hud-disabled",
+                                next ? "&a已開啟原版資訊顯示 (HUD)。" : "&e已關閉原版資訊顯示 (HUD)。");
+                        openCategoryForm(player, category);
+                    });
+                }
+
+                if (services.getPlayerInfoService().isEnabled()) {
+                    String worldDisplay = toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, player.getWorld().getName(), true));
+                    buttons.add("§3§l[資訊] 玩家資訊§r\n§8" + worldDisplay + " · 延遲 " + Math.max(0, player.getPing()) + "ms");
+                    actions.add(() -> executeServiceAction(
+                            player,
+                            null,
+                            () -> services.getPlayerInfoService().showPlayerInfo(player)
+                    ));
+                }
+            }
+            case ACCOUNT -> {
+                ResearchSyncManager syncManager = plugin.getResearchSyncManager();
+                if (syncManager != null && syncManager.isFeatureEnabled()) {
+                    Optional<ResearchSyncManager.LinkedAccount> linkedOpt = syncManager.getLinkedAccount(player.getUniqueId());
+                    String syncSubtitle = linkedOpt
+                            .map(acc -> "§a已綁定：" + toBedrockSafeText(acc.partnerName()) + " §8(點擊同步或管理)")
+                            .orElse("§8尚未綁定 · 點擊產生或輸入 6 位數配對碼");
+                    buttons.add("§5§l[同步] 科技研究同步§r\n" + syncSubtitle);
+                    actions.add(() -> {
+                        playClickSound(player);
+                        openResearchSyncForm(player);
+                    });
+                }
+
+                LinkedInventoryManager invManager = plugin.getLinkedInventoryManager();
+                if (invManager != null && invManager.isFeatureEnabled()) {
+                    buttons.add("§e§l[互通] 跨帳號背包§r\n§8開啟雙向綁定帳號的 54 格互通背包");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        openLinkedInventoryForm(player);
+                    });
+                }
+            }
+        }
+
+        buttons.add("§7返回分類主選單");
+        actions.add(() -> {
+            playClickSound(player);
+            openMainForm(player);
+        });
+
+        String cleanTitle = toBedrockSafeText(category.title());
+        return sendSimpleForm(
+                player,
+                "§8§lSFUtilityBridge §7| " + cleanTitle,
+                "§7" + category.description() + "：",
+                buttons,
+                clickedIndex -> {
+                    if (clickedIndex >= 0 && clickedIndex < actions.size()) {
+                        actions.get(clickedIndex).run();
+                    }
+                },
+                () -> openMainForm(player)
+        );
+    }
+
+    // =========================================================================
+    // 計分板模組設定原生表單 (Scoreboard Settings Form)
+    // =========================================================================
+
+    public boolean openScoreboardSettingsForm(Player player) {
+        SidebarInfoManager sidebarManager = plugin.getSidebarInfoManager();
+        if (sidebarManager == null || !sidebarManager.isFeatureEnabled() || !isAvailableFor(player)) {
+            return false;
+        }
+
+        boolean masterOn = sidebarManager.isSidebarEnabledFor(player);
+        int enabledCount = sidebarManager.getEnabledModuleCount(player);
+        int totalCount = sidebarManager.getAdminEnabledModuleCount();
+
+        ScoreboardModule[] modules = ScoreboardModule.values();
+        List<String> buttons = new ArrayList<>(modules.length + 3);
+        List<Runnable> actions = new ArrayList<>(modules.length + 3);
+
+        // 1. 總開關
+        buttons.add("§3§l[總開關] 探索資訊記分板 §7[" + (masterOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8關閉時保留個人模組選擇，點擊切換顯示");
+        actions.add(() -> {
+            boolean next = sidebarManager.toggleSidebar(player);
+            playToggleSound(player, next);
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    player,
+                    next ? "messages.sidebar-info-enabled" : "messages.sidebar-info-disabled",
+                    next ? "&a已開啟右側探索資訊記分板。" : "&e已關閉右側探索資訊記分板。"
+            );
+            openScoreboardSettingsForm(player);
+        });
+
+        // 2. 11 個模組逐項開關
+        for (ScoreboardModule module : modules) {
+            boolean adminEnabled = sidebarManager.isModuleAdminEnabled(module);
+            if (!adminEnabled) {
+                buttons.add("§8§l[已停用] " + module.displayName() + "§r\n§8此模組已被伺服器管理員停用");
+                actions.add(() -> {
+                    playErrorSound(player);
+                    BaseMenu.sendConfigMessage(
+                            plugin,
+                            player,
+                            "messages.sidebar-module-admin-disabled",
+                            "&c此計分板模組已被管理員停用。"
+                    );
+                    openScoreboardSettingsForm(player);
+                });
+                continue;
+            }
+
+            boolean on = sidebarManager.isModuleEnabledFor(player, module);
+            buttons.add((on ? "§a§l[開] §f§l" : "§7§l[關] §7") + module.displayName()
+                    + "§r\n§8" + module.description());
+            actions.add(() -> {
+                boolean next = sidebarManager.toggleModule(player, module);
+                playToggleSound(player, next);
+                BaseMenu.sendConfigMessage(
+                        plugin,
+                        player,
+                        next ? "messages.sidebar-module-enabled" : "messages.sidebar-module-disabled",
+                        next ? "&a已開啟計分板模組：&f%module%" : "&e已關閉計分板模組：&f%module%",
+                        text -> text.replace("%module%", module.displayName())
+                );
+                openScoreboardSettingsForm(player);
+            });
+        }
+
+        // 3. 恢復預設
+        buttons.add("§e§l[重設] 恢復預設設定§r\n§8恢復總開關與 5 項預設顯示模組");
+        actions.add(() -> {
+            sidebarManager.resetPlayerSettings(player);
+            playSuccessSound(player);
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    player,
+                    "messages.sidebar-settings-reset",
+                    "&a已將右側探索資訊記分板恢復為預設設定。"
+            );
+            openScoreboardSettingsForm(player);
+        });
+
+        // 4. 返回主選單
+        buttons.add("§7返回主選單");
+        actions.add(() -> {
+            playClickSound(player);
+            new MainMenu(plugin, player).open();
+        });
+
+        return sendSimpleForm(
+                player,
+                "§8§lSFUtilityBridge §7| §3計分板設定",
+                "§7目前狀態：" + (masterOn ? "§a已開啟" : "§c已關閉")
+                        + " §8| §7已啟用模組：§e" + enabledCount + " §7/ §f" + totalCount + " 項\n§7點擊下方項目即可即時切換顯示：",
+                buttons,
+                clickedIndex -> {
+                    if (clickedIndex >= 0 && clickedIndex < actions.size()) {
+                        actions.get(clickedIndex).run();
+                    }
+                },
+                () -> new MainMenu(plugin, player).open()
+        );
+    }
+
+    // =========================================================================
+    // 自動整理設定原生表單 (Auto Sort Forms)
+    // =========================================================================
+
+    public boolean openAutoSortForm(Player player) {
+        AutoSortManager sortManager = plugin.getAutoSortManager();
+        if (sortManager == null || !sortManager.isFeatureEnabled() || !isAvailableFor(player)) {
+            return false;
+        }
+
+        AutoSortManager.PlayerSortSettings s = sortManager.getSettings(player);
+        List<String> buttons = List.of(
+                "§a§l[開關] 背包自動整理 §7[" + (s.inventoryAutoSort() ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8僅整理主背包（不動快捷欄與裝備），預設關閉",
+                "§6§l[開關] 容器自動整理 §7[" + (s.containerAutoSort() ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8開啟箱子、木桶、界伏盒與終界箱時自動整理",
+                "§b§l[開關] 空格快捷整理 §7[" + (s.quickSort() ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8Shift + 右鍵點擊空格立即整理該區域",
+                "§e§l[順序] 調整大分類排序順序§r\n§8自訂 10 大分類的優先排列順序",
+                "§7§l[重設] 恢復預設分類順序§r\n§8將分類順序恢復為系統預設值",
+                "§2§l[執行] 立即整理主背包§r\n§8手動整理目前主背包（第 9～35 格）",
+                "§7返回主選單"
+        );
+
+        return sendSimpleForm(
+                player,
+                "§8§lSFUtilityBridge §7| §e自動整理設定",
+                "§7整理時僅合併完整資料完全相同的物品，\n§7並永遠保留快捷欄、裝備欄與副手位置不變。",
+                buttons,
+                clickedIndex -> {
+                    switch (clickedIndex) {
+                        case 0 -> {
+                            boolean next = sortManager.toggleInventoryAutoSort(player);
+                            playToggleSound(player, next);
+                            BaseMenu.sendConfigMessage(
+                                    plugin,
+                                    player,
+                                    next ? "messages.auto-sort-inv-enabled" : "messages.auto-sort-inv-disabled",
+                                    next ? "&a已開啟背包自動整理（僅整理主背包，不動快捷欄）。" : "&e已關閉背包自動整理。"
+                            );
+                            openAutoSortForm(player);
+                        }
+                        case 1 -> {
+                            boolean next = sortManager.toggleContainerAutoSort(player);
+                            playToggleSound(player, next);
+                            BaseMenu.sendConfigMessage(
+                                    plugin,
+                                    player,
+                                    next ? "messages.auto-sort-container-enabled" : "messages.auto-sort-container-disabled",
+                                    next ? "&a已開啟儲存型容器自動整理。" : "&e已關閉儲存型容器自動整理。"
+                            );
+                            openAutoSortForm(player);
+                        }
+                        case 2 -> {
+                            boolean next = sortManager.toggleQuickSort(player);
+                            playToggleSound(player, next);
+                            BaseMenu.sendConfigMessage(
+                                    plugin,
+                                    player,
+                                    next ? "messages.auto-sort-quick-enabled" : "messages.auto-sort-quick-disabled",
+                                    next ? "&a已開啟快捷整理（Shift + 右鍵點擊空格）。" : "&e已關閉快捷整理。"
+                            );
+                            openAutoSortForm(player);
+                        }
+                        case 3 -> {
+                            playClickSound(player);
+                            openAutoSortOrderForm(player);
+                        }
+                        case 4 -> {
+                            sortManager.resetCategoryOrder(player);
+                            playSuccessSound(player);
+                            BaseMenu.sendConfigMessage(
+                                    plugin,
+                                    player,
+                                    "messages.auto-sort-order-reset",
+                                    "&a已將自動整理大分類順序恢復為預設值。"
+                            );
+                            openAutoSortForm(player);
+                        }
+                        case 5 -> {
+                            boolean changed = sortManager.sortPlayerMainInventory(player);
+                            if (changed) {
+                                playSuccessSound(player);
+                            } else {
+                                playClickSound(player);
+                            }
+                            BaseMenu.sendConfigMessage(
+                                    plugin,
+                                    player,
+                                    changed ? "messages.auto-sort-manual-done" : "messages.auto-sort-manual-unchanged",
+                                    changed ? "&a已完成主背包整理！" : "&7你的主背包目前已經是整齊狀態。"
+                            );
+                            openAutoSortForm(player);
+                        }
+                        default -> {
+                            playClickSound(player);
+                            new MainMenu(plugin, player).open();
+                        }
+                    }
+                },
+                () -> new MainMenu(plugin, player).open()
+        );
+    }
+
+    private void openAutoSortOrderForm(Player player) {
+        AutoSortManager sortManager = plugin.getAutoSortManager();
+        if (sortManager == null || !sortManager.isFeatureEnabled()) {
+            return;
+        }
+
+        List<SortCategory> order = sortManager.getCategoryOrder(player);
+        List<String> buttons = new ArrayList<>(order.size() + 2);
+        List<Runnable> actions = new ArrayList<>(order.size() + 2);
+
+        for (int i = 0; i < order.size(); i++) {
+            final int idx = i;
+            SortCategory cat = order.get(i);
+            int rank = i + 1;
+            String moveHint = (rank == 1)
+                    ? "§8目前已是第 1 順位（點擊往後移一位）"
+                    : "§8點擊優先順序往前移一位";
+            buttons.add("§e§l#" + rank + " §f§l" + cat.displayName() + "§r\n" + moveHint);
+            actions.add(() -> {
+                int delta = (idx == 0) ? 1 : -1;
+                if (sortManager.moveCategory(player, idx, delta)) {
+                    playClickSound(player);
+                }
+                openAutoSortOrderForm(player);
+            });
+        }
+
+        buttons.add("§e§l[重設] 恢復預設分類順序");
+        actions.add(() -> {
+            sortManager.resetCategoryOrder(player);
+            playSuccessSound(player);
+            openAutoSortOrderForm(player);
+        });
+
+        buttons.add("§7返回自動整理設定");
+        actions.add(() -> {
+            playClickSound(player);
+            openAutoSortForm(player);
+        });
+
+        sendSimpleForm(
+                player,
+                "§8§l調整大分類排序順序",
+                "§7點擊分類可將其順序往前提升一位（第 1 順位點擊則往後移）：",
+                buttons,
+                clickedIndex -> {
+                    if (clickedIndex >= 0 && clickedIndex < actions.size()) {
+                        actions.get(clickedIndex).run();
+                    }
+                },
+                () -> openAutoSortForm(player)
         );
     }
 
@@ -726,8 +1100,14 @@ public class BedrockFormManager {
         return total;
     }
 
+    private boolean isGuiSoundsEnabled() {
+        return (plugin.getConfigManager() != null)
+                ? plugin.getConfigManager().getGuiBoolean("sounds-enabled", true)
+                : plugin.getConfig().getBoolean("gui.sounds-enabled", true);
+    }
+
     private void playToggleSound(Player player, boolean enabled) {
-        if (player != null && plugin.getConfig().getBoolean("gui.sounds-enabled", true)) {
+        if (player != null && isGuiSoundsEnabled()) {
             player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, enabled ? 1.5f : 0.9f);
         }
     }
@@ -920,6 +1300,7 @@ public class BedrockFormManager {
         String safeHomeName = toBedrockSafeText((homeName == null || homeName.isBlank()) ? "未命名家園" : homeName);
         List<String> buttons = List.of(
                 "§2§l[傳送] 立即傳送至此家園",
+                "§e§l[改名] 重新命名此家園",
                 "§c§l[刪除] 刪除此家園",
                 "§7返回家園清單"
         );
@@ -937,6 +1318,10 @@ public class BedrockFormManager {
                                 () -> homeService.teleportHome(player, homeName)
                         );
                         case 1 -> {
+                            playClickSound(player);
+                            openRenameHomeCustomForm(player, homeName, searchQuery, sortMode);
+                        }
+                        case 2 -> {
                             playClickSound(player);
                             openConfirmDeleteModal(
                                     player,
@@ -958,6 +1343,44 @@ public class BedrockFormManager {
                     }
                 },
                 () -> openHomeForm(player, searchQuery, sortMode)
+        );
+    }
+
+    private void openRenameHomeCustomForm(
+            Player player,
+            String oldHomeName,
+            String searchQuery,
+            HomeMenu.SortMode sortMode
+    ) {
+        HomeService homeService = plugin.getServiceManager().getHomeService();
+        String safeOld = toBedrockSafeText(oldHomeName);
+        sendCustomInputForm(
+                player,
+                "§8§l重新命名家園",
+                "§f請輸入家園「§e" + safeOld + "§f」的新名稱 §7（限 1~16 字元，支援中英文）",
+                "例如：主家、礦場、base",
+                safeOld,
+                input -> {
+                    String trimmed = (input == null) ? "" : input.trim();
+                    if (!InputValidator.isValidHomeName(trimmed)) {
+                        playErrorSound(player);
+                        BaseMenu.sendConfigMessage(
+                                plugin,
+                                player,
+                                "messages.home-input-invalid",
+                                "&c家園名稱格式無效（限 1~16 字元，僅支援中英文、數字、底線與連字號）。"
+                        );
+                        openHomeForm(player, searchQuery, sortMode);
+                        return;
+                    }
+                    executeServiceAction(
+                            player,
+                            null,
+                            () -> homeService.renameHome(player, oldHomeName, trimmed),
+                            () -> openHomeForm(player, searchQuery, sortMode)
+                    );
+                },
+                () -> openHomeActionForm(player, oldHomeName, searchQuery, sortMode)
         );
     }
 
@@ -1837,19 +2260,19 @@ public class BedrockFormManager {
     }
 
     private void playClickSound(Player player) {
-        if (player != null && plugin.getConfig().getBoolean("gui.sounds-enabled", true)) {
+        if (player != null && isGuiSoundsEnabled()) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
         }
     }
 
     private void playSuccessSound(Player player) {
-        if (player != null && plugin.getConfig().getBoolean("gui.sounds-enabled", true)) {
+        if (player != null && isGuiSoundsEnabled()) {
             player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.2f);
         }
     }
 
     private void playErrorSound(Player player) {
-        if (player != null && plugin.getConfig().getBoolean("gui.sounds-enabled", true)) {
+        if (player != null && isGuiSoundsEnabled()) {
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
         }
     }

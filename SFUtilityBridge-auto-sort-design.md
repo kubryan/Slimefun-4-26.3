@@ -1,6 +1,6 @@
-# SFUtilityBridge 自動整理設計文件
+# SFUtilityBridge 自動整理設計文件（已完成）
 
-> 狀態：設計討論稿，尚未開始實作。  
+> 狀態：已完成實作（實作檔案：`sort/SortCategory.java`、`sort/AutoSortManager.java`、`gui/AutoSortMenu.java`、`bedrock/BedrockFormManager.java`、`gui/MainMenu.java`，已於 `SFUtilityBridge.java` 註冊）。  
 > 日期：2026-12-10  
 > 專案：SFUtilityBridge（Paper 26.3 / Java 25，Slimefun4 addon）
 

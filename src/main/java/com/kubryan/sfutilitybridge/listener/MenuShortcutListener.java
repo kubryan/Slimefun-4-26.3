@@ -1,54 +1,75 @@
 package com.kubryan.sfutilitybridge.listener;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.command.MainCommand;
+import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.gui.MainMenu;
+import com.kubryan.sfutilitybridge.input.InputValidator;
+import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.inventory.Inventory;
 
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Objects;
 
+/**
+ * Java 版玩家「蹲下 + 副手交換鍵 (預設 F)」快速開啟 SFUtilityBridge 主選單監聽器。
+ */
 public class MenuShortcutListener implements Listener {
 
     private final SFUtilityBridge plugin;
-    private final Map<UUID, Long> cooldowns = new ConcurrentHashMap<>();
-    private static final long COOLDOWN_MS = 400L;
 
     public MenuShortcutListener(SFUtilityBridge plugin) {
-        this.plugin = plugin;
+        this.plugin = Objects.requireNonNull(plugin, "plugin");
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onSwapHand(PlayerSwapHandItemsEvent event) {
+    public void onPlayerSwapHandItems(PlayerSwapHandItemsEvent event) {
         Player player = event.getPlayer();
 
-        // 僅在蹲下時觸發 Shift + F
+        // 1. 未蹲下時不介入，維持原版主副手交換
         if (!player.isSneaking()) {
             return;
         }
 
-        // 檢查設定檔是否啟用與權限
-        if (!plugin.getConfig().getBoolean("shortcut.shift-f-menu.enabled", true)) {
-            return;
-        }
-        if (!player.hasPermission("sfutilitybridge.menu")) {
+        // 2. 僅限 Java 版玩家觸發，基岩版維持現有選單／表單入口
+        if (InputValidator.isBedrockPlayer(player)) {
             return;
         }
 
-        // 防連點冷卻
-        long now = System.currentTimeMillis();
-        Long last = cooldowns.get(player.getUniqueId());
-        if (last != null && (now - last) < COOLDOWN_MS) {
-            event.setCancelled(true);
+        // 3. 檢查主選單使用權限；無權限時不開啟選單，亦不取消副手交換
+        if (!player.hasPermission(MainCommand.PERMISSION_USE)) {
             return;
         }
-        cooldowns.put(player.getUniqueId(), now);
+
+        // 4. 排除死亡、睡覺、乘坐載具、旁觀模式或已開啟其他介面的狀態
+        if (!canOpenShortcutMenu(player)) {
+            return;
+        }
 
         event.setCancelled(true);
         new MainMenu(plugin, player).open();
+    }
+
+    private boolean canOpenShortcutMenu(Player player) {
+        if (!player.isOnline()
+                || player.isDead()
+                || player.isSleeping()
+                || player.isInsideVehicle()
+                || player.getGameMode() == GameMode.SPECTATOR) {
+            return false;
+        }
+
+        Inventory topInventory = player.getOpenInventory().getTopInventory();
+        if (topInventory.getHolder() instanceof BaseMenu) {
+            return false;
+        }
+
+        InventoryType topType = topInventory.getType();
+        return topType == InventoryType.CRAFTING || topType == InventoryType.CREATIVE;
     }
 }

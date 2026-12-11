@@ -66,7 +66,9 @@ public abstract class BaseMenu implements InventoryHolder {
         this.plugin = plugin;
         this.viewer = viewer;
 
-        ConfigurationSection menuSection = plugin.getConfig().getConfigurationSection(menuPath);
+        ConfigurationSection menuSection = (plugin.getConfigManager() != null)
+                ? plugin.getConfigManager().getGuiSection(menuPath)
+                : plugin.getConfig().getConfigurationSection(menuPath);
         String rawTitle = (menuSection != null)
                 ? menuSection.getString("title", defaultTitle)
                 : defaultTitle;
@@ -75,6 +77,13 @@ public abstract class BaseMenu implements InventoryHolder {
                 : defaultSize;
 
         this.inventory = Bukkit.createInventory(this, normalizeSize(rawSize, defaultSize), colorizeTitle(rawTitle));
+    }
+
+    protected ConfigurationSection getItemsSection(String menuPath) {
+        String itemsPath = menuPath + ".items";
+        return (plugin.getConfigManager() != null)
+                ? plugin.getConfigManager().getGuiSection(itemsPath)
+                : plugin.getConfig().getConfigurationSection(itemsPath);
     }
 
     public void open() {
@@ -289,7 +298,9 @@ public abstract class BaseMenu implements InventoryHolder {
     }
 
     protected void fillBackground() {
-        ConfigurationSection fillerSection = plugin.getConfig().getConfigurationSection("gui.filler");
+        ConfigurationSection fillerSection = (plugin.getConfigManager() != null)
+                ? plugin.getConfigManager().getGuiSection("filler")
+                : plugin.getConfig().getConfigurationSection("gui.filler");
         if (fillerSection != null && !fillerSection.getBoolean("enabled", true)) {
             return;
         }
@@ -417,9 +428,13 @@ public abstract class BaseMenu implements InventoryHolder {
             String defaultMessage,
             UnaryOperator<String> textMapper
     ) {
-        String prefix = plugin.getConfig().getString("messages.prefix", "&8[&6SFBridge&8] &r");
+        String prefix = (plugin.getConfigManager() != null)
+                ? plugin.getConfigManager().getMessage("prefix", "&8[&6SFBridge&8] &r")
+                : plugin.getConfig().getString("messages.prefix", "&8[&6SFBridge&8] &r");
         String body = (path != null && !path.isEmpty())
-                ? plugin.getConfig().getString(path, defaultMessage)
+                ? ((plugin.getConfigManager() != null)
+                ? plugin.getConfigManager().getMessage(path, defaultMessage)
+                : plugin.getConfig().getString(path, defaultMessage))
                 : defaultMessage;
         if (body == null || body.isEmpty()) {
             return;
@@ -427,26 +442,32 @@ public abstract class BaseMenu implements InventoryHolder {
         sender.sendMessage(LEGACY_SERIALIZER.deserialize(prefix + textMapper.apply(body)));
     }
 
+    private boolean isGuiSoundsEnabled() {
+        return (plugin.getConfigManager() != null)
+                ? plugin.getConfigManager().getGuiBoolean("sounds-enabled", true)
+                : plugin.getConfig().getBoolean("gui.sounds-enabled", true);
+    }
+
     protected void playClickSound(Player player) {
-        if (player != null && plugin.getConfig().getBoolean("gui.sounds-enabled", true)) {
+        if (player != null && isGuiSoundsEnabled()) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
         }
     }
 
     protected void playToggleSound(Player player, boolean enabled) {
-        if (player != null && plugin.getConfig().getBoolean("gui.sounds-enabled", true)) {
+        if (player != null && isGuiSoundsEnabled()) {
             player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, enabled ? 1.5f : 0.8f);
         }
     }
 
     protected void playSuccessSound(Player player) {
-        if (player != null && plugin.getConfig().getBoolean("gui.sounds-enabled", true)) {
+        if (player != null && isGuiSoundsEnabled()) {
             player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.2f);
         }
     }
 
     protected void playErrorSound(Player player) {
-        if (player != null && plugin.getConfig().getBoolean("gui.sounds-enabled", true)) {
+        if (player != null && isGuiSoundsEnabled()) {
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
         }
     }

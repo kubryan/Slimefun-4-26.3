@@ -23,6 +23,20 @@ import java.util.Locale;
 
 public class HomeMenu extends BaseMenu {
 
+    public enum ClickMode {
+        TELEPORT,
+        RENAME,
+        DELETE;
+
+        public ClickMode next() {
+            return switch (this) {
+                case TELEPORT -> RENAME;
+                case RENAME -> DELETE;
+                case DELETE -> TELEPORT;
+            };
+        }
+    }
+
     public enum SortMode {
         NAME("依名稱 (A→Z)"),
         WORLD("依世界分組");
@@ -47,20 +61,20 @@ public class HomeMenu extends BaseMenu {
     private static final LegacyComponentSerializer LEGACY_SERIALIZER = LegacyComponentSerializer.legacySection();
 
     private final int page;
-    private final boolean deleteMode;
+    private final ClickMode clickMode;
     private final String searchQuery;
     private final SortMode sortMode;
 
     public HomeMenu(SFUtilityBridge plugin, Player viewer) {
-        this(plugin, viewer, 0, false, "", SortMode.NAME);
+        this(plugin, viewer, 0, ClickMode.TELEPORT, "", SortMode.NAME);
     }
 
     public HomeMenu(SFUtilityBridge plugin, Player viewer, int page) {
-        this(plugin, viewer, page, false, "", SortMode.NAME);
+        this(plugin, viewer, page, ClickMode.TELEPORT, "", SortMode.NAME);
     }
 
     public HomeMenu(SFUtilityBridge plugin, Player viewer, int page, boolean deleteMode) {
-        this(plugin, viewer, page, deleteMode, "", SortMode.NAME);
+        this(plugin, viewer, page, deleteMode ? ClickMode.DELETE : ClickMode.TELEPORT, "", SortMode.NAME);
     }
 
     public HomeMenu(
@@ -71,9 +85,20 @@ public class HomeMenu extends BaseMenu {
             String searchQuery,
             SortMode sortMode
     ) {
+        this(plugin, viewer, page, deleteMode ? ClickMode.DELETE : ClickMode.TELEPORT, searchQuery, sortMode);
+    }
+
+    public HomeMenu(
+            SFUtilityBridge plugin,
+            Player viewer,
+            int page,
+            ClickMode clickMode,
+            String searchQuery,
+            SortMode sortMode
+    ) {
         super(plugin, viewer, MENU_PATH, "&8&lSFUtilityBridge &7| &a家園系統", 54);
         this.page = Math.max(0, page);
-        this.deleteMode = deleteMode;
+        this.clickMode = (clickMode == null) ? ClickMode.TELEPORT : clickMode;
         this.searchQuery = (searchQuery == null) ? "" : searchQuery.trim();
         this.sortMode = (sortMode == null) ? SortMode.NAME : sortMode;
     }
@@ -88,13 +113,12 @@ public class HomeMenu extends BaseMenu {
 
     @Override
     protected void setupItems() {
-        ConfigurationSection itemsSection = plugin.getConfig().getConfigurationSection(MENU_PATH + ".items");
+        ConfigurationSection itemsSection = getItemsSection(MENU_PATH);
         HomeService homeService = plugin.getServiceManager().getHomeService();
         boolean hasFilter = !searchQuery.isEmpty();
 
         List<HomeService.HomeEntry> allHomes = new ArrayList<>(homeService.getHomeEntries(viewer));
 
-        // 排序
         if (sortMode == SortMode.WORLD) {
             allHomes.sort(Comparator
                     .comparing((HomeService.HomeEntry e) -> formatWorldDisplay(plugin, e.worldName(), e.validWorld()), String.CASE_INSENSITIVE_ORDER)
@@ -103,7 +127,6 @@ public class HomeMenu extends BaseMenu {
             allHomes.sort(Comparator.comparing(HomeService.HomeEntry::name, String.CASE_INSENSITIVE_ORDER));
         }
 
-        // 關鍵字過濾（同時支援家園名稱、世界別名與原始世界名稱）
         List<HomeService.HomeEntry> homes;
         if (hasFilter) {
             String lowerQuery = searchQuery.toLowerCase(Locale.ROOT);
@@ -158,26 +181,40 @@ public class HomeMenu extends BaseMenu {
                 lore.add("&7座標位置：&e" + entry.formatCoords());
                 lore.add("");
 
-                if (deleteMode) {
-                    lore.add("&c▸ 點擊：&7立即刪除此家園");
-                    lore.add("&8（如需傳送請點擊下方切換回傳送模式）");
-                    placeBedrockSafeHomeItem(
-                            slot,
-                            "home-item:" + entry.name(),
-                            Material.TNT,
-                            "&c&l[刪除] &f" + displayHomeName,
-                            lore
-                    );
-                } else {
-                    lore.add("&a▸ 點擊：&7傳送至此家園");
-                    lore.add("&8（如需刪除請點擊下方切換為「刪除模式」）");
-                    placeBedrockSafeHomeItem(
-                            slot,
-                            "home-item:" + entry.name(),
-                            entry.validWorld() ? Material.RED_BED : Material.GRAY_BED,
-                            "&a&l" + displayHomeName,
-                            lore
-                    );
+                switch (clickMode) {
+                    case DELETE -> {
+                        lore.add("&c▸ 點擊：&7進入刪除確認");
+                        lore.add("&8（如需傳送或改名請點擊下方切換模式）");
+                        placeBedrockSafeHomeItem(
+                                slot,
+                                "home-item:" + entry.name(),
+                                Material.TNT,
+                                "&c&l[刪除] &f" + displayHomeName,
+                                lore
+                        );
+                    }
+                    case RENAME -> {
+                        lore.add("&e▸ 點擊：&7重新命名此家園（保留原座標）");
+                        lore.add("&8（支援中英文名稱，輸入後立即生效）");
+                        placeBedrockSafeHomeItem(
+                                slot,
+                                "home-item:" + entry.name(),
+                                Material.NAME_TAG,
+                                "&e&l[改名] &f" + displayHomeName,
+                                lore
+                        );
+                    }
+                    case TELEPORT -> {
+                        lore.add("&a▸ 點擊：&7傳送至此家園");
+                        lore.add("&8（如需改名或刪除，請點擊下方切換模式）");
+                        placeBedrockSafeHomeItem(
+                                slot,
+                                "home-item:" + entry.name(),
+                                entry.validWorld() ? Material.RED_BED : Material.GRAY_BED,
+                                "&a&l" + displayHomeName,
+                                lore
+                        );
+                    }
                 }
             }
         }
@@ -193,17 +230,23 @@ public class HomeMenu extends BaseMenu {
             );
         }
 
-        // 所有玩家（含手機／平板基岩版）皆可使用單擊模式切換，不再依賴右鍵
-        registerButton(
-                itemsSection,
-                "toggle-mode",
-                46,
-                deleteMode ? Material.RED_DYE : Material.LIME_DYE,
-                deleteMode ? "&c&l目前模式：刪除模式" : "&a&l目前模式：傳送模式",
-                deleteMode
-                        ? List.of("&7目前點擊家園將會&c直接進入刪除確認", "&e▸ 點擊切換回「傳送模式」")
-                        : List.of("&7目前點擊家園將會&a直接傳送", "&e▸ 點擊切換為「刪除模式」")
-        );
+        // 三段單擊模式切換：傳送 → 改名 → 刪除
+        Material modeMat = switch (clickMode) {
+            case TELEPORT -> Material.LIME_DYE;
+            case RENAME -> Material.YELLOW_DYE;
+            case DELETE -> Material.RED_DYE;
+        };
+        String modeTitle = switch (clickMode) {
+            case TELEPORT -> "&a&l目前模式：傳送模式";
+            case RENAME -> "&e&l目前模式：重新命名模式";
+            case DELETE -> "&c&l目前模式：刪除模式";
+        };
+        List<String> modeLore = switch (clickMode) {
+            case TELEPORT -> List.of("&7目前點擊家園將會&a直接傳送", "&e▸ 點擊切換為「重新命名模式」");
+            case RENAME -> List.of("&7目前點擊家園將會&e輸入新名稱（保留原座標）", "&e▸ 點擊切換為「刪除模式」");
+            case DELETE -> List.of("&7目前點擊家園將會&c進入刪除確認", "&e▸ 點擊切換回「傳送模式」");
+        };
+        registerButton(itemsSection, "toggle-mode", 46, modeMat, modeTitle, modeLore);
 
         registerButton(
                 itemsSection,
@@ -211,7 +254,7 @@ public class HomeMenu extends BaseMenu {
                 47,
                 Material.LIME_BED,
                 "&2&l設定新家園",
-                List.of("&7將目前腳下位置設為家園點", "&e▸ 點擊後輸入家園名稱")
+                List.of("&7將目前腳下位置設為家園點", "&e▸ 點擊後輸入家園名稱（支援中文）")
         );
 
         registerButton(
@@ -286,10 +329,6 @@ public class HomeMenu extends BaseMenu {
         fillBackground();
     }
 
-    /**
-     * 專為 Geyser / 基岩版優化的物品建構器：
-     * 使用單層攤平的 LegacySection Component，防止 Geyser 轉譯巢狀 Component 時退回顯示原版「紅色床」。
-     */
     private void placeBedrockSafeHomeItem(
             int slot,
             String actionKey,
@@ -328,7 +367,12 @@ public class HomeMenu extends BaseMenu {
 
         if (action.startsWith("home-item:")) {
             String homeName = action.substring("home-item:".length());
-            boolean shouldDelete = deleteMode || event.isRightClick();
+            if (clickMode == ClickMode.RENAME) {
+                playClickSound(player);
+                handleRenameHome(player, homeService, homeName);
+                return;
+            }
+            boolean shouldDelete = (clickMode == ClickMode.DELETE) || event.isRightClick();
             if (shouldDelete) {
                 playClickSound(player);
                 new ConfirmDeleteMenu(
@@ -337,7 +381,7 @@ public class HomeMenu extends BaseMenu {
                         ConfirmDeleteMenu.TargetType.HOME,
                         homeName,
                         page,
-                        deleteMode
+                        clickMode == ClickMode.DELETE
                 ).open();
             } else {
                 executeServiceAction(player, "home-teleport", () -> homeService.teleportHome(player, homeName), true);
@@ -348,15 +392,15 @@ public class HomeMenu extends BaseMenu {
         switch (action) {
             case "prev-page" -> {
                 playClickSound(player);
-                new HomeMenu(plugin, player, Math.max(0, page - 1), deleteMode, searchQuery, sortMode).open();
+                new HomeMenu(plugin, player, Math.max(0, page - 1), clickMode, searchQuery, sortMode).open();
             }
             case "next-page" -> {
                 playClickSound(player);
-                new HomeMenu(plugin, player, page + 1, deleteMode, searchQuery, sortMode).open();
+                new HomeMenu(plugin, player, page + 1, clickMode, searchQuery, sortMode).open();
             }
             case "toggle-mode" -> {
-                boolean nextMode = !deleteMode;
-                playToggleSound(player, !nextMode);
+                ClickMode nextMode = clickMode.next();
+                playToggleSound(player, nextMode == ClickMode.TELEPORT);
                 new HomeMenu(plugin, player, page, nextMode, searchQuery, sortMode).open();
             }
             case "set-home" -> {
@@ -366,7 +410,7 @@ public class HomeMenu extends BaseMenu {
             case "search" -> {
                 if (!searchQuery.isEmpty() && event.isRightClick()) {
                     playClickSound(player);
-                    new HomeMenu(plugin, player, 0, deleteMode, "", sortMode).open();
+                    new HomeMenu(plugin, player, 0, clickMode, "", sortMode).open();
                     return;
                 }
                 playClickSound(player);
@@ -374,15 +418,15 @@ public class HomeMenu extends BaseMenu {
             }
             case "clear-search" -> {
                 playClickSound(player);
-                new HomeMenu(plugin, player, 0, deleteMode, "", sortMode).open();
+                new HomeMenu(plugin, player, 0, clickMode, "", sortMode).open();
             }
             case "sort-mode" -> {
                 playClickSound(player);
-                new HomeMenu(plugin, player, 0, deleteMode, searchQuery, sortMode.next()).open();
+                new HomeMenu(plugin, player, 0, clickMode, searchQuery, sortMode.next()).open();
             }
             case "refresh-homes" -> {
                 playClickSound(player);
-                new HomeMenu(plugin, player, page, deleteMode, searchQuery, sortMode).open();
+                new HomeMenu(plugin, player, page, clickMode, searchQuery, sortMode).open();
             }
             case "back-main" -> {
                 playClickSound(player);
@@ -401,12 +445,12 @@ public class HomeMenu extends BaseMenu {
                 input -> {
                     String trimmed = input.trim();
                     if (trimmed.equals("-") || trimmed.equalsIgnoreCase("clear") || trimmed.equals("清除")) {
-                        new HomeMenu(plugin, player, 0, deleteMode, "", sortMode).open();
+                        new HomeMenu(plugin, player, 0, clickMode, "", sortMode).open();
                         return;
                     }
-                    new HomeMenu(plugin, player, 0, deleteMode, trimmed, sortMode).open();
+                    new HomeMenu(plugin, player, 0, clickMode, trimmed, sortMode).open();
                 },
-                () -> new HomeMenu(plugin, player, page, deleteMode, searchQuery, sortMode).open()
+                () -> new HomeMenu(plugin, player, page, clickMode, searchQuery, sortMode).open()
         );
     }
 
@@ -430,7 +474,7 @@ public class HomeMenu extends BaseMenu {
                                 "messages.home-input-invalid",
                                 "&c家園名稱格式無效（限 1~16 字元，僅支援中英文、數字、底線與連字號）。"
                         );
-                        new HomeMenu(plugin, player, page, deleteMode, searchQuery, sortMode).open();
+                        new HomeMenu(plugin, player, page, clickMode, searchQuery, sortMode).open();
                         return;
                     }
                     var future = homeService.setHome(player, input);
@@ -438,12 +482,49 @@ public class HomeMenu extends BaseMenu {
                     future.whenComplete((res, err) ->
                             plugin.getServer().getScheduler().runTask(plugin, () -> {
                                 if (player.isOnline()) {
-                                    new HomeMenu(plugin, player, page, deleteMode, searchQuery, sortMode).open();
+                                    new HomeMenu(plugin, player, page, clickMode, searchQuery, sortMode).open();
                                 }
                             })
                     );
                 },
-                () -> new HomeMenu(plugin, player, page, deleteMode, searchQuery, sortMode).open()
+                () -> new HomeMenu(plugin, player, page, clickMode, searchQuery, sortMode).open()
+        );
+    }
+
+    private void handleRenameHome(Player player, HomeService homeService, String oldHomeName) {
+        if (!homeService.isEnabled()) {
+            playErrorSound(player);
+            sendResult(plugin, player, ServiceResult.notEnabled());
+            return;
+        }
+
+        plugin.getChatInputManager().requestInput(
+                player,
+                "messages.home-input-rename",
+                "&e請輸入家園 &f" + oldHomeName + " &e的新名稱（輸入 &fcancel &e或 &f取消 &e以中止）：",
+                input -> {
+                    if (!InputValidator.isValidHomeName(input)) {
+                        playErrorSound(player);
+                        sendConfigMessage(
+                                plugin,
+                                player,
+                                "messages.home-input-invalid",
+                                "&c家園名稱格式無效（限 1~16 字元，僅支援中英文、數字、底線與連字號）。"
+                        );
+                        new HomeMenu(plugin, player, page, clickMode, searchQuery, sortMode).open();
+                        return;
+                    }
+                    var future = homeService.renameHome(player, oldHomeName, input);
+                    executeServiceAction(player, future, false);
+                    future.whenComplete((res, err) ->
+                            plugin.getServer().getScheduler().runTask(plugin, () -> {
+                                if (player.isOnline()) {
+                                    new HomeMenu(plugin, player, page, clickMode, searchQuery, sortMode).open();
+                                }
+                            })
+                    );
+                },
+                () -> new HomeMenu(plugin, player, page, clickMode, searchQuery, sortMode).open()
         );
     }
 }

@@ -53,7 +53,7 @@ public class TeleportMenu extends BaseMenu {
 
     @Override
     protected void setupItems() {
-        ConfigurationSection itemsSection = plugin.getConfig().getConfigurationSection(MENU_PATH + ".items");
+        ConfigurationSection itemsSection = getItemsSection(MENU_PATH);
         TeleportService teleportService = plugin.getServiceManager().getTeleportService();
         TpaRequestManager tpaManager = plugin.getTpaRequestManager();
         boolean viewerIsBedrock = InputValidator.isBedrockPlayer(viewer);

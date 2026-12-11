@@ -1,6 +1,6 @@
-# SFUtilityBridge 計分板設計文件
+# SFUtilityBridge 計分板設計文件（已完成）
 
-> 狀態：設計討論稿，尚未開始實作。  
+> 狀態：已完成第一版實作（實作檔案：`hud/ScoreboardModule.java`、`hud/SidebarInfoManager.java`、`gui/ScoreboardSettingsMenu.java`、`bedrock/BedrockFormManager.java`；第一版 11 項模組與 Java／基岩版設定介面已完成，領地模組待領地系統完成後加入）。  
 > 日期：2026-12-10  
 > 專案：SFUtilityBridge（Paper 26.3 / Java 25，Slimefun4 addon）
 

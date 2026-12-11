@@ -562,7 +562,10 @@ public class ResearchSyncManager implements Listener {
     }
 
     private void playSound(Player player, Sound sound, float pitch) {
-        if (player != null && plugin.getConfig().getBoolean("gui.sounds-enabled", true)) {
+        boolean soundsEnabled = (plugin.getConfigManager() != null)
+                ? plugin.getConfigManager().getGuiBoolean("sounds-enabled", true)
+                : plugin.getConfig().getBoolean("gui.sounds-enabled", true);
+        if (player != null && soundsEnabled) {
             player.playSound(player.getLocation(), sound, 0.8f, pitch);
         }
     }

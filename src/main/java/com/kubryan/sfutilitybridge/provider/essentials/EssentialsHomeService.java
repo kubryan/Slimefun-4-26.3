@@ -4,20 +4,37 @@ import com.earth2me.essentials.User;
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.service.HomeService;
 import com.kubryan.sfutilitybridge.service.ServiceResult;
+import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.logging.Level;
+import java.util.regex.Pattern;
 
 public class EssentialsHomeService extends EssentialsServiceSupport implements HomeService {
 
+    private static final Pattern ESSENTIALS_SAFE_KEY = Pattern.compile("^[A-Za-z0-9_-]{1,16}$");
+    private static final String GENERATED_KEY_PREFIX = "sfh_";
+
+    private final File namesFile;
+    private final YamlConfiguration namesConfig;
+
     public EssentialsHomeService(SFUtilityBridge plugin, Plugin essPlugin) {
         super(plugin, essPlugin);
+        this.namesFile = new File(plugin.getDataFolder(), "home-names.yml");
+        this.namesConfig = YamlConfiguration.loadConfiguration(this.namesFile);
     }
 
     @Override
@@ -37,7 +54,12 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
             if (user == null) {
                 return Collections.emptyList();
             }
-            return List.copyOf(user.getHomes());
+            UUID uuid = player.getUniqueId();
+            List<String> displayNames = new ArrayList<>();
+            for (String essKey : user.getHomes()) {
+                displayNames.add(getDisplayName(uuid, essKey));
+            }
+            return List.copyOf(displayNames);
         });
     }
 
@@ -47,15 +69,17 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
         if (user == null) {
             return List.of();
         }
-        List<String> names = user.getHomes();
-        List<HomeEntry> entries = new ArrayList<>(names.size());
-        for (String name : names) {
+        UUID uuid = player.getUniqueId();
+        List<String> essKeys = user.getHomes();
+        List<HomeEntry> entries = new ArrayList<>(essKeys.size());
+        for (String essKey : essKeys) {
+            String displayName = getDisplayName(uuid, essKey);
             try {
-                Location loc = user.getHome(name);
+                Location loc = user.getHome(essKey);
                 if (loc != null && loc.getWorld() != null
                         && Bukkit.getWorld(loc.getWorld().getUID()) != null) {
                     entries.add(new HomeEntry(
-                            name,
+                            displayName,
                             loc.getWorld().getName(),
                             loc.getBlockX(),
                             loc.getBlockY(),
@@ -64,10 +88,10 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
                     ));
                 } else {
                     String rawWorld = (loc != null && loc.getWorld() != null) ? loc.getWorld().getName() : "unknown";
-                    entries.add(new HomeEntry(name, rawWorld, 0, 0, 0, false));
+                    entries.add(new HomeEntry(displayName, rawWorld, 0, 0, 0, false));
                 }
             } catch (Exception e) {
-                entries.add(new HomeEntry(name, "unknown", 0, 0, 0, false));
+                entries.add(new HomeEntry(displayName, "unknown", 0, 0, 0, false));
             }
         }
         return entries;
@@ -83,7 +107,10 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
             if (user == null || user.getHomes().isEmpty()) {
                 return ServiceResult.fail("messages.home-list-empty", "&e你目前尚未設定任何家園。");
             }
-            List<String> homes = user.getHomes();
+            UUID uuid = player.getUniqueId();
+            List<String> homes = user.getHomes().stream()
+                    .map(key -> getDisplayName(uuid, key))
+                    .toList();
             return ServiceResult.ok(
                     "messages.home-list",
                     "&a你的家園清單（%count%）：&f%homes%",
@@ -107,15 +134,120 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
                         "&c家園名稱格式無效（限 1~16 字元，僅支援中英文、數字、底線與連字號）。"
                 );
             }
+            User user = ess.getUser(player);
+            if (user == null) {
+                return ServiceResult.fail("messages.internal-error", "&c執行功能時發生內部錯誤，請聯繫管理員。");
+            }
+
             String clean = homeName.trim();
-            return executePlayerCommand(
+            UUID uuid = player.getUniqueId();
+            String existingKey = resolveEssKey(uuid, user, clean);
+            String targetKey = (existingKey != null) ? existingKey : allocateEssKey(user, clean);
+
+            ServiceResult result = executePlayerCommand(
                     player,
-                    "essentials:sethome " + clean,
+                    "essentials:sethome " + targetKey,
                     ServiceResult.ok(
                             "messages.home-set-requested",
                             "&a已送出設定家園 &f%home% &a的請求。",
                             Map.of("%home%", clean)
                     )
+            );
+
+            boolean existsAfter = user.getHomes().stream()
+                    .anyMatch(h -> h.equalsIgnoreCase(targetKey));
+            if (existsAfter) {
+                saveDisplayNameMapping(uuid, targetKey, clean);
+                return result;
+            }
+            return ServiceResult.fail("messages.home-set-failed", "&c設定家園失敗，可能已達家園數量上限。");
+        });
+    }
+
+    @Override
+    public CompletableFuture<ServiceResult> renameHome(Player player, String oldName, String newName) {
+        return supplyOnMainThread(() -> {
+            if (!player.hasPermission("essentials.sethome")) {
+                return ServiceResult.noPermission();
+            }
+            if (oldName == null || oldName.isBlank()) {
+                return ServiceResult.fail("messages.home-not-found", "&c找不到指定的家園。");
+            }
+            if (!isValidName(newName)) {
+                return ServiceResult.fail(
+                        "messages.home-input-invalid",
+                        "&c家園名稱格式無效（限 1~16 字元，僅支援中英文、數字、底線與連字號）。"
+                );
+            }
+            User user = ess.getUser(player);
+            if (user == null) {
+                return ServiceResult.fail("messages.internal-error", "&c執行功能時發生內部錯誤，請聯繫管理員。");
+            }
+
+            UUID uuid = player.getUniqueId();
+            String cleanOld = oldName.trim();
+            String cleanNew = newName.trim();
+            String oldKey = resolveEssKey(uuid, user, cleanOld);
+            if (oldKey == null) {
+                return ServiceResult.fail(
+                        "messages.home-not-found",
+                        "&c找不到名為 &f%home% &c的家園。",
+                        Map.of("%home%", cleanOld)
+                );
+            }
+
+            String oldDisplayName = getDisplayName(uuid, oldKey);
+            String conflictKey = resolveEssKey(uuid, user, cleanNew);
+            if (conflictKey != null && !conflictKey.equalsIgnoreCase(oldKey)) {
+                return ServiceResult.fail(
+                        "messages.home-already-exists",
+                        "&c已存在名為 &f%home% &c的家園，請改用其他名稱。",
+                        Map.of("%home%", cleanNew)
+                );
+            }
+
+            // 若原本就使用內部編碼鍵且新名稱也含中文／非英數，僅更新顯示名稱即可
+            if (oldKey.toLowerCase(Locale.ROOT).startsWith(GENERATED_KEY_PREFIX) && !isEssentialsSafeKey(cleanNew)) {
+                saveDisplayNameMapping(uuid, oldKey, cleanNew);
+                return ServiceResult.ok(
+                        "messages.home-renamed",
+                        "&a已將家園 &f%old% &a重新命名為 &f%new%&a。",
+                        Map.of("%old%", oldDisplayName, "%new%", cleanNew)
+                );
+            }
+
+            Location oldLocation;
+            try {
+                oldLocation = user.getHome(oldKey);
+            } catch (Exception e) {
+                plugin.getLogger().log(Level.WARNING, "讀取家園座標失敗: " + oldKey, e);
+                return ServiceResult.fail("messages.internal-error", "&c重新命名家園時發生內部錯誤，請聯繫管理員。");
+            }
+            if (oldLocation == null) {
+                return ServiceResult.fail(
+                        "messages.home-invalid-world",
+                        "&c家園 &f%home% &c所在的世界目前無法前往。",
+                        Map.of("%home%", oldDisplayName)
+                );
+            }
+
+            String newKey = allocateEssKey(user, cleanNew);
+            try {
+                if (!newKey.equalsIgnoreCase(oldKey)) {
+                    user.setHome(newKey, oldLocation);
+                    user.delHome(oldKey);
+                    removeDisplayNameMapping(uuid, oldKey);
+                }
+            } catch (Exception e) {
+                plugin.getLogger().log(Level.SEVERE, "重新命名家園失敗: " + oldKey + " -> " + newKey, e);
+                return ServiceResult.fail("messages.internal-error", "&c重新命名家園時發生內部錯誤，請聯繫管理員。");
+            }
+
+            saveDisplayNameMapping(uuid, newKey, cleanNew);
+            return ServiceResult.ok(
+                    "messages.home-renamed",
+                    "&a已將家園 &f%old% &a重新命名為 &f%new%&a。",
+                    Map.of("%old%", oldDisplayName, "%new%", cleanNew)
             );
         });
     }
@@ -126,7 +258,7 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
             if (!player.hasPermission("essentials.delhome")) {
                 return ServiceResult.noPermission();
             }
-            if (!isValidName(homeName)) {
+            if (homeName == null || homeName.isBlank()) {
                 return ServiceResult.fail(
                         "messages.home-input-invalid",
                         "&c家園名稱格式無效（限 1~16 字元，僅支援中英文、數字、底線與連字號）。"
@@ -134,26 +266,33 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
             }
             String clean = homeName.trim();
             User user = ess.getUser(player);
-            String matched = (user == null) ? null : user.getHomes().stream()
-                    .filter(h -> h.equalsIgnoreCase(clean))
-                    .findFirst()
-                    .orElse(null);
-            if (matched == null) {
+            UUID uuid = player.getUniqueId();
+            String matchedKey = (user == null) ? null : resolveEssKey(uuid, user, clean);
+            if (matchedKey == null) {
                 return ServiceResult.fail(
                         "messages.home-not-found",
                         "&c找不到名為 &f%home% &c的家園。",
                         Map.of("%home%", clean)
                 );
             }
-            return executePlayerCommand(
+
+            String displayName = getDisplayName(uuid, matchedKey);
+            ServiceResult result = executePlayerCommand(
                     player,
-                    "essentials:delhome " + matched,
+                    "essentials:delhome " + matchedKey,
                     ServiceResult.ok(
                             "messages.home-delete-requested",
                             "&a已送出刪除家園 &f%home% &a的請求。",
-                            Map.of("%home%", matched)
+                            Map.of("%home%", displayName)
                     )
             );
+
+            boolean stillExists = user.getHomes().stream()
+                    .anyMatch(h -> h.equalsIgnoreCase(matchedKey));
+            if (!stillExists) {
+                removeDisplayNameMapping(uuid, matchedKey);
+            }
+            return result;
         });
     }
 
@@ -161,56 +300,157 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
     public CompletableFuture<ServiceResult> teleportHome(Player player, String homeName) {
         return supplyOnMainThread(() -> {
             if (!player.hasPermission("essentials.home")) {
-                return ServiceResult.noPermission();
+                return CompletableFuture.completedFuture(ServiceResult.noPermission());
             }
-            if (!isValidName(homeName)) {
-                return ServiceResult.fail(
+            if (homeName == null || homeName.isBlank()) {
+                return CompletableFuture.completedFuture(ServiceResult.fail(
                         "messages.home-input-invalid",
                         "&c家園名稱格式無效（限 1~16 字元，僅支援中英文、數字、底線與連字號）。"
-                );
+                ));
             }
             String clean = homeName.trim();
             User user = ess.getUser(player);
-            String matched = (user == null) ? null : user.getHomes().stream()
-                    .filter(h -> h.equalsIgnoreCase(clean))
-                    .findFirst()
-                    .orElse(null);
-            if (matched == null) {
-                return ServiceResult.fail(
+            UUID uuid = player.getUniqueId();
+            String matchedKey = (user == null) ? null : resolveEssKey(uuid, user, clean);
+            if (matchedKey == null) {
+                return CompletableFuture.completedFuture(ServiceResult.fail(
                         "messages.home-not-found",
                         "&c找不到名為 &f%home% &c的家園。",
                         Map.of("%home%", clean)
-                );
+                ));
             }
 
+            String displayName = getDisplayName(uuid, matchedKey);
+            Location homeLocation;
             try {
-                Location homeLocation = user.getHome(matched);
-                if (homeLocation == null
-                        || homeLocation.getWorld() == null
-                        || Bukkit.getWorld(homeLocation.getWorld().getUID()) == null) {
-                    return ServiceResult.fail(
-                            "messages.home-invalid-world",
-                            "&c家園 &f%home% &c所在的世界目前無法前往。",
-                            Map.of("%home%", matched)
-                    );
-                }
+                homeLocation = user.getHome(matchedKey);
             } catch (Exception e) {
-                return ServiceResult.fail(
+                return CompletableFuture.completedFuture(ServiceResult.fail(
                         "messages.home-invalid-world",
                         "&c家園 &f%home% &c所在的世界目前無法前往。",
-                        Map.of("%home%", matched)
+                        Map.of("%home%", displayName)
+                ));
+            }
+
+            if (homeLocation == null
+                    || homeLocation.getWorld() == null
+                    || Bukkit.getWorld(homeLocation.getWorld().getUID()) == null) {
+                return CompletableFuture.completedFuture(ServiceResult.fail(
+                        "messages.home-invalid-world",
+                        "&c家園 &f%home% &c所在的世界目前無法前往。",
+                        Map.of("%home%", displayName)
+                ));
+            }
+
+            HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
+            if (animManager != null && animManager.isAnimationEnabledFor(player)) {
+                Location origin = player.getLocation().clone();
+                return animManager.startHomeTeleport(
+                        player,
+                        displayName,
+                        homeLocation,
+                        () -> recordBackLocation(player, origin)
                 );
             }
 
-            return executePlayerCommand(
+            return CompletableFuture.completedFuture(executePlayerCommand(
                     player,
-                    "essentials:home " + matched,
+                    "essentials:home " + matchedKey,
                     ServiceResult.ok(
                             "messages.home-teleport-requested",
                             "&a正在傳送至家園：&f%home%",
-                            Map.of("%home%", matched)
+                            Map.of("%home%", displayName)
                     )
-            );
-        });
+            ));
+        }).thenCompose(future -> future);
+    }
+
+    private void recordBackLocation(Player player, Location origin) {
+        if (player == null || origin == null || origin.getWorld() == null) {
+            return;
+        }
+        try {
+            User user = ess.getUser(player);
+            if (user != null) {
+                user.setLastLocation(origin);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private boolean isEssentialsSafeKey(String name) {
+        return ESSENTIALS_SAFE_KEY.matcher(name).matches()
+                && !name.toLowerCase(Locale.ROOT).startsWith(GENERATED_KEY_PREFIX);
+    }
+
+    private String allocateEssKey(User user, String displayName) {
+        if (isEssentialsSafeKey(displayName)) {
+            return displayName.toLowerCase(Locale.ROOT);
+        }
+        String candidate;
+        do {
+            candidate = GENERATED_KEY_PREFIX + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+            String check = candidate;
+            boolean exists = user.getHomes().stream().anyMatch(h -> h.equalsIgnoreCase(check));
+            if (!exists) {
+                return candidate;
+            }
+        } while (true);
+    }
+
+    private String resolveEssKey(UUID uuid, User user, String inputName) {
+        if (user == null || inputName == null || inputName.isBlank()) {
+            return null;
+        }
+        String target = inputName.trim();
+        for (String essKey : user.getHomes()) {
+            if (getDisplayName(uuid, essKey).equalsIgnoreCase(target)) {
+                return essKey;
+            }
+        }
+        for (String essKey : user.getHomes()) {
+            if (essKey.equalsIgnoreCase(target)) {
+                return essKey;
+            }
+        }
+        return null;
+    }
+
+    private String getDisplayName(UUID uuid, String essKey) {
+        String path = "players." + uuid + "." + essKey.toLowerCase(Locale.ROOT);
+        String mapped = namesConfig.getString(path);
+        return (mapped != null && !mapped.isBlank()) ? mapped : essKey;
+    }
+
+    private void saveDisplayNameMapping(UUID uuid, String essKey, String displayName) {
+        String path = "players." + uuid + "." + essKey.toLowerCase(Locale.ROOT);
+        if (essKey.equals(displayName)) {
+            if (namesConfig.contains(path)) {
+                namesConfig.set(path, null);
+                saveNamesConfig();
+            }
+            return;
+        }
+        namesConfig.set(path, displayName);
+        saveNamesConfig();
+    }
+
+    private void removeDisplayNameMapping(UUID uuid, String essKey) {
+        String path = "players." + uuid + "." + essKey.toLowerCase(Locale.ROOT);
+        if (namesConfig.contains(path)) {
+            namesConfig.set(path, null);
+            saveNamesConfig();
+        }
+    }
+
+    private void saveNamesConfig() {
+        try {
+            if (!plugin.getDataFolder().exists()) {
+                plugin.getDataFolder().mkdirs();
+            }
+            namesConfig.save(namesFile);
+        } catch (IOException e) {
+            plugin.getLogger().log(Level.SEVERE, "儲存 home-names.yml 失敗", e);
+        }
     }
 }

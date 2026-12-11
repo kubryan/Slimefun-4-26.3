@@ -73,10 +73,17 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
         return supplyOnMainThread(() -> getAccessibleWarps(player));
     }
 
+    private boolean canUseWarp(Player player) {
+        return player != null && (isWarpAdmin(player)
+                || player.hasPermission("sfutilitybridge.warp.use")
+                || player.hasPermission("sfutilitybridge.use")
+                || player.hasPermission("essentials.warp"));
+    }
+
     @Override
     public CompletableFuture<ServiceResult> viewWarps(Player player) {
         return supplyOnMainThread(() -> {
-            if (!player.hasPermission("essentials.warp")) {
+            if (!canUseWarp(player)) {
                 return ServiceResult.noPermission();
             }
             List<String> warps = getAccessibleWarps(player);
@@ -97,11 +104,13 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
     @Override
     public CompletableFuture<ServiceResult> teleportWarp(Player player, String warpName) {
         return supplyOnMainThread(() -> {
-            if (!player.hasPermission("essentials.warp")) {
-                return ServiceResult.noPermission();
+            if (!canUseWarp(player)) {
+                return CompletableFuture.completedFuture(ServiceResult.noPermission());
             }
             if (!isValidName(warpName)) {
-                return ServiceResult.fail("messages.warp-input-invalid", "&c地標名稱格式無效。");
+                return CompletableFuture.completedFuture(
+                        ServiceResult.fail("messages.warp-input-invalid", "&c地標名稱格式無效。")
+                );
             }
             String clean = warpName.trim();
             String matched = getAccessibleWarps(player).stream()
@@ -110,48 +119,57 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
                     .orElse(null);
 
             if (matched == null) {
-                return ServiceResult.fail(
+                return CompletableFuture.completedFuture(ServiceResult.fail(
                         "messages.warp-not-found",
                         "&c找不到地標 &f%warp% &c或你沒有前往權限。",
                         Map.of("%warp%", clean)
-                );
+                ));
             }
 
+            Location warpLocation;
             try {
-                Location warpLocation = ess.getWarps().getWarp(matched);
-                if (warpLocation == null
-                        || warpLocation.getWorld() == null
-                        || Bukkit.getWorld(warpLocation.getWorld().getUID()) == null) {
-                    return ServiceResult.fail(
-                            "messages.warp-invalid-world",
-                            "&c地標 &f%warp% &c所在的世界目前無法前往。",
-                            Map.of("%warp%", matched)
-                    );
-                }
+                warpLocation = ess.getWarps().getWarp(matched);
             } catch (WarpNotFoundException e) {
-                return ServiceResult.fail(
+                return CompletableFuture.completedFuture(ServiceResult.fail(
                         "messages.warp-not-found",
                         "&c找不到地標 &f%warp% &c或你沒有前往權限。",
                         Map.of("%warp%", clean)
-                );
+                ));
             } catch (Exception e) {
-                return ServiceResult.fail(
+                return CompletableFuture.completedFuture(ServiceResult.fail(
                         "messages.warp-invalid-world",
                         "&c地標 &f%warp% &c所在的世界目前無法前往。",
                         Map.of("%warp%", matched)
-                );
+                ));
             }
 
-            return executePlayerCommand(
-                    player,
-                    "essentials:warp " + matched,
-                    ServiceResult.ok(
+            if (warpLocation == null
+                    || warpLocation.getWorld() == null
+                    || Bukkit.getWorld(warpLocation.getWorld().getUID()) == null) {
+                return CompletableFuture.completedFuture(ServiceResult.fail(
+                        "messages.warp-invalid-world",
+                        "&c地標 &f%warp% &c所在的世界目前無法前往。",
+                        Map.of("%warp%", matched)
+                ));
+            }
+
+            player.closeInventory();
+            final String finalMatched = matched;
+            return player.teleportAsync(warpLocation).thenApply(success -> {
+                if (Boolean.TRUE.equals(success)) {
+                    return ServiceResult.ok(
                             "messages.warp-teleport-requested",
                             "&a正在傳送至地標：&f%warp%",
-                            Map.of("%warp%", matched)
-                    )
-            );
-        });
+                            Map.of("%warp%", finalMatched)
+                    );
+                }
+                return ServiceResult.fail(
+                        "messages.warp-teleport-failed",
+                        "&c傳送至地標 &f%warp% &c失敗或被其他插件攔截。",
+                        Map.of("%warp%", finalMatched)
+                );
+            });
+        }).thenCompose(future -> future);
     }
 
     private List<String> getAccessibleWarps(Player player) {
