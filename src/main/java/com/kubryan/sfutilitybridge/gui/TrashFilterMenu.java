@@ -100,8 +100,8 @@ public class TrashFilterMenu extends BaseMenu {
                         "&7凝灰岩、方解石、泥土、礫石、泥巴、砂岩與地獄石",
                         "&8（僅過濾無附魔與無自訂標籤的純原版方塊）",
                         "",
-                        "&a▸ 左鍵：&7一鍵套用預設包",
-                        "&c▸ 右鍵：&7一鍵移除預設包項目"
+                        "&a▸ 第 1 次點擊：&7一鍵套用預設包",
+                        "&c▸ 再次點擊：&7一鍵移除預設包項目"
                 )
         );
 
@@ -257,6 +257,7 @@ public class TrashFilterMenu extends BaseMenu {
                     return;
                 }
 
+                // 單擊智慧切換：未套用滿則套用；若皆已在清單中則自動移除（基岩版觸控友好）
                 int added = filterManager.addCommonMiningJunk(player);
                 if (added > 0) {
                     playSuccessSound(player);
@@ -268,13 +269,25 @@ public class TrashFilterMenu extends BaseMenu {
                             text -> text.replace("%count%", String.valueOf(added))
                     );
                 } else {
-                    playErrorSound(player);
-                    sendConfigMessage(
-                            plugin,
-                            player,
-                            "messages.trash-filter-common-none",
-                            "&e常見地形挖礦雜物皆已在清單中，或清單已達上限。"
-                    );
+                    int removed = filterManager.removeCommonMiningJunk(player);
+                    if (removed > 0) {
+                        playClickSound(player);
+                        sendConfigMessage(
+                                plugin,
+                                player,
+                                "messages.trash-filter-common-removed",
+                                "&e已從清單中移除 &f%count% &e種地形挖礦預設雜物。",
+                                text -> text.replace("%count%", String.valueOf(removed))
+                        );
+                    } else {
+                        playErrorSound(player);
+                        sendConfigMessage(
+                                plugin,
+                                player,
+                                "messages.trash-filter-common-none",
+                                "&e你的過濾清單已達上限。"
+                        );
+                    }
                 }
                 new TrashFilterMenu(plugin, player, page).open();
             }
@@ -368,7 +381,6 @@ public class TrashFilterMenu extends BaseMenu {
             return;
         }
 
-        // 黏液科技物品必須先進入二次確認視窗
         if (filterManager.isSlimefunToken(token)) {
             playClickSound(player);
             new ConfirmTrashItemMenu(plugin, player, token, clicked, page).open();

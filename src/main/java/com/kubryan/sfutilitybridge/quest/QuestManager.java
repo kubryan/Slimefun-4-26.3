@@ -3,6 +3,7 @@ package com.kubryan.sfutilitybridge.quest;
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.filter.TrashFilterManager;
 import com.kubryan.sfutilitybridge.input.InputValidator;
+import io.github.thebusybiscuit.slimefun4.api.events.MultiBlockInteractEvent;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.player.PlayerProfile;
 import io.github.thebusybiscuit.slimefun4.api.researches.Research;
@@ -16,6 +17,9 @@ import org.bukkit.Sound;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 
 import java.io.File;
@@ -36,7 +40,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class QuestManager {
+public class QuestManager implements Listener {
 
     private final SFUtilityBridge plugin;
     private final File questsFile;
@@ -69,6 +73,28 @@ public class QuestManager {
 
     public boolean isFeatureEnabled() {
         return featureEnabled;
+    }
+
+    /**
+     * 監聽玩家在世界中實際使用黏液科技多方塊機器（例如增強型工作台、堆肥機等）。
+     * 不設 ignoreCancelled = true，確保即使觸發了潛行批次合成也能正常紀錄進度。
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onMultiBlockInteract(MultiBlockInteractEvent event) {
+        if (!featureEnabled) {
+            return;
+        }
+        Player player = event.getPlayer();
+        SlimefunItem sfItem = event.getMultiBlock().getSlimefunItem();
+        if (player == null || sfItem == null) {
+            return;
+        }
+
+        String id = sfItem.getId().toUpperCase(Locale.ROOT);
+        PlayerQuestProgress progress = getOrCreateProgress(player.getUniqueId());
+        if (progress.usedMultiblocks.add(id)) {
+            savePlayerProgress();
+        }
     }
 
     private void ensureQuestsFileExists() {
@@ -104,6 +130,19 @@ public class QuestManager {
                         changed = true;
                     }
                 }
+            }
+
+            // 自動遷移舊版多方塊任務條件，避免管理員未手動覆蓋 quests.yml 導致無法完成
+            if (current.contains("quests.main_1_workbench")
+                    && !current.contains("quests.main_1_workbench.conditions.multiblocks")) {
+                current.set("quests.main_1_workbench.conditions.multiblocks", List.of("ENHANCED_CRAFTING_TABLE"));
+                current.set("quests.main_1_workbench.conditions.vanilla-items", null);
+                changed = true;
+            }
+            if (current.contains("quests.starter_3_composter")
+                    && !current.contains("quests.starter_3_composter.conditions.multiblocks")) {
+                current.set("quests.starter_3_composter.conditions.multiblocks", List.of("COMPOSTER"));
+                changed = true;
             }
 
             if (changed) {
@@ -162,6 +201,7 @@ public class QuestManager {
                 int xp = Math.max(0, sec.getInt("xp", 50));
 
                 ConfigurationSection cond = sec.getConfigurationSection("conditions");
+                List<String> multiblocks = cond != null ? cond.getStringList("multiblocks") : List.of();
                 List<String> sfItems = cond != null ? cond.getStringList("sf-items") : List.of();
                 List<String> vanillaItems = cond != null ? cond.getStringList("vanilla-items") : List.of();
                 List<String> researches = cond != null ? cond.getStringList("researches") : List.of();
@@ -171,7 +211,7 @@ public class QuestManager {
 
                 QuestDefinition def = new QuestDefinition(
                         id, catId, order, name, icon, guideItem, lore,
-                        sfItems, vanillaItems, researches, statCond, xp, rewards
+                        multiblocks, sfItems, vanillaItems, researches, statCond, xp, rewards
                 );
                 questsById.put(id, def);
                 questsByCategory.get(catId).add(def);
@@ -237,15 +277,11 @@ public class QuestManager {
         return progress == null ? 0 : progress.claimedQuests.size();
     }
 
-    /**
-     * 解析該任務在黏液科技指南書中對應的科技／物品頁面。
-     */
     public SlimefunItem resolveGuideTarget(QuestDefinition quest) {
         if (quest == null || !Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
             return null;
         }
 
-        // 1. 優先讀取任務自訂的 guide-item
         if (quest.guideItemId() != null && !quest.guideItemId().isBlank()) {
             SlimefunItem custom = SlimefunItem.getById(quest.guideItemId().trim().toUpperCase(Locale.ROOT));
             if (custom != null) {
@@ -253,7 +289,16 @@ public class QuestManager {
             }
         }
 
-        // 2. 其次讀取條件中的第一個有效 Slimefun 物品
+        for (String mbId : quest.multiblocks()) {
+            if (mbId == null || mbId.isBlank()) {
+                continue;
+            }
+            SlimefunItem mbItem = SlimefunItem.getById(mbId.trim().toUpperCase(Locale.ROOT));
+            if (mbItem != null) {
+                return mbItem;
+            }
+        }
+
         for (String sfId : quest.sfItems()) {
             if (sfId == null || sfId.isBlank()) {
                 continue;
@@ -264,7 +309,6 @@ public class QuestManager {
             }
         }
 
-        // 3. 若僅指定研究 Key，則取得該研究關聯的第一個物品
         for (String resKey : quest.researches()) {
             if (resKey == null || resKey.isBlank()) {
                 continue;
@@ -280,9 +324,6 @@ public class QuestManager {
         return null;
     }
 
-    /**
-     * 快速開啟該任務對應科技在黏液科技指南書中的解鎖／合成頁面。
-     */
     public boolean openQuestGuidePage(Player player, String questId) {
         if (player == null || !player.isOnline()) {
             return false;
@@ -433,6 +474,16 @@ public class QuestManager {
     }
 
     private boolean meetsConditions(Player player, PlayerQuestProgress progress, QuestDefinition quest) {
+        // 1. 檢查是否已在世界中搭建並互動過指定多方塊機器
+        if (!quest.multiblocks().isEmpty()) {
+            for (String mbId : quest.multiblocks()) {
+                if (mbId != null && progress.usedMultiblocks.contains(mbId.trim().toUpperCase(Locale.ROOT))) {
+                    return true;
+                }
+            }
+        }
+
+        // 2. 檢查統計條件
         if (quest.statCondition() != null && !quest.statCondition().isBlank()) {
             String[] parts = quest.statCondition().split(":");
             String key = parts[0].trim();
@@ -451,6 +502,7 @@ public class QuestManager {
             }
         }
 
+        // 3. 檢查背包持有 Slimefun 物品
         if (!quest.sfItems().isEmpty()) {
             Set<String> targetIds = new HashSet<>();
             for (String raw : quest.sfItems()) {
@@ -467,6 +519,7 @@ public class QuestManager {
             }
         }
 
+        // 4. 檢查背包持有原版物品
         if (!quest.vanillaItems().isEmpty()) {
             for (String spec : quest.vanillaItems()) {
                 String[] parts = spec.split(":");
@@ -478,6 +531,7 @@ public class QuestManager {
             }
         }
 
+        // 5. 檢查已解鎖 Slimefun 研究
         if (!quest.researches().isEmpty()) {
             Optional<PlayerProfile> profileOpt = PlayerProfile.find(player);
             if (profileOpt.isPresent()) {
@@ -547,6 +601,7 @@ public class QuestManager {
                 PlayerQuestProgress p = new PlayerQuestProgress();
                 p.claimedQuests.addAll(sec.getStringList("claimed"));
                 p.visitedBiomes.addAll(sec.getStringList("biomes"));
+                p.usedMultiblocks.addAll(sec.getStringList("multiblocks"));
                 ConfigurationSection statsSec = sec.getConfigurationSection("stats");
                 if (statsSec != null) {
                     for (String k : statsSec.getKeys(false)) {
@@ -566,6 +621,7 @@ public class QuestManager {
             PlayerQuestProgress p = entry.getValue();
             cfg.set(base + "claimed", new ArrayList<>(p.claimedQuests));
             cfg.set(base + "biomes", new ArrayList<>(p.visitedBiomes));
+            cfg.set(base + "multiblocks", new ArrayList<>(p.usedMultiblocks));
             for (Map.Entry<String, Integer> st : p.stats.entrySet()) {
                 cfg.set(base + "stats." + st.getKey(), st.getValue());
             }
@@ -620,6 +676,7 @@ public class QuestManager {
             Material icon,
             String guideItemId,
             List<String> lore,
+            List<String> multiblocks,
             List<String> sfItems,
             List<String> vanillaItems,
             List<String> researches,
@@ -631,6 +688,7 @@ public class QuestManager {
     private static final class PlayerQuestProgress {
         final Set<String> claimedQuests = ConcurrentHashMap.newKeySet();
         final Set<String> visitedBiomes = ConcurrentHashMap.newKeySet();
+        final Set<String> usedMultiblocks = ConcurrentHashMap.newKeySet();
         final Map<String, Integer> stats = new ConcurrentHashMap<>();
     }
 }

@@ -44,13 +44,12 @@ quests:
     icon: "CRAFTING_TABLE"
     lore:
       - "&7在黏液科技指南書中查看「增強型工作台」"
-      - "&7並於世界中小型搭建（發射器上方放置工作台）"
+      - "&7於世界中搭建（發射器上方放置工作台）並點擊使用"
     conditions:
-      sf-items:
+      multiblocks:
         - "ENHANCED_CRAFTING_TABLE"
+      sf-items:
         - "BASIC_CIRCUIT_BOARD"
-      vanilla-items:
-        - "DISPENSER:1"
     xp: 80
     rewards:
       - "COOKED_BEEF:16"
@@ -331,10 +330,10 @@ quests:
     name: "&e[起步] &f有機堆肥循環"
     icon: "COMPOSTER"
     lore:
-      - "&7搭建「堆肥機」或收集基礎農作物"
+      - "&7搭建並使用「堆肥機」或收集基礎農作物"
       - "&7為前期農場與基礎材料做好準備"
     conditions:
-      sf-items:
+      multiblocks:
         - "COMPOSTER"
       vanilla-items:
         - "WHEAT:16"

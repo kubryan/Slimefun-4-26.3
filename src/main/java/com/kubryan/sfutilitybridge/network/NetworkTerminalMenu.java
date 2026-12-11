@@ -117,7 +117,7 @@ public class NetworkTerminalMenu implements Listener {
         int start = session.page * PAGE_SIZE;
         int end = Math.min(start + PAGE_SIZE, session.filteredEntries.size());
         for (int i = start; i < end; i++) {
-            inv.setItem(i - start, buildDisplayIcon(session.filteredEntries.get(i)));
+            inv.setItem(i - start, buildDisplayIcon(session.filteredEntries.get(i), session.extractMode));
         }
 
         // 底部導覽列背景
@@ -131,15 +131,36 @@ public class NetworkTerminalMenu implements Listener {
             inv.setItem(45, createControlItem(Material.ARROW, "&e◀ 上一頁", List.of("&7點擊切換至第 " + session.page + " 頁")));
         }
 
+        // 46: 單擊取出模式切換（專為手機／基岩版觸控設計，一鍵切換 1個 / 1組 / 補齊1組）
+        inv.setItem(46, createControlItem(
+                session.extractMode.icon(),
+                "&6&l單擊取出模式：&a" + session.extractMode.label(),
+                List.of(
+                        "&7設定直接點擊物品時的取出數量",
+                        "&8（方便手機／基岩版無需右鍵即可整組提取）",
+                        "",
+                        "&e▸ 點擊切換：&f1 個 → 1 組 → 補齊至 1 組"
+                )
+        ));
+
         // 47: 搜尋過濾
         boolean hasFilter = session.searchKeyword != null && !session.searchKeyword.isBlank();
         inv.setItem(47, createControlItem(
                 hasFilter ? Material.COMPASS : Material.OAK_SIGN,
                 hasFilter ? "&b&l搜尋篩選：&f" + session.searchKeyword : "&b&l搜尋網路物品",
                 hasFilter
-                        ? List.of("&7目前顯示符合條件的 &e" + session.filteredEntries.size() + " &7種物品", "", "&e▸ 左鍵：&f輸入新關鍵字", "&c▸ 右鍵：&f清除搜尋篩選")
+                        ? List.of("&7目前顯示符合條件的 &e" + session.filteredEntries.size() + " &7種物品", "", "&e▸ 點擊：&f輸入新關鍵字")
                         : List.of("&7支援搜尋物品名稱、材質或 Slimefun ID", "", "&e▸ 點擊輸入搜尋關鍵字")
         ));
+
+        // 48: 獨立「清除搜尋篩選」按鈕（篩選中時顯示，方便手機玩家單擊清除）
+        if (hasFilter) {
+            inv.setItem(48, createControlItem(
+                    Material.MILK_BUCKET,
+                    "&c&l清除搜尋篩選",
+                    List.of("&7目前關鍵字：&f" + session.searchKeyword, "", "&e▸ 點擊恢復顯示全部物品")
+            ));
+        }
 
         // 49: 網路狀態與重新整理
         inv.setItem(49, createControlItem(
@@ -215,6 +236,11 @@ public class NetworkTerminalMenu implements Listener {
                     renderMenu(player, session);
                 }
             }
+            case 46 -> {
+                session.extractMode = session.extractMode.next();
+                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.25f);
+                renderMenu(player, session);
+            }
             case 47 -> {
                 if (event.isRightClick() && session.searchKeyword != null && !session.searchKeyword.isBlank()) {
                     session.searchKeyword = "";
@@ -227,6 +253,15 @@ public class NetworkTerminalMenu implements Listener {
                     player.closeInventory();
                     player.sendMessage(ChatColor.AQUA + "請在聊天室輸入要搜尋的物品名稱或關鍵字（輸入 "
                             + ChatColor.YELLOW + "cancel" + ChatColor.AQUA + " 取消）：");
+                }
+            }
+            case 48 -> {
+                if (session.searchKeyword != null && !session.searchKeyword.isBlank()) {
+                    session.searchKeyword = "";
+                    session.page = 0;
+                    applyFilter(session);
+                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.0f);
+                    renderMenu(player, session);
                 }
             }
             case 49 -> {
@@ -262,7 +297,12 @@ public class NetworkTerminalMenu implements Listener {
         } else if (click.isRightClick()) {
             result = transferService.extractToPlayerInventory(player, cleanTemplate, maxStack);
         } else {
-            result = transferService.extractToPlayerInventory(player, cleanTemplate, 1);
+            // 單擊（含手機／基岩版觸控）依照玩家目前選擇的取出模式執行
+            result = switch (session.extractMode) {
+                case ONE -> transferService.extractToPlayerInventory(player, cleanTemplate, 1);
+                case STACK -> transferService.extractToPlayerInventory(player, cleanTemplate, maxStack);
+                case TOP_UP -> transferService.topUpPlayerInventory(player, cleanTemplate, maxStack);
+            };
         }
 
         if (!result.success()) {
@@ -321,7 +361,7 @@ public class NetworkTerminalMenu implements Listener {
         transferService.clearPlayer(uuid);
     }
 
-    private ItemStack buildDisplayIcon(NetworkEntry entry) {
+    private ItemStack buildDisplayIcon(NetworkEntry entry, ExtractMode currentMode) {
         ItemStack icon = entry.rawTemplate().clone();
         icon.setAmount(1);
         ItemMeta meta = icon.getItemMeta();
@@ -331,9 +371,8 @@ public class NetworkTerminalMenu implements Listener {
                     : new ArrayList<>();
             lore.add("");
             lore.add(ChatColor.GRAY + "網路庫存：" + ChatColor.AQUA + formatCount(entry.count()) + ChatColor.GRAY + " 個");
-            lore.add(ChatColor.YELLOW + "▸ 左鍵：" + ChatColor.WHITE + "取出 1 個");
-            lore.add(ChatColor.YELLOW + "▸ 右鍵：" + ChatColor.WHITE + "取出 1 組");
-            lore.add(ChatColor.YELLOW + "▸ Shift+左鍵：" + ChatColor.WHITE + "補齊背包至 1 組");
+            lore.add(ChatColor.GREEN + "▸ 直接點擊：" + ChatColor.WHITE + currentMode.label());
+            lore.add(ChatColor.DARK_GRAY + "（電腦版快捷：右鍵 1 組 / Shift+左鍵補滿 1 組）");
             meta.setLore(lore);
             icon.setItemMeta(meta);
         }
@@ -383,11 +422,37 @@ public class NetworkTerminalMenu implements Listener {
         return item;
     }
 
+    private enum ExtractMode {
+        ONE(Material.IRON_NUGGET, "取出 1 個"),
+        STACK(Material.IRON_INGOT, "取出 1 組"),
+        TOP_UP(Material.CHEST, "補齊背包至 1 組");
+
+        private final Material icon;
+        private final String label;
+
+        ExtractMode(Material icon, String label) {
+            this.icon = icon;
+            this.label = label;
+        }
+
+        public Material icon() { return icon; }
+        public String label() { return label; }
+
+        public ExtractMode next() {
+            return switch (this) {
+                case ONE -> STACK;
+                case STACK -> TOP_UP;
+                case TOP_UP -> ONE;
+            };
+        }
+    }
+
     private static final class TerminalSession {
         List<NetworkEntry> allEntries = new ArrayList<>();
         List<NetworkEntry> filteredEntries = new ArrayList<>();
         String searchKeyword = "";
         String rangeLabel = "";
+        ExtractMode extractMode = ExtractMode.ONE;
         int page = 0;
     }
 

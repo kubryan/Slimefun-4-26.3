@@ -120,6 +120,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         }
         if (pm.isPluginEnabled("Slimefun")) {
             pm.registerEvents(new MultiblockBatchListener(this), this);
+            pm.registerEvents(this.questManager, this);
         }
         pm.registerEvents(this.sidebarInfoManager, this);
         pm.registerEvents(this.treeChopManager, this);

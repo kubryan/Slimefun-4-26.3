@@ -246,6 +246,34 @@ public abstract class BaseMenu implements InventoryHolder {
         );
     }
 
+    /**
+     * 專為 Geyser / 基岩版箱子 GUI 設計的物品名稱設定：
+     * 先透過 LegacyComponentSerializer 攤平結構，避免 Geyser 轉譯巢狀 Component 時退回原版「紅色床」名稱。
+     */
+    public static Component toBedrockSafeItemName(String rawText) {
+        if (rawText == null || rawText.isBlank()) {
+            return Component.empty();
+        }
+        String legacySection = org.bukkit.ChatColor.translateAlternateColorCodes('&', rawText);
+        return net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
+                .legacySection()
+                .deserialize(legacySection)
+                .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false);
+    }
+
+    /**
+     * 專為 Floodgate 表單按鈕（SimpleForm）設計的字串轉換：
+     * 確保色碼轉為 § 並移除多餘换行，避免基岩版按鈕文字被截斷或無法顯示。
+     */
+    public static String toFloodgateButtonText(String rawText) {
+        if (rawText == null || rawText.isBlank()) {
+            return "未命名家園";
+        }
+        return org.bukkit.ChatColor.translateAlternateColorCodes('&', rawText)
+                .replace("\r", "")
+                .trim();
+    }
+
     public static String formatWorldDisplay(SFUtilityBridge plugin, String rawWorldName, boolean validWorld) {
         if (rawWorldName == null || rawWorldName.isBlank()) {
             return "&c未知世界";
