@@ -25,6 +25,8 @@ dependencies {
         isTransitive = false
     }
 
+    compileOnly(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))
+
     // LuckPerms API
     compileOnly("net.luckperms:api:5.5")
 

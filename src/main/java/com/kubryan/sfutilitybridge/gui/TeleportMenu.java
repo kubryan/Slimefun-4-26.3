@@ -6,6 +6,7 @@ import com.kubryan.sfutilitybridge.service.TeleportService;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager.PendingTpaRequest;
 import net.kyori.adventure.text.Component;
+import java.util.concurrent.CompletableFuture;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -40,6 +41,14 @@ public class TeleportMenu extends BaseMenu {
         super(plugin, viewer, MENU_PATH, "&8&lSFUtilityBridge &7| &b傳送系統", 54);
         this.page = Math.max(0, page);
         this.tpaHereMode = tpaHereMode;
+    }
+
+    @Override
+    public void open() {
+        if (plugin.getBedrockFormManager() != null && plugin.getBedrockFormManager().openTeleportForm(viewer)) {
+            return;
+        }
+        super.open();
     }
 
     @Override
@@ -337,25 +346,13 @@ public class TeleportMenu extends BaseMenu {
                     );
                     return;
                 }
-                if (event.isRightClick()) {
-                    executeServiceAction(player, teleportService.denyTpa(player), true);
-                } else {
-                    executeServiceAction(player, teleportService.acceptTpa(player), true);
-                }
-                tpaManager.consumeLatest(player.getUniqueId());
+                CompletableFuture<ServiceResult> future = event.isRightClick()
+                        ? teleportService.denyTpa(player)
+                        : teleportService.acceptTpa(player);
+                executeTpaResponse(player, future, tpaManager);
             }
-            case "accept-tpa" -> {
-                executeServiceAction(player, teleportService.acceptTpa(player), true);
-                if (tpaManager != null) {
-                    tpaManager.consumeLatest(player.getUniqueId());
-                }
-            }
-            case "deny-tpa" -> {
-                executeServiceAction(player, teleportService.denyTpa(player), true);
-                if (tpaManager != null) {
-                    tpaManager.consumeLatest(player.getUniqueId());
-                }
-            }
+            case "accept-tpa" -> executeTpaResponse(player, teleportService.acceptTpa(player), tpaManager);
+            case "deny-tpa" -> executeTpaResponse(player, teleportService.denyTpa(player), tpaManager);
             case "refresh-players" -> {
                 playClickSound(player);
                 new TeleportMenu(plugin, player, page, tpaHereMode).open();
@@ -366,6 +363,21 @@ public class TeleportMenu extends BaseMenu {
             }
             default -> {
             }
+        }
+    }
+
+    private void executeTpaResponse(
+            Player player,
+            CompletableFuture<ServiceResult> future,
+            TpaRequestManager tpaManager
+    ) {
+        executeServiceAction(player, future, true);
+        if (tpaManager != null) {
+            future.thenAccept(result -> {
+                if (result != null && result.status() == ServiceResult.Status.SUCCESS) {
+                    Bukkit.getScheduler().runTask(plugin, () -> tpaManager.consumeLatest(player.getUniqueId()));
+                }
+            });
         }
     }
 }

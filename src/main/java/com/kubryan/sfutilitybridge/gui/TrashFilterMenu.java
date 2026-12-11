@@ -94,11 +94,14 @@ public class TrashFilterMenu extends BaseMenu {
                 "add-common-junk",
                 47,
                 Material.COBBLESTONE,
-                "&e&l一鍵加入常見挖礦雜物",
+                "&e&l前期地形挖礦雜物預設包",
                 List.of(
-                        "&7自動加入圓石、深板岩、安山岩、閃長岩、",
-                        "&7花崗岩、凝灰岩、泥土與地獄石",
-                        "&e▸ 點擊批次加入"
+                        "&7包含圓石、深板岩、苔石、安山/閃長/花崗岩、",
+                        "&7凝灰岩、方解石、泥土、礫石、泥巴、砂岩與地獄石",
+                        "&8（僅過濾無附魔與無自訂標籤的純原版方塊）",
+                        "",
+                        "&a▸ 左鍵：&7一鍵套用預設包",
+                        "&c▸ 右鍵：&7一鍵移除預設包項目"
                 )
         );
 
@@ -230,6 +233,30 @@ public class TrashFilterMenu extends BaseMenu {
                 new TrashFilterMenu(plugin, player, page).open();
             }
             case "add-common-junk" -> {
+                if (event.isRightClick()) {
+                    int removed = filterManager.removeCommonMiningJunk(player);
+                    if (removed > 0) {
+                        playClickSound(player);
+                        sendConfigMessage(
+                                plugin,
+                                player,
+                                "messages.trash-filter-common-removed",
+                                "&e已從清單中移除 &f%count% &e種地形挖礦預設雜物。",
+                                text -> text.replace("%count%", String.valueOf(removed))
+                        );
+                    } else {
+                        playErrorSound(player);
+                        sendConfigMessage(
+                                plugin,
+                                player,
+                                "messages.trash-filter-common-remove-none",
+                                "&e清單中目前沒有可移除的預設包項目。"
+                        );
+                    }
+                    new TrashFilterMenu(plugin, player, page).open();
+                    return;
+                }
+
                 int added = filterManager.addCommonMiningJunk(player);
                 if (added > 0) {
                     playSuccessSound(player);
@@ -237,7 +264,7 @@ public class TrashFilterMenu extends BaseMenu {
                             plugin,
                             player,
                             "messages.trash-filter-common-added",
-                            "&a已批次加入 &f%count% &a種常見挖礦雜物。",
+                            "&a已套用前期地形挖礦雜物預設包（新增 &f%count% &a種方塊）。",
                             text -> text.replace("%count%", String.valueOf(added))
                     );
                 } else {
@@ -246,7 +273,7 @@ public class TrashFilterMenu extends BaseMenu {
                             plugin,
                             player,
                             "messages.trash-filter-common-none",
-                            "&e常見挖礦雜物皆已在清單中，或清單已達上限。"
+                            "&e常見地形挖礦雜物皆已在清單中，或清單已達上限。"
                     );
                 }
                 new TrashFilterMenu(plugin, player, page).open();

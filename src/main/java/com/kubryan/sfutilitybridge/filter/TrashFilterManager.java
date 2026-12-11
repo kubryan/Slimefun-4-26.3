@@ -40,11 +40,16 @@ public class TrashFilterManager implements Listener {
     private static final List<Material> COMMON_MINING_JUNK = List.of(
             Material.COBBLESTONE,
             Material.COBBLED_DEEPSLATE,
+            Material.MOSSY_COBBLESTONE,
             Material.ANDESITE,
             Material.DIORITE,
             Material.GRANITE,
             Material.TUFF,
+            Material.CALCITE,
             Material.DIRT,
+            Material.GRAVEL,
+            Material.MUD,
+            Material.SANDSTONE,
             Material.NETHERRACK
     );
 
@@ -224,6 +229,25 @@ public class TrashFilterManager implements Listener {
             saveEntries(player, snapshot.enabled(), updated);
         }
         return addedCount;
+    }
+
+    public int removeCommonMiningJunk(Player player) {
+        if (player == null) {
+            return 0;
+        }
+        FilterSnapshot snapshot = getSnapshot(player);
+        Set<String> updated = new LinkedHashSet<>(snapshot.tokens());
+        int removedCount = 0;
+        for (Material mat : COMMON_MINING_JUNK) {
+            String token = PREFIX_VANILLA + mat.name();
+            if (updated.remove(token)) {
+                removedCount++;
+            }
+        }
+        if (removedCount > 0) {
+            saveEntries(player, snapshot.enabled(), updated);
+        }
+        return removedCount;
     }
 
     private void saveEntries(Player player, boolean enabled, Set<String> entries) {

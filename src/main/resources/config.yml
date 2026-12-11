@@ -52,6 +52,10 @@ warps:
 bedrock-forms:
   # 是否啟用基岩版 (Floodgate / Cumulus) 原生表單介面
   enabled: true
+  # 開啟主選單 (/sfbridge) 時是否改用原生表單
+  main-menu: true
+  # 開啟傳送系統時是否改用原生表單（含 TPA / TPAHere 選擇與待回應置頂）
+  teleport-menu: true
   # 開啟家園系統時是否改用原生表單（含原生輸入框與刪除確認窗）
   home-menu: true
   # 開啟地點管理時是否改用原生表單（含額度顯示與原生建立框）
@@ -80,6 +84,9 @@ slimefun:
       - ""
       - "&e▸ 點擊開啟 &7SFUtilityBridge 主選單"
 
+research-sync:
+  enabled: true
+
 messages:
   prefix: "&8[&6SFBridge&8] &r"
   player-only: "&c此指令僅限遊戲內玩家執行。"
@@ -90,7 +97,7 @@ messages:
   feature-not-enabled: "&e此功能尚未啟用。"
   on-cooldown: "&e此功能冷卻中，請於 &f%seconds% &e秒後再試。"
   terminal-disabled: "&e實用橋接終端目前已停用。"
-
+  research-input-search: "&e請輸入要搜尋的研究或物品名稱（輸入 &f- &e清除篩選，輸入 &fcancel &e取消）："
   home-input-search: "&e請輸入要搜尋的家園或世界關鍵字（輸入 &f- &e清除篩選，輸入 &fcancel &e取消）："
 
   warp-input-search: "&e請輸入要搜尋的地標、創建者或世界關鍵字（輸入 &f- &e清除篩選，輸入 &fcancel &e取消）："
@@ -137,6 +144,12 @@ messages:
   home-delete-requested: "&a已送出刪除家園 &f%home% &a的請求。"
   home-teleport-requested: "&a正在傳送至家園：&f%home%"
 
+  xp-bank-nothing-to-deposit: "&c你身上目前沒有可存入的經驗值。"
+  xp-bank-full: "&c你的經驗存摺已達儲存上限（&e%max% &c點）。"
+  xp-bank-empty: "&c你的經驗存摺目前沒有餘額。"
+  xp-bank-deposited: "&a已存入 &e%amount% &a點經驗值（存摺餘額：&b%balance% &a點）。"
+  xp-bank-withdrawn: "&a已提領 &e%amount% &a點經驗值（目前等級：&e%level% 級&a，剩餘餘額：&b%balance% &a點）。"
+
   # Teleport / TPA 服務
   tpa-self: "&c你無法向自己發送傳送請求。"
   tpa-target-offline: "&c找不到在線玩家：&f%target%"
@@ -168,6 +181,20 @@ messages:
   trash-filter-clean-empty-list: "&e你的過濾清單目前是空的，請先點擊背包物品加入過濾清單。"
   trash-filter-cleaned: "&a已清理背包中的雜物（共清理 &f%stacks% &a格、&f%items% &a個物品）。"
   trash-filter-clean-none: "&e背包中沒有符合過濾清單的雜物。"
+  research-sync-code-generated: "&a已產生帳號配對碼：&e&l%code% &7（3 分鐘內有效）\n&7請登入你的另一個（Java 或基岩版）帳號，開啟主選單「科技研究同步」輸入此配對碼即可完成雙向綁定。"
+  research-sync-input-code: "&e請在聊天室輸入另一個帳號產生的 &f6 位數配對碼&e（輸入 &fcancel &e取消）："
+  research-sync-code-invalid: "&c配對碼格式錯誤，請輸入 6 位數字。"
+  research-sync-code-expired: "&c配對碼無效或已過期，請重新產生配對碼。"
+  research-sync-self: "&c無法與目前同一個帳號進行配對，請使用另一個（例如基岩版或 Java 版）帳號輸入此配對碼。"
+  research-sync-already-linked: "&c其中一個帳號已經綁定過其他帳號，請先解除原有綁定後再試。"
+  research-sync-linked: "&a已成功與帳號 &f%partner% &a完成綁定！正在進行雙向科技研究同步..."
+  research-sync-unlinked: "&e已解除與帳號 &f%partner% &e的科技研究同步綁定。"
+  research-sync-not-linked: "&e你尚未綁定任何同步帳號。"
+  research-sync-completed: "&a雙向同步完成！本帳號新增 &e%self% &a項、&f%partner% &a新增 &e%other% &a項科技研究。"
+  research-sync-up-to-date: "&a你與 &f%partner% &a的黏液科技研究進度目前已完全一致！"
+
+  head-equip-guard-enabled: "&a已開啟防誤戴頭飾保護（Shift 點擊頭顱將正常整理至背包）。"
+  head-equip-guard-disabled: "&e已關閉防誤戴頭飾保護。"
 
   # Back / RTP 服務
   back-no-location: "&e目前沒有可返回的先前位置。"
@@ -184,6 +211,15 @@ messages:
   # PlayerInfo (LuckPerms) 服務
   player-info-display: "&6&l玩家資訊 &7| &f%player%\n&7▪ 權限組：&e%group%\n&7▪ 前綴：&r%prefix%\n&7▪ 後綴：&r%suffix%\n&7▪ 世界：&b%world% &8| &7延遲：&a%ping%ms"
 
+head-equip-guard:
+  enabled: true
+  default-on: true
+
+linked-inventory:
+  enabled: true
+  allow-offline: true
+  block-soulbound: true
+
 hud:
   enabled: true
   default-enabled: true
@@ -195,10 +231,55 @@ hud:
   show-entities: true
   show-dropped-items: true
   show-harvest-info: true
+  show-machine-progress: true
+  show-animal-breeding: true
   show-mining-progress: true
+
+quests:
+  enabled: true
+
+multiblock-batch:
+  enabled: true
+  max-operations: 16
+
+vein-miner:
+  enabled: true
+  default-enabled: true
+  require-sneak: true
+  max-blocks: 64
+  ores-per-durability: 1
+
+auto-restock:
+  enabled: true
+  default-enabled: true
+
+waypoints:
+  enabled: true
+  max-per-player: 8
+
+xp-bank:
+  enabled: true
+  max-points: 1000000
 
 research:
   enabled: true
+
+sidebar:
+  enabled: true
+  default-enabled: true
+  update-ticks: 10
+  title: "&b&l✦ 探索與狀態資訊 ✦"
+
+tree-chop:
+  enabled: true
+  default-enabled: true
+  invert-sneak: false
+  max-logs: 96
+  min-natural-leaves: 4
+  logs-per-chop: 3
+  max-chops: 12
+  extra-logs-per-durability: 2
+  fast-leaf-decay: true
 
 trash-filter:
   enabled: true
@@ -249,6 +330,8 @@ gui:
         lore:
           - "&7點擊線上玩家頭顱發送 TPA 請求"
           - "&e點擊開啟玩家傳送選單"
+      research-sync:
+        slot: 52
       warp:
         slot: 15
         material: COMPASS
@@ -289,6 +372,10 @@ gui:
           slot: 50
       trash-filter:
           slot: 51
+      head-equip-guard:
+        slot: 46
+      linked-inventory:
+        slot: 22
 
   home-menu:
     title: "&8&lSFUtilityBridge &7| &a家園系統"

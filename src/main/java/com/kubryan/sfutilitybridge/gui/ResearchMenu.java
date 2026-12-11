@@ -1,51 +1,75 @@
 package com.kubryan.sfutilitybridge.gui;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.input.InputValidator;
+import com.kubryan.sfutilitybridge.xp.XpBankManager;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.player.PlayerProfile;
 import io.github.thebusybiscuit.slimefun4.api.researches.Research;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class ResearchMenu extends BaseMenu {
 
     private static final String MENU_PATH = "gui.research-menu";
     private static final int PAGE_SIZE = 36;
+    private static final PlainTextComponentSerializer PLAIN_SERIALIZER = PlainTextComponentSerializer.plainText();
+    private static final Map<UUID, PendingSearch> PENDING_SEARCHES = new ConcurrentHashMap<>();
+    private static final AtomicBoolean LISTENER_REGISTERED = new AtomicBoolean(false);
 
     private final int page;
     private final boolean onlyUnlockable;
+    private final String searchQuery;
     private final Set<String> pendingUnlocks = new HashSet<>();
     private PlayerProfile cachedProfile;
 
     public ResearchMenu(SFUtilityBridge plugin, Player viewer) {
-        this(plugin, viewer, 0, false);
+        this(plugin, viewer, 0, false, "");
     }
 
     public ResearchMenu(SFUtilityBridge plugin, Player viewer, int page) {
-        this(plugin, viewer, page, false);
+        this(plugin, viewer, page, false, "");
     }
 
     public ResearchMenu(SFUtilityBridge plugin, Player viewer, int page, boolean onlyUnlockable) {
+        this(plugin, viewer, page, onlyUnlockable, "");
+    }
+
+    public ResearchMenu(SFUtilityBridge plugin, Player viewer, int page, boolean onlyUnlockable, String searchQuery) {
         super(plugin, viewer, MENU_PATH, "&8&lSFUtilityBridge &7| &d科技研究助手", 54);
         this.page = Math.max(0, page);
         this.onlyUnlockable = onlyUnlockable;
+        this.searchQuery = (searchQuery == null) ? "" : searchQuery.trim();
+        ensureListenerRegistered(plugin);
     }
 
     @Override
@@ -104,7 +128,16 @@ public class ResearchMenu extends BaseMenu {
             }
         }
 
-        List<Research> displayList = onlyUnlockable ? unlockableList : lockedList;
+        List<Research> baseList = onlyUnlockable ? unlockableList : lockedList;
+        List<Research> displayList;
+        if (searchQuery.isEmpty()) {
+            displayList = new ArrayList<>(baseList);
+        } else {
+            String lowerQuery = searchQuery.toLowerCase(Locale.ROOT);
+            displayList = baseList.stream()
+                    .filter(r -> matchesSearch(r, lowerQuery))
+                    .collect(ArrayList::new, ArrayList::add, ArrayList::addAll);
+        }
 
         // 排序：可立即解鎖的排最前，其次依所需經驗等級由低到高排序
         displayList.sort(Comparator
@@ -126,6 +159,20 @@ public class ResearchMenu extends BaseMenu {
                     Material.NETHER_STAR,
                     "&a&l恭喜！你已解鎖所有黏液科技研究",
                     List.of("&7目前研究完成度：&e" + unlockedCount + " &7/ &e" + totalCount + " &a(100%)")
+            );
+        } else if (displayList.isEmpty() && !searchQuery.isEmpty()) {
+            registerButton(
+                    null,
+                    "clear-search",
+                    13,
+                    Material.BARRIER,
+                    "&c&l找不到符合「&f" + searchQuery + "&c&l」的研究",
+                    List.of(
+                            "&7目前篩選條件：" + (onlyUnlockable ? "&a僅顯示可解鎖" : "&f全部未解鎖"),
+                            "&8（支援搜尋研究名稱、研究 ID 或解鎖物品名稱）",
+                            "",
+                            "&e▸ 點擊清除搜尋關鍵字"
+                    )
             );
         } else if (displayList.isEmpty()) {
             registerButton(
@@ -160,6 +207,8 @@ public class ResearchMenu extends BaseMenu {
                     List.of("&7目前第 &f" + (safePage + 1) + " &7/ &f" + totalPages + " &7頁")
             );
         }
+
+        registerXpBankButton(itemsSection);
 
         int percent = totalCount > 0 ? Math.round((unlockedCount * 100.0f) / totalCount) : 100;
         registerButton(
@@ -202,6 +251,8 @@ public class ResearchMenu extends BaseMenu {
                 "&7&l返回主選單",
                 List.of("&7回到 SFUtilityBridge 主選單")
         );
+
+        registerSearchButton(itemsSection, displayList.size());
 
         registerButton(
                 itemsSection,
@@ -264,6 +315,7 @@ public class ResearchMenu extends BaseMenu {
                                 ? "&a▸ 點擊立即解鎖（創造模式免消耗）"
                                 : "&a▸ 點擊立即消耗 &e" + cost + " 級&a解鎖"
                 ));
+                meta.setEnchantmentGlintOverride(true);
             } else {
                 lore.add(colorizeItemText("&c✘ 經驗等級不足（還差 " + (cost - playerLevel) + " 級）"));
             }
@@ -275,6 +327,93 @@ public class ResearchMenu extends BaseMenu {
 
         getInventory().setItem(slot, icon);
         slotActions.put(slot, "unlock-research:" + research.getKey().asString());
+    }
+
+    private void registerXpBankButton(ConfigurationSection itemsSection) {
+        ConfigurationSection bankSection = (itemsSection != null) ? itemsSection.getConfigurationSection("xp-bank") : null;
+        int slot = (bankSection != null) ? bankSection.getInt("slot", 46) : 46;
+        XpBankManager xpBank = plugin.getXpBankManager();
+
+        if (xpBank == null || !xpBank.isFeatureEnabled()) {
+            return;
+        }
+
+        int balance = xpBank.getBalance(viewer.getUniqueId());
+        int equivLevel = xpBank.estimateLevelForExperience(balance);
+        int currentXp = xpBank.getTotalExperience(viewer);
+        boolean bedrock = InputValidator.isBedrockPlayer(viewer);
+
+        ItemStack icon = new ItemStack(Material.KNOWLEDGE_BOOK);
+        ItemMeta meta = icon.getItemMeta();
+        if (meta != null) {
+            meta.displayName(colorizeItemText("&6&l隨身經驗存摺"));
+            if (balance > 0) {
+                meta.setEnchantmentGlintOverride(true);
+            }
+
+            List<Component> lore = new ArrayList<>();
+            lore.add(colorizeItemText("&7安全儲存經驗點數，避免探險死亡噴等"));
+            lore.add(Component.empty());
+            lore.add(colorizeItemText("&7存摺餘額：&b&l" + balance + " &7點 &8(約 0 → " + equivLevel + " 級)"));
+            lore.add(colorizeItemText("&7身上經驗：&e" + currentXp + " &7點 &8(目前 " + viewer.getLevel() + " 級)"));
+            lore.add(Component.empty());
+
+            if (bedrock) {
+                lore.add(colorizeItemText("&e▸ 點擊開啟經驗存摺操作表單"));
+            } else {
+                lore.add(colorizeItemText("&a▸ 左鍵點擊：&7存入身上全部經驗"));
+                lore.add(colorizeItemText("&a▸ Shift + 左鍵：&7存入 5 級經驗"));
+                lore.add(colorizeItemText("&b▸ 右鍵點擊：&7提領全部存摺經驗"));
+                lore.add(colorizeItemText("&b▸ Shift + 右鍵：&7提領 5 級經驗"));
+            }
+
+            meta.lore(lore);
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            icon.setItemMeta(meta);
+        }
+
+        getInventory().setItem(slot, icon);
+        slotActions.put(slot, "xp-bank");
+    }
+
+    private void handleXpBankClick(Player player, InventoryClickEvent event) {
+        XpBankManager xpBank = plugin.getXpBankManager();
+        if (xpBank == null || !xpBank.isFeatureEnabled()) {
+            playErrorSound(player);
+            sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
+            return;
+        }
+
+        if (InputValidator.isBedrockPlayer(player)
+                && plugin.getBedrockFormManager() != null
+                && plugin.getBedrockFormManager().isAvailableFor(player)) {
+            player.closeInventory();
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (player.isOnline()) {
+                    plugin.getBedrockFormManager().openXpBankForm(
+                            player,
+                            () -> new ResearchMenu(plugin, player, page, onlyUnlockable, searchQuery).open()
+                    );
+                }
+            }, 2L);
+            return;
+        }
+
+        if (event.isRightClick()) {
+            if (event.isShiftClick()) {
+                xpBank.withdrawLevels(player, 5);
+            } else {
+                xpBank.withdrawAll(player);
+            }
+        } else {
+            if (event.isShiftClick()) {
+                xpBank.depositLevels(player, 5);
+            } else {
+                xpBank.depositAll(player);
+            }
+        }
+
+        new ResearchMenu(plugin, player, page, onlyUnlockable, searchQuery).open();
     }
 
     private ItemStack resolveResearchIcon(Research research) {
@@ -306,20 +445,34 @@ public class ResearchMenu extends BaseMenu {
         switch (action) {
             case "prev-page" -> {
                 playClickSound(player);
-                new ResearchMenu(plugin, player, Math.max(0, page - 1), onlyUnlockable).open();
+                new ResearchMenu(plugin, player, Math.max(0, page - 1), onlyUnlockable, searchQuery).open();
             }
             case "next-page" -> {
                 playClickSound(player);
-                new ResearchMenu(plugin, player, page + 1, onlyUnlockable).open();
+                new ResearchMenu(plugin, player, page + 1, onlyUnlockable, searchQuery).open();
             }
+            case "xp-bank" -> handleXpBankClick(player, event);
             case "toggle-unlockable-filter" -> {
                 boolean nextFilter = !onlyUnlockable;
                 playToggleSound(player, nextFilter);
-                new ResearchMenu(plugin, player, 0, nextFilter).open();
+                new ResearchMenu(plugin, player, 0, nextFilter, searchQuery).open();
+            }
+            case "search-research" -> {
+                if (!searchQuery.isEmpty() && event.isRightClick()) {
+                    playClickSound(player);
+                    new ResearchMenu(plugin, player, 0, onlyUnlockable, "").open();
+                    return;
+                }
+                playClickSound(player);
+                promptSearchInput(player);
+            }
+            case "clear-search" -> {
+                playClickSound(player);
+                new ResearchMenu(plugin, player, 0, onlyUnlockable, "").open();
             }
             case "refresh-research" -> {
                 playClickSound(player);
-                new ResearchMenu(plugin, player, page, onlyUnlockable).open();
+                new ResearchMenu(plugin, player, page, onlyUnlockable, searchQuery).open();
             }
             case "back-main" -> {
                 playClickSound(player);
@@ -357,14 +510,14 @@ public class ResearchMenu extends BaseMenu {
         if (target == null || !target.isEnabled()) {
             pendingUnlocks.remove(keyStr);
             playErrorSound(player);
-            new ResearchMenu(plugin, player, page, onlyUnlockable).open();
+            new ResearchMenu(plugin, player, page, onlyUnlockable, searchQuery).open();
             return;
         }
 
         if (cachedProfile != null && cachedProfile.hasUnlocked(target)) {
             pendingUnlocks.remove(keyStr);
             playErrorSound(player);
-            new ResearchMenu(plugin, player, page, onlyUnlockable).open();
+            new ResearchMenu(plugin, player, page, onlyUnlockable, searchQuery).open();
             return;
         }
 
@@ -400,8 +553,177 @@ public class ResearchMenu extends BaseMenu {
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (player.isOnline() && player.getOpenInventory().getTopInventory().getHolder() instanceof ResearchMenu) {
-                new ResearchMenu(plugin, player, page, onlyUnlockable).open();
+                new ResearchMenu(plugin, player, page, onlyUnlockable, searchQuery).open();
             }
         }, 1L);
+    }
+
+    private void registerSearchButton(ConfigurationSection itemsSection, int matchedCount) {
+        ConfigurationSection searchSection = (itemsSection != null) ? itemsSection.getConfigurationSection("search-research") : null;
+        int slot = (searchSection != null) ? searchSection.getInt("slot", 50) : 50;
+
+        ItemStack icon = new ItemStack(Material.NAME_TAG);
+        ItemMeta meta = icon.getItemMeta();
+        if (meta != null) {
+            List<Component> lore = new ArrayList<>();
+            if (searchQuery.isEmpty()) {
+                meta.displayName(colorizeItemText("&b&l搜尋研究與物品"));
+                lore.add(colorizeItemText("&7依研究名稱或解鎖物品名稱快速過濾"));
+                lore.add(colorizeItemText("&8（例如：噴射背包、電容、發電機）"));
+                lore.add(Component.empty());
+                lore.add(colorizeItemText("&e▸ 點擊輸入搜尋關鍵字"));
+            } else {
+                meta.displayName(colorizeItemText("&b&l搜尋篩選：&e" + searchQuery));
+                meta.setEnchantmentGlintOverride(true);
+                lore.add(colorizeItemText("&7目前關鍵字：&f" + searchQuery));
+                lore.add(colorizeItemText("&7符合研究數：&e" + matchedCount + " &7項"));
+                lore.add(Component.empty());
+                lore.add(colorizeItemText("&a▸ 左鍵點擊：輸入新的關鍵字"));
+                lore.add(colorizeItemText("&c▸ 右鍵點擊：清除搜尋篩選"));
+            }
+            meta.lore(lore);
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            icon.setItemMeta(meta);
+        }
+
+        getInventory().setItem(slot, icon);
+        slotActions.put(slot, "search-research");
+    }
+
+    private void promptSearchInput(Player player) {
+        if (plugin.getBedrockFormManager() != null
+                && plugin.getBedrockFormManager().isAvailableFor(player)) {
+            player.closeInventory();
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (player.isOnline()) {
+                    plugin.getBedrockFormManager().openResearchSearchForm(
+                            player,
+                            searchQuery,
+                            rawInput -> {
+                                String trimmed = (rawInput == null) ? "" : rawInput.trim();
+                                String nextQuery = trimmed.equals("-") ? "" : trimmed;
+                                new ResearchMenu(plugin, player, 0, onlyUnlockable, nextQuery).open();
+                            },
+                            () -> new ResearchMenu(plugin, player, page, onlyUnlockable, searchQuery).open()
+                    );
+                }
+            }, 2L);
+            return;
+        }
+
+        player.closeInventory();
+        UUID uuid = player.getUniqueId();
+        PendingSearch previous = PENDING_SEARCHES.remove(uuid);
+        if (previous != null) {
+            previous.timeoutTask().cancel();
+        }
+
+        int timeoutSeconds = Math.max(5, plugin.getConfig().getInt("input.timeout-seconds", 30));
+        sendConfigMessage(
+                plugin,
+                player,
+                "messages.research-input-search",
+                "&e請輸入要搜尋的研究或物品名稱（輸入 &f- &e清除篩選，輸入 &fcancel &e取消）："
+        );
+
+        BukkitTask timeoutTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            PendingSearch expired = PENDING_SEARCHES.remove(uuid);
+            if (expired != null && player.isOnline()) {
+                sendConfigMessage(
+                        plugin,
+                        player,
+                        "messages.chat-input-timeout",
+                        "&e輸入已逾時（%seconds% 秒），操作已自動取消。",
+                        text -> text.replace("%seconds%", String.valueOf(timeoutSeconds))
+                );
+            }
+        }, timeoutSeconds * 20L);
+
+        PENDING_SEARCHES.put(uuid, new PendingSearch(onlyUnlockable, searchQuery, timeoutTask));
+    }
+
+    private boolean matchesSearch(Research research, String lowerQuery) {
+        String researchName = stripFormatting(research.getName(viewer)).toLowerCase(Locale.ROOT);
+        if (researchName.contains(lowerQuery)) {
+            return true;
+        }
+        if (research.getKey().getKey().toLowerCase(Locale.ROOT).contains(lowerQuery)) {
+            return true;
+        }
+        for (SlimefunItem sfItem : research.getAffectedItems()) {
+            if (sfItem == null) {
+                continue;
+            }
+            String itemName = stripFormatting(sfItem.getItemName()).toLowerCase(Locale.ROOT);
+            if (itemName.contains(lowerQuery) || sfItem.getId().toLowerCase(Locale.ROOT).contains(lowerQuery)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String stripFormatting(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return "";
+        }
+        return PLAIN_SERIALIZER.serialize(colorizeLegacySection(raw));
+    }
+
+    private static void ensureListenerRegistered(SFUtilityBridge plugin) {
+        if (LISTENER_REGISTERED.compareAndSet(false, true)) {
+            Bukkit.getPluginManager().registerEvents(new SearchChatListener(plugin), plugin);
+        }
+    }
+
+    private record PendingSearch(boolean onlyUnlockable, String previousQuery, BukkitTask timeoutTask) {
+    }
+
+    private static final class SearchChatListener implements Listener {
+
+        private final SFUtilityBridge plugin;
+
+        private SearchChatListener(SFUtilityBridge plugin) {
+            this.plugin = plugin;
+        }
+
+        @EventHandler(priority = EventPriority.LOWEST)
+        public void onAsyncChat(AsyncChatEvent event) {
+            Player player = event.getPlayer();
+            PendingSearch pending = PENDING_SEARCHES.remove(player.getUniqueId());
+            if (pending == null) {
+                return;
+            }
+
+            event.setCancelled(true);
+            pending.timeoutTask().cancel();
+
+            String input = PLAIN_SERIALIZER.serialize(event.message()).trim();
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!player.isOnline()) {
+                    return;
+                }
+                if (input.equalsIgnoreCase("cancel") || input.equals("取消")) {
+                    sendConfigMessage(
+                            plugin,
+                            player,
+                            "messages.chat-input-cancelled",
+                            "&7已取消本次輸入。"
+                    );
+                    new ResearchMenu(plugin, player, 0, pending.onlyUnlockable(), pending.previousQuery()).open();
+                    return;
+                }
+
+                String nextQuery = input.equals("-") ? "" : input;
+                new ResearchMenu(plugin, player, 0, pending.onlyUnlockable(), nextQuery).open();
+            });
+        }
+
+        @EventHandler
+        public void onPlayerQuit(PlayerQuitEvent event) {
+            PendingSearch pending = PENDING_SEARCHES.remove(event.getPlayer().getUniqueId());
+            if (pending != null) {
+                pending.timeoutTask().cancel();
+            }
+        }
     }
 }

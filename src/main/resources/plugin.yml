@@ -10,11 +10,21 @@ softdepend:
   - floodgate
   - Geyser-Spigot
   - SlimeHUD
+  - Networks
 
 commands:
   sfbridge:
     description: 開啟 SFUtilityBridge 主選單或重載設定
     usage: /sfbridge [reload]
+  linv:
+    description: 雙向綁定帳號跨線上／離線背包
+    usage: /linv [open|code|bind|unbind|status]
+    aliases: [ linkedinv, baglink ]
+  sfu:
+    description: 開啟 SFUtilityBridge 橋接終端主選單
+    usage: /<command>
+    aliases: [ m, sfmenu ]
+    permission: sfutilitybridge.menu
 
 permissions:
   sfutilitybridge.use:
@@ -32,3 +42,9 @@ permissions:
   sfutilitybridge.warp.unlimited:
     description: 創建地標不受個人數量上限限制
     default: op
+  sfutilitybridge.linkedinv:
+    description: 允許使用雙向綁定帳號互相開啟線上／離線背包
+    default: true
+  sfutilitybridge.menu:
+    description: 允許開啟橋接終端主選單
+    default: true

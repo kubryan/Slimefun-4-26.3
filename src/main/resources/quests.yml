@@ -1,0 +1,345 @@
+# SFUtilityBridge 獨立開荒任務設定檔
+# 支援以下驗證條件（滿足其中一項即可領取）：
+#   sf-items: 背包持有任一指定 Slimefun 物品 ID
+#   vanilla-items: 背包持有指定原版物品（格式: "材質:數量"，例如 "IRON_INGOT:8"）
+#   researches: 已解鎖任一指定 Slimefun 研究 Key（小寫，例如 "basic_circuit_board"）
+#   stat: 系統自動追蹤的進度統計（biomes_visited / tree_chop / vein_mine / waypoint_created / trash_rules / high_oil_biome / deep_cave_miner）
+
+categories:
+  main:
+    name: "&6&l主線：工業化之路"
+    icon: "NETHER_STAR"
+    sequential: true
+    description:
+      - "&7循序漸進帶領你從手動多方塊機器"
+      - "&7一路發展至自動化電力與 Networks 無線終端"
+  explore:
+    name: "&a&l支線：大地探索家"
+    icon: "FILLED_MAP"
+    sequential: false
+    description:
+      - "&7探索 TerraformGenerator 豐富生態域"
+      - "&7尋找適合開採石油與地質資源的寶地"
+  utility:
+    name: "&b&l支線：隨身工具精通"
+    icon: "IRON_AXE"
+    sequential: false
+    description:
+      - "&7善用 SFUtilityBridge 內建的過濾器、"
+      - "&7耐久防爆、連鎖砍樹與連鎖挖礦功能"
+  starter:
+    name: "&e&l支線：淘金與基礎材料"
+    icon: "GOLD_NUGGET"
+    sequential: false
+    description:
+      - "&7建立前期淘金盤、基礎合金與農業循環"
+      - "&7補足黏液科技前期最缺的基礎礦粉"
+
+quests:
+  # ================= 主線任務（需依序完成） =================
+  main_1_workbench:
+    category: "main"
+    order: 1
+    name: "&6[主線 I] &f邁向工業的第一步"
+    icon: "CRAFTING_TABLE"
+    lore:
+      - "&7在黏液科技指南書中查看「增強型工作台」"
+      - "&7並於世界中小型搭建（發射器上方放置工作台）"
+    conditions:
+      sf-items:
+        - "ENHANCED_CRAFTING_TABLE"
+        - "BASIC_CIRCUIT_BOARD"
+      vanilla-items:
+        - "DISPENSER:1"
+    xp: 80
+    rewards:
+      - "COOKED_BEEF:16"
+      - "CRAFTING_TABLE:1"
+
+  main_2_ore_doubling:
+    category: "main"
+    order: 2
+    name: "&6[主線 II] &f基礎礦物倍增線"
+    icon: "IRON_ORE"
+    lore:
+      - "&7搭建磨粉機、洗礦機與冶煉廠"
+      - "&7完成第一次礦粉篩選或製作出基礎電路板"
+    conditions:
+      sf-items:
+        - "SIFTED_ORE"
+        - "BASIC_CIRCUIT_BOARD"
+        - "IRON_DUST"
+    xp: 120
+    rewards:
+      - "IRON_INGOT:12"
+      - "COPPER_INGOT:12"
+
+  main_3_backpack:
+    category: "main"
+    order: 3
+    name: "&6[主線 III] &f告別背包焦慮"
+    icon: "LEATHER"
+    lore:
+      - "&7前期礦粉種類繁多，製作任意一款"
+      - "&7黏液科技隨身背包（小型／普通／大型皆可）"
+    conditions:
+      sf-items:
+        - "SMALL_BACKPACK"
+        - "BACKPACK"
+        - "LARGE_BACKPACK"
+        - "WOVEN_BACKPACK"
+        - "GILDED_BACKPACK"
+        - "RADIANT_BACKPACK"
+    xp: 160
+    rewards:
+      - "LEATHER:8"
+      - "STRING:8"
+
+  main_4_geo_oil:
+    category: "main"
+    order: 4
+    name: "&6[主線 IV] &f地質勘探與黑金"
+    icon: "BUCKET"
+    lore:
+      - "&7觀察右側記分板尋找「高量石油」生態域"
+      - "&7製作 GEO 資源掃描器並開採出第一桶石油"
+    conditions:
+      sf-items:
+        - "GEO_SCANNER"
+        - "PORTABLE_GEO_SCANNER"
+        - "OIL_BUCKET"
+    xp: 200
+    rewards:
+      - "BUCKET:4"
+      - "REDSTONE:16"
+
+  main_5_first_power:
+    category: "main"
+    order: 5
+    name: "&6[主線 V] &f第一度工業電力"
+    icon: "DAYLIGHT_DETECTOR"
+    lore:
+      - "&7製作能量調節器（Energy Regulator）"
+      - "&7並搭建基礎太陽能發電機或煤炭發電機"
+    conditions:
+      sf-items:
+        - "ENERGY_REGULATOR"
+        - "SOLAR_GENERATOR"
+        - "COAL_GENERATOR"
+    xp: 260
+    rewards:
+      - "COAL:32"
+      - "REDSTONE_BLOCK:2"
+
+  main_6_electric_machines:
+    category: "main"
+    order: 6
+    name: "&6[主線 VI] &f自動化礦物處理"
+    icon: "FURNACE"
+    lore:
+      - "&7告別手動洗礦與燒錠！製作任意一台"
+      - "&7電動磨粉機、電動洗礦機或電動鑄錠廠"
+    conditions:
+      sf-items:
+        - "ELECTRIC_GOLD_PAN"
+        - "ELECTRIC_DUST_WASHER"
+        - "ELECTRIC_INGOT_FACTORY"
+        - "ELECTRIC_ORE_GRINDER"
+    xp: 320
+    rewards:
+      - "GOLD_INGOT:8"
+      - "IRON_BLOCK:2"
+
+  main_7_networks_core:
+    category: "main"
+    order: 7
+    name: "&6[主線 VII] &f步入數位倉儲時代"
+    icon: "LODESTONE"
+    lore:
+      - "&7製作 Networks 網路控制器與網路網格"
+      - "&7將所有儲存箱與抽屜統一接入物流網路"
+    conditions:
+      sf-items:
+        - "NTW_CONTROLLER"
+        - "NTW_GRID"
+        - "NTW_CRAFTING_GRID"
+    xp: 380
+    rewards:
+      - "QUARTZ:32"
+      - "ENDER_PEARL:2"
+
+  main_8_wireless_terminal:
+    category: "main"
+    order: 8
+    name: "&6[主線 VIII] &f隨身雲端終端"
+    icon: "CONDUIT"
+    lore:
+      - "&7製作「無線網路收發器」與「網路遠程訪問器」"
+      - "&7完成綁定並體驗隨時隨地存取全網路物資"
+    conditions:
+      sf-items:
+        - "SFUB_WIRELESS_TRANSCEIVER"
+        - "NTW_REMOTE"
+        - "NTW_REMOTE_ADVANCED"
+    xp: 450
+    rewards:
+      - "DIAMOND:2"
+      - "ENDER_PEARL:4"
+
+  # ================= 支線 A：大地探索家 =================
+  explore_1_biomes:
+    category: "explore"
+    order: 1
+    name: "&a[探索] &f初探異域地貌"
+    icon: "GRASS_BLOCK"
+    lore:
+      - "&7在豐富地形世界中探索並造訪至少 5 種"
+      - "&7不同的原版判定生態域（系統自動累計）"
+    conditions:
+      stat: "biomes_visited:5"
+    xp: 90
+    rewards:
+      - "BAKED_POTATO:16"
+
+  explore_2_oil_biome:
+    category: "explore"
+    order: 2
+    name: "&a[探索] &f地質資源獵人"
+    icon: "SAND"
+    lore:
+      - "&7根據右側記分板的「資源」提示"
+      - "&7親自抵達任一「高量石油」生態域（沙漠／海洋／惡地）"
+    conditions:
+      stat: "high_oil_biome:1"
+    xp: 110
+    rewards:
+      - "COMPASS:1"
+      - "TORCH:32"
+
+  explore_3_waypoint:
+    category: "explore"
+    order: 3
+    name: "&a[探索] &f在地標記座標"
+    icon: "CAMPFIRE"
+    lore:
+      - "&7在 /sfu「個人探索路徑點」中記錄"
+      - "&7第 1 個重要地標或礦洞座標"
+    conditions:
+      stat: "waypoint_created:1"
+    xp: 80
+    rewards:
+      - "CAMPFIRE:2"
+
+  explore_4_deep_cave:
+    category: "explore"
+    order: 4
+    name: "&a[探索] &f深淵洞穴探險"
+    icon: "DEEPSLATE_DIAMOND_ORE"
+    lore:
+      - "&7深入地下 Y < 0 的深板岩層洞穴"
+      - "&7並手持鐵鎬或鑽石鎬準備開採稀有礦脈"
+    conditions:
+      stat: "deep_cave_miner:1"
+    xp: 120
+    rewards:
+      - "GOLDEN_CARROT:8"
+
+  # ================= 支線 B：隨身工具精通 =================
+  utility_1_trash_filter:
+    category: "utility"
+    order: 1
+    name: "&b[工具] &f拒絕背包垃圾山"
+    icon: "HOPPER"
+    lore:
+      - "&7開啟 /sfu「隨身雜物過濾器」"
+      - "&7設定至少 5 項過濾規則（可直接套用預設包）"
+    conditions:
+      stat: "trash_rules:5"
+    xp: 70
+    rewards:
+      - "EXPERIENCE_BOTTLE:8"
+
+  utility_2_tree_chop:
+    category: "utility"
+    order: 2
+    name: "&b[工具] &f森林開拓者"
+    icon: "OAK_LOG"
+    lore:
+      - "&7手持斧頭使用「漸進式連鎖砍樹」"
+      - "&7成功完整砍倒至少 1 棵樹木"
+    conditions:
+      stat: "tree_chop:1"
+    xp: 90
+    rewards:
+      - "APPLE:8"
+      - "OAK_LOG:16"
+
+  utility_3_vein_miner:
+    category: "utility"
+    order: 3
+    name: "&b[工具] &f洞穴礦脈獵手"
+    icon: "IRON_PICKAXE"
+    lore:
+      - "&7按住 Shift 使用「礦脈連鎖挖礦」"
+      - "&7成功連鎖開採至少 1 條地下礦脈"
+    conditions:
+      stat: "vein_mine:1"
+    xp: 110
+    rewards:
+      - "COAL_BLOCK:4"
+
+  # ================= 支線 C：淘金與基礎材料 =================
+  starter_1_gold_pan:
+    category: "starter"
+    order: 1
+    name: "&e[起步] &f淘金熱潮"
+    icon: "BOWL"
+    lore:
+      - "&7製作黏液科技「淘金盤」"
+      - "&7透過淘洗礫石取得前期關鍵的篩選礦石"
+    conditions:
+      sf-items:
+        - "GOLD_PAN"
+        - "NETHER_GOLD_PAN"
+        - "ELECTRIC_GOLD_PAN"
+    xp: 90
+    rewards:
+      - "GRAVEL:32"
+
+  starter_2_first_alloy:
+    category: "starter"
+    order: 2
+    name: "&e[起步] &f第一塊合金錠"
+    icon: "BRICK"
+    lore:
+      - "&7使用冶煉廠熔煉出任一前期基礎合金或矽"
+      - "&7（青銅錠、硬鋁錠、鋼錠或矽皆可）"
+    conditions:
+      sf-items:
+        - "BRONZE_INGOT"
+        - "DURALUMIN_INGOT"
+        - "STEEL_INGOT"
+        - "SILICON"
+    xp: 120
+    rewards:
+      - "COPPER_INGOT:12"
+      - "IRON_INGOT:6"
+
+  starter_3_composter:
+    category: "starter"
+    order: 3
+    name: "&e[起步] &f有機堆肥循環"
+    icon: "COMPOSTER"
+    lore:
+      - "&7搭建「堆肥機」或收集基礎農作物"
+      - "&7為前期農場與基礎材料做好準備"
+    conditions:
+      sf-items:
+        - "COMPOSTER"
+      vanilla-items:
+        - "WHEAT:16"
+        - "POTATO:16"
+        - "CARROT:16"
+    xp: 80
+    rewards:
+      - "BONE_MEAL:16"

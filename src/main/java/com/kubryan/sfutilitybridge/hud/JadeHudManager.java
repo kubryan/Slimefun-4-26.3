@@ -31,6 +31,17 @@ import org.bukkit.block.data.Powerable;
 import org.bukkit.block.data.type.Comparator;
 import org.bukkit.block.data.type.Repeater;
 import org.bukkit.block.data.type.RespawnAnchor;
+import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
+import io.github.thebusybiscuit.slimefun4.core.attributes.MachineProcessHolder;
+import io.github.thebusybiscuit.slimefun4.core.machines.MachineOperation;
+import io.github.thebusybiscuit.slimefun4.core.machines.MachineProcessor;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.Animals;
+import org.bukkit.entity.Tameable;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
@@ -392,33 +403,75 @@ public class JadeHudManager implements Listener {
         return new HudSnapshot(title, 1.0f, color);
     }
 
-    private HudSnapshot buildLivingEntitySnapshot(LivingEntity living) {
-        Component name = living.customName() != null
-                ? living.customName()
-                : Component.translatable(living.getType().translationKey()).color(NamedTextColor.WHITE);
+    private HudSnapshot buildLivingEntitySnapshot(LivingEntity entity) {
+        AttributeInstance maxHpAttr = entity.getAttribute(Attribute.MAX_HEALTH);
+        double maxHealth = (maxHpAttr != null && maxHpAttr.getValue() > 0) ? maxHpAttr.getValue() : 20.0;
+        double currentHealth = Math.max(0.0, Math.min(maxHealth, entity.getHealth()));
+        float healthRatio = (float) Math.max(0.0, Math.min(1.0, currentHealth / maxHealth));
 
-        double health = Math.max(0.0, living.getHealth());
-        AttributeInstance maxAttr = living.getAttribute(Attribute.MAX_HEALTH);
-        double maxHealth = (maxAttr != null && maxAttr.getValue() > 0.0) ? maxAttr.getValue() : Math.max(1.0, health);
-        float ratio = (float) Math.max(0.0, Math.min(1.0, health / maxHealth));
+        Component nameComponent = (entity.customName() != null)
+                ? entity.customName()
+                : Component.translatable(entity.getType().translationKey(), NamedTextColor.WHITE);
 
-        String hpText = String.format(Locale.ROOT, "%.1f / %.1f", health, maxHealth);
-        Component title = name
-                .append(BaseMenu.colorizeItemText(" &8| &c❤ &f" + hpText));
+        String healthText = String.format(" §8| §c❤ %.1f§7/§c%.1f", currentHealth, maxHealth);
+        Component title = nameComponent.append(Component.text(healthText));
 
-        if (living instanceof Tameable tameable && tameable.isTamed() && tameable.getOwner() != null) {
-            String ownerName = tameable.getOwner().getName();
-            if (ownerName != null && !ownerName.isBlank()) {
-                title = title.append(BaseMenu.colorizeItemText(" &8| &7主人: &e" + ownerName));
+        if (plugin.getConfig().getBoolean("hud.show-animal-breeding", true)) {
+            String statusSuffix = buildAnimalStatusSuffix(entity);
+            if (!statusSuffix.isEmpty()) {
+                title = title.append(Component.text(statusSuffix));
             }
         }
 
-        BossBar.Color color = ratio > 0.5f
-                ? BossBar.Color.GREEN
-                : (ratio > 0.25f ? BossBar.Color.YELLOW : BossBar.Color.RED);
+        BossBar.Color color;
+        if (healthRatio > 0.5f) {
+            color = BossBar.Color.GREEN;
+        } else if (healthRatio > 0.25f) {
+            color = BossBar.Color.YELLOW;
+        } else {
+            color = BossBar.Color.RED;
+        }
 
-        return new HudSnapshot(title, ratio, color);
+        return new HudSnapshot(title, healthRatio, color);
     }
+
+    private String buildAnimalStatusSuffix(LivingEntity entity) {
+        StringBuilder sb = new StringBuilder();
+
+        if (entity instanceof Animals animals) {
+            if (animals.getAge() < 0) {
+                int growSeconds = Math.max(1, Math.abs(animals.getAge()) / 20);
+                sb.append(" §8| §e🍼 幼年成長: §f").append(formatDurationSeconds(growSeconds));
+            } else if (animals.isLoveMode()) {
+                sb.append(" §8| §d💕 求偶繁殖中");
+            } else if (animals.getAge() > 0) {
+                int cooldownSeconds = Math.max(1, animals.getAge() / 20);
+                sb.append(" §8| §6⏳ 繁殖冷卻: §e").append(formatDurationSeconds(cooldownSeconds));
+            } else if (animals.canBreed()) {
+                sb.append(" §8| §a❤ 可繁殖");
+            }
+        } else if (entity instanceof Ageable ageable && ageable.getAge() < 0) {
+            int growSeconds = Math.max(1, Math.abs(ageable.getAge()) / 20);
+            sb.append(" §8| §e🍼 幼年成長: §f").append(formatDurationSeconds(growSeconds));
+        }
+
+        if (entity instanceof Tameable tameable && tameable.isTamed()) {
+            sb.append(" §8| §b🐾 已馴服");
+        }
+
+        return sb.toString();
+    }
+
+    private String formatDurationSeconds(int totalSeconds) {
+        if (totalSeconds < 60) {
+            return totalSeconds + "秒";
+        }
+        int minutes = totalSeconds / 60;
+        int seconds = totalSeconds % 60;
+        return (seconds == 0) ? (minutes + "分") : (minutes + "分" + seconds + "秒");
+    }
+
+
 
     private HudSnapshot buildBlockSnapshot(Player player, Block block) {
         Material type = block.getType();
@@ -564,43 +617,56 @@ public class JadeHudManager implements Listener {
     }
 
     private HudSnapshot buildSlimefunBlockSnapshot(Player player, Block block, SlimefunItem sfItem) {
-        Component title = SECTION_SERIALIZER.deserialize(sfItem.getItemName())
-                .append(BaseMenu.colorizeItemText(" &8[&dSF&8]"));
-        float progress = 1.0f;
-        BossBar.Color color = BossBar.Color.PURPLE;
+        Component title = LegacyComponentSerializer.legacySection().deserialize(sfItem.getItemName());
+        float barProgress = 1.0f;
+        BossBar.Color barColor = BossBar.Color.PURPLE;
 
-        if (sfItem instanceof EnergyNetComponent energyComponent) {
-            try {
-                int capacity = energyComponent.getCapacity();
-                if (capacity > 0) {
-                    int charge = Math.max(0, energyComponent.getCharge(block.getLocation()));
-                    progress = Math.max(0.0f, Math.min(1.0f, (float) charge / capacity));
-                    title = title.append(BaseMenu.colorizeItemText(
-                            " &8| &e⚡ &f" + formatEnergy(charge) + "&7/&f" + formatEnergy(capacity) + " J"
-                    ));
+        // 1. 讀取黏液科技機器加工進度
+        boolean showMachineProgress = plugin.getConfig().getBoolean("hud.show-machine-progress", true);
+        boolean isProcessing = false;
+        if (showMachineProgress && sfItem instanceof MachineProcessHolder<?> holder) {
+            MachineProcessor<?> processor = holder.getMachineProcessor();
+            if (processor != null) {
+                MachineOperation operation = processor.getOperation(block);
+                if (operation != null && !operation.isFinished() && operation.getTotalTicks() > 0) {
+                    isProcessing = true;
+                    float ratio = Math.max(0.0f, Math.min(1.0f,
+                            (float) operation.getProgress() / (float) operation.getTotalTicks()));
+                    int percent = Math.round(ratio * 100.0f);
+                    barProgress = ratio;
+                    barColor = (percent >= 80) ? BossBar.Color.GREEN : BossBar.Color.BLUE;
+                    title = title.append(Component.text(" §8| §b⚙ 加工中: §e" + percent + "%"));
+                } else {
+                    title = title.append(Component.text(" §8| §7💤 待命中"));
                 }
-            } catch (Throwable ignored) {
             }
         }
 
-        if (plugin.getConfig().getBoolean("hud.show-harvest-info", true)) {
-            String harvestSuffix = resolveHarvestSuffix(player.getInventory().getItemInMainHand(), block);
-            if (!harvestSuffix.isEmpty()) {
-                title = title.append(BaseMenu.colorizeItemText(harvestSuffix));
+        // 2. 讀取黏液科技機器／電容儲電量
+        if (sfItem instanceof EnergyNetComponent energyComp) {
+            int capacity = energyComp.getCapacity();
+            if (capacity > 0) {
+                int charge = Math.max(0, energyComp.getCharge(block.getLocation()));
+                float energyRatio = Math.max(0.0f, Math.min(1.0f, (float) charge / (float) capacity));
+                title = title.append(Component.text(
+                        " §8| §e⚡ " + formatEnergy(charge) + " §7/ §e" + formatEnergy(capacity) + " J"
+                ));
+                if (!isProcessing) {
+                    barProgress = energyRatio;
+                    if (energyRatio > 0.5f) {
+                        barColor = BossBar.Color.GREEN;
+                    } else if (energyRatio > 0.15f) {
+                        barColor = BossBar.Color.YELLOW;
+                    } else {
+                        barColor = BossBar.Color.RED;
+                    }
+                }
             }
+        } else if (!isProcessing && !(sfItem instanceof MachineProcessHolder<?>)) {
+            title = title.append(Component.text(" §8[Slimefun]", NamedTextColor.LIGHT_PURPLE));
         }
 
-        if (plugin.getConfig().getBoolean("hud.show-mining-progress", true)) {
-            Float miningProgress = resolveMiningProgress(player, block);
-            if (miningProgress != null) {
-                progress = miningProgress;
-                int percent = Math.min(100, Math.round(miningProgress * 100f));
-                title = title.append(BaseMenu.colorizeItemText(" &8| &6⛏ 挖掘: &f" + percent + "%"));
-                color = miningProgress >= 0.8f ? BossBar.Color.GREEN : BossBar.Color.YELLOW;
-            }
-        }
-
-        return new HudSnapshot(title, progress, color);
+        return new HudSnapshot(title, barProgress, barColor);
     }
 
     private SlimefunItem resolveSlimefunItem(Location location) {
@@ -647,14 +713,14 @@ public class JadeHudManager implements Listener {
         return null;
     }
 
-    private String formatEnergy(int joules) {
-        if (joules >= 1_000_000) {
-            return String.format(Locale.ROOT, "%.2fM", joules / 1_000_000.0);
+    private String formatEnergy(int energy) {
+        if (energy >= 1_000_000) {
+            return String.format("%.2fM", energy / 1_000_000.0);
         }
-        if (joules >= 1_000) {
-            return String.format(Locale.ROOT, "%.1fk", joules / 1_000.0);
+        if (energy >= 10_000) {
+            return String.format("%.1fK", energy / 1_000.0);
         }
-        return String.valueOf(joules);
+        return String.format("%,d", energy);
     }
 
     private String resolveHarvestSuffix(ItemStack tool, Block block) {
