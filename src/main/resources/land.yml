@@ -1,0 +1,59 @@
+enabled: true
+
+# 允許圈地的世界清單；"*" 代表所有世界
+allowed-worlds:
+  - "*"
+
+area:
+  initial: 400
+  per-hour: 50
+  maximum: 10000
+
+limits:
+  max-claims-per-player: 5
+  minimum-width: 5
+  minimum-depth: 5
+
+playtime:
+  idle-timeout-minutes: 5
+  import-vanilla-playtime-on-first-use: true
+
+selection-tool:
+  material: GOLDEN_SHOVEL
+  name: "&6&l領地圈選工具"
+  lore:
+    - "&7右鍵點擊方塊設定領地第一點與第二點"
+    - "&7可與領地選單混用同一份選區狀態"
+
+boundary:
+  particle: END_ROD
+  spacing: 1.0
+  duration-seconds: 10
+  update-interval-ticks: 10
+
+# 新領地的預設 Flag 值（未針對領地或指定玩家覆寫時生效）
+default-flags:
+  move: true
+  build: false
+  destroy: false
+  place: false
+  container: false
+  use: false
+  bed: false
+  tp: true
+  item-pickup: true
+  item-drop: true
+  animal-damage: false
+  admin: false
+  pvp: false
+  monster-spawn: true
+  animal-spawn: true
+  fire-spread: false
+  explosion-damage: false
+  fluid-flow: false
+  piston-push: false
+  crop-trample: false
+  sf-machine-use: false
+  sf-machine-break: false
+  sf-cargo: false
+  sf-android: false

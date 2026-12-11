@@ -116,6 +116,8 @@ home-menu:
       name: "&e&l重新整理清單"
       lore:
         - "&7重新載入你的家園清單"
+    toggle-animation:
+      slot: 52
 
 warp-menu:
   title: "&8&lSFUtilityBridge &7| &e地點管理"

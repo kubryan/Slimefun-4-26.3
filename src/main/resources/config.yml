@@ -22,6 +22,11 @@ cooldowns:
   back: 15
   rtp: 60
 
+
+
+teleport-warmup:
+  seconds: 3
+
 world-aliases:
   world: "主世界"
   world_nether: "地獄"
@@ -121,6 +126,7 @@ fast-leaf-decay:
   max-leaves-per-tree: 512
   search-depth: 6
   play-break-effect: false
+  slimefun-sapling-drop-chance: 0.15
 
 vein-miner:
   enabled: true
@@ -213,6 +219,7 @@ sidebar:
 home-teleport-animation:
   enabled: true
   default-player-enabled: true
+  apply-to-home-command: true
   wait-duration-ticks: 60
   ascent-height: 80
   ascent-duration-ticks: 30
@@ -230,3 +237,33 @@ home-teleport-animation:
     particle-density: 1.0
     bedrock-particle-density: 0.5
     only-visible-to-teleporting-player: true
+
+auto-restart:
+  enabled: true
+  # 伺服器成功啟動後開始計時，達到此運行時間後自動重啟（單位：分鐘，預設 240 = 4 小時）
+  interval-minutes: 240
+  # 重啟前幾分鐘提醒全服玩家
+  warning-minutes:
+    - 10
+    - 5
+    - 3
+    - 2
+    - 1
+  # 最後 60 秒內的重要秒數提醒
+  warning-seconds:
+    - 30
+    - 10
+    - 5
+    - 4
+    - 3
+    - 2
+    - 1
+  show-title: true
+  show-actionbar: true
+  play-sound: true
+  notify-discord: true
+  save-before-restart: true
+  kick-players-before-restart: true
+  # Paper/Spigot 預設使用 "restart"（需於 spigot.yml 設定 restart-script）；
+  # 若使用 Docker／面板自動重啟迴圈，可改為 "stop"
+  restart-command: "restart"

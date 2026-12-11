@@ -48,6 +48,13 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
             Material.COBWEB
     );
 
+    private boolean canUseRtp(Player player) {
+        return player != null && (player.isOp()
+                || player.hasPermission("sfutilitybridge.rtp")
+                || player.hasPermission("sfutilitybridge.use")
+                || player.hasPermission("essentials.tpr"));
+    }
+
     private final NamespacedKey freeRtpUsedKey;
     private final ItemStack vanillaDiamond;
     private final Set<UUID> searchingPlayers = ConcurrentHashMap.newKeySet();
@@ -63,12 +70,14 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
         return true;
     }
 
+
+
     @Override
     public CompletableFuture<ServiceResult> randomTeleport(Player player) {
         CompletableFuture<ServiceResult> resultFuture = new CompletableFuture<>();
 
         Runnable startTask = () -> {
-            if (!player.hasPermission("essentials.tpr")) {
+            if (!canUseRtp(player)) {
                 resultFuture.complete(ServiceResult.noPermission());
                 return;
             }

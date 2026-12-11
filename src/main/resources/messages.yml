@@ -23,6 +23,8 @@ research-input-search: "&e請輸入要搜尋的研究或物品名稱（輸入 &f
 home-input-search: "&e請輸入要搜尋的家園或世界關鍵字（輸入 &f- &e清除篩選，輸入 &fcancel &e取消）："
 warp-input-search: "&e請輸入要搜尋的地標、創建者或世界關鍵字（輸入 &f- &e清除篩選，輸入 &fcancel &e取消）："
 
+
+
 # 家園系統 (Home)
 home-invalid-world: "&c家園 &f%home% &c所在的世界目前無法前往。"
 home-input-set: "&e請輸入要設定的家園名稱（輸入 &fcancel &e或 &f取消 &e以中止）："
@@ -49,6 +51,10 @@ home-teleport-cancelled-move: "&e偵測到移動，已中止歸航協議。"
 home-teleport-cancelled-damage: "&c受到傷害，已中止歸航協議。"
 home-teleport-cancelled-external: "&e偵測到外部傳送介入，已中止歸航協議。"
 home-teleport-cancelled-plugin: "&e傳送動畫已中止並恢復原位置。"
+home-teleport-in-vehicle: "&c乘坐載具時無法啟動歸航協議，請先離開載具。"
+home-teleport-insufficient-funds: "&c餘額或經驗不足，無法啟動家園傳送。"
+home-teleport-anim-enabled: "&a已開啟家園無縫傳送鏡頭動畫（歸航協議）。"
+home-teleport-anim-disabled: "&e已關閉家園無縫傳送鏡頭動畫，改回直接傳送。"
 
 # 公開地標系統 (Warp)
 warp-invalid-world: "&c地標 &f%warp% &c所在的世界目前無法前往。"
@@ -66,6 +72,14 @@ warp-delete-not-owner: "&c你只能刪除自己創建的地標（此地標由 &f
 warp-deleted: "&a已成功刪除地標：&f%warp%"
 warp-teleport-requested: "&a正在傳送至地標：&f%warp%"
 warp-teleport-failed: "&c傳送至地標 &f%warp% &c失敗或被其他插件攔截。"
+warp-teleport-countdown: "&b正在準備傳送至地標 &f%warp%&7…… &e%seconds% &7秒（請勿移動）"
+warp-teleport-cancelled-move: "&e偵測到移動，已取消前往地標 &f%warp%&e。"
+warp-teleport-protocol-countdown: "&b座標躍遷協議啟動&7，&f正在鎖定地標 %warp% 空間信標&7…… &e%seconds%"
+warp-teleport-protocol-linked: "&a信標鎖定完成，躍遷通道已開啟。"
+warp-teleport-arrived: "&a已抵達公開地標：&f%warp%"
+land-teleport-protocol-countdown: "&b領地傳送協議啟動&7，&f正在同步領地 %land% 防護核心&7…… &e%seconds%"
+land-teleport-protocol-linked: "&a防護核心同步完成，傳送通道已開啟。"
+land-teleport-arrived: "&a已抵達領地：&f%land%"
 
 # 傳送 / TPA / Back / RTP
 tpa-no-pending: "&7目前沒有待回應的傳送請求。"
@@ -175,3 +189,25 @@ quest-not-ready: "&e尚未滿足此任務的完成條件，或你已經領取過
 
 # 玩家資訊 (LuckPerms)
 player-info-display: "&6&l玩家資訊 &7| &f%player%\n&7▪ 權限組：&e%group%\n&7▪ 前綴：&r%prefix%\n&7▪ 後綴：&r%suffix%\n&7▪ 世界：&b%world% &8| &7延遲：&a%ping%ms"
+
+# Discord 雙向連通與帳號綁定
+discord-disabled: "&eDiscord 雙向連通功能目前尚未啟用。"
+discord-link-unavailable: "&eDiscord 帳號綁定目前無法使用（請確認資料庫與帳號綁定已啟用）。"
+discord-link-code: "&a已產生 Discord 綁定配對碼：&e&l%code% &7（%seconds% 秒內有效）\n&7請至 Discord 伺服器輸入斜線指令 &b/link %code% &7即可完成雙向綁定。"
+discord-link-already: "&e你已綁定 Discord 帳號 &b%discord%&e，如需更換請先執行 &f/sfbridge discord unlink&e。"
+discord-link-success: "&a已成功綁定 Discord 帳號：&b%discord%"
+discord-link-status-linked: "&a目前已綁定 Discord 帳號：&b%discord% &7（輸入 &f/sfbridge discord unlink &7可解除）"
+discord-link-status-unlinked: "&7你目前尚未綁定任何 Discord 帳號（輸入 &f/sfbridge discord link &7產生配對碼）。"
+discord-unlink-success: "&e已解除與 Discord 帳號 &b%discord% &e的綁定。"
+
+# 伺服器定時自動重啟
+auto-restart-warning-minutes: "&c&l[定時重啟] &e伺服器將於 &f%minutes% &e分鐘後進行定時重啟維護，請提前做好準備！"
+auto-restart-warning-seconds: "&c&l[定時重啟] &e伺服器將於 &c&l%seconds% &e秒後重啟，請立即停止交易與危險操作！"
+auto-restart-actionbar: "&c⚠ 伺服器將於 &e%seconds% &c秒後定時重啟，請盡快停止危險操作！"
+auto-restart-now: "&c&l[定時重啟] &f伺服器正在存檔並重新啟動，請於 1～2 分鐘後重新連線！"
+auto-restart-kick: "&e伺服器正在進行定時重啟維護，請於 1～2 分鐘後重新連線！"
+auto-restart-status: "&7伺服器已運行 &f%uptime% &8| &7距離下次定時重啟還有 &e%remaining%&7。"
+auto-restart-status-disabled: "&7伺服器已運行 &f%uptime%&7；定時重啟目前為&e未排程／已暫停&7狀態。"
+auto-restart-delayed: "&a&l[定時重啟] &e管理員已將本次重啟延後 &f%minutes% &e分鐘。"
+auto-restart-cancelled: "&a&l[定時重啟] &e管理員已暫停本次定時重啟排程。"
+auto-restart-usage: "&e用法：&f/sfbridge restart <status|delay [分鐘]|cancel|now [秒數]>"

@@ -2,18 +2,29 @@ package com.kubryan.sfutilitybridge.teleport;
 
 import com.destroystokyo.paper.event.player.PlayerStopSpectatingEntityEvent;
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.command.MainCommand;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.input.InputValidator;
+import com.kubryan.sfutilitybridge.service.HomeService;
 import com.kubryan.sfutilitybridge.service.ServiceResult;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
-import org.bukkit.*;
-import org.bukkit.entity.ArmorStand;
+import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
+import org.bukkit.Color;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityMountEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
@@ -21,6 +32,7 @@ import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -30,12 +42,15 @@ import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 
 /**
  * Home 無縫傳送鏡頭動畫管理器（科技錨點風）：
@@ -48,6 +63,16 @@ public class HomeTeleportAnimationManager implements Listener {
     private static final double FADE_DRIFT_HEIGHT = 4.0;
     private static final int CHUNK_LOAD_TIMEOUT_TICKS = 60;
 
+    private static final Set<String> BLOCKED_WAIT_COMMANDS = Set.of(
+            "home", "ehome", "homes", "ehomes", "sethome", "esethome", "delhome", "edelhome",
+            "warp", "ewarp", "warps", "ewarps",
+            "tpa", "etpa", "tpahere", "etpahere", "tpaccept", "etpaccept", "tpyes", "etpyes", "tpdeny", "etpdeny",
+            "back", "eback", "return", "ereturn",
+            "rtp", "wild", "tpr",
+            "spawn", "espawn",
+            "sfu", "sfbridge", "linv"
+    );
+
     private static final Particle.DustOptions CYAN_DUST =
             new Particle.DustOptions(Color.fromRGB(0, 220, 255), 1.05f);
     private static final Particle.DustOptions BRIGHT_CYAN_DUST =
@@ -59,12 +84,14 @@ public class HomeTeleportAnimationManager implements Listener {
     private final NamespacedKey playerToggleKey;
     private final Map<UUID, HomeTeleportAnimationSession> sessions = new ConcurrentHashMap<>();
     private final Set<UUID> internalTeleports = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> commandPendingActions = ConcurrentHashMap.newKeySet();
 
     private BukkitTask tickTask;
 
     // 可配置參數
     private boolean featureEnabled;
     private boolean defaultPlayerEnabled;
+    private boolean applyToHomeCommand;
     private int waitDurationTicks;
     private double ascentHeight;
     private int ascentDurationTicks;
@@ -91,6 +118,7 @@ public class HomeTeleportAnimationManager implements Listener {
         var cfg = plugin.getConfig();
         this.featureEnabled = cfg.getBoolean("home-teleport-animation.enabled", true);
         this.defaultPlayerEnabled = cfg.getBoolean("home-teleport-animation.default-player-enabled", true);
+        this.applyToHomeCommand = cfg.getBoolean("home-teleport-animation.apply-to-home-command", true);
         this.waitDurationTicks = Math.max(20, cfg.getInt("home-teleport-animation.wait-duration-ticks", 60));
         this.ascentHeight = Math.clamp(cfg.getDouble("home-teleport-animation.ascent-height", 80.0), 20.0, 200.0);
         this.ascentDurationTicks = Math.max(10, cfg.getInt("home-teleport-animation.ascent-duration-ticks", 30));
@@ -117,10 +145,15 @@ public class HomeTeleportAnimationManager implements Listener {
     public void shutdown() {
         stopTickTask();
         abortAllSessions();
+        commandPendingActions.clear();
     }
 
     public boolean isFeatureEnabled() {
         return featureEnabled;
+    }
+
+    public boolean isApplyToHomeCommand() {
+        return applyToHomeCommand;
     }
 
     public boolean isAnimationEnabledFor(Player player) {
@@ -132,9 +165,18 @@ public class HomeTeleportAnimationManager implements Listener {
     }
 
     public boolean toggleAnimationFor(Player player) {
-        boolean next = !isAnimationEnabledFor(player);
+        boolean current = isPlayerPreferenceEnabled(player);
+        boolean next = !current;
         player.getPersistentDataContainer().set(playerToggleKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
         return next;
+    }
+
+    public boolean isPlayerPreferenceEnabled(Player player) {
+        if (player == null) {
+            return defaultPlayerEnabled;
+        }
+        Byte stored = player.getPersistentDataContainer().get(playerToggleKey, PersistentDataType.BYTE);
+        return (stored == null) ? defaultPlayerEnabled : stored == (byte) 1;
     }
 
     public boolean isAnimating(Player player) {
@@ -150,19 +192,46 @@ public class HomeTeleportAnimationManager implements Listener {
             Location destinationLocation,
             @Nullable Runnable onArrivalRecorder
     ) {
+        return startTeleport(
+                player,
+                HomeTeleportAnimationSession.TeleportKind.HOME,
+                homeDisplayName,
+                destinationLocation,
+                onArrivalRecorder
+        );
+    }
+
+    /**
+     * 啟動一次無縫傳送鏡頭動畫（支援 Home / Warp / Land，並依類型套用專屬提示文案）。
+     */
+    public CompletableFuture<ServiceResult> startTeleport(
+            Player player,
+            HomeTeleportAnimationSession.TeleportKind kind,
+            String targetDisplayName,
+            Location destinationLocation,
+            @Nullable Runnable onArrivalRecorder
+    ) {
+        HomeTeleportAnimationSession.TeleportKind safeKind =
+                (kind != null) ? kind : HomeTeleportAnimationSession.TeleportKind.HOME;
         if (player == null || !player.isOnline()) {
             return CompletableFuture.completedFuture(ServiceResult.fail("messages.internal-error", "&c玩家已離線。"));
         }
         if (isAnimating(player)) {
             return CompletableFuture.completedFuture(ServiceResult.fail(
                     "messages.home-teleport-in-progress",
-                    "&e你目前正在進行家園傳送，請稍候。"
+                    "&e你目前正在進行傳送，請稍候。"
             ));
         }
         if (player.isDead() || player.isSleeping()) {
             return CompletableFuture.completedFuture(ServiceResult.fail(
                     "messages.home-teleport-invalid-state",
-                    "&c目前狀態無法啟動歸航協議。"
+                    "&c目前狀態無法啟動傳送協議。"
+            ));
+        }
+        if (player.isInsideVehicle()) {
+            return CompletableFuture.completedFuture(ServiceResult.fail(
+                    "messages.home-teleport-in-vehicle",
+                    "&c乘坐載具時無法啟動傳送協議，請先離開載具。"
             ));
         }
         if (destinationLocation == null
@@ -170,8 +239,8 @@ public class HomeTeleportAnimationManager implements Listener {
                 || Bukkit.getWorld(destinationLocation.getWorld().getUID()) == null) {
             return CompletableFuture.completedFuture(ServiceResult.fail(
                     "messages.home-invalid-world",
-                    "&c家園 &f%home% &c所在的世界目前無法前往。",
-                    Map.of("%home%", homeDisplayName)
+                    "&c目標 &f%home% &c所在的世界目前無法前往。",
+                    Map.of("%home%", targetDisplayName, safeKind.targetPlaceholder(), targetDisplayName)
             ));
         }
 
@@ -189,7 +258,8 @@ public class HomeTeleportAnimationManager implements Listener {
 
         HomeTeleportAnimationSession session = new HomeTeleportAnimationSession(
                 player.getUniqueId(),
-                homeDisplayName,
+                safeKind,
+                targetDisplayName,
                 origin,
                 dest,
                 bedrock,
@@ -251,12 +321,11 @@ public class HomeTeleportAnimationManager implements Listener {
     }
 
     private void tickWaiting(Player player, HomeTeleportAnimationSession session) {
-        if (player.isDead() || player.isSleeping()) {
+        if (player.isDead() || player.isSleeping() || player.isInsideVehicle()) {
             cancelSession(player, session, "messages.home-teleport-invalid-state", "&c狀態變更，已中止歸航協議。");
             return;
         }
 
-        // 等待期間檢查是否移動過遠或切換世界
         if (cancelOnMoveDuringWait) {
             Location current = player.getLocation();
             Location origin = session.originLocation();
@@ -272,14 +341,16 @@ public class HomeTeleportAnimationManager implements Listener {
         int tick = session.phaseTick();
         int remaining = waitDurationTicks - tick;
 
-        if (remaining > 0 && remaining % 20 == 0) {
-            int seconds = remaining / 20;
+        HomeTeleportAnimationSession.TeleportKind kind = session.kind();
+        if (remaining > 0 && (remaining % 20 == 0 || tick == 0)) {
+            int seconds = Math.max(1, (remaining + 19) / 20);
             BaseMenu.sendConfigMessage(
                     plugin,
                     player,
-                    "messages.home-teleport-protocol-countdown",
-                    "&b歸航協議啟動&7，&f正在與 %home% 錨點建立聯繫&7…… &e%seconds%",
+                    kind.countdownKey(),
+                    kind.countdownDefault(),
                     text -> text
+                            .replace(kind.targetPlaceholder(), session.homeDisplayName())
                             .replace("%home%", session.homeDisplayName())
                             .replace("%seconds%", String.valueOf(seconds))
             );
@@ -293,9 +364,11 @@ public class HomeTeleportAnimationManager implements Listener {
             BaseMenu.sendConfigMessage(
                     plugin,
                     player,
-                    "messages.home-teleport-protocol-linked",
-                    "&a聯繫成功，航道已開啟。",
-                    text -> text.replace("%home%", session.homeDisplayName())
+                    kind.linkedKey(),
+                    kind.linkedDefault(),
+                    text -> text
+                            .replace(kind.targetPlaceholder(), session.homeDisplayName())
+                            .replace("%home%", session.homeDisplayName())
             );
             playLinkEstablishedSound(player);
             spawnLinkBurstAndBeam(player, session);
@@ -307,19 +380,25 @@ public class HomeTeleportAnimationManager implements Listener {
     }
 
     private void beginAscent(Player player, HomeTeleportAnimationSession session) {
-        if (player.isInsideVehicle()) {
-            player.leaveVehicle();
-        }
+        dismountAll(player);
 
         Location liveOrigin = player.getLocation().clone();
+        double liveOriginApexY = computeSafeApexY(liveOrigin);
+        PotionEffect existingBlindness = player.getPotionEffect(PotionEffectType.BLINDNESS);
+        PotionEffect existingDarkness = player.getPotionEffect(PotionEffectType.DARKNESS);
+
         session.capturePlayerState(
+                liveOrigin,
+                liveOriginApexY,
                 player.getGameMode(),
                 player.getAllowFlight(),
                 player.isFlying(),
                 player.getFlySpeed(),
                 player.getWalkSpeed(),
                 player.isInvulnerable(),
-                liveOrigin.getPitch()
+                player.getRemainingAir(),
+                existingBlindness,
+                existingDarkness
         );
 
         player.setFallDistance(0.0f);
@@ -344,13 +423,13 @@ public class HomeTeleportAnimationManager implements Listener {
         double progress = Math.min(1.0, (double) tick / ascentDurationTicks);
         double eased = easeInOutCubic(progress);
 
-        Location origin = session.originLocation();
-        double startY = origin.getY() + (shouldUseCameraEntity(session) ? EYE_HEIGHT_OFFSET : 0.0);
+        Location takeoff = session.takeoffLocation();
+        double startY = takeoff.getY() + (shouldUseCameraEntity(session) ? EYE_HEIGHT_OFFSET : 0.0);
         double targetY = session.originApexY();
         double y = lerp(startY, targetY, eased);
         float pitch = (float) lerp(session.startAscentPitch(), APEX_PITCH, easeOutCubic(progress));
 
-        Location cameraLoc = new Location(origin.getWorld(), origin.getX(), y, origin.getZ(), origin.getYaw(), pitch);
+        Location cameraLoc = new Location(takeoff.getWorld(), takeoff.getX(), y, takeoff.getZ(), takeoff.getYaw(), pitch);
         moveCamera(player, session, cameraLoc);
 
         if (tick % 2 == 0) {
@@ -361,8 +440,10 @@ public class HomeTeleportAnimationManager implements Listener {
         }
 
         if (tick >= ascentDurationTicks) {
-            applyFadeDarkness(player, fadeOutDurationTicks + fadeInDurationTicks + 14);
-            sendFadeTitle(player, fadeOutDurationTicks, 8, fadeInDurationTicks);
+            // 涵蓋淡出、最大區塊等待與淡入時間，確保區塊載入較慢時高空畫面不會提前亮起
+            int maskDuration = fadeOutDurationTicks + CHUNK_LOAD_TIMEOUT_TICKS + fadeInDurationTicks + 20;
+            applyFadeDarkness(player, maskDuration);
+            sendFadeHoldTitle(player, session, fadeOutDurationTicks, CHUNK_LOAD_TIMEOUT_TICKS + 12, fadeInDurationTicks);
             playApexGatherSound(player);
             session.transitionTo(HomeTeleportAnimationSession.Phase.FADING_OUT);
             return;
@@ -375,12 +456,12 @@ public class HomeTeleportAnimationManager implements Listener {
         int tick = session.phaseTick();
         double progress = Math.min(1.0, (double) tick / fadeOutDurationTicks);
 
-        Location origin = session.originLocation();
-        double y = Math.min(
-                origin.getWorld().getMaxHeight() - 1.5,
-                session.originApexY() + (FADE_DRIFT_HEIGHT * progress)
-        );
-        Location cameraLoc = new Location(origin.getWorld(), origin.getX(), y, origin.getZ(), origin.getYaw(), APEX_PITCH);
+        Location takeoff = session.takeoffLocation();
+        World world = takeoff.getWorld();
+        double maxY = (world != null) ? (world.getMaxHeight() - 1.5) : (session.originApexY() + FADE_DRIFT_HEIGHT);
+        double y = Math.min(maxY, session.originApexY() + (FADE_DRIFT_HEIGHT * progress));
+
+        Location cameraLoc = new Location(world, takeoff.getX(), y, takeoff.getZ(), takeoff.getYaw(), APEX_PITCH);
         moveCamera(player, session, cameraLoc);
 
         if (tick % 2 == 0) {
@@ -403,24 +484,37 @@ public class HomeTeleportAnimationManager implements Listener {
         }
 
         CompletableFuture<Chunk> chunkFuture = session.destinationChunkFuture();
-        if (chunkFuture != null && !chunkFuture.isDone() && session.phaseTick() < CHUNK_LOAD_TIMEOUT_TICKS) {
-            session.incrementPhaseTick();
-            return;
+        if (chunkFuture != null) {
+            if (chunkFuture.isCompletedExceptionally()) {
+                abortSession(player, session, "messages.home-invalid-world", "&c家園 &f%home% &c目的地區塊載入失敗。");
+                return;
+            }
+            if (!chunkFuture.isDone() && session.phaseTick() < CHUNK_LOAD_TIMEOUT_TICKS) {
+                session.incrementPhaseTick();
+                return;
+            }
         }
 
         // 畫面完全遮蔽後，切換鏡頭與玩家至 Home 上方（同世界與跨世界皆走同一路徑）
         detachAndRemoveCamera(player, session);
 
+        double destSwitchY = Math.min(
+                dest.getWorld().getMaxHeight() - 1.5,
+                session.destinationApexY() + FADE_DRIFT_HEIGHT
+        );
         Location destApex = new Location(
                 dest.getWorld(),
                 dest.getX(),
-                session.destinationApexY() + FADE_DRIFT_HEIGHT,
+                destSwitchY,
                 dest.getZ(),
                 dest.getYaw(),
                 APEX_PITCH
         );
 
-        internalTeleport(player, destApex);
+        if (!internalTeleport(player, destApex)) {
+            abortSession(player, session, "messages.home-invalid-world", "&c切換至家園 &f%home% &c上方時失敗，已安全返回原位。");
+            return;
+        }
         session.markSwitchedToDestination();
 
         if (shouldUseCameraEntity(session)) {
@@ -437,11 +531,12 @@ public class HomeTeleportAnimationManager implements Listener {
         double progress = Math.min(1.0, (double) tick / fadeInDurationTicks);
 
         if (tick == 2) {
-            clearFadeDarkness(player);
+            releaseDarknessAndFadeOutTitle(player, session, Math.max(4, fadeInDurationTicks - 2));
         }
 
         Location dest = session.destinationLocation();
-        double y = session.destinationApexY() + (FADE_DRIFT_HEIGHT * (1.0 - progress));
+        double maxY = dest.getWorld().getMaxHeight() - 1.5;
+        double y = Math.min(maxY, session.destinationApexY() + (FADE_DRIFT_HEIGHT * (1.0 - progress)));
         Location cameraLoc = new Location(dest.getWorld(), dest.getX(), y, dest.getZ(), dest.getYaw(), APEX_PITCH);
         moveCamera(player, session, cameraLoc);
 
@@ -500,27 +595,32 @@ public class HomeTeleportAnimationManager implements Listener {
         sessions.remove(session.playerUuid());
 
         detachAndRemoveCamera(player, session);
-        clearFadeDarkness(player);
+        clearFadeVisuals(player, session);
         stopLoopingSounds(player);
 
         Location dest = session.destinationLocation();
+        player.setFallDistance(0.0f);
+        player.setVelocity(new Vector(0, 0, 0));
         internalTeleport(player, dest);
         restorePlayerState(player, session);
+        player.setNoDamageTicks(Math.max(player.getNoDamageTicks(), 40));
 
         if (session.onArrivalRecorder() != null) {
             try {
                 session.onArrivalRecorder().run();
-            } catch (Exception ignored) {
+            } catch (Exception ex) {
+                plugin.getLogger().log(Level.WARNING, "執行家園抵達回呼（Back／冷卻記錄）時發生錯誤", ex);
             }
         }
 
         playLandingSound(player);
         spawnLandingExpandWave(player, session);
 
+        HomeTeleportAnimationSession.TeleportKind kind = session.kind();
         session.completeFuture(ServiceResult.ok(
-                "messages.home-teleport-arrived",
-                "&a已抵達家園：&f%home%",
-                Map.of("%home%", session.homeDisplayName())
+                kind.arrivedKey(),
+                kind.arrivedDefault(),
+                Map.of(kind.targetPlaceholder(), session.homeDisplayName(), "%home%", session.homeDisplayName())
         ));
     }
 
@@ -532,7 +632,7 @@ public class HomeTeleportAnimationManager implements Listener {
         sessions.remove(session.playerUuid());
 
         detachAndRemoveCamera(player, session);
-        clearFadeDarkness(player);
+        clearFadeVisuals(player, session);
         stopLoopingSounds(player);
         restorePlayerState(player, session);
 
@@ -551,13 +651,11 @@ public class HomeTeleportAnimationManager implements Listener {
         sessions.remove(session.playerUuid());
 
         detachAndRemoveCamera(player, session);
-        clearFadeDarkness(player);
+        clearFadeVisuals(player, session);
         stopLoopingSounds(player);
 
-        Location safeReturn = session.hasSwitchedToDestination()
-                ? session.destinationLocation()
-                : session.originLocation();
-        if (safeReturn.getWorld() != null && Bukkit.getWorld(safeReturn.getWorld().getUID()) != null) {
+        Location safeReturn = resolveSafeReturnLocation(session);
+        if (safeReturn != null) {
             internalTeleport(player, safeReturn);
         }
         restorePlayerState(player, session);
@@ -569,6 +667,20 @@ public class HomeTeleportAnimationManager implements Listener {
         ));
     }
 
+    private @Nullable Location resolveSafeReturnLocation(HomeTeleportAnimationSession session) {
+        Location preferred = session.hasSwitchedToDestination()
+                ? session.destinationLocation()
+                : session.originLocation();
+        if (preferred.getWorld() != null && Bukkit.getWorld(preferred.getWorld().getUID()) != null) {
+            return preferred;
+        }
+        Location fallback = session.originLocation();
+        if (fallback.getWorld() != null && Bukkit.getWorld(fallback.getWorld().getUID()) != null) {
+            return fallback;
+        }
+        return null;
+    }
+
     private void cleanupDisconnectedSession(HomeTeleportAnimationSession session) {
         if (session.isFinished()) {
             return;
@@ -576,7 +688,7 @@ public class HomeTeleportAnimationManager implements Listener {
         session.markFinished();
         sessions.remove(session.playerUuid());
 
-        ArmorStand cam = session.cameraEntity();
+        ItemDisplay cam = session.cameraEntity();
         if (cam != null && !cam.isDead()) {
             cam.remove();
         }
@@ -610,12 +722,22 @@ public class HomeTeleportAnimationManager implements Listener {
         player.setFlySpeed(session.originalFlySpeed());
         player.setWalkSpeed(session.originalWalkSpeed());
         player.setInvulnerable(session.originalInvulnerable());
+        player.setRemainingAir(Math.max(player.getRemainingAir(), session.originalRemainingAir()));
         player.setFallDistance(0.0f);
         player.setVelocity(new Vector(0, 0, 0));
+
+        PotionEffect prevBlindness = session.originalBlindness();
+        if (prevBlindness != null) {
+            player.addPotionEffect(prevBlindness);
+        }
+        PotionEffect prevDarkness = session.originalDarkness();
+        if (prevDarkness != null) {
+            player.addPotionEffect(prevDarkness);
+        }
     }
 
     // =========================================================================
-    // 鏡頭實體與安全傳送操作
+    // 鏡頭實體（Paper 26.3 ItemDisplay 原生平滑插值）與安全傳送操作
     // =========================================================================
 
     private boolean shouldUseCameraEntity(HomeTeleportAnimationSession session) {
@@ -629,33 +751,48 @@ public class HomeTeleportAnimationManager implements Listener {
             return;
         }
 
-        ArmorStand stand = world.spawn(spawnLoc, ArmorStand.class, entity -> {
-            entity.setVisible(false);
+        ItemDisplay display = world.spawn(spawnLoc, ItemDisplay.class, entity -> {
             entity.setVisibleByDefault(false);
             entity.setGravity(false);
-            entity.setMarker(true);
             entity.setInvulnerable(true);
             entity.setSilent(true);
             entity.setPersistent(false);
-            entity.setCollidable(false);
-            entity.setBasePlate(false);
-            entity.setSmall(true);
+            entity.setItemStack(null);
+            // 保留正常追蹤可視距離（空 ItemDisplay 本身完全不可見，設 0 會導致客戶端不追蹤鏡頭實體）
+            entity.setViewRange(2.0f);
+            entity.setTeleportDuration(2);
         });
 
-        player.showEntity(plugin, stand);
-        session.setCameraEntity(stand);
-        player.setSpectatorTarget(stand);
+        player.showEntity(plugin, display);
+        session.setCameraEntity(display);
+        player.setSpectatorTarget(display);
+
+        // 補償 Paper 同 tick showEntity -> setSpectatorTarget 封包順序競態，
+        // 確保客戶端收到 AddEntity 封包後必定成功切換至鏡頭實體視角
+        UUID playerUuid = player.getUniqueId();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            Player live = Bukkit.getPlayer(playerUuid);
+            if (live == null || !live.isOnline() || session.isFinished()) {
+                return;
+            }
+            if (session.cameraEntity() != display || display.isDead()) {
+                return;
+            }
+            if (live.getGameMode() == GameMode.SPECTATOR) {
+                live.setSpectatorTarget(null);
+                live.setSpectatorTarget(display);
+            }
+        }, 1L);
     }
 
     private void moveCamera(Player player, HomeTeleportAnimationSession session, Location targetLoc) {
         if (shouldUseCameraEntity(session)) {
-            ArmorStand cam = session.cameraEntity();
+            ItemDisplay cam = session.cameraEntity();
             if (cam == null || cam.isDead() || !cam.getWorld().equals(targetLoc.getWorld())) {
                 spawnAndAttachCamera(player, session, targetLoc);
                 return;
             }
             cam.teleport(targetLoc);
-            cam.setRotation(targetLoc.getYaw(), targetLoc.getPitch());
             if (!cam.equals(player.getSpectatorTarget())) {
                 player.setSpectatorTarget(cam);
             }
@@ -665,7 +802,7 @@ public class HomeTeleportAnimationManager implements Listener {
     }
 
     private void detachAndRemoveCamera(Player player, HomeTeleportAnimationSession session) {
-        ArmorStand cam = session.cameraEntity();
+        ItemDisplay cam = session.cameraEntity();
         if (player != null && player.isOnline() && player.getGameMode() == GameMode.SPECTATOR) {
             if (cam != null && cam.equals(player.getSpectatorTarget())) {
                 player.setSpectatorTarget(null);
@@ -677,11 +814,26 @@ public class HomeTeleportAnimationManager implements Listener {
         session.setCameraEntity(null);
     }
 
-    private void internalTeleport(Player player, Location location) {
+    private void dismountAll(Player player) {
+        if (player.isInsideVehicle()) {
+            player.leaveVehicle();
+        }
+        if (!player.getPassengers().isEmpty()) {
+            player.eject();
+        }
+    }
+
+    /**
+     * 使用 TeleportCause.UNKNOWN 執行所有動畫內部中繼與落點傳送：
+     * EssentialsX 的 EssentialsPlayerListener#onPlayerTeleport 僅監聽 PLUGIN 與 COMMAND，
+     * 因此不會將升空過程、高空切換或中止恢復的中繼座標寫入玩家的 /back 位置。
+     */
+    private boolean internalTeleport(Player player, Location location) {
+        dismountAll(player);
         UUID uuid = player.getUniqueId();
         internalTeleports.add(uuid);
         try {
-            player.teleport(location);
+            return player.teleport(location, PlayerTeleportEvent.TeleportCause.UNKNOWN);
         } finally {
             internalTeleports.remove(uuid);
         }
@@ -692,11 +844,14 @@ public class HomeTeleportAnimationManager implements Listener {
         if (world == null) {
             return base.getY() + ascentHeight;
         }
-        double ceiling = world.getMaxHeight() - FADE_DRIFT_HEIGHT - 2.0;
-        if (world.getEnvironment() == World.Environment.NETHER && base.getY() < 126.0) {
+        double worldHardCap = world.getMaxHeight() - FADE_DRIFT_HEIGHT - 2.0;
+        double ceiling = worldHardCap;
+        if (world.getEnvironment() == World.Environment.NETHER && base.getY() < 124.0) {
             ceiling = Math.min(ceiling, 122.0 - FADE_DRIFT_HEIGHT);
         }
-        return Math.min(base.getY() + ascentHeight, Math.max(base.getY() + 12.0, ceiling));
+        double desired = base.getY() + ascentHeight;
+        double minEyeCeiling = Math.min(worldHardCap, base.getY() + EYE_HEIGHT_OFFSET + 2.0);
+        return Math.max(minEyeCeiling, Math.min(desired, ceiling));
     }
 
     // =========================================================================
@@ -708,19 +863,45 @@ public class HomeTeleportAnimationManager implements Listener {
         player.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, durationTicks, 0, false, false, false));
     }
 
-    private void clearFadeDarkness(Player player) {
+    private void releaseDarknessAndFadeOutTitle(Player player, HomeTeleportAnimationSession session, int fadeOutTicks) {
         if (!player.isOnline()) {
             return;
         }
-        player.removePotionEffect(PotionEffectType.BLINDNESS);
-        player.removePotionEffect(PotionEffectType.DARKNESS);
+        if (session.originalBlindness() == null) {
+            player.removePotionEffect(PotionEffectType.BLINDNESS);
+        }
+        if (session.originalDarkness() == null) {
+            player.removePotionEffect(PotionEffectType.DARKNESS);
+        }
+        Title fadeOutTitle = Title.title(
+                Component.empty(),
+                BaseMenu.colorizeItemText(session.kind().fadeDoneSubtitle()),
+                Title.Times.times(
+                        Duration.ZERO,
+                        Duration.ofMillis(100L),
+                        Duration.ofMillis(fadeOutTicks * 50L)
+                )
+        );
+        player.showTitle(fadeOutTitle);
+    }
+
+    private void clearFadeVisuals(Player player, HomeTeleportAnimationSession session) {
+        if (!player.isOnline()) {
+            return;
+        }
+        if (session.originalBlindness() == null) {
+            player.removePotionEffect(PotionEffectType.BLINDNESS);
+        }
+        if (session.originalDarkness() == null) {
+            player.removePotionEffect(PotionEffectType.DARKNESS);
+        }
         player.clearTitle();
     }
 
-    private void sendFadeTitle(Player player, int fadeInTicks, int stayTicks, int fadeOutTicks) {
+    private void sendFadeHoldTitle(Player player, HomeTeleportAnimationSession session, int fadeInTicks, int stayTicks, int fadeOutTicks) {
         Title title = Title.title(
                 Component.empty(),
-                BaseMenu.colorizeItemText("&8[ &b航道躍遷中 &8]"),
+                BaseMenu.colorizeItemText(session.kind().fadeHoldSubtitle()),
                 Title.Times.times(
                         Duration.ofMillis(fadeInTicks * 50L),
                         Duration.ofMillis(stayTicks * 50L),
@@ -949,8 +1130,175 @@ public class HomeTeleportAnimationManager implements Listener {
     }
 
     // =========================================================================
-    // 安全防呆與外部干擾事件監聽
+    // 指令攔截（/home 套用歸航動畫）與安全防呆事件監聽
     // =========================================================================
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlayerCommand(PlayerCommandPreprocessEvent event) {
+        Player player = event.getPlayer();
+        HomeTeleportAnimationSession session = sessions.get(player.getUniqueId());
+        String raw = event.getMessage().trim();
+        if (raw.isEmpty()) {
+            return;
+        }
+
+        String withoutSlash = raw.startsWith("/") ? raw.substring(1).trim() : raw;
+        if (withoutSlash.isEmpty()) {
+            return;
+        }
+        String[] parts = withoutSlash.split("\\s+");
+        String normalizedLabel = stripNamespace(parts[0]).toLowerCase(Locale.ROOT);
+
+        // 1. 動畫執行期間攔截重入與衝突指令
+        if (session != null) {
+            boolean allowAdminReload = normalizedLabel.equals("sfbridge")
+                    && parts.length >= 2
+                    && parts[1].equalsIgnoreCase("reload")
+                    && player.hasPermission(MainCommand.PERMISSION_ADMIN);
+            if (!allowAdminReload && (session.isInFlight() || BLOCKED_WAIT_COMMANDS.contains(normalizedLabel))) {
+                event.setCancelled(true);
+                BaseMenu.sendConfigMessage(
+                        plugin,
+                        player,
+                        "messages.home-teleport-in-progress",
+                        "&e你目前正在進行家園傳送，請稍候。"
+                );
+            }
+            return;
+        }
+
+        // 2. 非動畫期間：若啟用 /home 指令動畫且玩家個人開關開啟，將 /home 導向無縫傳送流程
+        if (!applyToHomeCommand || !isAnimationEnabledFor(player)) {
+            return;
+        }
+        if (!isHomeTeleportCommandLabel(parts[0])) {
+            return;
+        }
+        // 僅處理無參數 (/home) 或單一家園名稱 (/home <name>)；含冒號的管理員語法 (/home player:home) 交還 Essentials
+        if (parts.length > 2) {
+            return;
+        }
+
+        HomeService homeService = plugin.getServiceManager().getHomeService();
+        if (homeService == null || !homeService.isEnabled()) {
+            return;
+        }
+
+        if (parts.length == 1) {
+            List<HomeService.HomeEntry> entries = homeService.getHomeEntries(player);
+            if (entries.size() != 1) {
+                return;
+            }
+            event.setCancelled(true);
+            executeCommandHomeTeleport(player, homeService, entries.get(0).name());
+            return;
+        }
+
+        String targetHome = parts[1].trim();
+        if (targetHome.isEmpty() || targetHome.contains(":")) {
+            return;
+        }
+        if (targetHome.equalsIgnoreCase("bed")) {
+            boolean hasLiteralBedHome = homeService.getHomeEntries(player).stream()
+                    .anyMatch(e -> e.name() != null && e.name().equalsIgnoreCase("bed"));
+            if (!hasLiteralBedHome) {
+                return;
+            }
+        }
+
+        event.setCancelled(true);
+        executeCommandHomeTeleport(player, homeService, targetHome);
+    }
+
+    private static String stripNamespace(String rawLabel) {
+        int colon = rawLabel.indexOf(':');
+        return (colon >= 0 && colon + 1 < rawLabel.length()) ? rawLabel.substring(colon + 1) : rawLabel;
+    }
+
+    private static boolean isHomeTeleportCommandLabel(String rawLabel) {
+        String lower = rawLabel.toLowerCase(Locale.ROOT);
+        int colon = lower.indexOf(':');
+        if (colon >= 0) {
+            String ns = lower.substring(0, colon);
+            if (!ns.equals("essentials")) {
+                return false;
+            }
+            lower = lower.substring(colon + 1);
+        }
+        return lower.equals("home") || lower.equals("ehome");
+    }
+
+    private void executeCommandHomeTeleport(Player player, HomeService homeService, String homeName) {
+        long remaining = plugin.getCooldownManager().getRemainingSeconds(player, "home-teleport");
+        if (remaining > 0L) {
+            playGuiFeedbackSound(player, false);
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    player,
+                    "messages.on-cooldown",
+                    "&e此功能冷卻中，請於 &f%seconds% &e秒後再試。",
+                    text -> text.replace("%seconds%", String.valueOf(remaining))
+            );
+            return;
+        }
+
+        UUID uuid = player.getUniqueId();
+        if (!commandPendingActions.add(uuid)) {
+            return;
+        }
+
+        CompletableFuture<ServiceResult> future;
+        try {
+            future = homeService.teleportHome(player, homeName);
+        } catch (Throwable ex) {
+            commandPendingActions.remove(uuid);
+            plugin.getLogger().log(Level.SEVERE, "透過 /home 啟動家園傳送動畫時發生非預期錯誤", ex);
+            return;
+        }
+
+        future.whenComplete((result, throwable) ->
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    commandPendingActions.remove(uuid);
+                    if (!player.isOnline()) {
+                        return;
+                    }
+                    if (throwable != null) {
+                        plugin.getLogger().log(Level.SEVERE, "執行 /home 家園傳送動畫時發生非預期錯誤", throwable);
+                        playGuiFeedbackSound(player, false);
+                        BaseMenu.sendConfigMessage(
+                                plugin,
+                                player,
+                                "messages.internal-error",
+                                "&c執行功能時發生內部錯誤，請聯繫管理員。"
+                        );
+                        return;
+                    }
+                    if (result == null) {
+                        return;
+                    }
+                    boolean ok = result.status() == ServiceResult.Status.SUCCESS;
+                    if (ok) {
+                        plugin.getCooldownManager().applyCooldown(player, "home-teleport");
+                    }
+                    playGuiFeedbackSound(player, ok);
+                    BaseMenu.sendResult(plugin, player, result);
+                })
+        );
+    }
+
+    private void playGuiFeedbackSound(Player player, boolean success) {
+        boolean guiSounds = (plugin.getConfigManager() != null)
+                ? plugin.getConfigManager().getGuiBoolean("sounds-enabled", true)
+                : plugin.getConfig().getBoolean("gui.sounds-enabled", true);
+        if (!guiSounds) {
+            return;
+        }
+        if (success) {
+            player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.2f);
+        } else {
+            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
+        }
+    }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onStopSpectating(PlayerStopSpectatingEntityEvent event) {
@@ -978,20 +1326,33 @@ public class HomeTeleportAnimationManager implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onVehicleEnter(VehicleEnterEvent event) {
+        if (event.getEntered() instanceof Player player && isAnimating(player)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityMount(EntityMountEvent event) {
+        if (event.getEntity() instanceof Player player && isAnimating(player)) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
+        commandPendingActions.remove(player.getUniqueId());
         HomeTeleportAnimationSession session = sessions.get(player.getUniqueId());
         if (session == null) {
             return;
         }
         if (session.isInFlight()) {
             detachAndRemoveCamera(player, session);
-            clearFadeDarkness(player);
-            Location safeReturn = session.hasSwitchedToDestination()
-                    ? session.destinationLocation()
-                    : session.originLocation();
-            if (safeReturn.getWorld() != null && Bukkit.getWorld(safeReturn.getWorld().getUID()) != null) {
+            clearFadeVisuals(player, session);
+            Location safeReturn = resolveSafeReturnLocation(session);
+            if (safeReturn != null) {
                 internalTeleport(player, safeReturn);
             }
             restorePlayerState(player, session);
@@ -1042,20 +1403,6 @@ public class HomeTeleportAnimationManager implements Listener {
     public void onPlayerDropItem(PlayerDropItemEvent event) {
         if (isAnimating(event.getPlayer())) {
             event.setCancelled(true);
-        }
-    }
-
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onPlayerCommand(PlayerCommandPreprocessEvent event) {
-        HomeTeleportAnimationSession session = sessions.get(event.getPlayer().getUniqueId());
-        if (session != null && session.isInFlight()) {
-            event.setCancelled(true);
-            BaseMenu.sendConfigMessage(
-                    plugin,
-                    event.getPlayer(),
-                    "messages.home-teleport-in-progress",
-                    "&e你目前正在進行家園傳送，請稍候。"
-            );
         }
     }
 

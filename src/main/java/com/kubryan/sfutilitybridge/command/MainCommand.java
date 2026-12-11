@@ -1,6 +1,10 @@
 package com.kubryan.sfutilitybridge.command;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
+import com.kubryan.sfutilitybridge.discord.DiscordLinkManager;
+import com.kubryan.sfutilitybridge.discord.DiscordLinkRepository;
+import com.kubryan.sfutilitybridge.system.AutoRestartManager;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.gui.MainMenu;
 import org.bukkit.command.Command;
@@ -16,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 public class MainCommand implements CommandExecutor, TabCompleter {
 
@@ -56,6 +61,11 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args.length > 0 && args[0].equalsIgnoreCase("restart")) {
+            handleRestartSubcommand(sender, args);
+            return true;
+        }
+
         if (!(sender instanceof Player player)) {
             BaseMenu.sendConfigMessage(
                     plugin,
@@ -72,6 +82,17 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                     player,
                     "messages.no-permission",
                     "&c你沒有使用此功能的權限。"
+            );
+            return true;
+        }
+
+        if (plugin.getHomeTeleportAnimationManager() != null
+                && plugin.getHomeTeleportAnimationManager().isAnimating(player)) {
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    player,
+                    "messages.home-teleport-in-progress",
+                    "&e你目前正在進行家園傳送，請稍候。"
             );
             return true;
         }
@@ -125,6 +146,27 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                     new TrashFilterMenu(plugin, player).open();
                     return true;
                 }
+                case "homeanim", "anim" -> {
+                    if (plugin.getHomeTeleportAnimationManager() == null
+                            || !plugin.getHomeTeleportAnimationManager().isFeatureEnabled()) {
+                        BaseMenu.sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
+                        return true;
+                    }
+                    boolean enabled = plugin.getHomeTeleportAnimationManager().toggleAnimationFor(player);
+                    BaseMenu.sendConfigMessage(
+                            plugin,
+                            player,
+                            enabled ? "messages.home-teleport-anim-enabled" : "messages.home-teleport-anim-disabled",
+                            enabled
+                                    ? "&a已開啟家園無縫傳送鏡頭動畫（歸航協議）。"
+                                    : "&e已關閉家園無縫傳送鏡頭動畫，改回直接傳送。"
+                    );
+                    return true;
+                }
+                case "discord" -> {
+                    handleDiscordSubcommand(player, args);
+                    return true;
+                }
                 default -> {
                 }
             }
@@ -132,6 +174,163 @@ public class MainCommand implements CommandExecutor, TabCompleter {
 
         new MainMenu(plugin, player).open();
         return true;
+    }
+
+    private void handleRestartSubcommand(CommandSender sender, String[] args) {
+        AutoRestartManager manager = plugin.getAutoRestartManager();
+        if (manager == null) {
+            BaseMenu.sendConfigMessage(plugin, sender, "messages.feature-not-enabled", "&e此功能目前已停用。");
+            return;
+        }
+
+        String action = (args.length >= 2) ? args[1].toLowerCase(Locale.ROOT) : "status";
+        if (action.equals("status")) {
+            if (sender instanceof Player p && !p.hasPermission(PERMISSION_USE)) {
+                BaseMenu.sendConfigMessage(plugin, sender, "messages.no-permission", "&c你沒有使用此功能的權限。");
+                return;
+            }
+            String uptimeStr = AutoRestartManager.formatDuration(manager.getUptimeSeconds());
+            if (!manager.isScheduled()) {
+                BaseMenu.sendConfigMessage(
+                        plugin,
+                        sender,
+                        "messages.auto-restart-status-disabled",
+                        "&7伺服器已運行 &f%uptime%&7；定時重啟目前為&e未排程／已暫停&7狀態。",
+                        text -> text.replace("%uptime%", uptimeStr)
+                );
+                return;
+            }
+            String remainStr = AutoRestartManager.formatDuration(manager.getRemainingSeconds());
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    sender,
+                    "messages.auto-restart-status",
+                    "&7伺服器已運行 &f%uptime% &8| &7距離下次定時重啟還有 &e%remaining%&7。",
+                    text -> text
+                            .replace("%uptime%", uptimeStr)
+                            .replace("%remaining%", remainStr)
+            );
+            return;
+        }
+
+        if (!sender.hasPermission(PERMISSION_ADMIN)) {
+            BaseMenu.sendConfigMessage(plugin, sender, "messages.no-permission", "&c你沒有使用此指令的權限。");
+            return;
+        }
+
+        switch (action) {
+            case "delay" -> {
+                int minutes = 30;
+                if (args.length >= 3) {
+                    try {
+                        minutes = Integer.parseInt(args[2]);
+                    } catch (NumberFormatException ex) {
+                        BaseMenu.sendConfigMessage(plugin, sender, "messages.auto-restart-usage",
+                                "&e用法：&f/sfbridge restart <status|delay [分鐘]|cancel|now [秒數]>");
+                        return;
+                    }
+                }
+                manager.delayMinutes(minutes);
+            }
+            case "cancel" -> manager.cancelSchedule();
+            case "now" -> {
+                int seconds = 10;
+                if (args.length >= 3) {
+                    try {
+                        seconds = Integer.parseInt(args[2]);
+                    } catch (NumberFormatException ex) {
+                        BaseMenu.sendConfigMessage(plugin, sender, "messages.auto-restart-usage",
+                                "&e用法：&f/sfbridge restart <status|delay [分鐘]|cancel|now [秒數]>");
+                        return;
+                    }
+                }
+                manager.triggerRestartInSeconds(seconds);
+            }
+            default -> BaseMenu.sendConfigMessage(plugin, sender, "messages.auto-restart-usage",
+                    "&e用法：&f/sfbridge restart <status|delay [分鐘]|cancel|now [秒數]>");
+        }
+    }
+
+    private void handleDiscordSubcommand(Player player, String[] args) {
+        DiscordBridgeManager discord = plugin.getDiscordBridgeManager();
+        if (discord == null || !discord.isFeatureEnabled()) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.discord-disabled", "&eDiscord 雙向連通功能目前尚未啟用。");
+            return;
+        }
+        DiscordLinkManager linkManager = discord.getLinkManager();
+        if (linkManager == null || !linkManager.isAvailable()) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.discord-link-unavailable", "&eDiscord 帳號綁定目前無法使用（請確認資料庫與帳號綁定已啟用）。");
+            return;
+        }
+
+        String action = (args.length >= 2) ? args[1].toLowerCase(Locale.ROOT) : "status";
+        switch (action) {
+            case "link" -> {
+                Optional<DiscordLinkRepository.DiscordLinkRecord> existing = linkManager.getCachedByMcUuid(player.getUniqueId());
+                if (existing.isPresent()) {
+                    BaseMenu.sendConfigMessage(
+                            plugin,
+                            player,
+                            "messages.discord-link-already",
+                            "&e你已綁定 Discord 帳號 &b%discord%&e，如需更換請先執行 &f/sfbridge discord unlink&e。",
+                            text -> text.replace("%discord%", existing.get().discordName())
+                    );
+                    return;
+                }
+                String code = linkManager.generateCodeFor(player);
+                int expireSec = linkManager.getCodeExpireSeconds();
+                BaseMenu.sendConfigMessage(
+                        plugin,
+                        player,
+                        "messages.discord-link-code",
+                        "&a已產生 Discord 綁定配對碼：&e&l%code% &7（%seconds% 秒內有效）\n&7請至 Discord 伺服器輸入斜線指令 &b/link %code% &7即可完成雙向綁定。",
+                        text -> text
+                                .replace("%code%", code)
+                                .replace("%seconds%", String.valueOf(expireSec))
+                );
+            }
+            case "unlink" -> linkManager.unlinkByMcUuid(player.getUniqueId()).whenComplete((outcome, err) ->
+                    plugin.getServer().getScheduler().runTask(plugin, () -> {
+                        if (!player.isOnline()) {
+                            return;
+                        }
+                        if (err != null || outcome == null) {
+                            BaseMenu.sendConfigMessage(plugin, player, "messages.internal-error", "&c執行功能時發生內部錯誤，請聯繫管理員。");
+                            return;
+                        }
+                        if (outcome.success() && outcome.record() != null) {
+                            BaseMenu.sendConfigMessage(
+                                    plugin,
+                                    player,
+                                    "messages.discord-unlink-success",
+                                    "&e已解除與 Discord 帳號 &b%discord% &e的綁定。",
+                                    text -> text.replace("%discord%", outcome.record().discordName())
+                            );
+                        } else {
+                            BaseMenu.sendConfigMessage(plugin, player, "messages.discord-link-status-unlinked", "&7你目前尚未綁定任何 Discord 帳號。");
+                        }
+                    })
+            );
+            default -> {
+                Optional<DiscordLinkRepository.DiscordLinkRecord> existing = linkManager.getCachedByMcUuid(player.getUniqueId());
+                if (existing.isPresent()) {
+                    BaseMenu.sendConfigMessage(
+                            plugin,
+                            player,
+                            "messages.discord-link-status-linked",
+                            "&a目前已綁定 Discord 帳號：&b%discord% &7（輸入 &f/sfbridge discord unlink &7可解除）",
+                            text -> text.replace("%discord%", existing.get().discordName())
+                    );
+                } else {
+                    BaseMenu.sendConfigMessage(
+                            plugin,
+                            player,
+                            "messages.discord-link-status-unlinked",
+                            "&7你目前尚未綁定任何 Discord 帳號（輸入 &f/sfbridge discord link &7產生配對碼）。"
+                    );
+                }
+            }
+        }
     }
 
     @Override
@@ -156,10 +355,52 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             if ("trash".startsWith(prefix)) {
                 suggestions.add("trash");
             }
+            if ("homeanim".startsWith(prefix)) {
+                suggestions.add("homeanim");
+            }
+            if ("discord".startsWith(prefix)) {
+                suggestions.add("discord");
+            }
+            if ("restart".startsWith(prefix)) {
+                suggestions.add("restart");
+            }
             if (sender.hasPermission(PERMISSION_ADMIN) && "reload".startsWith(prefix)) {
                 suggestions.add("reload");
             }
             return suggestions;
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("restart")) {
+            String prefix = args[1].toLowerCase(Locale.ROOT);
+            List<String> sub = new ArrayList<>(4);
+            if ("status".startsWith(prefix)) {
+                sub.add("status");
+            }
+            if (sender.hasPermission(PERMISSION_ADMIN)) {
+                if ("delay".startsWith(prefix)) {
+                    sub.add("delay");
+                }
+                if ("cancel".startsWith(prefix)) {
+                    sub.add("cancel");
+                }
+                if ("now".startsWith(prefix)) {
+                    sub.add("now");
+                }
+            }
+            return sub;
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("discord")) {
+            String prefix = args[1].toLowerCase(Locale.ROOT);
+            List<String> sub = new ArrayList<>(3);
+            if ("link".startsWith(prefix)) {
+                sub.add("link");
+            }
+            if ("unlink".startsWith(prefix)) {
+                sub.add("unlink");
+            }
+            if ("status".startsWith(prefix)) {
+                sub.add("status");
+            }
+            return sub;
         }
         return Collections.emptyList();
     }

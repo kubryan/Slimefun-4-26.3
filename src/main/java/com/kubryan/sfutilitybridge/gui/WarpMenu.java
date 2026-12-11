@@ -24,6 +24,20 @@ import java.util.UUID;
 
 public class WarpMenu extends BaseMenu {
 
+    public enum ClickMode {
+        TELEPORT,
+        RENAME,
+        DELETE;
+
+        public ClickMode next() {
+            return switch (this) {
+                case TELEPORT -> RENAME;
+                case RENAME -> DELETE;
+                case DELETE -> TELEPORT;
+            };
+        }
+    }
+
     public enum SortMode {
         NAME("依名稱 (A→Z)"),
         MINE_FIRST("我的地標優先"),
@@ -53,20 +67,20 @@ public class WarpMenu extends BaseMenu {
     private static final LegacyComponentSerializer LEGACY_SERIALIZER = LegacyComponentSerializer.legacySection();
 
     private final int page;
-    private final boolean deleteMode;
+    private final ClickMode clickMode;
     private final String searchQuery;
     private final SortMode sortMode;
 
     public WarpMenu(SFUtilityBridge plugin, Player viewer) {
-        this(plugin, viewer, 0, false, "", SortMode.NAME);
+        this(plugin, viewer, 0, ClickMode.TELEPORT, "", SortMode.NAME);
     }
 
     public WarpMenu(SFUtilityBridge plugin, Player viewer, int page) {
-        this(plugin, viewer, page, false, "", SortMode.NAME);
+        this(plugin, viewer, page, ClickMode.TELEPORT, "", SortMode.NAME);
     }
 
     public WarpMenu(SFUtilityBridge plugin, Player viewer, int page, boolean deleteMode) {
-        this(plugin, viewer, page, deleteMode, "", SortMode.NAME);
+        this(plugin, viewer, page, deleteMode ? ClickMode.DELETE : ClickMode.TELEPORT, "", SortMode.NAME);
     }
 
     public WarpMenu(
@@ -77,9 +91,20 @@ public class WarpMenu extends BaseMenu {
             String searchQuery,
             SortMode sortMode
     ) {
+        this(plugin, viewer, page, deleteMode ? ClickMode.DELETE : ClickMode.TELEPORT, searchQuery, sortMode);
+    }
+
+    public WarpMenu(
+            SFUtilityBridge plugin,
+            Player viewer,
+            int page,
+            ClickMode clickMode,
+            String searchQuery,
+            SortMode sortMode
+    ) {
         super(plugin, viewer, MENU_PATH, "&8&lSFUtilityBridge &7| &e地點管理", 54);
         this.page = Math.max(0, page);
-        this.deleteMode = deleteMode;
+        this.clickMode = (clickMode == null) ? ClickMode.TELEPORT : clickMode;
         this.searchQuery = (searchQuery == null) ? "" : searchQuery.trim();
         this.sortMode = (sortMode == null) ? SortMode.NAME : sortMode;
     }
@@ -160,7 +185,8 @@ public class WarpMenu extends BaseMenu {
                 WarpService.WarpEntry entry = entries.get(i);
                 int slot = i - startIndex;
                 boolean isMine = entry.ownerUuid() != null && entry.ownerUuid().equals(viewerUuid);
-                String actionPrefix = entry.canDelete() ? "warp-item:" : "warp-readonly:";
+                boolean canManage = entry.canDelete();
+                String actionPrefix = canManage ? "warp-item:" : "warp-readonly:";
                 String displayWarpName = (entry.name() == null || entry.name().isBlank()) ? "未命名地標" : entry.name();
                 String worldDisplay = formatWorldDisplay(plugin, entry.worldName(), entry.validWorld());
 
@@ -171,40 +197,65 @@ public class WarpMenu extends BaseMenu {
                 lore.add("&7座標位置：&e" + entry.formatCoords());
                 lore.add("");
 
-                if (deleteMode) {
-                    if (entry.canDelete()) {
-                        lore.add("&c▸ 點擊：&7進入刪除確認");
+                switch (clickMode) {
+                    case DELETE -> {
+                        if (canManage) {
+                            lore.add("&c▸ 點擊：&7進入刪除確認");
+                            placeBedrockSafeWarpItem(
+                                    slot,
+                                    actionPrefix + entry.name(),
+                                    Material.TNT,
+                                    "&c&l[刪除] &f" + displayWarpName,
+                                    lore
+                            );
+                        } else {
+                            lore.add("&8▸ 無權限刪除（僅創建者或管理員可刪除）");
+                            placeBedrockSafeWarpItem(
+                                    slot,
+                                    "warp-locked:" + entry.name(),
+                                    Material.BARRIER,
+                                    "&7&l[不可刪除] &8" + displayWarpName,
+                                    lore
+                            );
+                        }
+                    }
+                    case RENAME -> {
+                        if (canManage) {
+                            lore.add("&e▸ 點擊：&7重新命名此地標（保留原座標與擁有者）");
+                            lore.add("&8（支援中英文名稱，輸入後立即生效）");
+                            placeBedrockSafeWarpItem(
+                                    slot,
+                                    actionPrefix + entry.name(),
+                                    Material.NAME_TAG,
+                                    "&e&l[改名] &f" + displayWarpName,
+                                    lore
+                            );
+                        } else {
+                            lore.add("&8▸ 無權限改名（僅創建者或管理員可修改）");
+                            placeBedrockSafeWarpItem(
+                                    slot,
+                                    "warp-locked-rename:" + entry.name(),
+                                    Material.BARRIER,
+                                    "&7&l[不可改名] &8" + displayWarpName,
+                                    lore
+                            );
+                        }
+                    }
+                    case TELEPORT -> {
+                        lore.add("&a▸ 點擊：&7傳送至此地標");
+                        if (canManage) {
+                            lore.add("&8（如需改名或刪除請點擊下方切換模式）");
+                        } else {
+                            lore.add("&8▸ 僅創建者或管理員可改名或刪除");
+                        }
                         placeBedrockSafeWarpItem(
                                 slot,
                                 actionPrefix + entry.name(),
-                                Material.TNT,
-                                "&c&l[刪除] &f" + displayWarpName,
-                                lore
-                        );
-                    } else {
-                        lore.add("&8▸ 無權限刪除（僅創建者或管理員可刪除）");
-                        placeBedrockSafeWarpItem(
-                                slot,
-                                "warp-locked:" + entry.name(),
-                                Material.BARRIER,
-                                "&7&l[不可刪除] &8" + displayWarpName,
+                                isMine ? Material.LODESTONE : Material.COMPASS,
+                                "&e&l" + displayWarpName,
                                 lore
                         );
                     }
-                } else {
-                    lore.add("&a▸ 點擊：&7傳送至此地標");
-                    if (entry.canDelete()) {
-                        lore.add("&8（如需刪除請點擊下方切換為「刪除模式」）");
-                    } else {
-                        lore.add("&8▸ 僅創建者或管理員可刪除");
-                    }
-                    placeBedrockSafeWarpItem(
-                            slot,
-                            actionPrefix + entry.name(),
-                            isMine ? Material.LODESTONE : Material.COMPASS,
-                            "&e&l" + displayWarpName,
-                            lore
-                    );
                 }
             }
         }
@@ -220,17 +271,23 @@ public class WarpMenu extends BaseMenu {
             );
         }
 
-        // 所有玩家（含手機／平板基岩版）皆可使用單擊模式切換，無需右鍵即可刪除地標
-        registerButton(
-                itemsSection,
-                "toggle-mode",
-                46,
-                deleteMode ? Material.RED_DYE : Material.LIME_DYE,
-                deleteMode ? "&c&l目前模式：刪除模式" : "&e&l目前模式：傳送模式",
-                deleteMode
-                        ? List.of("&7目前點擊可刪除的地標將會&c進入刪除確認", "&e▸ 點擊切換回「傳送模式」")
-                        : List.of("&7目前點擊地標圖示將會&a直接傳送", "&e▸ 點擊切換為「刪除模式」")
-        );
+        // 三段單擊模式切換：傳送 → 改名 → 刪除
+        Material modeMat = switch (clickMode) {
+            case TELEPORT -> Material.LIME_DYE;
+            case RENAME -> Material.YELLOW_DYE;
+            case DELETE -> Material.RED_DYE;
+        };
+        String modeTitle = switch (clickMode) {
+            case TELEPORT -> "&a&l目前模式：傳送模式";
+            case RENAME -> "&e&l目前模式：重新命名模式";
+            case DELETE -> "&c&l目前模式：刪除模式";
+        };
+        List<String> modeLore = switch (clickMode) {
+            case TELEPORT -> List.of("&7目前點擊地標圖示將會&a直接傳送", "&e▸ 點擊切換為「重新命名模式」");
+            case RENAME -> List.of("&7目前點擊地標將會&e輸入新名稱（保留原座標）", "&e▸ 點擊切換為「刪除模式」");
+            case DELETE -> List.of("&7目前點擊可刪除的地標將會&c進入刪除確認", "&e▸ 點擊切換回「傳送模式」");
+        };
+        registerButton(itemsSection, "toggle-mode", 46, modeMat, modeTitle, modeLore);
 
         boolean admin = warpService.isWarpAdmin(viewer);
         int owned = warpService.getOwnedWarpCount(viewer);
@@ -365,9 +422,19 @@ public class WarpMenu extends BaseMenu {
             return;
         }
 
+        if (action.startsWith("warp-locked-rename:")) {
+            String warpName = action.substring("warp-locked-rename:".length());
+            executeServiceAction(player, warpService.renameWarp(player, warpName, warpName), false);
+            return;
+        }
+
         if (action.startsWith("warp-readonly:")) {
             String warpName = action.substring("warp-readonly:".length());
-            boolean shouldDelete = deleteMode || event.isRightClick();
+            if (clickMode == ClickMode.RENAME) {
+                executeServiceAction(player, warpService.renameWarp(player, warpName, warpName), false);
+                return;
+            }
+            boolean shouldDelete = (clickMode == ClickMode.DELETE) || event.isRightClick();
             if (shouldDelete) {
                 executeServiceAction(player, warpService.deleteWarp(player, warpName), false);
             } else {
@@ -378,7 +445,12 @@ public class WarpMenu extends BaseMenu {
 
         if (action.startsWith("warp-item:")) {
             String warpName = action.substring("warp-item:".length());
-            boolean shouldDelete = deleteMode || event.isRightClick();
+            if (clickMode == ClickMode.RENAME) {
+                playClickSound(player);
+                handleRenameWarp(player, warpService, warpName);
+                return;
+            }
+            boolean shouldDelete = (clickMode == ClickMode.DELETE) || event.isRightClick();
             if (shouldDelete) {
                 playClickSound(player);
                 new ConfirmDeleteMenu(
@@ -387,7 +459,7 @@ public class WarpMenu extends BaseMenu {
                         ConfirmDeleteMenu.TargetType.WARP,
                         warpName,
                         page,
-                        deleteMode
+                        clickMode == ClickMode.DELETE
                 ).open();
             } else {
                 executeServiceAction(player, "warp-teleport", () -> warpService.teleportWarp(player, warpName), true);
@@ -398,15 +470,15 @@ public class WarpMenu extends BaseMenu {
         switch (action) {
             case "prev-page" -> {
                 playClickSound(player);
-                new WarpMenu(plugin, player, Math.max(0, page - 1), deleteMode, searchQuery, sortMode).open();
+                new WarpMenu(plugin, player, Math.max(0, page - 1), clickMode, searchQuery, sortMode).open();
             }
             case "next-page" -> {
                 playClickSound(player);
-                new WarpMenu(plugin, player, page + 1, deleteMode, searchQuery, sortMode).open();
+                new WarpMenu(plugin, player, page + 1, clickMode, searchQuery, sortMode).open();
             }
             case "toggle-mode" -> {
-                boolean nextMode = !deleteMode;
-                playToggleSound(player, !nextMode);
+                ClickMode nextMode = clickMode.next();
+                playToggleSound(player, nextMode == ClickMode.TELEPORT);
                 new WarpMenu(plugin, player, page, nextMode, searchQuery, sortMode).open();
             }
             case "create-warp" -> {
@@ -416,7 +488,7 @@ public class WarpMenu extends BaseMenu {
             case "search" -> {
                 if (!searchQuery.isEmpty() && event.isRightClick()) {
                     playClickSound(player);
-                    new WarpMenu(plugin, player, 0, deleteMode, "", sortMode).open();
+                    new WarpMenu(plugin, player, 0, clickMode, "", sortMode).open();
                     return;
                 }
                 playClickSound(player);
@@ -424,15 +496,15 @@ public class WarpMenu extends BaseMenu {
             }
             case "clear-search" -> {
                 playClickSound(player);
-                new WarpMenu(plugin, player, 0, deleteMode, "", sortMode).open();
+                new WarpMenu(plugin, player, 0, clickMode, "", sortMode).open();
             }
             case "sort-mode" -> {
                 playClickSound(player);
-                new WarpMenu(plugin, player, 0, deleteMode, searchQuery, sortMode.next()).open();
+                new WarpMenu(plugin, player, 0, clickMode, searchQuery, sortMode.next()).open();
             }
             case "refresh-warps" -> {
                 playClickSound(player);
-                new WarpMenu(plugin, player, page, deleteMode, searchQuery, sortMode).open();
+                new WarpMenu(plugin, player, page, clickMode, searchQuery, sortMode).open();
             }
             case "back-main" -> {
                 playClickSound(player);
@@ -451,12 +523,12 @@ public class WarpMenu extends BaseMenu {
                 input -> {
                     String trimmed = input.trim();
                     if (trimmed.equals("-") || trimmed.equalsIgnoreCase("clear") || trimmed.equals("清除")) {
-                        new WarpMenu(plugin, player, 0, deleteMode, "", sortMode).open();
+                        new WarpMenu(plugin, player, 0, clickMode, "", sortMode).open();
                         return;
                     }
-                    new WarpMenu(plugin, player, 0, deleteMode, trimmed, sortMode).open();
+                    new WarpMenu(plugin, player, 0, clickMode, trimmed, sortMode).open();
                 },
-                () -> new WarpMenu(plugin, player, page, deleteMode, searchQuery, sortMode).open()
+                () -> new WarpMenu(plugin, player, page, clickMode, searchQuery, sortMode).open()
         );
     }
 
@@ -480,7 +552,7 @@ public class WarpMenu extends BaseMenu {
                                 "messages.warp-input-invalid",
                                 "&c地標名稱格式無效（限 1~16 字元，僅支援中英文、數字、底線與連字號）。"
                         );
-                        new WarpMenu(plugin, player, page, deleteMode, searchQuery, sortMode).open();
+                        new WarpMenu(plugin, player, page, clickMode, searchQuery, sortMode).open();
                         return;
                     }
 
@@ -489,12 +561,50 @@ public class WarpMenu extends BaseMenu {
                     future.whenComplete((res, err) ->
                             plugin.getServer().getScheduler().runTask(plugin, () -> {
                                 if (player.isOnline()) {
-                                    new WarpMenu(plugin, player, page, deleteMode, searchQuery, sortMode).open();
+                                    new WarpMenu(plugin, player, page, clickMode, searchQuery, sortMode).open();
                                 }
                             })
                     );
                 },
-                () -> new WarpMenu(plugin, player, page, deleteMode, searchQuery, sortMode).open()
+                () -> new WarpMenu(plugin, player, page, clickMode, searchQuery, sortMode).open()
+        );
+    }
+
+    private void handleRenameWarp(Player player, WarpService warpService, String oldWarpName) {
+        if (!warpService.isEnabled()) {
+            playErrorSound(player);
+            sendResult(plugin, player, ServiceResult.notEnabled());
+            return;
+        }
+
+        plugin.getChatInputManager().requestInput(
+                player,
+                "messages.warp-input-rename",
+                "&e請輸入地標 &f" + oldWarpName + " &e的新名稱（輸入 &fcancel &e或 &f取消 &e以中止）：",
+                input -> {
+                    if (!InputValidator.isValidWarpName(input)) {
+                        playErrorSound(player);
+                        sendConfigMessage(
+                                plugin,
+                                player,
+                                "messages.warp-input-invalid",
+                                "&c地標名稱格式無效（限 1~16 字元，僅支援中英文、數字、底線與連字號）。"
+                        );
+                        new WarpMenu(plugin, player, page, clickMode, searchQuery, sortMode).open();
+                        return;
+                    }
+
+                    var future = warpService.renameWarp(player, oldWarpName, input);
+                    executeServiceAction(player, future, false);
+                    future.whenComplete((res, err) ->
+                            plugin.getServer().getScheduler().runTask(plugin, () -> {
+                                if (player.isOnline()) {
+                                    new WarpMenu(plugin, player, page, clickMode, searchQuery, sortMode).open();
+                                }
+                            })
+                    );
+                },
+                () -> new WarpMenu(plugin, player, page, clickMode, searchQuery, sortMode).open()
         );
     }
 }

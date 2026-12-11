@@ -3,8 +3,8 @@ package com.kubryan.sfutilitybridge.service;
 import org.bukkit.entity.Player;
 
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 public interface WarpService {
 
@@ -59,6 +59,10 @@ public interface WarpService {
     }
 
     default CompletableFuture<ServiceResult> createWarp(Player player, String warpName) {
+        return CompletableFuture.completedFuture(ServiceResult.notEnabled());
+    }
+
+    default CompletableFuture<ServiceResult> renameWarp(Player player, String oldWarpName, String newWarpName) {
         return CompletableFuture.completedFuture(ServiceResult.notEnabled());
     }
 

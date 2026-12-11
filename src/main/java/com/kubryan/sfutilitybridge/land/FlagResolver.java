@@ -1,4 +1,103 @@
 package com.kubryan.sfutilitybridge.land;
 
-public class FlagResolver {
+import org.bukkit.entity.Player;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Function;
+
+/**
+ * 領地 Flag 權限判定服務，支援未來子領地父層繼承。
+ */
+public final class FlagResolver {
+
+    public static final String ADMIN_BYPASS_PERMISSION = "sfutilitybridge.land.admin";
+
+    private final LandSettings settings;
+    private final Function<UUID, @Nullable Claim> claimLookup;
+
+    public FlagResolver(LandSettings settings, Function<UUID, @Nullable Claim> claimLookup) {
+        this.settings = Objects.requireNonNull(settings, "settings");
+        this.claimLookup = Objects.requireNonNull(claimLookup, "claimLookup");
+    }
+
+    /**
+     * 判定指定玩家在領地內是否允許執行某個 Flag 行為。
+     */
+    public boolean isAllowed(@Nullable Player player, @Nullable Claim claim, LandFlag flag) {
+        Objects.requireNonNull(flag, "flag");
+        if (claim == null) {
+            return true;
+        }
+        if (player != null) {
+            if (isAdminBypass(player)) {
+                return true;
+            }
+            if (claim.owner().equals(player.getUniqueId())) {
+                return true;
+            }
+            return resolveForPlayerUuid(player.getUniqueId(), claim, flag);
+        }
+        return resolveEnvironmentFlag(claim, flag);
+    }
+
+    /**
+     * 判定非玩家環境事件（爆炸、火焰、怪物生成等）在領地內是否允許。
+     */
+    public boolean resolveEnvironmentFlag(@Nullable Claim claim, LandFlag flag) {
+        Objects.requireNonNull(flag, "flag");
+        if (claim == null) {
+            return true;
+        }
+        Claim cursor = claim;
+        int guard = 0;
+        while (cursor != null && guard++ < 8) {
+            FlagState state = cursor.getClaimFlag(flag);
+            if (state == FlagState.ALLOW) {
+                return true;
+            }
+            if (state == FlagState.DENY) {
+                return false;
+            }
+            cursor = (cursor.parentClaimId() != null) ? claimLookup.apply(cursor.parentClaimId()) : null;
+        }
+        return settings.getDefaultFlag(flag);
+    }
+
+    /**
+     * 判定玩家是否可管理該領地（修改 Flags、改名等）：擁有者、管理員繞過、或持有 ADMIN Flag。
+     */
+    public boolean canManageClaim(Player player, Claim claim) {
+        if (player == null || claim == null) {
+            return false;
+        }
+        if (isAdminBypass(player) || claim.owner().equals(player.getUniqueId())) {
+            return true;
+        }
+        return resolveForPlayerUuid(player.getUniqueId(), claim, LandFlag.ADMIN);
+    }
+
+    public boolean isAdminBypass(@Nullable Player player) {
+        return player != null && (player.isOp() || player.hasPermission(ADMIN_BYPASS_PERMISSION));
+    }
+
+    private boolean resolveForPlayerUuid(UUID playerUuid, Claim claim, LandFlag flag) {
+        // 1. 先沿領地繼承鏈檢查指定玩家 Flag
+        Claim cursor = claim;
+        int guard = 0;
+        while (cursor != null && guard++ < 8) {
+            FlagState playerState = cursor.getPlayerFlag(playerUuid, flag);
+            if (playerState == FlagState.ALLOW) {
+                return true;
+            }
+            if (playerState == FlagState.DENY) {
+                return false;
+            }
+            cursor = (cursor.parentClaimId() != null) ? claimLookup.apply(cursor.parentClaimId()) : null;
+        }
+
+        // 2. 再沿領地繼承鏈檢查整個領地 Flag 與預設值
+        return resolveEnvironmentFlag(claim, flag);
+    }
 }

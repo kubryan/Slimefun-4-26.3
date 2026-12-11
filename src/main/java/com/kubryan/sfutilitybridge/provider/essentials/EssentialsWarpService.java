@@ -1,14 +1,20 @@
 package com.kubryan.sfutilitybridge.provider.essentials;
 
+import com.earth2me.essentials.User;
 import com.earth2me.essentials.commands.WarpNotFoundException;
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.service.ServiceResult;
 import com.kubryan.sfutilitybridge.service.WarpService;
+import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
+import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationSession;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Sound;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.scheduler.BukkitRunnable;
 
 import java.io.File;
 import java.io.IOException;
@@ -154,22 +160,63 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
             }
 
             player.closeInventory();
-            final String finalMatched = matched;
-            return player.teleportAsync(warpLocation).thenApply(success -> {
-                if (Boolean.TRUE.equals(success)) {
-                    return ServiceResult.ok(
-                            "messages.warp-teleport-requested",
-                            "&a正在傳送至地標：&f%warp%",
-                            Map.of("%warp%", finalMatched)
-                    );
-                }
-                return ServiceResult.fail(
-                        "messages.warp-teleport-failed",
-                        "&c傳送至地標 &f%warp% &c失敗或被其他插件攔截。",
-                        Map.of("%warp%", finalMatched)
+            HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
+            if (animManager != null && animManager.isAnimationEnabledFor(player)) {
+                Location origin = player.getLocation().clone();
+                return animManager.startTeleport(
+                        player,
+                        HomeTeleportAnimationSession.TeleportKind.WARP,
+                        matched,
+                        warpLocation,
+                        () -> recordWarpBackLocation(player, origin)
                 );
-            });
+            }
+
+            int warmupSeconds = Math.max(0, plugin.getConfig().getInt("teleport-warmup.seconds", 3));
+            if (warmupSeconds <= 0) {
+                return executeAsyncWarpTeleport(player, matched, warpLocation);
+            }
+            return startWarmupTeleport(player, matched, warpLocation, warmupSeconds);
         }).thenCompose(future -> future);
+    }
+
+    private void recordWarpBackLocation(Player player, Location origin) {
+        if (player == null || origin == null || origin.getWorld() == null) {
+            return;
+        }
+        try {
+            User user = ess.getUser(player);
+            if (user != null) {
+                if (user.isAuthorized("essentials.back.onteleport")) {
+                    user.setLastLocation(origin);
+                }
+                user.setLastTeleportTimestamp(System.currentTimeMillis());
+                user.enableInvulnerabilityAfterTeleport();
+            }
+        } catch (Exception ex) {
+            plugin.getLogger().log(Level.WARNING, "同步 Essentials 地標抵達狀態時發生錯誤", ex);
+        }
+    }
+
+    private CompletableFuture<ServiceResult> executeAsyncWarpTeleport(
+            Player player,
+            String warpName,
+            Location warpLocation
+    ) {
+        return player.teleportAsync(warpLocation).thenApply(success -> {
+            if (Boolean.TRUE.equals(success)) {
+                return ServiceResult.ok(
+                        "messages.warp-teleport-requested",
+                        "&a已傳送至地標：&f%warp%",
+                        Map.of("%warp%", warpName)
+                );
+            }
+            return ServiceResult.fail(
+                    "messages.warp-teleport-failed",
+                    "&c傳送至地標 &f%warp% &c失敗或被其他插件攔截。",
+                    Map.of("%warp%", warpName)
+            );
+        });
     }
 
     private List<String> getAccessibleWarps(Player player) {
@@ -179,6 +226,80 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
                         || player.hasPermission("essentials.warps." + warp.toLowerCase(Locale.ROOT)))
                 .sorted(String.CASE_INSENSITIVE_ORDER)
                 .toList();
+    }
+
+    private CompletableFuture<ServiceResult> startWarmupTeleport(
+            Player player,
+            String warpName,
+            Location warpLocation,
+            int warmupSeconds
+    ) {
+        CompletableFuture<ServiceResult> future = new CompletableFuture<>();
+        Location origin = player.getLocation().clone();
+        int totalTicks = warmupSeconds * 20;
+        double moveThresholdSq = 0.6 * 0.6;
+
+        new BukkitRunnable() {
+            private int elapsedTicks = 0;
+
+            @Override
+            public void run() {
+                if (!player.isOnline() || player.isDead()) {
+                    cancel();
+                    future.complete(ServiceResult.fail("messages.warp-teleport-cancelled", "&e傳送已取消。"));
+                    return;
+                }
+
+                Location current = player.getLocation();
+                if (current.getWorld() == null
+                        || origin.getWorld() == null
+                        || !current.getWorld().equals(origin.getWorld())
+                        || current.distanceSquared(origin) > moveThresholdSq) {
+                    cancel();
+                    future.complete(ServiceResult.fail(
+                            "messages.warp-teleport-cancelled-move",
+                            "&e偵測到移動，已取消前往地標 &f%warp%&e。",
+                            Map.of("%warp%", warpName)
+                    ));
+                    return;
+                }
+
+                if (elapsedTicks >= totalTicks) {
+                    cancel();
+                    executeAsyncWarpTeleport(player, warpName, warpLocation).whenComplete((res, err) -> {
+                        if (err != null) {
+                            future.completeExceptionally(err);
+                        } else {
+                            future.complete(res);
+                        }
+                    });
+                    return;
+                }
+
+                if (elapsedTicks % 20 == 0) {
+                    int remainingSeconds = (totalTicks - elapsedTicks) / 20;
+                    BaseMenu.sendConfigMessage(
+                            plugin,
+                            player,
+                            "messages.warp-teleport-countdown",
+                            "&b正在準備傳送至地標 &f%warp%&7…… &e%seconds% &7秒（請勿移動）",
+                            text -> text
+                                    .replace("%warp%", warpName)
+                                    .replace("%seconds%", String.valueOf(remainingSeconds))
+                    );
+                    float pitch = switch (remainingSeconds) {
+                        case 3 -> 1.15f;
+                        case 2 -> 1.40f;
+                        default -> 1.65f;
+                    };
+                    player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 0.5f, pitch);
+                }
+
+                elapsedTicks += 5;
+            }
+        }.runTaskTimer(plugin, 0L, 5L);
+
+        return future;
     }
 
     @Override
@@ -283,6 +404,7 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
             }
 
             String key = "warps." + clean.toLowerCase(Locale.ROOT);
+            warpsConfig.set(key + ".display-name", clean);
             warpsConfig.set(key + ".owner-uuid", player.getUniqueId().toString());
             warpsConfig.set(key + ".owner-name", player.getName());
             saveWarpsConfig();
@@ -304,6 +426,103 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
                             "%used%", String.valueOf(usedNow),
                             "%max%", String.valueOf(maxWarps)
                     )
+            );
+        });
+    }
+
+    @Override
+    public CompletableFuture<ServiceResult> renameWarp(Player player, String oldWarpName, String newWarpName) {
+        return supplyOnMainThread(() -> {
+            if (!isValidName(oldWarpName) || !isValidName(newWarpName)) {
+                return ServiceResult.fail(
+                        "messages.warp-input-invalid",
+                        "&c地標名稱格式無效（限 1~16 字元，僅支援中英文、數字、底線與連字號）。"
+                );
+            }
+
+            String cleanOld = oldWarpName.trim();
+            String cleanNew = newWarpName.trim();
+
+            String matchedOld = ess.getWarps().getList().stream()
+                    .filter(w -> w.equalsIgnoreCase(cleanOld))
+                    .findFirst()
+                    .orElse(null);
+
+            if (matchedOld == null) {
+                return ServiceResult.fail(
+                        "messages.warp-not-found",
+                        "&c找不到地標 &f%warp%&c。",
+                        Map.of("%warp%", cleanOld)
+                );
+            }
+
+            UUID ownerUuid = getWarpOwnerUuid(matchedOld);
+            boolean isOwner = ownerUuid != null && ownerUuid.equals(player.getUniqueId());
+            if (!isOwner && !isWarpAdmin(player)) {
+                return ServiceResult.fail(
+                        "messages.warp-rename-not-owner",
+                        "&c你只能重新命名自己創建的地標（此地標由 &f%owner% &c創建）。",
+                        Map.of("%owner%", getWarpOwnerName(matchedOld))
+                );
+            }
+
+            if (matchedOld.equals(cleanNew)) {
+                return ServiceResult.ok(
+                        "messages.warp-renamed",
+                        "&a已將地標 &f%old% &a重新命名為 &f%new%&a。",
+                        Map.of("%old%", matchedOld, "%new%", cleanNew)
+                );
+            }
+
+            boolean duplicate = ess.getWarps().getList().stream()
+                    .anyMatch(existing -> !existing.equalsIgnoreCase(matchedOld) && existing.equalsIgnoreCase(cleanNew));
+            if (duplicate) {
+                return ServiceResult.fail(
+                        "messages.warp-already-exists",
+                        "&c地標 &f%warp% &c已存在，請使用其他名稱。",
+                        Map.of("%warp%", cleanNew)
+                );
+            }
+
+            Location warpLocation;
+            try {
+                warpLocation = ess.getWarps().getWarp(matchedOld);
+                if (warpLocation == null) {
+                    return ServiceResult.fail(
+                            "messages.warp-not-found",
+                            "&c找不到地標 &f%warp%&c。",
+                            Map.of("%warp%", matchedOld)
+                    );
+                }
+                // 先寫入新地標再移除舊地標（若僅大小寫不同則覆寫後不誤刪）
+                ess.getWarps().setWarp(cleanNew, warpLocation);
+                if (!matchedOld.equalsIgnoreCase(cleanNew)) {
+                    ess.getWarps().removeWarp(matchedOld);
+                }
+            } catch (Exception e) {
+                plugin.getLogger().log(Level.SEVERE, "重新命名地標時發生錯誤: " + matchedOld + " -> " + cleanNew, e);
+                return ServiceResult.fail("messages.internal-error", "&c重新命名地標時發生內部錯誤，請聯繫管理員。");
+            }
+
+            String oldKey = "warps." + matchedOld.toLowerCase(Locale.ROOT);
+            String newKey = "warps." + cleanNew.toLowerCase(Locale.ROOT);
+            String preservedOwnerUuid = warpsConfig.getString(oldKey + ".owner-uuid",
+                    ownerUuid != null ? ownerUuid.toString() : player.getUniqueId().toString());
+            String preservedOwnerName = warpsConfig.getString(oldKey + ".owner-name",
+                    getWarpOwnerName(matchedOld));
+
+            if (!oldKey.equals(newKey)) {
+                warpsConfig.set(oldKey, null);
+            }
+            warpsConfig.set(newKey + ".display-name", cleanNew);
+            warpsConfig.set(newKey + ".owner-uuid", preservedOwnerUuid);
+            warpsConfig.set(newKey + ".owner-name", preservedOwnerName);
+            saveWarpsConfig();
+
+            return ServiceResult.ok(
+                    "messages.warp-renamed",
+                    "&a已將地標 &f%old% &a重新命名為 &f%new%&a。",
+                    Map.of("%old%", matchedOld, "%new%", cleanNew)
             );
         });
     }

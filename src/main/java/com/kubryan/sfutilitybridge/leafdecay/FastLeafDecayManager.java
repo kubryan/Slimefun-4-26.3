@@ -1,27 +1,16 @@
 package com.kubryan.sfutilitybridge.leafdecay;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import me.mrCookieSlime.Slimefun.api.BlockStorage;
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
-import org.bukkit.Tag;
-import org.bukkit.World;
+import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.type.Leaves;
 import org.bukkit.event.block.LeavesDecayEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 
@@ -44,6 +33,7 @@ public final class FastLeafDecayManager {
     private final Set<LeafCoord> queuedCoords = new HashSet<>();
     private final Map<Long, List<LeafCoord>> scheduledBuckets = new HashMap<>();
     private final ArrayDeque<LeafCoord> readyQueue = new ArrayDeque<>();
+    private volatile double slimefunSaplingDropChance;
 
     private BukkitTask tickTask;
     private long currentTick = 0L;
@@ -51,6 +41,7 @@ public final class FastLeafDecayManager {
     public FastLeafDecayManager(SFUtilityBridge plugin) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.config = FastLeafDecayConfig.fromConfig(plugin.getConfig());
+        this.slimefunSaplingDropChance = loadSlimefunSaplingDropChance();
     }
 
     /**
@@ -63,6 +54,7 @@ public final class FastLeafDecayManager {
     public void reload() {
         FastLeafDecayConfig newConfig = FastLeafDecayConfig.fromConfig(plugin.getConfig());
         this.config = newConfig;
+        this.slimefunSaplingDropChance = loadSlimefunSaplingDropChance();
         if (!newConfig.enabled()) {
             shutdown();
         }
@@ -77,6 +69,14 @@ public final class FastLeafDecayManager {
         readyQueue.clear();
         queuedCoords.clear();
         currentTick = 0L;
+    }
+
+    private double loadSlimefunSaplingDropChance() {
+        return Math.clamp(
+                plugin.getConfig().getDouble("fast-leaf-decay.slimefun-sapling-drop-chance", 0.15),
+                0.0,
+                1.0
+        );
     }
 
     /**
@@ -229,11 +229,26 @@ public final class FastLeafDecayManager {
         if (leaves.isPersistent()) {
             return false;
         }
-        return !isSlimefunBlock(block);
+        SlimefunItem sfItem = getSlimefunBlock(block);
+        return sfItem == null || isDecayableSlimefunLeaf(sfItem);
     }
 
-    private boolean isSlimefunBlock(Block block) {
-        return Bukkit.getPluginManager().isPluginEnabled("Slimefun") && BlockStorage.check(block) != null;
+    private boolean isDecayableSlimefunLeaf(SlimefunItem sfItem) {
+        if (sfItem == null) {
+            return false;
+        }
+        if (sfItem.getId().toUpperCase(Locale.ROOT).endsWith("_SAPLING")) {
+            return true;
+        }
+        ItemStack item = sfItem.getItem();
+        return item != null && Tag.SAPLINGS.isTagged(item.getType());
+    }
+
+    private SlimefunItem getSlimefunBlock(Block block) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+            return null;
+        }
+        return BlockStorage.check(block);
     }
 
     private void scheduleCandidates(List<LeafCoord> candidates) {
@@ -308,7 +323,9 @@ public final class FastLeafDecayManager {
         if (leaves.getDistance() < 7) {
             return;
         }
-        if (isSlimefunBlock(block)) {
+
+        SlimefunItem sfItem = getSlimefunBlock(block);
+        if (sfItem != null && !isDecayableSlimefunLeaf(sfItem)) {
             return;
         }
         if (!canDecayInRegion.test(block)) {
@@ -318,6 +335,22 @@ public final class FastLeafDecayManager {
         LeavesDecayEvent event = new LeavesDecayEvent(block);
         Bukkit.getPluginManager().callEvent(event);
         if (event.isCancelled()) {
+            return;
+        }
+
+        if (sfItem != null) {
+            if (config.playBreakEffect()) {
+                world.playEffect(block.getLocation(), Effect.STEP_SOUND, block.getType());
+            }
+            BlockStorage.clearBlockInfo(block);
+            block.setType(Material.AIR);
+
+            if (slimefunSaplingDropChance > 0.0
+                    && ThreadLocalRandom.current().nextDouble() < slimefunSaplingDropChance) {
+                ItemStack saplingDrop = sfItem.getItem().clone();
+                saplingDrop.setAmount(1);
+                world.dropItemNaturally(block.getLocation().add(0.5, 0.5, 0.5), saplingDrop);
+            }
             return;
         }
 

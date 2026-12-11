@@ -23,12 +23,12 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.logging.Level;
@@ -60,7 +60,7 @@ public abstract class BaseMenu implements InventoryHolder {
     protected final Player viewer;
     protected final Inventory inventory;
     protected final Map<Integer, String> slotActions = new HashMap<>();
-    private static final Set<UUID> PENDING_SERVICE_ACTIONS = new HashSet<>();
+    private static final Set<UUID> PENDING_SERVICE_ACTIONS = ConcurrentHashMap.newKeySet();
 
     protected BaseMenu(SFUtilityBridge plugin, Player viewer, String menuPath, String defaultTitle, int defaultSize) {
         this.plugin = plugin;

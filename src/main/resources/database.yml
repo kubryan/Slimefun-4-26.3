@@ -1,0 +1,48 @@
+# ==============================================================================
+# SFUtilityBridge 資料庫設定檔 (database.yml)
+# 支援 SQLite（預設單服開箱即用）、MySQL、MariaDB
+# ==============================================================================
+
+# 是否啟用資料庫基底（關閉時以停用模式運作，不影響現有 YAML / PDC 功能）
+enabled: true
+
+# 資料庫類型：SQLITE | MYSQL | MARIADB
+type: SQLITE
+
+# 所有資料表的統一前綴（僅允許英文字母、數字與底線，最長 24 字元）
+table-prefix: "sfub_"
+
+sqlite:
+  # 資料庫檔案路徑（相對於 plugins/SFUtilityBridge/，不可跳出插件資料夾）
+  file: "data.db"
+  # 是否啟用 WAL 日誌模式，提升併發讀取效能並減少鎖定
+  wal-mode: true
+  # 遇寫入鎖定時的等待逾時（毫秒）
+  busy-timeout-ms: 5000
+
+mysql:
+  host: "127.0.0.1"
+  port: 3306
+  database: "sfutilitybridge"
+  username: "root"
+  password: ""
+  use-ssl: false
+  # 額外 JDBC 參數（可依伺服器 MySQL / MariaDB 版本自行調整）
+  properties:
+    useUnicode: "true"
+    characterEncoding: "utf8mb4"
+    cachePrepStmts: "true"
+    prepStmtCacheSize: "250"
+    prepStmtCacheSqlLimit: "2048"
+    useServerPrepStmts: "true"
+
+pool:
+  # MySQL / MariaDB 最大與最小閒置連線數（SQLite 會自動固定為 1 避免寫入鎖衝突）
+  maximum-pool-size: 8
+  minimum-idle: 2
+  connection-timeout-ms: 10000
+  idle-timeout-ms: 600000
+  max-lifetime-ms: 1800000
+  keepalive-time-ms: 0
+  # 非同步查詢／寫入工作執行緒數（SQLite 模式自動固定為 1 以序列化寫入）
+  async-threads: 4

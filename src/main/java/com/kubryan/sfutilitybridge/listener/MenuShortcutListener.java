@@ -46,7 +46,20 @@ public class MenuShortcutListener implements Listener {
             return;
         }
 
-        // 4. 排除死亡、睡覺、乘坐載具、旁觀模式或已開啟其他介面的狀態
+        // 4. 動畫進行期間（含 3 秒歸航等待）禁止以快捷鍵開啟選單並攔截副手交換
+        if (plugin.getHomeTeleportAnimationManager() != null
+                && plugin.getHomeTeleportAnimationManager().isAnimating(player)) {
+            event.setCancelled(true);
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    player,
+                    "messages.home-teleport-in-progress",
+                    "&e你目前正在進行家園傳送，請稍候。"
+            );
+            return;
+        }
+
+        // 5. 排除死亡、睡覺、乘坐載具、旁觀模式或已開啟其他介面的狀態
         if (!canOpenShortcutMenu(player)) {
             return;
         }

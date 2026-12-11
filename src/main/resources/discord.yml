@@ -1,0 +1,64 @@
+# ==============================================================================
+# SFUtilityBridge Discord 雙向連通設定檔 (discord.yml)
+# ==============================================================================
+# 預設關閉（enabled: false）：請先至 Discord Developer Portal 建立 Bot，
+# 填入 bot.token 與 channels.chat-channel-id 後，將 enabled 改為 true 並執行 /sfbridge reload。
+# 注意：請勿將含真實 Token 或 Webhook URL 的設定檔上傳至公開 Git 儲存庫。
+
+enabled: false
+
+bot:
+  token: ""
+  # 選填：填入你的 Discord 伺服器 (Guild) ID，可讓 /online、/status 等斜線指令立即生效；
+  # 留空則註冊為全域斜線指令（Discord 全域生效最長可能需數分鐘至一小時）。
+  guild-id: ""
+  activity-enabled: true
+  activity-format: "在線 %online%/%max% 人 | SFUtilityBridge"
+  activity-update-seconds: 60
+
+channels:
+  # 雙向聊天主頻道 ID（必填，右鍵頻道 -> 複製頻道 ID）
+  chat-channel-id: ""
+  # 選填：伺服器開關、上下線、死亡、成就、黏液科技研究通知專用頻道 ID；留空則沿用 chat-channel-id
+  event-channel-id: ""
+
+webhook:
+  # MC -> DC 優先使用 Webhook 顯示玩家頭像與名稱；未填 url 或發送失敗時自動降級為 Bot 訊息
+  enabled: true
+  url: ""
+  avatar-url: "https://mc-heads.net/avatar/%uuid%/128"
+  username-format: "%player%"
+
+chat:
+  mc-to-dc:
+    enabled: true
+    bot-format: "**%player%**: %message%"
+    strip-color-codes: true
+  dc-to-mc:
+    enabled: true
+    format: "&9[DC] &b%user%&7: &f%message%"
+    linked-format: "&9[DC] &a%mc_name% &7(%user%)&7: &f%message%"
+    max-length: 256
+    show-attachments: true
+    # 以指定前綴開頭的 Discord 訊息不同步進遊戲內（留空代表不排除）
+    ignore-prefix: "!"
+
+events:
+  server-start: true
+  server-stop: true
+  player-join: true
+  player-quit: true
+  player-death: true
+  player-advancement: true
+  slimefun-research: true
+
+slash-commands:
+  enabled: true
+  online: true
+  status: true
+  player: true
+  link: true
+
+account-link:
+  enabled: true
+  code-expire-seconds: 180

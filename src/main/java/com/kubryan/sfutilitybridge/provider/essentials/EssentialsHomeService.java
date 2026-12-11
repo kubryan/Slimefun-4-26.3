@@ -1,10 +1,13 @@
 package com.kubryan.sfutilitybridge.provider.essentials;
 
+import com.earth2me.essentials.ChargeException;
+import com.earth2me.essentials.Trade;
 import com.earth2me.essentials.User;
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.service.HomeService;
 import com.kubryan.sfutilitybridge.service.ServiceResult;
 import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
+import net.ess3.api.events.UserTeleportHomeEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -344,12 +347,56 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
 
             HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
             if (animManager != null && animManager.isAnimationEnabledFor(player)) {
+                if (!player.getWorld().equals(homeLocation.getWorld())
+                        && ess.getSettings().isWorldHomePermissions()
+                        && !user.isAuthorized("essentials.worlds." + homeLocation.getWorld().getName())) {
+                    return CompletableFuture.completedFuture(ServiceResult.noPermission());
+                }
+
+                long essCooldownRemain = getEssentialsTeleportCooldownSeconds(user);
+                if (essCooldownRemain > 0L) {
+                    return CompletableFuture.completedFuture(ServiceResult.fail(
+                            "messages.on-cooldown",
+                            "&e此功能冷卻中，請於 &f%seconds% &e秒後再試。",
+                            Map.of("%seconds%", String.valueOf(essCooldownRemain))
+                    ));
+                }
+
+                Trade charge = (ess instanceof net.ess3.api.IEssentials apiEss)
+                        ? new Trade("home", apiEss)
+                        : null;
+                if (charge != null) {
+                    try {
+                        charge.isAffordableFor(user);
+                    } catch (ChargeException ex) {
+                        return CompletableFuture.completedFuture(ServiceResult.fail(
+                                "messages.home-teleport-insufficient-funds",
+                                "&c餘額或經驗不足，無法啟動家園傳送。"
+                        ));
+                    }
+                }
+
+                UserTeleportHomeEvent homeEvent = new UserTeleportHomeEvent(
+                        user,
+                        matchedKey,
+                        homeLocation.clone(),
+                        UserTeleportHomeEvent.HomeType.HOME
+                );
+                Bukkit.getPluginManager().callEvent(homeEvent);
+                if (homeEvent.isCancelled()) {
+                    return CompletableFuture.completedFuture(ServiceResult.fail(
+                            "messages.home-teleport-cancelled-external",
+                            "&e家園傳送已被伺服器規則或其他插件攔截。",
+                            Map.of("%home%", displayName)
+                    ));
+                }
+
                 Location origin = player.getLocation().clone();
                 return animManager.startHomeTeleport(
                         player,
                         displayName,
                         homeLocation,
-                        () -> recordBackLocation(player, origin)
+                        () -> completeEssentialsArrival(player, origin, charge)
                 );
             }
 
@@ -365,16 +412,46 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
         }).thenCompose(future -> future);
     }
 
-    private void recordBackLocation(Player player, Location origin) {
-        if (player == null || origin == null || origin.getWorld() == null) {
+    private long getEssentialsTeleportCooldownSeconds(User user) {
+        if (user == null || user.isAuthorized("essentials.teleport.cooldown.bypass")) {
+            return 0L;
+        }
+        double cooldownSec = ess.getSettings().getTeleportCooldown();
+        if (cooldownSec <= 0.0) {
+            return 0L;
+        }
+        long lastTp = user.getLastTeleportTimestamp();
+        long now = System.currentTimeMillis();
+        if (lastTp <= 0L || lastTp > now) {
+            return 0L;
+        }
+        long remainMs = Math.round(cooldownSec * 1000.0) - (now - lastTp);
+        return (remainMs > 0L) ? ((remainMs + 999L) / 1000L) : 0L;
+    }
+
+    private void completeEssentialsArrival(Player player, Location origin, Trade charge) {
+        if (player == null || !player.isOnline()) {
             return;
         }
         try {
-            User user = ess.getUser(player);
-            if (user != null) {
-                user.setLastLocation(origin);
+            User liveUser = ess.getUser(player);
+            if (liveUser == null) {
+                return;
             }
-        } catch (Exception ignored) {
+            if (charge != null) {
+                try {
+                    charge.charge(liveUser);
+                } catch (ChargeException ex) {
+                    plugin.getLogger().log(Level.WARNING, "扣除 Essentials home 傳送費用失敗: " + player.getName(), ex);
+                }
+            }
+            if (origin != null && origin.getWorld() != null && liveUser.isAuthorized("essentials.back.onteleport")) {
+                liveUser.setLastLocation(origin);
+            }
+            liveUser.setLastTeleportTimestamp(System.currentTimeMillis());
+            liveUser.enableInvulnerabilityAfterTeleport();
+        } catch (Exception ex) {
+            plugin.getLogger().log(Level.WARNING, "同步 Essentials 家園抵達狀態時發生錯誤", ex);
         }
     }
 

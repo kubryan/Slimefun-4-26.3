@@ -4,6 +4,7 @@ import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.input.InputValidator;
 import com.kubryan.sfutilitybridge.service.HomeService;
 import com.kubryan.sfutilitybridge.service.ServiceResult;
+import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -308,10 +309,44 @@ public class HomeMenu extends BaseMenu {
             registerButton(
                     null,
                     "clear-search",
-                    52,
+                    40,
                     Material.MILK_BUCKET,
                     "&c&l清除搜尋篩選",
                     List.of("&7目前關鍵字：&f" + searchQuery, "&e▸ 點擊恢復顯示全部家園")
+            );
+        }
+
+        HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
+        if (animManager == null || !animManager.isFeatureEnabled()) {
+            registerButton(
+                    itemsSection,
+                    "toggle-animation",
+                    52,
+                    Material.GRAY_DYE,
+                    "&7&l歸航鏡頭動畫：&c全服已停用",
+                    List.of(
+                            "&7管理員目前已關閉無縫傳送鏡頭動畫",
+                            "&8點擊家園將使用預設直接傳送"
+                    )
+            );
+        } else {
+            boolean animEnabled = animManager.isAnimationEnabledFor(viewer);
+            registerButton(
+                    itemsSection,
+                    "toggle-animation",
+                    52,
+                    animEnabled ? Material.ENDER_EYE : Material.ENDER_PEARL,
+                    animEnabled ? "&b&l歸航鏡頭動畫：&a已開啟" : "&b&l歸航鏡頭動畫：&7已關閉",
+                    animEnabled
+                            ? List.of(
+                            "&7啟動 3 秒歸航協議與科技錨點特效",
+                            "&7高空升空 ➔ 淡出切換 ➔ 俯衝降落",
+                            "&e▸ 點擊切換為「關閉（直接傳送）」"
+                    )
+                            : List.of(
+                            "&7目前已關閉無縫鏡頭動畫，改用直接傳送",
+                            "&e▸ 點擊切換為「開啟（無縫鏡頭動畫）」"
+                    )
             );
         }
 
@@ -426,6 +461,25 @@ public class HomeMenu extends BaseMenu {
             }
             case "refresh-homes" -> {
                 playClickSound(player);
+                new HomeMenu(plugin, player, page, clickMode, searchQuery, sortMode).open();
+            }
+            case "toggle-animation" -> {
+                HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
+                if (animManager == null || !animManager.isFeatureEnabled()) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能尚未啟用。");
+                    return;
+                }
+                boolean nextEnabled = animManager.toggleAnimationFor(player);
+                playToggleSound(player, nextEnabled);
+                sendConfigMessage(
+                        plugin,
+                        player,
+                        nextEnabled ? "messages.home-teleport-anim-enabled" : "messages.home-teleport-anim-disabled",
+                        nextEnabled
+                                ? "&a已開啟家園無縫傳送鏡頭動畫（歸航協議）。"
+                                : "&e已關閉家園無縫傳送鏡頭動畫，改回直接傳送。"
+                );
                 new HomeMenu(plugin, player, page, clickMode, searchQuery, sortMode).open();
             }
             case "back-main" -> {

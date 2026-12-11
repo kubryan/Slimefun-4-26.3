@@ -2,12 +2,16 @@ package com.kubryan.sfutilitybridge.gui;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.chop.TreeChopManager;
+import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
+import com.kubryan.sfutilitybridge.discord.DiscordLinkManager;
+import com.kubryan.sfutilitybridge.discord.DiscordLinkRepository;
 import com.kubryan.sfutilitybridge.durability.DurabilityGuardManager;
 import com.kubryan.sfutilitybridge.durability.HeadEquipGuardManager;
 import com.kubryan.sfutilitybridge.filter.TrashFilterManager;
 import com.kubryan.sfutilitybridge.hud.JadeHudManager;
 import com.kubryan.sfutilitybridge.hud.SidebarInfoManager;
 import com.kubryan.sfutilitybridge.input.InputValidator;
+import com.kubryan.sfutilitybridge.land.ClaimManager;
 import com.kubryan.sfutilitybridge.manager.LinkedInventoryManager;
 import com.kubryan.sfutilitybridge.mining.VeinMinerManager;
 import com.kubryan.sfutilitybridge.quest.QuestManager;
@@ -35,6 +39,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.SkullMeta;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,7 +55,7 @@ public class MainMenu extends BaseMenu {
         SURVIVAL(3, Material.IRON_PICKAXE, "&a&l生存與背包", "連鎖砍樹、連鎖挖礦、自動補貨、整理、雜物與防護"),
         SLIMEFUN(4, Material.SLIME_BALL, "&d&l黏液科技與網路", "指南書、科技研究助手與 AE2 網路便捷終端"),
         EXPLORATION(5, Material.FILLED_MAP, "&3&l探索與資訊", "開荒任務書、探索計分板、準心 HUD 與玩家資訊"),
-        ACCOUNT(6, Material.ENDER_EYE, "&5&l帳號與跨平台", "跨平台科技研究同步與雙向跨帳號背包");
+        ACCOUNT(6, Material.ENDER_EYE, "&5&l帳號與跨平台", "跨平台研究同步、跨帳號背包與 Discord 雙向綁定");
 
         private final int tabSlot;
         private final Material icon;
@@ -182,9 +187,10 @@ public class MainMenu extends BaseMenu {
         registerVeinMinerButton(21);
         registerAutoRestockButton(23);
         registerAutoSortButton(25);
-        registerTrashFilterButton(29);
-        registerDurabilityGuardButton(31);
-        registerHeadEquipGuardButton(33);
+        registerTrashFilterButton(28);
+        registerDurabilityGuardButton(30);
+        registerHeadEquipGuardButton(32);
+        registerLandButton(34);
     }
 
     private void setupSlimefunTab() {
@@ -201,8 +207,9 @@ public class MainMenu extends BaseMenu {
     }
 
     private void setupAccountTab() {
-        registerResearchSyncButton(21);
-        registerLinkedInventoryButton(23);
+        registerResearchSyncButton(20);
+        registerLinkedInventoryButton(22);
+        registerDiscordLinkButton(24);
     }
 
     private void setupBottomShortcuts(ServiceManager services) {
@@ -264,6 +271,35 @@ public class MainMenu extends BaseMenu {
                 sortAvailable
                         ? List.of("&7立即依個人大分類規則整理主背包（9～35 格）", "&8（不動快捷欄、裝備欄與副手）", "&e▸ 點擊立即整理")
                         : List.of("&c（自動整理功能已停用）")
+        );
+    }
+
+    private void registerLandButton(int slot) {
+        ClaimManager cm = plugin.getClaimManager();
+        if (cm == null || !cm.settings().isEnabled()) {
+            registerButton(null, "land", slot, Material.GRAY_DYE, "&a&l領地管理",
+                    List.of("&7保護基地、箱子與黏液科技機器", "&c（領地系統目前已停用）"));
+            return;
+        }
+
+        UUID uuid = viewer.getUniqueId();
+        int count = cm.getPlayerClaims(uuid).size();
+        int max = cm.settings().maxClaimsPerPlayer();
+        long remain = cm.getRemainingArea(uuid);
+
+        registerButton(
+                null,
+                "land",
+                slot,
+                Material.GRASS_BLOCK,
+                "&a&l領地管理",
+                List.of(
+                        "&7兩點圈地保護基地、容器與黏液科技機器",
+                        "",
+                        "&7已擁有領地：&b" + count + " &7/ &e" + max + " &7塊",
+                        "&7剩餘可用面積：&a" + remain + " &7格",
+                        "&e▸ 點擊開啟領地管理選單"
+                )
         );
     }
 
@@ -768,28 +804,35 @@ public class MainMenu extends BaseMenu {
     }
 
     private void registerPlayerInfoButton(int slot, ServiceManager services) {
+        List<String> loreLines;
         if (!services.getPlayerInfoService().isEnabled()) {
-            registerButton(null, "player-info", slot, Material.PLAYER_HEAD, "&3&l玩家資訊",
-                    List.of("&7檢視權限組、稱號與個人狀態", "&c（功能尚未啟用）"));
-            return;
+            loreLines = List.of("&7檢視權限組、稱號與個人狀態", "&c（功能尚未啟用）");
+        } else {
+            String worldDisplay = formatWorldDisplay(plugin, viewer.getWorld().getName(), true);
+            int ping = Math.max(0, viewer.getPing());
+            loreLines = List.of(
+                    "&7檢視權限組、稱號與個人狀態",
+                    "",
+                    "&7目前世界：&b" + worldDisplay,
+                    "&7連線延遲：&a" + ping + "ms",
+                    "&e▸ 點擊查看完整個人資訊"
+            );
         }
 
-        String worldDisplay = formatWorldDisplay(plugin, viewer.getWorld().getName(), true);
-        int ping = Math.max(0, viewer.getPing());
-        registerButton(
-                null,
-                "player-info",
-                slot,
-                Material.PLAYER_HEAD,
-                "&3&l玩家資訊",
-                List.of(
-                        "&7檢視權限組、稱號與個人狀態",
-                        "",
-                        "&7目前世界：&b" + worldDisplay,
-                        "&7連線延遲：&a" + ping + "ms",
-                        "&e▸ 點擊查看完整個人資訊"
-                )
-        );
+        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+        if (head.getItemMeta() instanceof SkullMeta meta) {
+            meta.setPlayerProfile(viewer.getPlayerProfile());
+            meta.displayName(colorizeItemText("&3&l玩家資訊"));
+            List<Component> loreComponents = new ArrayList<>(loreLines.size());
+            for (String line : loreLines) {
+                loreComponents.add(colorizeItemText(line));
+            }
+            meta.lore(loreComponents);
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            head.setItemMeta(meta);
+        }
+        getInventory().setItem(slot, head);
+        slotActions.put(slot, "player-info");
     }
 
     private void registerResearchSyncButton(int slot) {
@@ -866,6 +909,57 @@ public class MainMenu extends BaseMenu {
                 lore.add("&b▸ 右鍵點擊：&7輸入另一帳號的配對碼");
             }
             placeCustomIcon(slot, "linked-inventory", Material.CHEST, "&e&l跨帳號背包 &7[未綁定]", lore, false);
+        }
+    }
+
+    private void registerDiscordLinkButton(int slot) {
+        DiscordBridgeManager discord = plugin.getDiscordBridgeManager();
+        if (discord == null || !discord.isFeatureEnabled()) {
+            registerButton(null, "discord-link", slot, Material.GRAY_DYE, "&9&lDiscord 帳號綁定",
+                    List.of(
+                            "&7將 Minecraft 帳號與 Discord 帳號雙向綁定",
+                            "&c（Discord 雙向連通目前尚未啟用）"
+                    ));
+            return;
+        }
+
+        DiscordLinkManager linkManager = discord.getLinkManager();
+        if (linkManager == null || !linkManager.isAvailable()) {
+            registerButton(null, "discord-link", slot, Material.GRAY_DYE, "&9&lDiscord 帳號綁定",
+                    List.of(
+                            "&7將 Minecraft 帳號與 Discord 帳號雙向綁定",
+                            "&c（資料庫或綁定功能尚未啟用）"
+                    ));
+            return;
+        }
+
+        boolean bedrock = InputValidator.isBedrockPlayer(viewer);
+        Optional<DiscordLinkRepository.DiscordLinkRecord> linkedOpt = linkManager.getCachedByMcUuid(viewer.getUniqueId());
+        List<String> lore = new ArrayList<>();
+        if (linkedOpt.isPresent()) {
+            DiscordLinkRepository.DiscordLinkRecord rec = linkedOpt.get();
+            lore.add("&7已與 Discord 伺服器建立雙向身分連結");
+            lore.add("");
+            lore.add("&7綁定 Discord：&b&l" + rec.discordName());
+            lore.add("&7聊天顯示：&a在 Discord 發言時於遊戲內顯示你的 MC 名稱");
+            lore.add("");
+            if (bedrock) {
+                lore.add("&e▸ 點擊：&7開啟 Discord 綁定管理表單");
+            } else {
+                lore.add("&a▸ 左鍵點擊：&7查看目前綁定狀態");
+                lore.add("&c▸ 右鍵點擊：&7解除目前 Discord 綁定");
+            }
+            placeCustomIcon(slot, "discord-link", Material.AMETHYST_SHARD, "&9&lDiscord 帳號綁定 &a[已綁定]", lore, true);
+        } else {
+            lore.add("&7將你的 Minecraft 帳號與 Discord 帳號雙向綁定");
+            lore.add("&7綁定後在 Discord 頻道發言將自動顯示你的 MC 名稱");
+            lore.add("");
+            if (bedrock) {
+                lore.add("&e▸ 點擊：&7開啟 Discord 綁定表單");
+            } else {
+                lore.add("&e▸ 點擊：&7產生 6 位數配對碼（再至 DC 輸入 &b/link <碼>&7）");
+            }
+            placeCustomIcon(slot, "discord-link", Material.AMETHYST_SHARD, "&9&lDiscord 帳號綁定 &7[未綁定]", lore, false);
         }
     }
 
@@ -967,6 +1061,7 @@ public class MainMenu extends BaseMenu {
             }
             case "research-sync" -> handleResearchSyncClick(player, event.isRightClick());
             case "linked-inventory" -> handleLinkedInventoryClick(player, event.isRightClick());
+            case "discord-link" -> handleDiscordLinkClick(player, event.isRightClick());
             case "ae-network" -> {
                 if (!Bukkit.getPluginManager().isPluginEnabled("Networks") || plugin.getNetworkTerminalMenu() == null) {
                     playErrorSound(player);
@@ -978,6 +1073,15 @@ public class MainMenu extends BaseMenu {
                     player.closeInventory();
                 }
                 plugin.getNetworkTerminalMenu().open(player);
+            }
+            case "land" -> {
+                if (plugin.getClaimManager() == null || !plugin.getClaimManager().settings().isEnabled()) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
+                    return;
+                }
+                playClickSound(player);
+                openSubMenu(player, () -> new LandMenu(plugin, player).open());
             }
             case "close" -> {
                 playClickSound(player);
@@ -1267,6 +1371,91 @@ public class MainMenu extends BaseMenu {
                     text -> text.replace("%code%", code)
             );
         }
+    }
+
+    private void handleDiscordLinkClick(Player player, boolean rightClick) {
+        DiscordBridgeManager discord = plugin.getDiscordBridgeManager();
+        if (discord == null || !discord.isFeatureEnabled()) {
+            playErrorSound(player);
+            sendConfigMessage(plugin, player, "messages.discord-disabled", "&eDiscord 雙向連通功能目前尚未啟用。");
+            return;
+        }
+        DiscordLinkManager linkManager = discord.getLinkManager();
+        if (linkManager == null || !linkManager.isAvailable()) {
+            playErrorSound(player);
+            sendConfigMessage(plugin, player, "messages.discord-link-unavailable",
+                    "&eDiscord 帳號綁定目前無法使用（請確認資料庫與帳號綁定已啟用）。");
+            return;
+        }
+
+        if (InputValidator.isBedrockPlayer(player) && plugin.getBedrockFormManager() != null) {
+            player.closeInventory();
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!player.isOnline()) {
+                    return;
+                }
+                if (!plugin.getBedrockFormManager().openDiscordLinkForm(player)) {
+                    handleFallbackDiscordLinkClick(player, linkManager, rightClick);
+                }
+            }, 2L);
+            return;
+        }
+
+        handleFallbackDiscordLinkClick(player, linkManager, rightClick);
+    }
+
+    private void handleFallbackDiscordLinkClick(Player player, DiscordLinkManager linkManager, boolean rightClick) {
+        Optional<DiscordLinkRepository.DiscordLinkRecord> linkedOpt = linkManager.getCachedByMcUuid(player.getUniqueId());
+        if (linkedOpt.isPresent()) {
+            DiscordLinkRepository.DiscordLinkRecord rec = linkedOpt.get();
+            if (rightClick) {
+                linkManager.unlinkByMcUuid(player.getUniqueId()).whenComplete((outcome, err) ->
+                        Bukkit.getScheduler().runTask(plugin, () -> {
+                            if (!player.isOnline()) {
+                                return;
+                            }
+                            if (outcome != null && outcome.success()) {
+                                playSuccessSound(player);
+                                sendConfigMessage(
+                                        plugin,
+                                        player,
+                                        "messages.discord-unlink-success",
+                                        "&e已解除與 Discord 帳號 &b%discord% &e的綁定。",
+                                        text -> text.replace("%discord%", rec.discordName())
+                                );
+                            } else {
+                                playErrorSound(player);
+                            }
+                            reopenCurrentTab(player);
+                        })
+                );
+            } else {
+                playClickSound(player);
+                player.closeInventory();
+                sendConfigMessage(
+                        plugin,
+                        player,
+                        "messages.discord-link-status-linked",
+                        "&a目前已綁定 Discord 帳號：&b%discord% &7（輸入 &f/sfbridge discord unlink &7可解除）",
+                        text -> text.replace("%discord%", rec.discordName())
+                );
+            }
+            return;
+        }
+
+        String code = linkManager.generateCodeFor(player);
+        int expireSec = linkManager.getCodeExpireSeconds();
+        playSuccessSound(player);
+        player.closeInventory();
+        sendConfigMessage(
+                plugin,
+                player,
+                "messages.discord-link-code",
+                "&a已產生 Discord 綁定配對碼：&e&l%code% &7（%seconds% 秒內有效）\n&7請至 Discord 伺服器輸入斜線指令 &b/link %code% &7即可完成雙向綁定。",
+                text -> text
+                        .replace("%code%", code)
+                        .replace("%seconds%", String.valueOf(expireSec))
+        );
     }
 
     // =========================================================================

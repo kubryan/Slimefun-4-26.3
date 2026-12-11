@@ -2,13 +2,18 @@ package com.kubryan.sfutilitybridge.bedrock;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.chop.TreeChopManager;
+import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
+import com.kubryan.sfutilitybridge.discord.DiscordLinkManager;
+import com.kubryan.sfutilitybridge.discord.DiscordLinkRepository;
 import com.kubryan.sfutilitybridge.durability.DurabilityGuardManager;
 import com.kubryan.sfutilitybridge.filter.TrashFilterManager;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.gui.HomeMenu;
+import com.kubryan.sfutilitybridge.gui.LandDetailMenu;
 import com.kubryan.sfutilitybridge.gui.MainMenu;
 import com.kubryan.sfutilitybridge.gui.QuestMenu;
 import com.kubryan.sfutilitybridge.durability.HeadEquipGuardManager;
+import com.kubryan.sfutilitybridge.land.*;
 import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuide;
 import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuideMode;
 import com.kubryan.sfutilitybridge.gui.ResearchMenu;
@@ -35,13 +40,12 @@ import com.kubryan.sfutilitybridge.service.ServiceManager;
 import com.kubryan.sfutilitybridge.service.ServiceResult;
 import com.kubryan.sfutilitybridge.service.TeleportService;
 import com.kubryan.sfutilitybridge.service.WarpService;
+import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
+import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationSession;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
 import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
 import com.kubryan.sfutilitybridge.xp.XpBankManager;
-import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
-import org.bukkit.Material;
-import org.bukkit.Sound;
+import org.bukkit.*;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -210,7 +214,7 @@ public class BedrockFormManager {
         });
 
         // 5. 帳號與跨平台
-        buttons.add("§5§l[分類] 帳號與跨平台§r\n§8跨平台科技研究同步與雙向跨帳號背包");
+        buttons.add("§5§l[分類] 帳號與跨平台§r\n§8研究同步、跨帳號背包與 Discord 雙向綁定");
         actions.add(() -> {
             playClickSound(player);
             openCategoryForm(player, MainMenu.Category.ACCOUNT);
@@ -438,6 +442,17 @@ public class BedrockFormManager {
                         openCategoryForm(player, category);
                     });
                 }
+
+                ClaimManager claimManager = plugin.getClaimManager();
+                if (claimManager != null && claimManager.settings().isEnabled()) {
+                    int landCount = claimManager.getPlayerClaims(player.getUniqueId()).size();
+                    long remainArea = claimManager.getRemainingArea(player.getUniqueId());
+                    buttons.add("§a§l[領地] 領地管理§r\n§8已擁有 " + landCount + " 塊 · 剩餘 " + remainArea + " 格額度");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        openLandForm(player);
+                    });
+                }
             }
             case SLIMEFUN -> {
                 if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
@@ -539,6 +554,28 @@ public class BedrockFormManager {
                         openLinkedInventoryForm(player);
                     });
                 }
+
+                DiscordBridgeManager discordManager = plugin.getDiscordBridgeManager();
+                if (discordManager != null && discordManager.isFeatureEnabled()
+                        && discordManager.getLinkManager() != null && discordManager.getLinkManager().isAvailable()) {
+                    Optional<DiscordLinkRepository.DiscordLinkRecord> dcLinked =
+                            discordManager.getLinkManager().getCachedByMcUuid(player.getUniqueId());
+                    String dcSub = dcLinked
+                            .map(rec -> "§a已綁定：" + toBedrockSafeText(rec.discordName()))
+                            .orElse("§8尚未綁定 · 點擊產生 6 位數配對碼");
+                    buttons.add("§9§l[Discord] Discord 帳號綁定§r\n" + dcSub);
+                    actions.add(() -> {
+                        playClickSound(player);
+                        openDiscordLinkForm(player);
+                    });
+                } else {
+                    buttons.add("§7§l[Discord] Discord 帳號綁定§r\n§8目前尚未啟用（需先開啟 discord.yml 與資料庫）");
+                    actions.add(() -> {
+                        playErrorSound(player);
+                        BaseMenu.sendConfigMessage(plugin, player, "messages.discord-disabled",
+                                "&eDiscord 雙向連通功能目前尚未啟用。");
+                    });
+                }
             }
         }
 
@@ -560,6 +597,491 @@ public class BedrockFormManager {
                     }
                 },
                 () -> openMainForm(player)
+        );
+    }
+
+    // =========================================================================
+    // 領地系統原生表單 (Land Forms)
+    // =========================================================================
+
+    public boolean openLandForm(Player player) {
+        ClaimManager cm = plugin.getClaimManager();
+        SelectionManager sm = plugin.getSelectionManager();
+        if (cm == null || sm == null || !cm.settings().isEnabled() || !isAvailableFor(player)) {
+            return false;
+        }
+
+        UUID uuid = player.getUniqueId();
+        PlayerLandProfile profile = cm.getOrCreateProfile(uuid);
+        long maxArea = cm.getMaxAllowedArea(uuid);
+        long usedArea = cm.getUsedArea(uuid);
+        long remainArea = cm.getRemainingArea(uuid);
+        long totalMin = profile.activePlaytimeSeconds() / 60L;
+        List<Claim> claims = cm.getPlayerClaims(uuid);
+        SelectionManager.SelectionPoint first = sm.getFirstPoint(uuid);
+        Claim standingClaim = cm.getClaimAt(player.getLocation());
+
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        // 腳下領地速查
+        if (standingClaim != null) {
+            boolean canManage = cm.flagResolver().canManageClaim(player, standingClaim);
+            String ownerName = Optional.ofNullable(Bukkit.getOfflinePlayer(standingClaim.owner()).getName()).orElse("玩家");
+            buttons.add("§b§l[腳下] " + toBedrockSafeText(standingClaim.name()) + " §7(" + toBedrockSafeText(ownerName) + ")§r\n§8"
+                    + (canManage ? "點擊直接進入此領地管理" : "點擊顯示此領地粒子邊界"));
+            actions.add(() -> {
+                if (canManage) {
+                    playClickSound(player);
+                    openLandDetailForm(player, standingClaim.id());
+                } else {
+                    if (plugin.getBoundaryDisplayManager() != null) {
+                        plugin.getBoundaryDisplayManager().showClaim(player, standingClaim);
+                    }
+                    playSuccessSound(player);
+                    BaseMenu.sendConfigMessage(plugin, player, "messages.land-boundary-shown",
+                            "&a已顯示領地 &f" + standingClaim.name() + " &a的粒子邊界。");
+                }
+            });
+        }
+
+        if (first == null) {
+            buttons.add("§a§l[圈地] 設置領地（設定第一點）§r\n§8以腳下座標設定第一個角落");
+        } else {
+            Location cur = player.getLocation();
+            String preview = "第一點：(" + first.x() + ", " + first.z() + ")";
+            if (cur.getWorld() != null && cur.getWorld().getName().equalsIgnoreCase(first.worldName())) {
+                long estW = Math.abs(cur.getBlockX() - first.x()) + 1L;
+                long estD = Math.abs(cur.getBlockZ() - first.z()) + 1L;
+                long estArea = estW * estD;
+                preview = "預估 " + estW + "×" + estD + " (" + estArea + " 格 / 剩餘 " + remainArea + ")";
+            }
+            buttons.add("§2§l[圈地] 設置領地（設定第二點並建立）§r\n§8" + preview);
+        }
+        actions.add(() -> {
+            ServiceResult res = sm.selectAtPlayerFeet(player);
+            if (res.status() == ServiceResult.Status.SUCCESS) {
+                playSuccessSound(player);
+            } else {
+                playErrorSound(player);
+            }
+            BaseMenu.sendResult(plugin, player, res);
+        });
+
+        if (first != null) {
+            buttons.add("§c§l[取消] 取消目前選區§r\n§8清除已設定的第一點");
+            actions.add(() -> {
+                ServiceResult res = sm.cancelSelection(player);
+                playClickSound(player);
+                BaseMenu.sendResult(plugin, player, res);
+                openLandForm(player);
+            });
+        }
+
+        buttons.add("§6§l[工具] 領取專用圈地工具§r\n§8右鍵方塊設定領地兩點");
+        actions.add(() -> {
+            ServiceResult res = sm.giveSelectionTool(player);
+            if (res.status() == ServiceResult.Status.SUCCESS) {
+                playSuccessSound(player);
+            } else {
+                playErrorSound(player);
+            }
+            BaseMenu.sendResult(plugin, player, res);
+        });
+
+        for (Claim claim : claims) {
+            String worldDisplay = toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, claim.worldName(), Bukkit.getWorld(claim.worldName()) != null));
+            boolean isHere = standingClaim != null && standingClaim.id().equals(claim.id());
+            int friendCount = claim.getPlayerFlagsView().size();
+            buttons.add((isHere ? "§a§l[所在] " : "§b§l[領地] ") + toBedrockSafeText(claim.name())
+                    + "§r\n§8" + worldDisplay + " · " + claim.width() + "×" + claim.depth()
+                    + " (" + claim.area() + " 格) · 好友 " + friendCount + " 人");
+            actions.add(() -> {
+                playClickSound(player);
+                openLandDetailForm(player, claim.id());
+            });
+        }
+
+        buttons.add("§7返回生存與背包分類");
+        actions.add(() -> {
+            playClickSound(player);
+            openCategoryForm(player, MainMenu.Category.SURVIVAL);
+        });
+
+        String standingLine = (standingClaim != null)
+                ? "§7腳下位置：§a" + toBedrockSafeText(standingClaim.name())
+                : "§7腳下位置：§f荒野（無主地）";
+        String content = "§7可領總面積：§e" + maxArea + " §7格 §8| §7已用：§6" + usedArea + " §7格 §8| §7剩餘：§a" + remainArea + " §7格"
+                + "\n§7領地數量：§b" + claims.size() + " §7/ §e" + cm.settings().maxClaimsPerPlayer()
+                + " §8| §7有效遊玩：§f" + (totalMin / 60L) + "h " + (totalMin % 60L) + "m"
+                + "\n" + standingLine;
+
+        return sendSimpleForm(
+                player,
+                "§8§lSFUtilityBridge §7| §a領地管理",
+                content,
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                () -> openCategoryForm(player, MainMenu.Category.SURVIVAL)
+        );
+    }
+
+    private void openLandDetailForm(Player player, UUID claimId) {
+        ClaimManager cm = plugin.getClaimManager();
+        Claim claim = (cm != null) ? cm.getClaimById(claimId) : null;
+        if (cm == null || claim == null) {
+            openLandForm(player);
+            return;
+        }
+
+        String worldDisplay = toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, claim.worldName(), Bukkit.getWorld(claim.worldName()) != null));
+        int friendCount = claim.getPlayerFlagsView().size();
+        int customFlagCount = claim.getClaimFlagsView().size();
+        List<String> buttons = List.of(
+                "§b§l[邊界] 顯示粒子邊界§r\n§8在腳邊與四角顯示領地範圍粒子",
+                "§d§l[傳送] 傳送至此領地§r\n§8傳送至領地中心安全高度",
+                "§e§l[改名] 重新命名領地§r\n§8目前名稱：" + toBedrockSafeText(claim.name()),
+                "§6§l[權限] 整個領地權限 (Flags)§r\n§8已自訂 " + customFlagCount + " 項 · 支援分類瀏覽",
+                "§a§l[好友] 好友與指定玩家權限§r\n§8已設定 " + friendCount + " 人 · 支援一鍵信任好友",
+                "§c§l[刪除] 刪除此領地§r\n§8刪除後面積將歸還至可用額度",
+                "§7返回領地清單"
+        );
+
+        sendSimpleForm(
+                player,
+                "§8§l領地管理 §7| §a" + toBedrockSafeText(claim.name()),
+                "§7世界：§f" + worldDisplay
+                        + "\n§7範圍：§fX(" + claim.minX() + "~" + claim.maxX() + ") Z(" + claim.minZ() + "~" + claim.maxZ() + ")"
+                        + "\n§7面積：§e" + claim.area() + " §7格 (" + claim.width() + "×" + claim.depth() + ")",
+                buttons,
+                idx -> {
+                    switch (idx) {
+                        case 0 -> {
+                            if (plugin.getBoundaryDisplayManager() != null) {
+                                plugin.getBoundaryDisplayManager().showClaim(player, claim);
+                            }
+                            playSuccessSound(player);
+                            BaseMenu.sendConfigMessage(plugin, player, "messages.land-boundary-shown",
+                                    "&a已顯示領地 &f" + claim.name() + " &a的粒子邊界。");
+                        }
+                        case 1 -> {
+                            Location loc = cm.resolveTeleportLocation(claim);
+                            if (loc == null) {
+                                playErrorSound(player);
+                                BaseMenu.sendConfigMessage(plugin, player, "messages.land-world-unloaded", "&c該領地所在世界目前未載入。");
+                                return;
+                            }
+                            HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
+                            if (animManager != null && animManager.isAnimationEnabledFor(player)) {
+                                executeServiceAction(
+                                        player,
+                                        null,
+                                        () -> animManager.startTeleport(
+                                                player,
+                                                HomeTeleportAnimationSession.TeleportKind.LAND,
+                                                claim.name(),
+                                                loc,
+                                                null
+                                        )
+                                );
+                                return;
+                            }
+                            playSuccessSound(player);
+                            player.teleportAsync(loc);
+                        }
+                        case 2 -> {
+                            playClickSound(player);
+                            sendCustomInputForm(
+                                    player,
+                                    "§8§l重新命名領地",
+                                    "§f請輸入新的領地名稱 §7（限 1~16 字元，支援中英文）",
+                                    "例如：主基地、倉庫",
+                                    claim.name(),
+                                    input -> {
+                                        ServiceResult res = cm.renameClaim(player, claimId, input);
+                                        if (res.status() == ServiceResult.Status.SUCCESS) {
+                                            playSuccessSound(player);
+                                        } else {
+                                            playErrorSound(player);
+                                        }
+                                        BaseMenu.sendResult(plugin, player, res);
+                                        openLandDetailForm(player, claimId);
+                                    },
+                                    () -> openLandDetailForm(player, claimId)
+                            );
+                        }
+                        case 3 -> {
+                            playClickSound(player);
+                            openLandFlagsForm(player, claimId, null, null);
+                        }
+                        case 4 -> {
+                            playClickSound(player);
+                            openLandPlayerSelectForm(player, claimId);
+                        }
+                        case 5 -> {
+                            playClickSound(player);
+                            openConfirmDeleteModal(
+                                    player,
+                                    "領地",
+                                    claim.name(),
+                                    () -> {
+                                        ServiceResult res = cm.deleteClaim(player, claimId);
+                                        if (res.status() == ServiceResult.Status.SUCCESS) {
+                                            playSuccessSound(player);
+                                        } else {
+                                            playErrorSound(player);
+                                        }
+                                        BaseMenu.sendResult(plugin, player, res);
+                                        openLandForm(player);
+                                    },
+                                    () -> openLandDetailForm(player, claimId)
+                            );
+                        }
+                        default -> {
+                            playClickSound(player);
+                            openLandForm(player);
+                        }
+                    }
+                },
+                () -> openLandForm(player)
+        );
+    }
+
+    private void openLandPlayerSelectForm(Player player, UUID claimId) {
+        ClaimManager cm = plugin.getClaimManager();
+        Claim claim = (cm != null) ? cm.getClaimById(claimId) : null;
+        if (cm == null || claim == null) {
+            openLandForm(player);
+            return;
+        }
+
+        List<UUID> candidates = new ArrayList<>();
+        for (UUID configured : claim.getPlayerFlagsView().keySet()) {
+            if (!configured.equals(claim.owner()) && !candidates.contains(configured)) {
+                candidates.add(configured);
+            }
+        }
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            UUID uid = online.getUniqueId();
+            if (!uid.equals(claim.owner()) && !candidates.contains(uid)) {
+                candidates.add(uid);
+            }
+        }
+
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        buttons.add("§b§l[輸入] 手動輸入玩家名稱§r\n§8可新增離線好友的領地權限");
+        actions.add(() -> {
+            playClickSound(player);
+            sendCustomInputForm(
+                    player,
+                    "§8§l指定玩家領地權限",
+                    "§f請輸入目標玩家名稱：",
+                    "例如：Steve 或 .BedrockName",
+                    "",
+                    input -> {
+                        String name = (input == null) ? "" : input.trim();
+                        Player online = Bukkit.getPlayerExact(name);
+                        OfflinePlayer target = (online != null) ? online : Bukkit.getOfflinePlayer(name);
+                        if (target == null || (!target.isOnline() && !target.hasPlayedBefore())) {
+                            playErrorSound(player);
+                            BaseMenu.sendConfigMessage(plugin, player, "messages.land-player-not-found", "&c找不到該玩家紀錄。");
+                            openLandPlayerSelectForm(player, claimId);
+                            return;
+                        }
+                        if (target.getUniqueId().equals(claim.owner())) {
+                            playErrorSound(player);
+                            BaseMenu.sendConfigMessage(plugin, player, "messages.land-cannot-target-owner", "&e領地擁有者已擁有全部權限，無需另外設定。");
+                            openLandPlayerSelectForm(player, claimId);
+                            return;
+                        }
+                        openLandFlagsForm(player, claimId, target.getUniqueId(), null);
+                    },
+                    () -> openLandPlayerSelectForm(player, claimId)
+            );
+        });
+
+        for (UUID uid : candidates) {
+            String name = toBedrockSafeText(Optional.ofNullable(Bukkit.getOfflinePlayer(uid).getName()).orElse(uid.toString().substring(0, 8)));
+            boolean online = Bukkit.getPlayer(uid) != null;
+            boolean trusted = LandDetailMenu.isTrustedFriend(claim, uid);
+            int overrides = claim.getPlayerFlagsView().getOrDefault(uid, java.util.Map.of()).size();
+            String badge = trusted ? "§a[已信任]" : (online ? "§f[在線]" : "§7[離線]");
+            buttons.add(badge + " §f§l" + name + "§r\n§8自訂權限 " + overrides + " 項 · 點擊一鍵信任或編輯");
+            actions.add(() -> {
+                playClickSound(player);
+                openLandFlagsForm(player, claimId, uid, null);
+            });
+        }
+
+        buttons.add("§7返回領地詳細");
+        actions.add(() -> {
+            playClickSound(player);
+            openLandDetailForm(player, claimId);
+        });
+
+        sendSimpleForm(
+                player,
+                "§8§l好友與玩家權限 §7| §a" + toBedrockSafeText(claim.name()),
+                "§7請選擇要設定權限的玩家（支援一鍵信任好友或細項調整）：",
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                () -> openLandDetailForm(player, claimId)
+        );
+    }
+
+    private void openLandFlagsForm(Player player, UUID claimId, UUID targetUuid, LandFlag.Category category) {
+        ClaimManager cm = plugin.getClaimManager();
+        Claim claim = (cm != null) ? cm.getClaimById(claimId) : null;
+        if (cm == null || claim == null) {
+            openLandForm(player);
+            return;
+        }
+
+        LandFlag.Category nextCategory = switch (category) {
+            case null -> LandFlag.Category.PLAYER;
+            case PLAYER -> LandFlag.Category.ENVIRONMENT;
+            case ENVIRONMENT -> LandFlag.Category.SLIMEFUN;
+            case SLIMEFUN -> null;
+        };
+        String catLabel = (category == null) ? "全部權限" : category.displayName();
+        String nextCatLabel = (nextCategory == null) ? "全部權限" : nextCategory.displayName();
+
+        List<LandFlag> flags = LandFlag.byCategory(category);
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        // 1. 分類切換按鈕
+        buttons.add("§b§l[分類] 目前顯示：" + catLabel + "§r\n§8點擊切換為「" + nextCatLabel + "」");
+        actions.add(() -> {
+            playClickSound(player);
+            openLandFlagsForm(player, claimId, targetUuid, nextCategory);
+        });
+
+        // 2. 指定玩家模式：一鍵信任好友開關
+        if (targetUuid != null) {
+            boolean trusted = LandDetailMenu.isTrustedFriend(claim, targetUuid);
+            String targetName = toBedrockSafeText(Optional.ofNullable(Bukkit.getOfflinePlayer(targetUuid).getName()).orElse("玩家"));
+            buttons.add(trusted
+                    ? "§c§l[解除] 解除好友信任§r\n§8將常用好友權限重設回繼承預設"
+                    : "§a§l[一鍵] 信任好友 " + targetName + "§r\n§8一次開放建築、容器、機關與黏液科技機器");
+            actions.add(() -> {
+                if (!cm.flagResolver().canManageClaim(player, claim)) {
+                    playErrorSound(player);
+                    BaseMenu.sendResult(plugin, player, ServiceResult.noPermission());
+                    return;
+                }
+                boolean nowTrusted = LandDetailMenu.toggleTrustedFriend(cm, claim, targetUuid);
+                playToggleSound(player, nowTrusted);
+                BaseMenu.sendConfigMessage(
+                        plugin,
+                        player,
+                        nowTrusted ? "messages.land-friend-trusted" : "messages.land-friend-untrusted",
+                        nowTrusted
+                                ? "&a已一鍵信任好友 &f" + targetName + " &a（開放建築、箱子、互動與黏液科技機器權限）。"
+                                : "&e已解除好友 &f" + targetName + " &e的快捷信任權限。"
+                );
+                openLandFlagsForm(player, claimId, targetUuid, category);
+            });
+        }
+
+        // 3. 逐項 Flag（繁體中文名稱 + 說明 + 狀態）
+        for (LandFlag flag : flags) {
+            FlagState state = (targetUuid == null)
+                    ? claim.getClaimFlag(flag)
+                    : claim.getPlayerFlag(targetUuid, flag);
+            boolean defaultVal = cm.settings().getDefaultFlag(flag);
+            String badge = switch (state) {
+                case ALLOW -> "§a[允許]";
+                case DENY -> "§c[拒絕]";
+                case INHERIT -> "§7[繼承·" + (defaultVal ? "§a允" : "§c拒") + "§7]";
+            };
+            buttons.add(badge + " §f§l" + flag.displayName() + "§r\n§8" + flag.description());
+            actions.add(() -> {
+                if (!cm.flagResolver().canManageClaim(player, claim)) {
+                    playErrorSound(player);
+                    BaseMenu.sendResult(plugin, player, ServiceResult.noPermission());
+                    return;
+                }
+                FlagState cur = (targetUuid == null) ? claim.getClaimFlag(flag) : claim.getPlayerFlag(targetUuid, flag);
+                FlagState next = switch (cur) {
+                    case INHERIT -> FlagState.ALLOW;
+                    case ALLOW -> FlagState.DENY;
+                    case DENY -> FlagState.INHERIT;
+                };
+                if (targetUuid == null) {
+                    claim.setClaimFlag(flag, next);
+                } else {
+                    claim.setPlayerFlag(targetUuid, flag, next);
+                }
+                cm.markDirty();
+                cm.saveAsync();
+                playClickSound(player);
+                openLandFlagsForm(player, claimId, targetUuid, category);
+            });
+        }
+
+        // 4. 全部重設與返回
+        buttons.add("§6§l[重設] 全部恢復為繼承預設§r\n§8清除所有手動覆寫的權限項目");
+        actions.add(() -> {
+            if (!cm.flagResolver().canManageClaim(player, claim)) {
+                playErrorSound(player);
+                BaseMenu.sendResult(plugin, player, ServiceResult.noPermission());
+                return;
+            }
+            for (LandFlag flag : LandFlag.values()) {
+                if (targetUuid == null) {
+                    claim.setClaimFlag(flag, FlagState.INHERIT);
+                } else {
+                    claim.setPlayerFlag(targetUuid, flag, FlagState.INHERIT);
+                }
+            }
+            cm.markDirty();
+            cm.saveAsync();
+            playSuccessSound(player);
+            openLandFlagsForm(player, claimId, targetUuid, category);
+        });
+
+        buttons.add(targetUuid == null ? "§7返回領地詳細" : "§7返回好友名單");
+        actions.add(() -> {
+            playClickSound(player);
+            if (targetUuid == null) {
+                openLandDetailForm(player, claimId);
+            } else {
+                openLandPlayerSelectForm(player, claimId);
+            }
+        });
+
+        String title = (targetUuid == null)
+                ? "§8§l領地權限 §7| §e" + toBedrockSafeText(claim.name())
+                : "§8§l玩家權限 §7| §a" + toBedrockSafeText(Optional.ofNullable(Bukkit.getOfflinePlayer(targetUuid).getName()).orElse("玩家"));
+
+        sendSimpleForm(
+                player,
+                title,
+                "§7目前分類：§b" + catLabel + " §8(" + flags.size() + " 項)\n§7點擊任一項目循環切換：允許 → 拒絕 → 繼承預設",
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                () -> {
+                    if (targetUuid == null) {
+                        openLandDetailForm(player, claimId);
+                    } else {
+                        openLandPlayerSelectForm(player, claimId);
+                    }
+                }
         );
     }
 
@@ -1187,6 +1709,26 @@ public class BedrockFormManager {
             openHomeForm(player, safeQuery, safeSort.next());
         });
 
+        HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
+        if (animManager != null && animManager.isFeatureEnabled()) {
+            boolean animOn = animManager.isAnimationEnabledFor(player);
+            buttons.add("§3§l[動畫] 歸航鏡頭動畫：" + (animOn ? "§a已開啟" : "§7已關閉")
+                    + "§r\n§8" + (animOn ? "點擊關閉（改回直接傳送）" : "點擊開啟（3 秒歸航協議與升降鏡頭）"));
+            actions.add(() -> {
+                boolean next = animManager.toggleAnimationFor(player);
+                playToggleSound(player, next);
+                BaseMenu.sendConfigMessage(
+                        plugin,
+                        player,
+                        next ? "messages.home-teleport-anim-enabled" : "messages.home-teleport-anim-disabled",
+                        next
+                                ? "&a已開啟家園無縫傳送鏡頭動畫（歸航協議）。"
+                                : "&e已關閉家園無縫傳送鏡頭動畫，改回直接傳送。"
+                );
+                openHomeForm(player, safeQuery, safeSort);
+            });
+        }
+
         for (HomeService.HomeEntry home : homes) {
             String rawHomeName = home.name();
             String safeHomeName = toBedrockSafeText((rawHomeName == null || rawHomeName.isBlank()) ? "未命名家園" : rawHomeName);
@@ -1667,6 +2209,10 @@ public class BedrockFormManager {
         if (!isTpaPopupEnabled() || !isAvailableFor(target) || request == null) {
             return false;
         }
+        HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
+        if (animManager != null && animManager.isAnimating(target)) {
+            return false;
+        }
 
         String requesterName = request.requesterName();
         Player requester = Bukkit.getPlayer(request.requesterUuid());
@@ -1837,6 +2383,21 @@ public class BedrockFormManager {
     // Cumulus 表單建構與發送（主執行緒安全包裝）
     // =========================================================================
 
+    private boolean isBlockedByHomeAnimation(Player player) {
+        HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
+        if (animManager != null && animManager.isAnimating(player)) {
+            playErrorSound(player);
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    player,
+                    "messages.home-teleport-in-progress",
+                    "&e你目前正在進行家園傳送，請稍候。"
+            );
+            return true;
+        }
+        return false;
+    }
+
     private boolean sendSimpleForm(
             Player player,
             String title,
@@ -1845,6 +2406,9 @@ public class BedrockFormManager {
             Consumer<Integer> onSelect,
             Runnable onClose
     ) {
+        if (isBlockedByHomeAnimation(player)) {
+            return true;
+        }
         try {
             Object builder = simpleBuilderFactory.invoke(null);
             simpleTitleMethod.invoke(builder, title);
@@ -1997,6 +2561,9 @@ public class BedrockFormManager {
             Consumer<Boolean> onResult,
             Runnable onClose
     ) {
+        if (isBlockedByHomeAnimation(player)) {
+            return true;
+        }
         try {
             Object builder = modalBuilderFactory.invoke(null);
             modalTitleMethod.invoke(builder, title);
@@ -2045,6 +2612,9 @@ public class BedrockFormManager {
             Consumer<String> onInput,
             Runnable onClose
     ) {
+        if (isBlockedByHomeAnimation(player)) {
+            return true;
+        }
         try {
             Object builder = customBuilderFactory.invoke(null);
             customTitleMethod.invoke(builder, title);
@@ -2145,6 +2715,95 @@ public class BedrockFormManager {
         } catch (Throwable ignored) {
             this.cumulusAvailable = false;
         }
+    }
+
+    public boolean openDiscordLinkForm(Player player) {
+        DiscordBridgeManager discord = plugin.getDiscordBridgeManager();
+        if (discord == null || !discord.isFeatureEnabled() || !isAvailableFor(player)) {
+            return false;
+        }
+        DiscordLinkManager linkManager = discord.getLinkManager();
+        if (linkManager == null || !linkManager.isAvailable()) {
+            playErrorSound(player);
+            BaseMenu.sendConfigMessage(plugin, player, "messages.discord-link-unavailable",
+                    "&eDiscord 帳號綁定目前無法使用（請確認資料庫與帳號綁定已啟用）。");
+            return true;
+        }
+
+        Optional<DiscordLinkRepository.DiscordLinkRecord> linkedOpt = linkManager.getCachedByMcUuid(player.getUniqueId());
+        if (linkedOpt.isPresent()) {
+            DiscordLinkRepository.DiscordLinkRecord rec = linkedOpt.get();
+            String safeDc = toBedrockSafeText(rec.discordName());
+            List<String> buttons = List.of(
+                    "§c§l[解除] 解除與 " + safeDc + " 的綁定§r\n§8解除後 Discord 發言將不再顯示你的 MC 名稱",
+                    "§7返回主選單"
+            );
+            return sendSimpleForm(
+                    player,
+                    "§8§lDiscord 帳號綁定 §7| §a已綁定",
+                    "§7目前已綁定 Discord 帳號：§b§l" + safeDc + "\n§7雙向聊天與查詢指令將自動識別你的身分。",
+                    buttons,
+                    clickedIndex -> {
+                        if (clickedIndex == 0) {
+                            linkManager.unlinkByMcUuid(player.getUniqueId()).whenComplete((outcome, err) ->
+                                    Bukkit.getScheduler().runTask(plugin, () -> {
+                                        if (!player.isOnline()) {
+                                            return;
+                                        }
+                                        if (outcome != null && outcome.success()) {
+                                            playSuccessSound(player);
+                                            BaseMenu.sendConfigMessage(
+                                                    plugin,
+                                                    player,
+                                                    "messages.discord-unlink-success",
+                                                    "&e已解除與 Discord 帳號 &b%discord% &e的綁定。",
+                                                    text -> text.replace("%discord%", rec.discordName())
+                                            );
+                                        } else {
+                                            playErrorSound(player);
+                                        }
+                                        openDiscordLinkForm(player);
+                                    })
+                            );
+                        } else {
+                            playClickSound(player);
+                            new MainMenu(plugin, player).open();
+                        }
+                    },
+                    () -> new MainMenu(plugin, player).open()
+            );
+        }
+
+        List<String> buttons = List.of(
+                "§a§l[配對] 產生 6 位數 Discord 綁定碼§r\n§8取得後請在 Discord 輸入 /link <配對碼>",
+                "§7返回主選單"
+        );
+        return sendSimpleForm(
+                player,
+                "§8§lDiscord 帳號綁定 §7| §7未綁定",
+                "§7完成綁定後，你在 Discord 頻道發言時，\n§7遊戲內聊天欄會直接顯示你的 Minecraft 名稱。",
+                buttons,
+                clickedIndex -> {
+                    if (clickedIndex == 0) {
+                        String code = linkManager.generateCodeFor(player);
+                        int expireSec = linkManager.getCodeExpireSeconds();
+                        playSuccessSound(player);
+                        BaseMenu.sendConfigMessage(
+                                plugin,
+                                player,
+                                "messages.discord-link-code",
+                                "&a已產生 Discord 綁定配對碼：&e&l%code% &7（%seconds% 秒內有效）\n&7請至 Discord 伺服器輸入斜線指令 &b/link %code% &7即可完成雙向綁定。",
+                                text -> text
+                                        .replace("%code%", code)
+                                        .replace("%seconds%", String.valueOf(expireSec))
+                        );
+                    } else {
+                        playClickSound(player);
+                        new MainMenu(plugin, player).open();
+                    }
+                },
+                () -> new MainMenu(plugin, player).open()
+        );
     }
 
     public boolean openResearchSyncForm(Player player) {

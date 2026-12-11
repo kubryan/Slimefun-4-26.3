@@ -30,6 +30,15 @@ dependencies {
     // LuckPerms API
     compileOnly("net.luckperms:api:5.5")
 
+    // HikariCP（由 Paper 透過 plugin.yml libraries 於執行期自動載入，不打包進插件）
+    compileOnly("com.zaxxer:HikariCP:7.1.0")
+
+    // JDA（由 Paper 透過 plugin.yml libraries 於執行期自動載入，不打包進插件；排除語音模組）
+    compileOnly("net.dv8tion:JDA:6.7.0") {
+        exclude(module = "opus-java")
+        exclude(module = "tink")
+    }
+
     // Slimefun4 API（排除舊版 Bukkit / Paper 傳遞依賴）
     compileOnly("com.github.Slimefun:Slimefun4:RC-37") {
         exclude(group = "io.papermc.paper", module = "paper-api")
@@ -57,3 +66,4 @@ tasks.processResources {
         expand(props)
     }
 }
+

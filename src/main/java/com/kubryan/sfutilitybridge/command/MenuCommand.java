@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.command;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.gui.MainMenu;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -25,6 +26,17 @@ public class MenuCommand implements CommandExecutor {
         Player player = (Player) sender;
         if (!player.hasPermission("sfutilitybridge.menu")) {
             player.sendMessage("§c你沒有權限開啟橋接終端。");
+            return true;
+        }
+
+        if (plugin.getHomeTeleportAnimationManager() != null
+                && plugin.getHomeTeleportAnimationManager().isAnimating(player)) {
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    player,
+                    "messages.home-teleport-in-progress",
+                    "&e你目前正在進行家園傳送，請稍候。"
+            );
             return true;
         }
 

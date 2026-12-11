@@ -1,4 +1,177 @@
 package com.kubryan.sfutilitybridge.land;
 
-public class LandFlag {
+import org.bukkit.Material;
+
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 領地完整 Flags 定義（依設計文件分類，不包含 fly），附繁體中文名稱、說明與 GUI 專用圖示。
+ */
+public enum LandFlag {
+    // 玩家行為
+    MOVE("move", Category.PLAYER, true, Material.LEATHER_BOOTS,
+            "允許進入與移動", "控制訪客是否能走進此領地範圍"),
+    BUILD("build", Category.PLAYER, false, Material.BRICKS,
+            "綜合建築權限", "未單獨設定破壞／放置時，作為建築總開關"),
+    DESTROY("destroy", Category.PLAYER, false, Material.IRON_PICKAXE,
+            "破壞方塊", "允許破壞領地內的原版與一般方塊"),
+    PLACE("place", Category.PLAYER, false, Material.GRASS_BLOCK,
+            "放置方塊", "允許在領地內放置方塊與建材"),
+    CONTAINER("container", Category.PLAYER, false, Material.CHEST,
+            "開啟容器與箱子", "允許開啟箱子、木桶、熔爐、漏斗與界伏盒"),
+    USE("use", Category.PLAYER, false, Material.LEVER,
+            "方塊與機關互動", "允許操作門、拉桿、按鈕、壓力板與工作台"),
+    BED("bed", Category.PLAYER, false, Material.RED_BED,
+            "使用床鋪", "允許在領地內的床睡覺或設定重生點"),
+    TP("tp", Category.PLAYER, true, Material.ENDER_PEARL,
+            "傳送進入領地", "允許透過 Home、Warp、TPA 等傳送進此領地"),
+    ITEM_PICKUP("item-pickup", Category.PLAYER, true, Material.HOPPER,
+            "撿起掉落物", "允許在領地內拾取地面上的掉落物品"),
+    ITEM_DROP("item-drop", Category.PLAYER, true, Material.DROPPER,
+            "丟棄物品", "允許在領地內主動丟出物品到地面"),
+    ANIMAL_DAMAGE("animal-damage", Category.PLAYER, false, Material.IRON_SWORD,
+            "傷害動物與生物", "允許攻擊領地內的友好動物與馴養生物"),
+    ADMIN("admin", Category.PLAYER, false, Material.NETHER_STAR,
+            "領地管理員權限", "允許協助管理此領地的 Flags 與改名（不可刪除）"),
+
+    // 領地環境
+    PVP("pvp", Category.ENVIRONMENT, false, Material.DIAMOND_SWORD,
+            "玩家對戰 (PvP)", "允許玩家之間在此領地內互相攻擊"),
+    MONSTER_SPAWN("monster-spawn", Category.ENVIRONMENT, true, Material.ZOMBIE_HEAD,
+            "怪物自然生成", "允許敵對怪物在領地內自然生成"),
+    ANIMAL_SPAWN("animal-spawn", Category.ENVIRONMENT, true, Material.WHEAT,
+            "動物自然生成", "允許友好動物在領地內自然生成"),
+    FIRE_SPREAD("fire-spread", Category.ENVIRONMENT, false, Material.FLINT_AND_STEEL,
+            "火焰蔓延與燃燒", "允許火勢在領地內擴散或燒毀方塊"),
+    EXPLOSION_DAMAGE("explosion-damage", Category.ENVIRONMENT, false, Material.TNT,
+            "爆炸破壞方塊", "允許 TNT、苦力怕等爆炸破壞領地內方塊"),
+    FLUID_FLOW("fluid-flow", Category.ENVIRONMENT, false, Material.WATER_BUCKET,
+            "水與岩漿流入", "允許領地外的水流或岩漿跨界流入領地"),
+    PISTON_PUSH("piston-push", Category.ENVIRONMENT, false, Material.PISTON,
+            "活塞跨界推拉", "允許領地外的活塞推拉領地內的方塊"),
+    CROP_TRAMPLE("crop-trample", Category.ENVIRONMENT, false, Material.FARMLAND,
+            "踩踏破壞農田", "允許跳躍踩壞領地內已耕種的農田"),
+
+    // Slimefun 專用
+    SF_MACHINE_USE("sf-machine-use", Category.SLIMEFUN, false, Material.BLAST_FURNACE,
+            "使用黏液科技機器", "允許開啟與操作領地內的 Slimefun 機器介面"),
+    SF_MACHINE_BREAK("sf-machine-break", Category.SLIMEFUN, false, Material.DIAMOND_PICKAXE,
+            "破壞黏液科技機器", "允許拆除領地內的 Slimefun 機器與方塊"),
+    SF_CARGO("sf-cargo", Category.SLIMEFUN, false, Material.DISPENSER,
+            "貨運網路互動", "允許黏液科技貨運節點跨界存取領地內容器"),
+    SF_ANDROID("sf-android", Category.SLIMEFUN, false, Material.ARMOR_STAND,
+            "機器人 (Android) 操作", "允許黏液科技 Android 在領地內挖礦與操作");
+
+    public enum Category {
+        PLAYER("玩家行為", Material.PLAYER_HEAD, "方塊建築、箱子、機關、傳送與管理權限"),
+        ENVIRONMENT("領地環境", Material.GRASS_BLOCK, "PvP、生怪、爆炸、火焰、流體與農田保護"),
+        SLIMEFUN("黏液科技", Material.SLIME_BALL, "Slimefun 機器、貨運網路與 Android 保護");
+
+        private final String displayName;
+        private final Material icon;
+        private final String description;
+
+        Category(String displayName, Material icon, String description) {
+            this.displayName = displayName;
+            this.icon = icon;
+            this.description = description;
+        }
+
+        public String displayName() {
+            return displayName;
+        }
+
+        public Material icon() {
+            return icon;
+        }
+
+        public String description() {
+            return description;
+        }
+    }
+
+    /**
+     * 「一鍵信任好友」快捷權限組（不含 ADMIN，避免好友誤刪或修改權限設定）。
+     */
+    public static final Set<LandFlag> TRUSTED_FRIEND_FLAGS = EnumSet.of(
+            MOVE, BUILD, DESTROY, PLACE, CONTAINER, USE, BED, TP,
+            ITEM_PICKUP, ITEM_DROP, ANIMAL_DAMAGE, SF_MACHINE_USE, SF_MACHINE_BREAK
+    );
+
+    private static final Map<String, LandFlag> BY_KEY = new HashMap<>();
+
+    static {
+        for (LandFlag flag : values()) {
+            BY_KEY.put(flag.key, flag);
+            BY_KEY.put(flag.name().toLowerCase(Locale.ROOT), flag);
+        }
+    }
+
+    private final String key;
+    private final Category category;
+    private final boolean fallbackDefault;
+    private final Material icon;
+    private final String displayName;
+    private final String description;
+
+    LandFlag(
+            String key,
+            Category category,
+            boolean fallbackDefault,
+            Material icon,
+            String displayName,
+            String description
+    ) {
+        this.key = key;
+        this.category = category;
+        this.fallbackDefault = fallbackDefault;
+        this.icon = icon;
+        this.displayName = displayName;
+        this.description = description;
+    }
+
+    public String key() {
+        return key;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public boolean fallbackDefault() {
+        return fallbackDefault;
+    }
+
+    public Material icon() {
+        return icon;
+    }
+
+    public String displayName() {
+        return displayName;
+    }
+
+    public String description() {
+        return description;
+    }
+
+    public static List<LandFlag> byCategory(Category category) {
+        if (category == null) {
+            return List.of(values());
+        }
+        return java.util.Arrays.stream(values())
+                .filter(f -> f.category == category)
+                .toList();
+    }
+
+    public static LandFlag fromKey(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        return BY_KEY.get(raw.trim().toLowerCase(Locale.ROOT));
+    }
 }

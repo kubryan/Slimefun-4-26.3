@@ -162,7 +162,7 @@
 - 新手主線加擴充專章，內容融合 Wiki 教學，範圍含本體與已安裝擴充。
 - 記錄已讀章節並可繼續上次進度；主選單入口，第一次進服提示開啟。
 
-## 階段 12：Home 無縫傳送鏡頭動畫
+## 階段 12：Home 無縫傳送鏡頭動畫（已完成）
 
 設計文件：`SFUtilityBridge-home-teleport-animation-design.md`
 

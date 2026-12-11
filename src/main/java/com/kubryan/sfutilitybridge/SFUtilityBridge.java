@@ -15,6 +15,10 @@ import com.kubryan.sfutilitybridge.gui.MenuSessionManager;
 import com.kubryan.sfutilitybridge.hud.JadeHudManager;
 import com.kubryan.sfutilitybridge.hud.SidebarInfoManager;
 import com.kubryan.sfutilitybridge.input.ChatInputManager;
+import com.kubryan.sfutilitybridge.land.BoundaryDisplayManager;
+import com.kubryan.sfutilitybridge.land.ClaimManager;
+import com.kubryan.sfutilitybridge.land.LandProtectionListener;
+import com.kubryan.sfutilitybridge.land.SelectionManager;
 import com.kubryan.sfutilitybridge.listener.GUIListener;
 import com.kubryan.sfutilitybridge.manager.AccountLinkManager;
 import com.kubryan.sfutilitybridge.manager.LinkedInventoryManager;
@@ -24,6 +28,9 @@ import com.kubryan.sfutilitybridge.network.NetworkTerminalMenu;
 import com.kubryan.sfutilitybridge.network.NetworkTransferService;
 import com.kubryan.sfutilitybridge.network.WirelessRemoteListener;
 import com.kubryan.sfutilitybridge.config.ConfigManager;
+import com.kubryan.sfutilitybridge.database.DatabaseManager;
+import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
+import com.kubryan.sfutilitybridge.system.AutoRestartManager;
 import com.kubryan.sfutilitybridge.quest.QuestManager;
 import com.kubryan.sfutilitybridge.research.ResearchSyncManager;
 import com.kubryan.sfutilitybridge.restock.AutoRestockManager;
@@ -87,7 +94,14 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     private AutoSortManager autoSortManager;
     private RightClickHarvestManager rightClickHarvestManager;
     private ConfigManager configManager;
+    private DatabaseManager databaseManager;
+    private DiscordBridgeManager discordBridgeManager;
+    private AutoRestartManager autoRestartManager;
     private HomeTeleportAnimationManager homeTeleportAnimationManager;
+    private ClaimManager claimManager;
+    private BoundaryDisplayManager boundaryDisplayManager;
+    private SelectionManager selectionManager;
+    private LandProtectionListener landProtectionListener;
 
     @Override
     public void onEnable() {
@@ -95,6 +109,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         saveDefaultConfig();
         mergeDefaultConfig();
         this.configManager = new ConfigManager(this);
+        this.databaseManager = new DatabaseManager(this);
+        this.discordBridgeManager = new DiscordBridgeManager(this);
+        this.autoRestartManager = new AutoRestartManager(this);
 
         this.serviceManager = new ServiceManager(this);
         this.chatInputManager = new ChatInputManager(this);
@@ -120,6 +137,10 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.headEquipGuardManager = new HeadEquipGuardManager(this);
         this.accountLinkManager = new AccountLinkManager(this);
         this.linkedInventoryManager = new LinkedInventoryManager(this, this.researchSyncManager);
+        this.claimManager = new ClaimManager(this);
+        this.boundaryDisplayManager = new BoundaryDisplayManager(this, this.claimManager.settings());
+        this.selectionManager = new SelectionManager(this, this.claimManager, this.boundaryDisplayManager);
+        this.landProtectionListener = new LandProtectionListener(this, this.claimManager, this.selectionManager);
 
         if (getCommand("sfu") != null) {
             getCommand("sfu").setExecutor(new MenuCommand(this));
@@ -137,7 +158,10 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         if (pm.isPluginEnabled("Slimefun")) {
             pm.registerEvents(new MultiblockBatchListener(this), this);
             pm.registerEvents(this.questManager, this);
+            pm.registerEvents(this.discordBridgeManager.getEventNotifier().createSlimefunListener(), this);
         }
+        pm.registerEvents(this.discordBridgeManager.getChatListener(), this);
+        pm.registerEvents(this.discordBridgeManager.getEventNotifier(), this);
         pm.registerEvents(this.sidebarInfoManager, this);
         pm.registerEvents(this.treeChopManager, this);
         pm.registerEvents(this.veinMinerManager, this);
@@ -159,6 +183,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.jadeHudManager.start();
         this.sidebarInfoManager.start();
         this.waypointManager.start();
+        this.claimManager.start();
+        this.discordBridgeManager.start();
+        this.autoRestartManager.start();
     }
 
     @Override
@@ -212,6 +239,24 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         if (networkTransferService != null) {
             networkTransferService.clearAll();
         }
+        if (autoRestartManager != null) {
+            autoRestartManager.shutdown();
+        }
+        if (discordBridgeManager != null) {
+            discordBridgeManager.shutdown();
+        }
+        if (databaseManager != null) {
+            databaseManager.shutdown();
+        }
+        if (selectionManager != null) {
+            selectionManager.shutdown();
+        }
+        if (boundaryDisplayManager != null) {
+            boundaryDisplayManager.shutdown();
+        }
+        if (claimManager != null) {
+            claimManager.shutdown();
+        }
         instance = null;
     }
 
@@ -221,6 +266,15 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         mergeDefaultConfig();
         if (configManager != null) {
             configManager.reload();
+        }
+        if (databaseManager != null) {
+            databaseManager.reload();
+        }
+        if (discordBridgeManager != null) {
+            discordBridgeManager.reload();
+        }
+        if (autoRestartManager != null) {
+            autoRestartManager.reload();
         }
         if (chatInputManager != null) {
             chatInputManager.clearAll();
@@ -279,6 +333,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         if (accountLinkManager != null) {
             accountLinkManager.save();
         }
+        if (claimManager != null) {
+            claimManager.reload();
+        }
     }
 
     private void mergeDefaultConfig() {
@@ -328,6 +385,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         pluginManager.registerEvents(this.durabilityGuardManager, this);
         pluginManager.registerEvents(this.tpaRequestManager, this);
         pluginManager.registerEvents(new MenuShortcutListener(this), this);
+        pluginManager.registerEvents(this.claimManager.playtimeManager(), this);
+        pluginManager.registerEvents(this.selectionManager, this);
+        pluginManager.registerEvents(this.landProtectionListener, this);
 
         if (pluginManager.isPluginEnabled("Essentials")) {
             pluginManager.registerEvents(new EssentialsTpaListener(this.tpaRequestManager), this);
@@ -384,8 +444,13 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public AutoSortManager getAutoSortManager() { return autoSortManager; }
     public RightClickHarvestManager getRightClickHarvestManager() { return rightClickHarvestManager; }
     public ConfigManager getConfigManager() { return configManager; }
+    public DatabaseManager getDatabaseManager() { return databaseManager; }
+    public DiscordBridgeManager getDiscordBridgeManager() { return discordBridgeManager; }
+    public AutoRestartManager getAutoRestartManager() { return autoRestartManager; }
     public HomeTeleportAnimationManager getHomeTeleportAnimationManager() { return homeTeleportAnimationManager; }
-
+    public ClaimManager getClaimManager() { return claimManager; }
+    public BoundaryDisplayManager getBoundaryDisplayManager() { return boundaryDisplayManager; }
+    public SelectionManager getSelectionManager() { return selectionManager; }
 
 
 
