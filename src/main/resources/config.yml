@@ -45,10 +45,6 @@ world-aliases:
   world_the_end: "終界"
   resource: "資源界"
 
-warps:
-  # 一般玩家可創建的地標上限（管理員 OP 或具 sfutilitybridge.warp.unlimited 權限無限制）
-  max-per-player: 5
-
 bedrock-forms:
   # 是否啟用基岩版 (Floodgate / Cumulus) 原生表單介面
   enabled: true
@@ -220,6 +216,15 @@ linked-inventory:
   allow-offline: true
   block-soulbound: true
 
+fast-leaf-decay:
+  enabled: true
+  min-delay-ticks: 20     # 最低 8 ticks（1 秒 = 20 ticks）
+  max-delay-ticks: 60     # 3 秒 = 60 ticks
+  max-leaves-per-tick: 16 # 每 tick 最多處理片數
+  max-leaves-per-tree: 512
+  search-depth: 6         # 原版原木支撐上限為 6 格
+  play-break-effect: false
+
 hud:
   enabled: true
   default-enabled: true
@@ -301,14 +306,14 @@ gui:
       confirm:
         slot: 11
         material: LIME_CONCRETE
-        name: "&a&l✔ 確認刪除"
+        name: "&a&l[確認] 確認刪除"
         lore:
           - "&7點擊立即永久刪除目標項目"
-          - "&c⚠ 刪除後將無法復原"
+          - "&c[警告] 刪除後將無法復原"
       cancel:
         slot: 15
         material: RED_CONCRETE
-        name: "&c&l✘ 取消返回"
+        name: "&c&l[取消] 取消返回"
         lore:
           - "&7保留項目並返回上一頁"
 
@@ -367,11 +372,11 @@ gui:
         lore:
           - "&7點擊關閉介面"
       hud-toggle:
-          slot: 47
+        slot: 47
       research:
-          slot: 50
+        slot: 50
       trash-filter:
-          slot: 51
+        slot: 51
       head-equip-guard:
         slot: 46
       linked-inventory:

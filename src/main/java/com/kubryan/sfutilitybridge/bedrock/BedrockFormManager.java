@@ -1,34 +1,55 @@
 package com.kubryan.sfutilitybridge.bedrock;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
-import com.kubryan.sfutilitybridge.gui.*;
-import com.kubryan.sfutilitybridge.input.InputValidator;
-import com.kubryan.sfutilitybridge.manager.AccountLinkManager;
-import com.kubryan.sfutilitybridge.manager.LinkedInventoryManager;
-import com.kubryan.sfutilitybridge.service.HomeService;
-import com.kubryan.sfutilitybridge.service.ServiceResult;
-import com.kubryan.sfutilitybridge.service.WarpService;
-import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
-import org.bukkit.Bukkit;
-import org.bukkit.Sound;
-import org.bukkit.entity.Player;
+import com.kubryan.sfutilitybridge.chop.TreeChopManager;
 import com.kubryan.sfutilitybridge.durability.DurabilityGuardManager;
 import com.kubryan.sfutilitybridge.filter.TrashFilterManager;
+import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import com.kubryan.sfutilitybridge.gui.HomeMenu;
+import com.kubryan.sfutilitybridge.gui.MainMenu;
+import com.kubryan.sfutilitybridge.gui.QuestMenu;
+import com.kubryan.sfutilitybridge.gui.ResearchMenu;
+import com.kubryan.sfutilitybridge.gui.TeleportMenu;
+import com.kubryan.sfutilitybridge.gui.TrashFilterMenu;
+import com.kubryan.sfutilitybridge.gui.WarpMenu;
+import com.kubryan.sfutilitybridge.gui.WaypointMenu;
 import com.kubryan.sfutilitybridge.hud.JadeHudManager;
+import com.kubryan.sfutilitybridge.hud.SidebarInfoManager;
+import com.kubryan.sfutilitybridge.input.InputValidator;
+import com.kubryan.sfutilitybridge.manager.LinkedInventoryManager;
+import com.kubryan.sfutilitybridge.mining.VeinMinerManager;
+import com.kubryan.sfutilitybridge.quest.QuestManager;
+import com.kubryan.sfutilitybridge.research.ResearchSyncManager;
+import com.kubryan.sfutilitybridge.restock.AutoRestockManager;
+import com.kubryan.sfutilitybridge.service.HomeService;
 import com.kubryan.sfutilitybridge.service.RtpService;
 import com.kubryan.sfutilitybridge.service.ServiceManager;
+import com.kubryan.sfutilitybridge.service.ServiceResult;
 import com.kubryan.sfutilitybridge.service.TeleportService;
+import com.kubryan.sfutilitybridge.service.WarpService;
+import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
+import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
+import com.kubryan.sfutilitybridge.xp.XpBankManager;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+
 import java.lang.reflect.Method;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import com.kubryan.sfutilitybridge.research.ResearchSyncManager;
 import java.util.logging.Level;
-import com.kubryan.sfutilitybridge.xp.XpBankManager;
 
 public class BedrockFormManager {
 
@@ -150,7 +171,7 @@ public class BedrockFormManager {
         HomeService homeService = services.getHomeService();
         if (homeService.isEnabled()) {
             int homeCount = homeService.getHomeEntries(player).size();
-            buttons.add("§2⌂ §l家園系統\n§8已設定 " + homeCount + " 個個人家園");
+            buttons.add("§2§l[家園] 家園系統§r\n§8已設定 " + homeCount + " 個個人家園");
             actions.add(() -> {
                 playClickSound(player);
                 new HomeMenu(plugin, player).open();
@@ -165,9 +186,9 @@ public class BedrockFormManager {
                     ? tpaManager.getPendingRequests(player.getUniqueId()).size()
                     : 0;
             String tpTitle = pendingCount > 0
-                    ? "§b✦ §l傳送系統 §6[§e" + pendingCount + " 筆待回應§6]"
-                    : "§b✦ §l傳送系統";
-            buttons.add(tpTitle + "\n§8發送 TPA / TPAHere 或回應傳送請求");
+                    ? "§b§l[傳送] 傳送系統 §6[§e" + pendingCount + " 筆待回應§6]"
+                    : "§b§l[傳送] 傳送系統";
+            buttons.add(tpTitle + "§r\n§8發送 TPA / TPAHere 或回應傳送請求");
             actions.add(() -> {
                 playClickSound(player);
                 new TeleportMenu(plugin, player).open();
@@ -178,7 +199,7 @@ public class BedrockFormManager {
         WarpService warpService = services.getWarpService();
         if (warpService.isEnabled()) {
             int warpCount = warpService.getWarpEntries(player).size();
-            buttons.add("§e◈ §l地點管理\n§8瀏覽與建立公開地標（共 " + warpCount + " 個）");
+            buttons.add("§e§l[地標] 地點管理§r\n§8瀏覽與建立公開地標（共 " + warpCount + " 個）");
             actions.add(() -> {
                 playClickSound(player);
                 new WarpMenu(plugin, player).open();
@@ -187,7 +208,7 @@ public class BedrockFormManager {
 
         // 4. 返回系統
         if (services.getBackService().isEnabled()) {
-            buttons.add("§d↺ §l返回上個位置\n§8回到上一次傳送或死亡地點");
+            buttons.add("§d§l[返回] 返回上個位置§r\n§8回到上一次傳送或死亡地點");
             actions.add(() -> executeServiceAction(
                     player,
                     "back",
@@ -205,7 +226,7 @@ public class BedrockFormManager {
             String rtpSub = freeLeft > 0
                     ? "§8免費剩餘 " + freeLeft + "/" + maxFree + " 次（鑽石 " + ownedDiamonds + " 顆）"
                     : "§8每次消耗 " + diamondCost + " 顆原版鑽石（目前 " + ownedDiamonds + " 顆）";
-            buttons.add("§6⚡ §l隨機傳送 (RTP)\n" + rtpSub);
+            buttons.add("§6§l[RTP] 隨機傳送§r\n" + rtpSub);
             actions.add(() -> executeServiceAction(
                     player,
                     "rtp",
@@ -213,10 +234,114 @@ public class BedrockFormManager {
             ));
         }
 
-        // 6. 玩家資訊
+        // 6. SFU 任務書
+        QuestManager questManager = plugin.getQuestManager();
+        if (questManager != null && questManager.isFeatureEnabled()) {
+            int claimed = questManager.getClaimedCount(player.getUniqueId());
+            int total = questManager.getTotalQuestCount();
+            buttons.add("§6§l[任務] SFU 開荒任務書§r\n§8已完成 " + claimed + " / " + total + " 項開荒導引");
+            actions.add(() -> {
+                playClickSound(player);
+                new QuestMenu(plugin, player).open();
+            });
+        }
+
+        // 7. 個人探索路徑點
+        WaypointManager waypointManager = plugin.getWaypointManager();
+        if (waypointManager != null && waypointManager.isFeatureEnabled()) {
+            int wpCount = waypointManager.getWaypoints(player.getUniqueId()).size();
+            buttons.add("§b§l[導航] 個人探索路徑點§r\n§8已記錄 " + wpCount + " / " + waypointManager.getMaxWaypointsPerPlayer() + " 個羅盤地標");
+            actions.add(() -> {
+                playClickSound(player);
+                new WaypointMenu(plugin, player).open();
+            });
+        }
+
+        // 8. AE2 網路便捷終端
+        if (Bukkit.getPluginManager().isPluginEnabled("Networks") && plugin.getNetworkTerminalMenu() != null) {
+            buttons.add("§3§l[終端] AE2 網路便捷終端§r\n§8遠程瀏覽與提取已綁定網路的物品");
+            actions.add(() -> {
+                playClickSound(player);
+                plugin.getNetworkTerminalMenu().open(player);
+            });
+        }
+
+        // 9. 探索資訊記分板開關
+        SidebarInfoManager sidebarManager = plugin.getSidebarInfoManager();
+        if (sidebarManager != null && sidebarManager.isFeatureEnabled()) {
+            boolean sbOn = sidebarManager.isSidebarEnabledFor(player);
+            buttons.add("§3§l[記分板] 探索資訊記分板 §7[" + (sbOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8即時顯示世界、座標方位、生態域與地理資源");
+            actions.add(() -> {
+                boolean next = sidebarManager.toggleSidebar(player);
+                playToggleSound(player, next);
+                BaseMenu.sendConfigMessage(
+                        plugin,
+                        player,
+                        next ? "messages.sidebar-info-enabled" : "messages.sidebar-info-disabled",
+                        next ? "&a已開啟右側探索資訊記分板。" : "&e已關閉右側探索資訊記分板。"
+                );
+                openMainForm(player);
+            });
+        }
+
+        // 10. 漸進式連鎖砍樹開關
+        TreeChopManager chopManager = plugin.getTreeChopManager();
+        if (chopManager != null && chopManager.isFeatureEnabled()) {
+            boolean chopOn = chopManager.isChopEnabledFor(player);
+            buttons.add("§2§l[砍樹] 漸進式連鎖砍樹 §7[" + (chopOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8手持斧頭砍擊樹幹自動整棵砍倒");
+            actions.add(() -> {
+                boolean next = chopManager.toggleChop(player);
+                playToggleSound(player, next);
+                BaseMenu.sendConfigMessage(
+                        plugin,
+                        player,
+                        next ? "messages.tree-chop-enabled" : "messages.tree-chop-disabled",
+                        next ? "&a已開啟漸進式連鎖砍樹。" : "&e已關閉漸進式連鎖砍樹。"
+                );
+                openMainForm(player);
+            });
+        }
+
+        // 11. 礦脈連鎖挖礦開關
+        VeinMinerManager veinManager = plugin.getVeinMinerManager();
+        if (veinManager != null && veinManager.isFeatureEnabled()) {
+            boolean veinOn = veinManager.isVeinMinerEnabledFor(player);
+            buttons.add("§b§l[挖礦] 礦脈連鎖挖礦 §7[" + (veinOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8潛行持鎬挖礦自動連鎖開採相連礦脈");
+            actions.add(() -> {
+                boolean next = veinManager.toggleVeinMiner(player);
+                playToggleSound(player, next);
+                BaseMenu.sendConfigMessage(
+                        plugin,
+                        player,
+                        next ? "messages.vein-miner-enabled" : "messages.vein-miner-disabled",
+                        next ? "&a已開啟礦脈連鎖挖礦。" : "&e已關閉礦脈連鎖挖礦。"
+                );
+                openMainForm(player);
+            });
+        }
+
+        // 12. 快捷欄自動補貨開關
+        AutoRestockManager restockManager = plugin.getAutoRestockManager();
+        if (restockManager != null && restockManager.isFeatureEnabled()) {
+            boolean restockOn = restockManager.isRestockEnabledFor(player);
+            buttons.add("§a§l[補貨] 快捷欄自動補貨 §7[" + (restockOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8方塊用盡或工具損壞時自動從背包補充");
+            actions.add(() -> {
+                boolean next = restockManager.toggleRestock(player);
+                playToggleSound(player, next);
+                BaseMenu.sendConfigMessage(
+                        plugin,
+                        player,
+                        next ? "messages.auto-restock-enabled" : "messages.auto-restock-disabled",
+                        next ? "&a已開啟快捷欄自動補貨。" : "&e已關閉快捷欄自動補貨。"
+                );
+                openMainForm(player);
+            });
+        }
+
+        // 13. 玩家資訊
         if (services.getPlayerInfoService().isEnabled()) {
-            String worldDisplay = BaseMenu.formatWorldDisplay(plugin, player.getWorld().getName(), true).replace('&', '§');
-            buttons.add("§3ℹ §l玩家資訊\n§8" + worldDisplay + " · 延遲 " + Math.max(0, player.getPing()) + "ms");
+            String worldDisplay = toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, player.getWorld().getName(), true));
+            buttons.add("§3§l[資訊] 玩家資訊§r\n§8" + worldDisplay + " · 延遲 " + Math.max(0, player.getPing()) + "ms");
             actions.add(() -> executeServiceAction(
                     player,
                     null,
@@ -224,11 +349,11 @@ public class BedrockFormManager {
             ));
         }
 
-        // 7. 原版資訊顯示 (HUD) 開關
+        // 14. 原版資訊顯示 (HUD) 開關
         JadeHudManager hudManager = plugin.getJadeHudManager();
         if (hudManager != null && hudManager.isFeatureEnabled()) {
             boolean hudOn = hudManager.isHudEnabledFor(player);
-            buttons.add("§b👁 §l資訊顯示 (HUD) §7[" + (hudOn ? "§a已開啟" : "§c已關閉") + "§7]\n§8點擊立即切換準心方塊與生物提示");
+            buttons.add("§b§l[HUD] 準心資訊顯示 §7[" + (hudOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8點擊切換準心方塊與生物提示");
             actions.add(() -> {
                 boolean next = hudManager.toggleHud(player);
                 playToggleSound(player, next);
@@ -242,11 +367,11 @@ public class BedrockFormManager {
             });
         }
 
-        // 8. 工具耐久防爆保護開關
+        // 15. 工具耐久防爆保護開關
         DurabilityGuardManager guardManager = plugin.getDurabilityGuardManager();
         if (guardManager != null && guardManager.isFeatureEnabled()) {
             boolean guardOn = guardManager.isGuardEnabledFor(player);
-            buttons.add("§e🛡 §l耐久防爆保護 §7[" + (guardOn ? "§a已開啟" : "§c已關閉") + "§7]\n§8點擊立即切換剩餘 1 點耐久自動攔截");
+            buttons.add("§e§l[防爆] 耐久防爆保護 §7[" + (guardOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8點擊切換剩餘 1 點耐久自動攔截");
             actions.add(() -> {
                 boolean next = guardManager.toggleGuard(player);
                 playToggleSound(player, next);
@@ -260,43 +385,52 @@ public class BedrockFormManager {
             });
         }
 
-        // 9. 隨身雜物過濾器
+        // 16. 隨身雜物過濾器
         TrashFilterManager filterManager = plugin.getTrashFilterManager();
         if (filterManager != null && filterManager.isFeatureEnabled()) {
             boolean filterOn = filterManager.isFilterEnabledFor(player);
             int entryCount = filterManager.getEntries(player).size();
-            buttons.add("§6🗑 §l隨身雜物過濾器 §7[" + (filterOn ? "§a開啟" : "§c暫停") + "§7]\n§8管理自動銷毀清單（目前 " + entryCount + " 項規則）");
+            buttons.add("§6§l[過濾] 隨身雜物過濾器 §7[" + (filterOn ? "§a開啟" : "§c暫停") + "§7]§r\n§8管理自動銷毀清單（目前 " + entryCount + " 項規則）");
             actions.add(() -> {
                 playClickSound(player);
                 new TrashFilterMenu(plugin, player).open();
             });
         }
 
-        // 10. 科技研究助手
+        // 17. 科技研究助手
         if (plugin.getConfig().getBoolean("research.enabled", true)) {
-            buttons.add("§d📖 §l科技研究助手\n§8檢視並一鍵解鎖黏液科技研究");
+            buttons.add("§d§l[研究] 科技研究助手§r\n§8檢視並一鍵解鎖黏液科技研究");
             actions.add(() -> {
                 playClickSound(player);
                 new ResearchMenu(plugin, player).open();
             });
         }
 
-        // 10.5 科技研究同步
+        // 18. 科技研究同步 & 跨帳號背包
         ResearchSyncManager syncManager = plugin.getResearchSyncManager();
         if (syncManager != null && syncManager.isFeatureEnabled()) {
             Optional<ResearchSyncManager.LinkedAccount> linkedOpt = syncManager.getLinkedAccount(player.getUniqueId());
             String syncSubtitle = linkedOpt
-                    .map(acc -> "§a已綁定：" + acc.partnerName() + " §8(點擊立即同步或管理)")
+                    .map(acc -> "§a已綁定：" + toBedrockSafeText(acc.partnerName()) + " §8(點擊同步或管理)")
                     .orElse("§8尚未綁定 · 點擊產生或輸入 6 位數配對碼");
-            buttons.add("§5🔄 §l科技研究同步\n" + syncSubtitle);
+            buttons.add("§5§l[同步] 科技研究同步§r\n" + syncSubtitle);
             actions.add(() -> {
                 playClickSound(player);
                 openResearchSyncForm(player);
             });
         }
 
-        // 11. 關閉選單
-        buttons.add("§c✘ 關閉選單");
+        LinkedInventoryManager invManager = plugin.getLinkedInventoryManager();
+        if (invManager != null && invManager.isFeatureEnabled()) {
+            buttons.add("§e§l[互通] 跨帳號背包§r\n§8開啟雙向綁定帳號的 54 格互通背包");
+            actions.add(() -> {
+                playClickSound(player);
+                openLinkedInventoryForm(player);
+            });
+        }
+
+        // 19. 關閉選單
+        buttons.add("§c§l[關閉] 關閉選單");
         actions.add(() -> playClickSound(player));
 
         return sendSimpleForm(
@@ -348,7 +482,7 @@ public class BedrockFormManager {
         for (TpaRequestManager.PendingTpaRequest req : pending) {
             String tag = req.teleportHere() ? "TPAHere" : "TPA";
             long remain = req.getRemainingSeconds(now);
-            buttons.add("§6§l⚡ 待回應：" + req.requesterName() + " §e(" + tag + ")\n§8剩餘 " + remain + " 秒 · 點擊接受或拒絕");
+            buttons.add("§6§l[待回應] " + toBedrockSafeText(req.requesterName()) + " §e(" + tag + ")§r\n§8剩餘 " + remain + " 秒 · 點擊接受或拒絕");
             actions.add(() -> {
                 playClickSound(player);
                 openPendingTpaActionForm(player, req);
@@ -356,7 +490,7 @@ public class BedrockFormManager {
         }
 
         // 2. 手動輸入玩家名稱
-        buttons.add("§a§l✎ 手動輸入玩家名稱\n§8輸入玩家 ID 發送 TPA 或 TPAHere");
+        buttons.add("§a§l[輸入] 手動輸入玩家名稱§r\n§8輸入玩家 ID 發送 TPA 或 TPAHere");
         actions.add(() -> {
             playClickSound(player);
             openManualTpaCustomForm(player);
@@ -367,8 +501,8 @@ public class BedrockFormManager {
             UUID targetUuid = target.getUniqueId();
             String targetName = target.getName();
             String platform = teleportService.isBedrockPlayer(target) ? "§b[基岩]" : "§a[Java]";
-            String worldDisplay = BaseMenu.formatWorldDisplay(plugin, target.getWorld().getName(), true).replace('&', '§');
-            buttons.add("§f§l" + targetName + " " + platform + "\n§8所在世界：" + worldDisplay + " · 點擊選擇傳送方式");
+            String worldDisplay = toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, target.getWorld().getName(), true));
+            buttons.add("§f§l" + targetName + " " + platform + "§r\n§8所在世界：" + worldDisplay + " · 點擊選擇傳送方式");
             actions.add(() -> {
                 playClickSound(player);
                 Player onlineTarget = Bukkit.getPlayer(targetUuid);
@@ -388,7 +522,7 @@ public class BedrockFormManager {
         }
 
         // 4. 重新整理與返回主選單
-        buttons.add("§e↻ 重新整理清單\n§8重新載入線上玩家與待回應請求");
+        buttons.add("§e§l[刷新] 重新整理清單§r\n§8重新載入線上玩家與待回應請求");
         actions.add(() -> {
             playClickSound(player);
             openTeleportForm(player);
@@ -402,7 +536,7 @@ public class BedrockFormManager {
 
         String content = pending.isEmpty()
                 ? "§7目前線上共有 §b" + candidates.size() + " §7位其他玩家，請選擇要傳送的對象："
-                : "§6✦ 你目前有 §e" + pending.size() + " §6筆待回應的傳送請求（已置頂顯示）：";
+                : "§6你目前有 §e" + pending.size() + " §6筆待回應的傳送請求（已置頂顯示）：";
 
         return sendSimpleForm(
                 player,
@@ -423,22 +557,22 @@ public class BedrockFormManager {
         TpaRequestManager tpaManager = plugin.getTpaRequestManager();
         Player requester = Bukkit.getPlayer(req.requesterUuid());
         String locationInfo = (tpaManager != null)
-                ? tpaManager.formatLocationContext(requester, player).replace('&', '§')
+                ? toBedrockSafeText(tpaManager.formatLocationContext(requester, player))
                 : "§8位置未知";
         String typeDesc = req.teleportHere()
                 ? "§d邀請你傳送至對方身邊 (TPAHere)"
                 : "§b請求傳送至你身邊 (TPA)";
 
         List<String> buttons = List.of(
-                "§2§l✔ 接受此傳送請求",
-                "§c§l✘ 拒絕此傳送請求",
+                "§2§l[接受] 接受此傳送請求",
+                "§c§l[拒絕] 拒絕此傳送請求",
                 "§7返回傳送選單"
         );
 
         sendSimpleForm(
                 player,
-                "§8§l回應傳送請求 §7| §e" + req.requesterName(),
-                "§7發起玩家：§f" + req.requesterName()
+                "§8§l回應傳送請求 §7| §e" + toBedrockSafeText(req.requesterName()),
+                "§7發起玩家：§f" + toBedrockSafeText(req.requesterName())
                         + "\n§7請求類型：" + typeDesc
                         + "\n§7對方位置：" + locationInfo,
                 buttons,
@@ -478,11 +612,11 @@ public class BedrockFormManager {
     private void openPlayerTpaTargetForm(Player player, Player target) {
         TeleportService teleportService = plugin.getServiceManager().getTeleportService();
         String targetName = target.getName();
-        String worldDisplay = BaseMenu.formatWorldDisplay(plugin, target.getWorld().getName(), true).replace('&', '§');
+        String worldDisplay = toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, target.getWorld().getName(), true));
 
         List<String> buttons = List.of(
-                "§b§l➤ 傳送至對方身邊 (TPA)\n§8請求傳送到 " + targetName + " 的位置",
-                "§d§l◀ 邀請對方傳送過來 (TPAHere)\n§8邀請 " + targetName + " 傳送到你的位置",
+                "§b§l[TPA] 傳送至對方身邊§r\n§8請求傳送到 " + targetName + " 的位置",
+                "§d§l[TPAHere] 邀請對方傳送過來§r\n§8邀請 " + targetName + " 傳送到你的位置",
                 "§7返回傳送選單"
         );
 
@@ -642,44 +776,45 @@ public class BedrockFormManager {
         if (allHomes.isEmpty()) {
             content = "§7你目前尚未設定任何家園。\n§e點擊下方按鈕即可將目前位置設為新家園：";
         } else if (homes.isEmpty()) {
-            content = "§e找不到符合「§f" + safeQuery + "§e」的家園 §8(共 " + allHomes.size() + " 個)\n§7點擊下方搜尋按鈕可重新輸入或清除篩選：";
+            content = "§e找不到符合「§f" + toBedrockSafeText(safeQuery) + "§e」的家園 §8(共 " + allHomes.size() + " 個)\n§7點擊下方搜尋按鈕可重新輸入或清除篩選：";
         } else if (hasFilter) {
-            content = "§7篩選「§f" + safeQuery + "§7」：顯示 §a" + homes.size() + " §7/ §f" + allHomes.size()
+            content = "§7篩選「§f" + toBedrockSafeText(safeQuery) + "§7」：顯示 §a" + homes.size() + " §7/ §f" + allHomes.size()
                     + " §7個家園\n§7排序方式：§6" + safeSort.getLabel();
         } else {
-            content = "§7目前共有 §a" + homes.size() + " §7個家園\n§7排序方式：§6" + safeSort.getLabel();
+            content = "§7目前共有 §a" + homes.size() + " §7個家園（點擊家園可傳送或刪除）\n§7排序方式：§6" + safeSort.getLabel();
         }
 
         List<String> buttons = new ArrayList<>(homes.size() + 4);
         List<Runnable> actions = new ArrayList<>(homes.size() + 4);
 
-        buttons.add("§a§l＋ 設定新家園\n§8將目前腳下位置設為家園");
+        buttons.add("§a§l[新增] 設定新家園§r\n§8將目前腳下位置設為家園");
         actions.add(() -> {
             playClickSound(player);
             openSetHomeCustomForm(player, safeQuery, safeSort);
         });
 
         buttons.add(hasFilter
-                ? "§b§l🔍 搜尋家園 §7[§f" + safeQuery + "§7]\n§8點擊更換關鍵字，留空或輸入 - 清除篩選"
-                : "§b§l🔍 搜尋家園\n§8依家園名稱或世界名稱篩選");
+                ? "§b§l[搜尋] 搜尋家園 §7[§f" + toBedrockSafeText(safeQuery) + "§7]§r\n§8點擊更換關鍵字，留空或輸入 - 清除篩選"
+                : "§b§l[搜尋] 搜尋家園§r\n§8依家園名稱或世界名稱篩選");
         actions.add(() -> {
             playClickSound(player);
             openHomeSearchCustomForm(player, safeQuery, safeSort);
         });
 
-        buttons.add("§6§l⇅ 排序方式：§f" + safeSort.getLabel() + "\n§8點擊切換為「" + safeSort.next().getLabel() + "」");
+        buttons.add("§6§l[排序] 排序方式：§f" + safeSort.getLabel() + "§r\n§8點擊切換為「" + safeSort.next().getLabel() + "」");
         actions.add(() -> {
             playClickSound(player);
             openHomeForm(player, safeQuery, safeSort.next());
         });
 
         for (HomeService.HomeEntry home : homes) {
-            String homeName = home.name();
-            String worldDisplay = BaseMenu.formatWorldDisplay(plugin, home.worldName(), home.validWorld()).replace('&', '§');
-            buttons.add("§2⌂ §l" + homeName + "\n§8" + worldDisplay + " (" + home.formatCoords() + ")");
+            String rawHomeName = home.name();
+            String safeHomeName = toBedrockSafeText((rawHomeName == null || rawHomeName.isBlank()) ? "未命名家園" : rawHomeName);
+            String worldDisplay = toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, home.worldName(), home.validWorld()));
+            buttons.add("§2§l[家園] §f§l" + safeHomeName + "§r\n§7" + worldDisplay + " §8(" + home.formatCoords() + ")");
             actions.add(() -> {
                 playClickSound(player);
-                openHomeActionForm(player, homeName, safeQuery, safeSort);
+                openHomeActionForm(player, rawHomeName, safeQuery, safeSort);
             });
         }
 
@@ -732,11 +867,11 @@ public class BedrockFormManager {
         int currentXp = xpBank.getTotalExperience(player);
 
         List<String> buttons = List.of(
-                "§a§l⬇ 存入身上全部經驗\n§8將目前身上 " + currentXp + " 點經驗全部存入存摺",
-                "§2§l⬇ 存入 5 級經驗\n§8保留其餘等級，僅存入 5 級經驗點數",
-                "§b§l⬆ 提領 5 級經驗\n§8從存摺提領足以升級 5 級的經驗",
-                "§3§l⬆ 提領 10 級經驗\n§8從存摺提領足以升級 10 級的經驗",
-                "§6§l⬆ 提領全部餘額\n§8將存摺內 " + balance + " 點經驗一次領出",
+                "§a§l[存入] 存入身上全部經驗§r\n§8將目前身上 " + currentXp + " 點經驗全部存入存摺",
+                "§2§l[存入] 存入 5 級經驗§r\n§8保留其餘等級，僅存入 5 級經驗點數",
+                "§b§l[提領] 提領 5 級經驗§r\n§8從存摺提領足以升級 5 級的經驗",
+                "§3§l[提領] 提領 10 級經驗§r\n§8從存摺提領足以升級 10 級的經驗",
+                "§6§l[提領] 提領全部餘額§r\n§8將存摺內 " + balance + " 點經驗一次領出",
                 "§7返回科技研究助手"
         );
 
@@ -782,16 +917,17 @@ public class BedrockFormManager {
 
     private void openHomeActionForm(Player player, String homeName, String searchQuery, HomeMenu.SortMode sortMode) {
         HomeService homeService = plugin.getServiceManager().getHomeService();
+        String safeHomeName = toBedrockSafeText((homeName == null || homeName.isBlank()) ? "未命名家園" : homeName);
         List<String> buttons = List.of(
-                "§2§l✔ 立即傳送至此家園",
-                "§c§l✘ 刪除此家園",
+                "§2§l[傳送] 立即傳送至此家園",
+                "§c§l[刪除] 刪除此家園",
                 "§7返回家園清單"
         );
 
         sendSimpleForm(
                 player,
-                "§8§l家園操作 §7| §a" + homeName,
-                "§7請選擇要對家園 §f" + homeName + " §7執行的動作：",
+                "§8§l家園操作 §7| §a" + safeHomeName,
+                "§7請選擇要對家園 §f§l" + safeHomeName + " §r§7執行的動作：",
                 buttons,
                 clickedIndex -> {
                     switch (clickedIndex) {
@@ -805,7 +941,7 @@ public class BedrockFormManager {
                             openConfirmDeleteModal(
                                     player,
                                     "家園",
-                                    homeName,
+                                    safeHomeName,
                                     () -> executeServiceAction(
                                             player,
                                             null,
@@ -909,19 +1045,20 @@ public class BedrockFormManager {
         }
 
         boolean admin = warpService.isWarpAdmin(player);
+        boolean unlimited = warpService.hasUnlimitedWarps(player);
         int owned = warpService.getOwnedWarpCount(player);
         int max = warpService.getMaxWarpsPerPlayer();
-        String quotaLine = admin
-                ? "§7個人額度：§d管理員無限制"
+        String quotaLine = unlimited
+                ? (admin ? "§7個人額度：§d管理員無限制" : "§7個人額度：§d無限制")
                 : "§7個人額度：§e" + owned + " §7/ §e" + max + " §7個";
 
         String content;
         if (allEntries.isEmpty()) {
             content = quotaLine + "\n§7目前沒有可用的公開地標，點擊下方建立第一個地標：";
         } else if (entries.isEmpty()) {
-            content = quotaLine + "\n§e找不到符合「§f" + safeQuery + "§e」的地標 §8(共 " + allEntries.size() + " 個)";
+            content = quotaLine + "\n§e找不到符合「§f" + toBedrockSafeText(safeQuery) + "§e」的地標 §8(共 " + allEntries.size() + " 個)";
         } else if (hasFilter) {
-            content = quotaLine + "\n§7篩選「§f" + safeQuery + "§7」：顯示 §e" + entries.size() + " §7/ §f" + allEntries.size()
+            content = quotaLine + "\n§7篩選「§f" + toBedrockSafeText(safeQuery) + "§7」：顯示 §e" + entries.size() + " §7/ §f" + allEntries.size()
                     + " §7個地標（§6" + safeSort.getLabel() + "§7）";
         } else {
             content = quotaLine + "\n§7目前共有 §e" + entries.size() + " §7個可用地標（§6" + safeSort.getLabel() + "§7）：";
@@ -930,30 +1067,31 @@ public class BedrockFormManager {
         List<String> buttons = new ArrayList<>(entries.size() + 4);
         List<Runnable> actions = new ArrayList<>(entries.size() + 4);
 
-        buttons.add("§a§l＋ 創建新地標\n§8將目前腳下位置設為公開地標");
+        buttons.add("§a§l[新增] 創建新地標§r\n§8將目前腳下位置設為公開地標");
         actions.add(() -> {
             playClickSound(player);
             openCreateWarpCustomForm(player, safeQuery, safeSort);
         });
 
         buttons.add(hasFilter
-                ? "§b§l🔍 搜尋地標 §7[§f" + safeQuery + "§7]\n§8點擊更換關鍵字，留空或輸入 - 清除篩選"
-                : "§b§l🔍 搜尋地標\n§8依地標名稱、創建者或世界篩選");
+                ? "§b§l[搜尋] 搜尋地標 §7[§f" + toBedrockSafeText(safeQuery) + "§7]§r\n§8點擊更換關鍵字，留空或輸入 - 清除篩選"
+                : "§b§l[搜尋] 搜尋地標§r\n§8依地標名稱、創建者或世界篩選");
         actions.add(() -> {
             playClickSound(player);
             openWarpSearchCustomForm(player, safeQuery, safeSort);
         });
 
-        buttons.add("§6§l⇅ 排序方式：§f" + safeSort.getLabel() + "\n§8點擊切換為「" + safeSort.next().getLabel() + "」");
+        buttons.add("§6§l[排序] 排序方式：§f" + safeSort.getLabel() + "§r\n§8點擊切換為「" + safeSort.next().getLabel() + "」");
         actions.add(() -> {
             playClickSound(player);
             openWarpForm(player, safeQuery, safeSort.next());
         });
 
         for (WarpService.WarpEntry entry : entries) {
-            String badge = entry.canDelete() ? "§e★" : "§b◈";
-            String worldDisplay = BaseMenu.formatWorldDisplay(plugin, entry.worldName(), entry.validWorld()).replace('&', '§');
-            buttons.add(badge + " §l" + entry.name() + "\n§8" + entry.ownerName() + " · " + worldDisplay + " (" + entry.formatCoords() + ")");
+            String badge = entry.canDelete() ? "§e[我的]" : "§b[地標]";
+            String safeWarpName = toBedrockSafeText((entry.name() == null || entry.name().isBlank()) ? "未命名地標" : entry.name());
+            String worldDisplay = toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, entry.worldName(), entry.validWorld()));
+            buttons.add(badge + " §f§l" + safeWarpName + "§r\n§7" + toBedrockSafeText(entry.ownerName()) + " · " + worldDisplay + " §8(" + entry.formatCoords() + ")");
             actions.add(() -> {
                 playClickSound(player);
                 if (entry.canDelete()) {
@@ -1013,18 +1151,19 @@ public class BedrockFormManager {
             WarpMenu.SortMode sortMode
     ) {
         WarpService warpService = plugin.getServiceManager().getWarpService();
-        String worldDisplay = BaseMenu.formatWorldDisplay(plugin, entry.worldName(), entry.validWorld()).replace('&', '§');
+        String safeWarpName = toBedrockSafeText((entry.name() == null || entry.name().isBlank()) ? "未命名地標" : entry.name());
+        String worldDisplay = toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, entry.worldName(), entry.validWorld()));
         List<String> buttons = List.of(
-                "§2§l✔ 傳送至此地標",
-                "§c§l✘ 刪除此地標",
+                "§2§l[傳送] 傳送至此地標",
+                "§c§l[刪除] 刪除此地標",
                 "§7返回地標清單"
         );
 
         sendSimpleForm(
                 player,
-                "§8§l地標操作 §7| §e" + entry.name(),
-                "§7地標名稱：§f" + entry.name()
-                        + "\n§7創建者：§f" + entry.ownerName()
+                "§8§l地標操作 §7| §e" + safeWarpName,
+                "§7地標名稱：§f§l" + safeWarpName
+                        + "\n§7創建者：§f" + toBedrockSafeText(entry.ownerName())
                         + "\n§7所在位置：§f" + worldDisplay + " §7(" + entry.formatCoords() + ")",
                 buttons,
                 clickedIndex -> {
@@ -1039,7 +1178,7 @@ public class BedrockFormManager {
                             openConfirmDeleteModal(
                                     player,
                                     "公開地標",
-                                    entry.name(),
+                                    safeWarpName,
                                     () -> executeServiceAction(
                                             player,
                                             null,
@@ -1110,12 +1249,12 @@ public class BedrockFormManager {
         Player requester = Bukkit.getPlayer(request.requesterUuid());
         TpaRequestManager tpaManager = plugin.getTpaRequestManager();
         String locationInfo = (tpaManager != null)
-                ? tpaManager.formatLocationContext(requester, target).replace('&', '§')
+                ? toBedrockSafeText(tpaManager.formatLocationContext(requester, target))
                 : "§8位置未知";
 
         String directionText = request.teleportHere()
-                ? "§e" + requesterName + " §f邀請你傳送至對方身邊 §7(TPAHere)"
-                : "§b" + requesterName + " §f請求傳送至你身邊 §7(TPA)";
+                ? "§e" + toBedrockSafeText(requesterName) + " §f邀請你傳送至對方身邊 §7(TPAHere)"
+                : "§b" + toBedrockSafeText(requesterName) + " §f請求傳送至你身邊 §7(TPA)";
 
         String content = directionText
                 + "\n§7對方位置：" + locationInfo
@@ -1125,8 +1264,8 @@ public class BedrockFormManager {
                 target,
                 "§8§l收到傳送請求",
                 content,
-                "§2§l✔ 接受傳送",
-                "§c§l✘ 拒絕請求",
+                "§2§l[接受] 接受傳送",
+                "§c§l[拒絕] 拒絕請求",
                 accepted -> {
                     Supplier<CompletableFuture<ServiceResult>> action = accepted
                             ? () -> plugin.getServiceManager().getTeleportService().acceptTpa(target)
@@ -1157,11 +1296,12 @@ public class BedrockFormManager {
             Runnable onConfirm,
             Runnable onCancel
     ) {
+        String safeTargetName = toBedrockSafeText(targetName);
         sendModalForm(
                 player,
                 "§c§l確認刪除" + typeLabel,
-                "§f確定要永久刪除" + typeLabel + " §e" + targetName + " §f嗎？\n§c⚠ 此操作無法復原。",
-                "§c§l✔ 確認刪除",
+                "§f確定要永久刪除" + typeLabel + " §e§l" + safeTargetName + " §r§f嗎？\n§c此操作無法復原。",
+                "§c§l[確認] 永久刪除",
                 "§7取消返回",
                 confirmed -> {
                     if (confirmed) {
@@ -1346,13 +1486,13 @@ public class BedrockFormManager {
 
         if (linkOpt.isPresent()) {
             UUID partnerUuid = linkOpt.get().partnerUuid();
-            String partnerName = syncManager.getPartnerName(player.getUniqueId());
+            String partnerName = toBedrockSafeText(syncManager.getPartnerName(player.getUniqueId()));
             boolean online = Bukkit.getPlayer(partnerUuid) != null;
             content = "§7目前綁定帳號：§f" + partnerName
                     + "\n§7對象狀態：" + (online ? "§a● 在線（即時同步）" : "§6● 離線（快取同步）")
                     + "\n§8（與跨平台科技研究同步共用此綁定關係）";
 
-            buttons.add("§2§l📦 開啟 " + partnerName + " 的背包\n§8點擊直接開啟 54 格互通背包");
+            buttons.add("§2§l[開啟] 開啟 " + partnerName + " 的背包§r\n§8點擊直接開啟 54 格互通背包");
             actions.add(() -> {
                 playClickSound(player);
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -1362,7 +1502,7 @@ public class BedrockFormManager {
                 }, 2L);
             });
 
-            buttons.add("§c§l✘ 解除雙向綁定\n§8將同時解除科技研究同步與跨帳號背包");
+            buttons.add("§c§l[解除] 解除雙向綁定§r\n§8將同時解除科技研究同步與跨帳號背包");
             actions.add(() -> {
                 playClickSound(player);
                 openConfirmDeleteModal(
@@ -1379,7 +1519,7 @@ public class BedrockFormManager {
         } else {
             content = "§7尚未綁定任何帳號。\n§7完成雙向綁定後，即可同時享有「科技研究雙向同步」與「線上／離線背包互通」。";
 
-            buttons.add("§a§l🔑 產生 6 位數配對碼\n§8讓另一個帳號輸入此配對碼完成綁定（3 分鐘有效）");
+            buttons.add("§a§l[配對] 產生 6 位數配對碼§r\n§8讓另一個帳號輸入此配對碼完成綁定（3 分鐘有效）");
             actions.add(() -> {
                 playSuccessSound(player);
                 String code = syncManager.generatePairingCode(player);
@@ -1387,7 +1527,7 @@ public class BedrockFormManager {
                 openLinkedInventoryForm(player);
             });
 
-            buttons.add("§b§l✎ 輸入配對碼進行綁定\n§8輸入另一個帳號產生的 6 位數代碼");
+            buttons.add("§b§l[輸入] 輸入配對碼進行綁定§r\n§8輸入另一個帳號產生的 6 位數代碼");
             actions.add(() -> {
                 playClickSound(player);
                 openResearchSyncCodeInputForm(
@@ -1593,15 +1733,16 @@ public class BedrockFormManager {
         Optional<ResearchSyncManager.LinkedAccount> linkedOpt = syncManager.getLinkedAccount(player.getUniqueId());
         if (linkedOpt.isPresent()) {
             ResearchSyncManager.LinkedAccount linked = linkedOpt.get();
+            String safePartner = toBedrockSafeText(linked.partnerName());
             List<String> buttons = List.of(
-                    "§a§l🔄 立即雙向同步科技\n§8將雙方已解鎖的黏液科技研究取聯集同步",
-                    "§c§l✂ 解除與 " + linked.partnerName() + " 的綁定\n§8解除後不再自動同步新解鎖的研究",
+                    "§a§l[同步] 立即雙向同步科技§r\n§8將雙方已解鎖的黏液科技研究取聯集同步",
+                    "§c§l[解除] 解除與 " + safePartner + " 的綁定§r\n§8解除後不再自動同步新解鎖的研究",
                     "§7返回主選單"
             );
             return sendSimpleForm(
                     player,
                     "§8§l科技研究同步 §7| §a已綁定",
-                    "§7目前已綁定帳號：§f§l" + linked.partnerName()
+                    "§7目前已綁定帳號：§f§l" + safePartner
                             + "\n§7自動同步狀態：§a已開啟（上線與解鎖時自動同步）",
                     buttons,
                     clickedIndex -> {
@@ -1622,8 +1763,8 @@ public class BedrockFormManager {
         }
 
         List<String> buttons = List.of(
-                "§e§l🔑 產生 6 位數配對碼\n§8產生配對碼後，於另一個帳號輸入即可綁定",
-                "§b§l✎ 輸入配對碼綁定帳號\n§8輸入你在另一個帳號產生的 6 位數字",
+                "§e§l[配對] 產生 6 位數配對碼§r\n§8產生配對碼後，於另一個帳號輸入即可綁定",
+                "§b§l[輸入] 輸入配對碼綁定帳號§r\n§8輸入你在另一個帳號產生的 6 位數字",
                 "§7返回主選單"
         );
         return sendSimpleForm(
@@ -1679,6 +1820,20 @@ public class BedrockFormManager {
                 },
                 onCancel
         );
+    }
+
+    /**
+     * 將傳入字串轉換為基岩版 Cumulus 表單安全文字：
+     * 統一把 & 色碼轉為 §，並移除會破壞按鈕換行的控制字元。
+     */
+    private static String toBedrockSafeText(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        return ChatColor.translateAlternateColorCodes('&', raw)
+                .replace("\r", "")
+                .replace("\n", " ")
+                .trim();
     }
 
     private void playClickSound(Player player) {

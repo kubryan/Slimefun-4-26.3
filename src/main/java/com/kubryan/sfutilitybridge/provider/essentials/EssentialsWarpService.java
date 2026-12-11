@@ -1,33 +1,61 @@
 package com.kubryan.sfutilitybridge.provider.essentials;
 
+import com.earth2me.essentials.commands.WarpNotFoundException;
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.service.ServiceResult;
 import com.kubryan.sfutilitybridge.service.WarpService;
-import org.bukkit.entity.Player;
-import org.bukkit.plugin.Plugin;
-import com.earth2me.essentials.commands.WarpNotFoundException;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
+
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.UUID;
-import java.util.logging.Level;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.logging.Level;
 
 public class EssentialsWarpService extends EssentialsServiceSupport implements WarpService {
 
-    private final File ownersFile;
-    private final YamlConfiguration ownersConfig;
+    private final File warpsFile;
+    private final YamlConfiguration warpsConfig;
 
     public EssentialsWarpService(SFUtilityBridge plugin, Plugin essPlugin) {
         super(plugin, essPlugin);
-        this.ownersFile = new File(plugin.getDataFolder(), "warp-owners.yml");
-        this.ownersConfig = YamlConfiguration.loadConfiguration(this.ownersFile);
+        this.warpsFile = new File(plugin.getDataFolder(), "warps.yml");
+        if (!this.warpsFile.exists() && plugin.getResource("warps.yml") != null) {
+            plugin.saveResource("warps.yml", false);
+        }
+        this.warpsConfig = YamlConfiguration.loadConfiguration(this.warpsFile);
+        migrateLegacyWarpData();
+    }
+
+    private void migrateLegacyWarpData() {
+        boolean changed = false;
+
+        if (!warpsConfig.contains("max-per-player")) {
+            int legacyMax = plugin.getConfig().getInt("warps.max-per-player", 5);
+            warpsConfig.set("max-per-player", Math.max(0, legacyMax));
+            changed = true;
+        }
+
+        File legacyOwnersFile = new File(plugin.getDataFolder(), "warp-owners.yml");
+        if (legacyOwnersFile.exists()) {
+            YamlConfiguration legacyOwners = YamlConfiguration.loadConfiguration(legacyOwnersFile);
+            if (legacyOwners.isConfigurationSection("warps") && !warpsConfig.isConfigurationSection("warps")) {
+                warpsConfig.set("warps", legacyOwners.getConfigurationSection("warps"));
+                changed = true;
+            }
+        }
+
+        if (changed || !warpsFile.exists()) {
+            saveWarpsConfig();
+        }
     }
 
     @Override
@@ -137,7 +165,7 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
 
     @Override
     public int getMaxWarpsPerPlayer() {
-        return Math.max(0, plugin.getConfig().getInt("warps.max-per-player", 5));
+        return Math.max(0, warpsConfig.getInt("max-per-player", 5));
     }
 
     @Override
@@ -190,10 +218,16 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
         return entries;
     }
 
+    private boolean canCreateWarp(Player player) {
+        return player != null && (isWarpAdmin(player)
+                || player.hasPermission("sfutilitybridge.warp.create")
+                || player.hasPermission("essentials.warp"));
+    }
+
     @Override
     public CompletableFuture<ServiceResult> createWarp(Player player, String warpName) {
         return supplyOnMainThread(() -> {
-            if (!player.hasPermission("essentials.warp") && !isWarpAdmin(player)) {
+            if (!canCreateWarp(player)) {
                 return ServiceResult.noPermission();
             }
             if (!isValidName(warpName)) {
@@ -231,9 +265,9 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
             }
 
             String key = "warps." + clean.toLowerCase(Locale.ROOT);
-            ownersConfig.set(key + ".owner-uuid", player.getUniqueId().toString());
-            ownersConfig.set(key + ".owner-name", player.getName());
-            saveOwnersConfig();
+            warpsConfig.set(key + ".owner-uuid", player.getUniqueId().toString());
+            warpsConfig.set(key + ".owner-name", player.getName());
+            saveWarpsConfig();
 
             if (unlimited) {
                 return ServiceResult.ok(
@@ -294,8 +328,8 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
                 return ServiceResult.fail("messages.internal-error", "&c刪除地標時發生內部錯誤，請聯繫管理員。");
             }
 
-            ownersConfig.set("warps." + matched.toLowerCase(Locale.ROOT), null);
-            saveOwnersConfig();
+            warpsConfig.set("warps." + matched.toLowerCase(Locale.ROOT), null);
+            saveWarpsConfig();
 
             return ServiceResult.ok(
                     "messages.warp-deleted",
@@ -306,7 +340,7 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
     }
 
     private UUID getWarpOwnerUuid(String warpName) {
-        String raw = ownersConfig.getString("warps." + warpName.toLowerCase(Locale.ROOT) + ".owner-uuid");
+        String raw = warpsConfig.getString("warps." + warpName.toLowerCase(Locale.ROOT) + ".owner-uuid");
         if (raw == null || raw.isBlank()) {
             return null;
         }
@@ -318,18 +352,18 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
     }
 
     private String getWarpOwnerName(String warpName) {
-        String name = ownersConfig.getString("warps." + warpName.toLowerCase(Locale.ROOT) + ".owner-name");
+        String name = warpsConfig.getString("warps." + warpName.toLowerCase(Locale.ROOT) + ".owner-name");
         return (name != null && !name.isBlank()) ? name : "系統 / 管理員";
     }
 
-    private void saveOwnersConfig() {
+    private void saveWarpsConfig() {
         try {
             if (!plugin.getDataFolder().exists()) {
                 plugin.getDataFolder().mkdirs();
             }
-            ownersConfig.save(ownersFile);
+            warpsConfig.save(warpsFile);
         } catch (IOException e) {
-            plugin.getLogger().log(Level.SEVERE, "儲存 warp-owners.yml 失敗", e);
+            plugin.getLogger().log(Level.SEVERE, "儲存 warps.yml 失敗", e);
         }
     }
 }

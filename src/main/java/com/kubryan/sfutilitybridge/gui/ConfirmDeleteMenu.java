@@ -60,10 +60,10 @@ public class ConfirmDeleteMenu extends BaseMenu {
                 "confirm",
                 11,
                 Material.LIME_CONCRETE,
-                "&a&l✔ 確認刪除",
+                "&a&l[確認] 確認刪除",
                 List.of(
                         "&7點擊立即永久刪除 &f" + targetName,
-                        "&c⚠ 刪除後將無法復原"
+                        "&c[警告] 刪除後將無法復原"
                 )
         );
 
@@ -86,7 +86,7 @@ public class ConfirmDeleteMenu extends BaseMenu {
                 "cancel",
                 15,
                 Material.RED_CONCRETE,
-                "&c&l✘ 取消返回",
+                "&c&l[取消] 取消返回",
                 List.of("&7保留此" + targetType.getDisplayLabel() + "並返回上一頁")
         );
 

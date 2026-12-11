@@ -4,10 +4,17 @@ import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.input.InputValidator;
 import com.kubryan.sfutilitybridge.service.ServiceResult;
 import com.kubryan.sfutilitybridge.service.WarpService;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.ItemFlag;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -43,6 +50,7 @@ public class WarpMenu extends BaseMenu {
 
     private static final String MENU_PATH = "gui.warp-menu";
     private static final int PAGE_SIZE = 36;
+    private static final LegacyComponentSerializer LEGACY_SERIALIZER = LegacyComponentSerializer.legacySection();
 
     private final int page;
     private final boolean deleteMode;
@@ -88,8 +96,6 @@ public class WarpMenu extends BaseMenu {
     protected void setupItems() {
         ConfigurationSection itemsSection = plugin.getConfig().getConfigurationSection(MENU_PATH + ".items");
         WarpService warpService = plugin.getServiceManager().getWarpService();
-        boolean bedrock = InputValidator.isBedrockPlayer(viewer);
-        boolean activeDeleteMode = bedrock && deleteMode;
         boolean hasFilter = !searchQuery.isEmpty();
 
         List<WarpService.WarpEntry> allEntries = new ArrayList<>(warpService.getWarpEntries(viewer));
@@ -155,64 +161,48 @@ public class WarpMenu extends BaseMenu {
                 int slot = i - startIndex;
                 boolean isMine = entry.ownerUuid() != null && entry.ownerUuid().equals(viewerUuid);
                 String actionPrefix = entry.canDelete() ? "warp-item:" : "warp-readonly:";
+                String displayWarpName = (entry.name() == null || entry.name().isBlank()) ? "未命名地標" : entry.name();
                 String worldDisplay = formatWorldDisplay(plugin, entry.worldName(), entry.validWorld());
 
                 List<String> lore = new ArrayList<>();
+                lore.add("&7地標名稱：&f" + displayWarpName);
                 lore.add("&7創建者：&f" + entry.ownerName());
                 lore.add("&7所在世界：&f" + worldDisplay);
                 lore.add("&7座標位置：&e" + entry.formatCoords());
                 lore.add("");
 
-                if (activeDeleteMode) {
+                if (deleteMode) {
                     if (entry.canDelete()) {
                         lore.add("&c▸ 點擊：&7進入刪除確認");
-                        registerButton(
-                                null,
-                                actionPrefix + entry.name(),
+                        placeBedrockSafeWarpItem(
                                 slot,
+                                actionPrefix + entry.name(),
                                 Material.TNT,
-                                "&c&l[刪除] &f" + entry.name(),
+                                "&c&l[刪除] &f" + displayWarpName,
                                 lore
                         );
                     } else {
                         lore.add("&8▸ 無權限刪除（僅創建者或管理員可刪除）");
-                        registerButton(
-                                null,
-                                "warp-locked:" + entry.name(),
+                        placeBedrockSafeWarpItem(
                                 slot,
+                                "warp-locked:" + entry.name(),
                                 Material.BARRIER,
-                                "&7&l[不可刪除] &8" + entry.name(),
+                                "&7&l[不可刪除] &8" + displayWarpName,
                                 lore
                         );
                     }
-                } else if (bedrock) {
+                } else {
                     lore.add("&a▸ 點擊：&7傳送至此地標");
                     if (entry.canDelete()) {
-                        lore.add("&8（如需刪除請點擊下方切換為刪除模式）");
+                        lore.add("&8（如需刪除請點擊下方切換為「刪除模式」）");
                     } else {
                         lore.add("&8▸ 僅創建者或管理員可刪除");
                     }
-                    registerButton(
-                            null,
-                            actionPrefix + entry.name(),
+                    placeBedrockSafeWarpItem(
                             slot,
-                            isMine ? Material.LODESTONE : Material.COMPASS,
-                            "&e&l" + entry.name(),
-                            lore
-                    );
-                } else {
-                    lore.add("&a▸ 左鍵點擊：&7傳送至此地標");
-                    if (entry.canDelete()) {
-                        lore.add("&c▸ 右鍵點擊：&7刪除此地標");
-                    } else {
-                        lore.add("&8▸ 僅創建者或管理員可刪除");
-                    }
-                    registerButton(
-                            null,
                             actionPrefix + entry.name(),
-                            slot,
                             isMine ? Material.LODESTONE : Material.COMPASS,
-                            "&e&l" + entry.name(),
+                            "&e&l" + displayWarpName,
                             lore
                     );
                 }
@@ -230,18 +220,17 @@ public class WarpMenu extends BaseMenu {
             );
         }
 
-        if (bedrock) {
-            registerButton(
-                    itemsSection,
-                    "toggle-mode",
-                    46,
-                    activeDeleteMode ? Material.RED_DYE : Material.LIME_DYE,
-                    activeDeleteMode ? "&c&l目前模式：刪除模式" : "&e&l目前模式：傳送模式",
-                    activeDeleteMode
-                            ? List.of("&7目前點擊可刪除的地標將會&c進入刪除確認", "&e▸ 點擊切換回「傳送模式」")
-                            : List.of("&7目前點擊地標圖示將會&a直接傳送", "&e▸ 點擊切換為「刪除模式」")
-            );
-        }
+        // 所有玩家（含手機／平板基岩版）皆可使用單擊模式切換，無需右鍵即可刪除地標
+        registerButton(
+                itemsSection,
+                "toggle-mode",
+                46,
+                deleteMode ? Material.RED_DYE : Material.LIME_DYE,
+                deleteMode ? "&c&l目前模式：刪除模式" : "&e&l目前模式：傳送模式",
+                deleteMode
+                        ? List.of("&7目前點擊可刪除的地標將會&c進入刪除確認", "&e▸ 點擊切換回「傳送模式」")
+                        : List.of("&7目前點擊地標圖示將會&a直接傳送", "&e▸ 點擊切換為「刪除模式」")
+        );
 
         boolean admin = warpService.isWarpAdmin(viewer);
         int owned = warpService.getOwnedWarpCount(viewer);
@@ -251,7 +240,7 @@ public class WarpMenu extends BaseMenu {
         createLore.add(admin
                 ? "&7個人額度：&d管理員無限制"
                 : "&7個人額度：&e" + owned + " &7/ &e" + max + " &7個");
-        createLore.add("&e▸ 點擊後於聊天室輸入地標名稱");
+        createLore.add("&e▸ 點擊後輸入地標名稱");
 
         registerButton(
                 itemsSection,
@@ -271,12 +260,11 @@ public class WarpMenu extends BaseMenu {
                 hasFilter
                         ? List.of(
                         "&7目前篩選：&f" + searchQuery + " &8(" + entries.size() + "/" + allEntries.size() + ")",
-                        "&e▸ 左鍵點擊：&7輸入新的搜尋關鍵字",
-                        "&c▸ 右鍵點擊：&7清除目前篩選"
+                        "&e▸ 點擊：&7輸入新的搜尋關鍵字"
                 )
                         : List.of(
                         "&7支援搜尋地標名稱、創建者或世界",
-                        "&e▸ 點擊後於聊天室輸入關鍵字"
+                        "&e▸ 點擊輸入搜尋關鍵字"
                 )
         );
 
@@ -310,6 +298,17 @@ public class WarpMenu extends BaseMenu {
                 List.of("&7重新載入目前所有可用地標")
         );
 
+        if (hasFilter) {
+            registerButton(
+                    null,
+                    "clear-search",
+                    52,
+                    Material.MILK_BUCKET,
+                    "&c&l清除搜尋篩選",
+                    List.of("&7目前關鍵字：&f" + searchQuery, "&e▸ 點擊恢復顯示全部地標")
+            );
+        }
+
         if (safePage + 1 < totalPages) {
             registerButton(
                     null,
@@ -324,6 +323,32 @@ public class WarpMenu extends BaseMenu {
         fillBackground();
     }
 
+    private void placeBedrockSafeWarpItem(
+            int slot,
+            String actionKey,
+            Material material,
+            String rawName,
+            List<String> rawLore
+    ) {
+        ItemStack icon = new ItemStack(material);
+        ItemMeta meta = icon.getItemMeta();
+        if (meta != null) {
+            String sectionName = ChatColor.translateAlternateColorCodes('&', rawName);
+            meta.displayName(LEGACY_SERIALIZER.deserialize(sectionName).decoration(TextDecoration.ITALIC, false));
+
+            List<Component> loreComponents = new ArrayList<>(rawLore.size());
+            for (String line : rawLore) {
+                String sectionLine = ChatColor.translateAlternateColorCodes('&', line);
+                loreComponents.add(LEGACY_SERIALIZER.deserialize(sectionLine).decoration(TextDecoration.ITALIC, false));
+            }
+            meta.lore(loreComponents);
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            icon.setItemMeta(meta);
+        }
+        getInventory().setItem(slot, icon);
+        slotActions.put(slot, actionKey);
+    }
+
     @Override
     public void handleClick(InventoryClickEvent event) {
         String action = slotActions.get(event.getSlot());
@@ -333,7 +358,6 @@ public class WarpMenu extends BaseMenu {
 
         Player player = (Player) event.getWhoClicked();
         WarpService warpService = plugin.getServiceManager().getWarpService();
-        boolean bedrock = InputValidator.isBedrockPlayer(player);
 
         if (action.startsWith("warp-locked:")) {
             String warpName = action.substring("warp-locked:".length());
@@ -343,7 +367,7 @@ public class WarpMenu extends BaseMenu {
 
         if (action.startsWith("warp-readonly:")) {
             String warpName = action.substring("warp-readonly:".length());
-            boolean shouldDelete = bedrock ? deleteMode : event.isRightClick();
+            boolean shouldDelete = deleteMode || event.isRightClick();
             if (shouldDelete) {
                 executeServiceAction(player, warpService.deleteWarp(player, warpName), false);
             } else {
@@ -354,7 +378,7 @@ public class WarpMenu extends BaseMenu {
 
         if (action.startsWith("warp-item:")) {
             String warpName = action.substring("warp-item:".length());
-            boolean shouldDelete = bedrock ? deleteMode : event.isRightClick();
+            boolean shouldDelete = deleteMode || event.isRightClick();
             if (shouldDelete) {
                 playClickSound(player);
                 new ConfirmDeleteMenu(
@@ -363,7 +387,7 @@ public class WarpMenu extends BaseMenu {
                         ConfirmDeleteMenu.TargetType.WARP,
                         warpName,
                         page,
-                        bedrock && deleteMode
+                        deleteMode
                 ).open();
             } else {
                 executeServiceAction(player, "warp-teleport", () -> warpService.teleportWarp(player, warpName), true);
@@ -381,11 +405,9 @@ public class WarpMenu extends BaseMenu {
                 new WarpMenu(plugin, player, page + 1, deleteMode, searchQuery, sortMode).open();
             }
             case "toggle-mode" -> {
-                if (bedrock) {
-                    boolean nextMode = !deleteMode;
-                    playToggleSound(player, !nextMode);
-                    new WarpMenu(plugin, player, page, nextMode, searchQuery, sortMode).open();
-                }
+                boolean nextMode = !deleteMode;
+                playToggleSound(player, !nextMode);
+                new WarpMenu(plugin, player, page, nextMode, searchQuery, sortMode).open();
             }
             case "create-warp" -> {
                 playClickSound(player);
@@ -399,6 +421,10 @@ public class WarpMenu extends BaseMenu {
                 }
                 playClickSound(player);
                 handleSearch(player);
+            }
+            case "clear-search" -> {
+                playClickSound(player);
+                new WarpMenu(plugin, player, 0, deleteMode, "", sortMode).open();
             }
             case "sort-mode" -> {
                 playClickSound(player);

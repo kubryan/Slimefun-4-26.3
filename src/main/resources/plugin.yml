@@ -36,6 +36,9 @@ permissions:
   sfutilitybridge.cooldown.bypass:
     description: 繞過所有傳送與功能的冷卻限制
     default: op
+  sfutilitybridge.warp.create:
+    description: 允許一般玩家在腳下位置創建公開傳送地標
+    default: true
   sfutilitybridge.warp.admin:
     description: 允許管理與刪除任何玩家創建的地標
     default: op

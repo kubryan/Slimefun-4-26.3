@@ -1,0 +1,6 @@
+# SFUtilityBridge 地標系統獨立設定檔
+# 一般玩家可創建的地標上限（管理員 OP 或具 sfutilitybridge.warp.unlimited 權限無限制）
+max-per-player: 5
+
+# 以下由系統自動記錄各地標的創建者資訊，請勿隨意修改欄位結構
+warps: {}

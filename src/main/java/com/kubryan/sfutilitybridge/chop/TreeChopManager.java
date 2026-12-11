@@ -10,15 +10,7 @@ import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
-import org.bukkit.Bukkit;
-import org.bukkit.GameMode;
-import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Particle;
-import org.bukkit.Sound;
-import org.bukkit.Tag;
-import org.bukkit.World;
+import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.type.Leaves;
 import org.bukkit.enchantments.Enchantment;
@@ -220,6 +212,9 @@ public class TreeChopManager implements Listener {
         }
         extraLogs.sort(Comparator.comparingInt(Block::getY));
 
+        List<Block> felledLogs = new ArrayList<>(scan.logs().size());
+        felledLogs.add(rootBrokenBlock);
+
         int felledExtra = 0;
         int durabilityDebt = 0;
         boolean stoppedByDurability = false;
@@ -243,6 +238,7 @@ public class TreeChopManager implements Listener {
                 }
 
                 logBlock.breakNaturally(axe);
+                felledLogs.add(logBlock);
                 felledExtra++;
             }
         } finally {
@@ -267,51 +263,9 @@ public class TreeChopManager implements Listener {
             plugin.getQuestManager().recordStatIncrement(uuid, "tree_chop", 1);
         }
 
-        if (fastLeafDecay && !scan.leafLocations().isEmpty()) {
-            scheduleFastLeafDecay(scan.leafLocations());
+        if (fastLeafDecay && plugin.getFastLeafDecayManager() != null) {
+            plugin.getFastLeafDecayManager().onTreeFelled(rootBrokenBlock.getWorld(), felledLogs);
         }
-    }
-
-    private void scheduleFastLeafDecay(Set<Location> candidateLeaves) {
-        List<Location> list = new ArrayList<>(candidateLeaves);
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            int decayed = 0;
-            for (Location loc : list) {
-                if (decayed >= 140 || loc.getWorld() == null) {
-                    break;
-                }
-                if (!loc.getWorld().isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) {
-                    continue;
-                }
-                Block block = loc.getBlock();
-                if (!Tag.LEAVES.isTagged(block.getType())) {
-                    continue;
-                }
-                if (block.getBlockData() instanceof Leaves leaves && leaves.isPersistent()) {
-                    continue;
-                }
-                if (!hasNearbySupportLog(block, 4)) {
-                    block.breakNaturally();
-                    decayed++;
-                }
-            }
-        }, 12L);
-    }
-
-    private boolean hasNearbySupportLog(Block leafBlock, int radius) {
-        for (int dx = -radius; dx <= radius; dx++) {
-            for (int dy = -radius; dy <= radius; dy++) {
-                for (int dz = -radius; dz <= radius; dz++) {
-                    if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > radius + 1) {
-                        continue;
-                    }
-                    if (isChoppableLog(leafBlock.getRelative(dx, dy, dz).getType())) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
     }
 
     private TreeScanResult scanTree(Player player, Block startBlock) {

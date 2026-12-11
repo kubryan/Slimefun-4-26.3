@@ -4,10 +4,17 @@ import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.input.InputValidator;
 import com.kubryan.sfutilitybridge.service.HomeService;
 import com.kubryan.sfutilitybridge.service.ServiceResult;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.ItemFlag;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -37,6 +44,7 @@ public class HomeMenu extends BaseMenu {
 
     private static final String MENU_PATH = "gui.home-menu";
     private static final int PAGE_SIZE = 36;
+    private static final LegacyComponentSerializer LEGACY_SERIALIZER = LegacyComponentSerializer.legacySection();
 
     private final int page;
     private final boolean deleteMode;
@@ -82,8 +90,6 @@ public class HomeMenu extends BaseMenu {
     protected void setupItems() {
         ConfigurationSection itemsSection = plugin.getConfig().getConfigurationSection(MENU_PATH + ".items");
         HomeService homeService = plugin.getServiceManager().getHomeService();
-        boolean bedrock = InputValidator.isBedrockPlayer(viewer);
-        boolean activeDeleteMode = bedrock && deleteMode;
         boolean hasFilter = !searchQuery.isEmpty();
 
         List<HomeService.HomeEntry> allHomes = new ArrayList<>(homeService.getHomeEntries(viewer));
@@ -143,38 +149,33 @@ public class HomeMenu extends BaseMenu {
             for (int i = startIndex; i < endIndex; i++) {
                 HomeService.HomeEntry entry = homes.get(i);
                 int slot = i - startIndex;
+                String displayHomeName = (entry.name() == null || entry.name().isBlank()) ? "未命名家園" : entry.name();
                 String worldDisplay = formatWorldDisplay(plugin, entry.worldName(), entry.validWorld());
 
                 List<String> lore = new ArrayList<>();
+                lore.add("&7家園名稱：&f" + displayHomeName);
                 lore.add("&7所在世界：&f" + worldDisplay);
                 lore.add("&7座標位置：&e" + entry.formatCoords());
                 lore.add("");
 
-                if (activeDeleteMode) {
+                if (deleteMode) {
                     lore.add("&c▸ 點擊：&7立即刪除此家園");
-                    lore.add("&8（如需傳送請先點擊下方切換回傳送模式）");
-                    registerButton(
-                            null,
-                            "home-item:" + entry.name(),
+                    lore.add("&8（如需傳送請點擊下方切換回傳送模式）");
+                    placeBedrockSafeHomeItem(
                             slot,
+                            "home-item:" + entry.name(),
                             Material.TNT,
-                            "&c&l[刪除] &f" + entry.name(),
+                            "&c&l[刪除] &f" + displayHomeName,
                             lore
                     );
                 } else {
-                    if (bedrock) {
-                        lore.add("&a▸ 點擊：&7傳送至此家園");
-                        lore.add("&8（如需刪除請點擊下方切換為刪除模式）");
-                    } else {
-                        lore.add("&a▸ 左鍵點擊：&7傳送至此家園");
-                        lore.add("&c▸ 右鍵點擊：&7刪除此家園");
-                    }
-                    registerButton(
-                            null,
-                            "home-item:" + entry.name(),
+                    lore.add("&a▸ 點擊：&7傳送至此家園");
+                    lore.add("&8（如需刪除請點擊下方切換為「刪除模式」）");
+                    placeBedrockSafeHomeItem(
                             slot,
+                            "home-item:" + entry.name(),
                             entry.validWorld() ? Material.RED_BED : Material.GRAY_BED,
-                            "&a&l" + entry.name(),
+                            "&a&l" + displayHomeName,
                             lore
                     );
                 }
@@ -192,18 +193,17 @@ public class HomeMenu extends BaseMenu {
             );
         }
 
-        if (bedrock) {
-            registerButton(
-                    itemsSection,
-                    "toggle-mode",
-                    46,
-                    activeDeleteMode ? Material.RED_DYE : Material.LIME_DYE,
-                    activeDeleteMode ? "&c&l目前模式：刪除模式" : "&a&l目前模式：傳送模式",
-                    activeDeleteMode
-                            ? List.of("&7目前點擊家園將會&c直接刪除", "&e▸ 點擊切換回「傳送模式」")
-                            : List.of("&7目前點擊家園將會&a直接傳送", "&e▸ 點擊切換為「刪除模式」")
-            );
-        }
+        // 所有玩家（含手機／平板基岩版）皆可使用單擊模式切換，不再依賴右鍵
+        registerButton(
+                itemsSection,
+                "toggle-mode",
+                46,
+                deleteMode ? Material.RED_DYE : Material.LIME_DYE,
+                deleteMode ? "&c&l目前模式：刪除模式" : "&a&l目前模式：傳送模式",
+                deleteMode
+                        ? List.of("&7目前點擊家園將會&c直接進入刪除確認", "&e▸ 點擊切換回「傳送模式」")
+                        : List.of("&7目前點擊家園將會&a直接傳送", "&e▸ 點擊切換為「刪除模式」")
+        );
 
         registerButton(
                 itemsSection,
@@ -211,7 +211,7 @@ public class HomeMenu extends BaseMenu {
                 47,
                 Material.LIME_BED,
                 "&2&l設定新家園",
-                List.of("&7將目前腳下位置設為家園點", "&e▸ 點擊後於聊天室輸入家園名稱")
+                List.of("&7將目前腳下位置設為家園點", "&e▸ 點擊後輸入家園名稱")
         );
 
         registerButton(
@@ -223,12 +223,11 @@ public class HomeMenu extends BaseMenu {
                 hasFilter
                         ? List.of(
                         "&7目前篩選：&f" + searchQuery + " &8(" + homes.size() + "/" + allHomes.size() + ")",
-                        "&e▸ 左鍵點擊：&7輸入新的搜尋關鍵字",
-                        "&c▸ 右鍵點擊：&7清除目前篩選"
+                        "&e▸ 點擊：&7輸入新的搜尋關鍵字"
                 )
                         : List.of(
                         "&7支援搜尋家園名稱或世界名稱",
-                        "&e▸ 點擊後於聊天室輸入關鍵字"
+                        "&e▸ 點擊輸入搜尋關鍵字"
                 )
         );
 
@@ -262,6 +261,17 @@ public class HomeMenu extends BaseMenu {
                 List.of("&7重新載入你的家園清單")
         );
 
+        if (hasFilter) {
+            registerButton(
+                    null,
+                    "clear-search",
+                    52,
+                    Material.MILK_BUCKET,
+                    "&c&l清除搜尋篩選",
+                    List.of("&7目前關鍵字：&f" + searchQuery, "&e▸ 點擊恢復顯示全部家園")
+            );
+        }
+
         if (safePage + 1 < totalPages) {
             registerButton(
                     null,
@@ -276,6 +286,36 @@ public class HomeMenu extends BaseMenu {
         fillBackground();
     }
 
+    /**
+     * 專為 Geyser / 基岩版優化的物品建構器：
+     * 使用單層攤平的 LegacySection Component，防止 Geyser 轉譯巢狀 Component 時退回顯示原版「紅色床」。
+     */
+    private void placeBedrockSafeHomeItem(
+            int slot,
+            String actionKey,
+            Material material,
+            String rawName,
+            List<String> rawLore
+    ) {
+        ItemStack icon = new ItemStack(material);
+        ItemMeta meta = icon.getItemMeta();
+        if (meta != null) {
+            String sectionName = ChatColor.translateAlternateColorCodes('&', rawName);
+            meta.displayName(LEGACY_SERIALIZER.deserialize(sectionName).decoration(TextDecoration.ITALIC, false));
+
+            List<Component> loreComponents = new ArrayList<>(rawLore.size());
+            for (String line : rawLore) {
+                String sectionLine = ChatColor.translateAlternateColorCodes('&', line);
+                loreComponents.add(LEGACY_SERIALIZER.deserialize(sectionLine).decoration(TextDecoration.ITALIC, false));
+            }
+            meta.lore(loreComponents);
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            icon.setItemMeta(meta);
+        }
+        getInventory().setItem(slot, icon);
+        slotActions.put(slot, actionKey);
+    }
+
     @Override
     public void handleClick(InventoryClickEvent event) {
         String action = slotActions.get(event.getSlot());
@@ -285,11 +325,10 @@ public class HomeMenu extends BaseMenu {
 
         Player player = (Player) event.getWhoClicked();
         HomeService homeService = plugin.getServiceManager().getHomeService();
-        boolean bedrock = InputValidator.isBedrockPlayer(player);
 
         if (action.startsWith("home-item:")) {
             String homeName = action.substring("home-item:".length());
-            boolean shouldDelete = bedrock ? deleteMode : event.isRightClick();
+            boolean shouldDelete = deleteMode || event.isRightClick();
             if (shouldDelete) {
                 playClickSound(player);
                 new ConfirmDeleteMenu(
@@ -298,7 +337,7 @@ public class HomeMenu extends BaseMenu {
                         ConfirmDeleteMenu.TargetType.HOME,
                         homeName,
                         page,
-                        bedrock && deleteMode
+                        deleteMode
                 ).open();
             } else {
                 executeServiceAction(player, "home-teleport", () -> homeService.teleportHome(player, homeName), true);
@@ -316,11 +355,9 @@ public class HomeMenu extends BaseMenu {
                 new HomeMenu(plugin, player, page + 1, deleteMode, searchQuery, sortMode).open();
             }
             case "toggle-mode" -> {
-                if (bedrock) {
-                    boolean nextMode = !deleteMode;
-                    playToggleSound(player, !nextMode);
-                    new HomeMenu(plugin, player, page, nextMode, searchQuery, sortMode).open();
-                }
+                boolean nextMode = !deleteMode;
+                playToggleSound(player, !nextMode);
+                new HomeMenu(plugin, player, page, nextMode, searchQuery, sortMode).open();
             }
             case "set-home" -> {
                 playClickSound(player);
@@ -334,6 +371,10 @@ public class HomeMenu extends BaseMenu {
                 }
                 playClickSound(player);
                 handleSearch(player);
+            }
+            case "clear-search" -> {
+                playClickSound(player);
+                new HomeMenu(plugin, player, 0, deleteMode, "", sortMode).open();
             }
             case "sort-mode" -> {
                 playClickSound(player);

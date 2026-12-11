@@ -6,7 +6,9 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.Sound;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -18,19 +20,18 @@ import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
-import java.util.function.Supplier;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.logging.Level;
-import org.bukkit.Sound;
 
 public abstract class BaseMenu implements InventoryHolder {
 
@@ -51,9 +52,8 @@ public abstract class BaseMenu implements InventoryHolder {
         if (text == null || text.isEmpty()) {
             return Component.empty();
         }
-        return Component.empty()
-                .decoration(TextDecoration.ITALIC, false)
-                .append(SECTION_SERIALIZER.deserialize(text));
+        return SECTION_SERIALIZER.deserialize(text)
+                .decoration(TextDecoration.ITALIC, false);
     }
 
     protected final SFUtilityBridge plugin;
@@ -248,28 +248,26 @@ public abstract class BaseMenu implements InventoryHolder {
 
     /**
      * 專為 Geyser / 基岩版箱子 GUI 設計的物品名稱設定：
-     * 先透過 LegacyComponentSerializer 攤平結構，避免 Geyser 轉譯巢狀 Component 時退回原版「紅色床」名稱。
+     * 直接透過 LegacyComponentSerializer 產生單層結構，避免 Geyser 轉譯巢狀 Component 時退回原版名稱。
      */
     public static Component toBedrockSafeItemName(String rawText) {
         if (rawText == null || rawText.isBlank()) {
             return Component.empty();
         }
-        String legacySection = org.bukkit.ChatColor.translateAlternateColorCodes('&', rawText);
-        return net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
-                .legacySection()
-                .deserialize(legacySection)
-                .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false);
+        String legacySection = ChatColor.translateAlternateColorCodes('&', rawText);
+        return SECTION_SERIALIZER.deserialize(legacySection)
+                .decoration(TextDecoration.ITALIC, false);
     }
 
     /**
      * 專為 Floodgate 表單按鈕（SimpleForm）設計的字串轉換：
-     * 確保色碼轉為 § 並移除多餘换行，避免基岩版按鈕文字被截斷或無法顯示。
+     * 確保色碼轉為 § 並移除多餘換行符號，避免基岩版按鈕文字被截斷或無法顯示。
      */
     public static String toFloodgateButtonText(String rawText) {
         if (rawText == null || rawText.isBlank()) {
             return "未命名家園";
         }
-        return org.bukkit.ChatColor.translateAlternateColorCodes('&', rawText)
+        return ChatColor.translateAlternateColorCodes('&', rawText)
                 .replace("\r", "")
                 .trim();
     }
@@ -379,13 +377,15 @@ public abstract class BaseMenu implements InventoryHolder {
         return LEGACY_SERIALIZER.deserialize(text);
     }
 
+    /**
+     * 直接反序列化為單層 Component 並取消預設斜體，避免外層包裹 Component.empty() 導致 Geyser 轉譯給基岩版時遺失物品名稱。
+     */
     public static Component colorizeItemText(String text) {
         if (text == null || text.isEmpty()) {
             return Component.empty();
         }
-        return Component.empty()
-                .decoration(TextDecoration.ITALIC, false)
-                .append(LEGACY_SERIALIZER.deserialize(text));
+        return LEGACY_SERIALIZER.deserialize(text)
+                .decoration(TextDecoration.ITALIC, false);
     }
 
     public static void sendResult(SFUtilityBridge plugin, CommandSender sender, ServiceResult result) {

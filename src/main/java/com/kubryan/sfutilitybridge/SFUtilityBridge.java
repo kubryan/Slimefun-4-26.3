@@ -40,6 +40,7 @@ import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import com.kubryan.sfutilitybridge.leafdecay.FastLeafDecayManager;
 
 import java.io.File;
 import java.io.IOException;
@@ -77,6 +78,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     private NetworkBindingManager networkBindingManager;
     private NetworkTransferService networkTransferService;
     private NetworkTerminalMenu networkTerminalMenu;
+    private FastLeafDecayManager fastLeafDecayManager;
 
     @Override
     public void onEnable() {
@@ -90,6 +92,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.guiListener = new GUIListener();
         this.jadeHudManager = new JadeHudManager(this);
         this.sidebarInfoManager = new SidebarInfoManager(this);
+        this.fastLeafDecayManager = new FastLeafDecayManager(this);
         this.treeChopManager = new TreeChopManager(this);
         this.veinMinerManager = new VeinMinerManager(this);
         this.autoRestockManager = new AutoRestockManager(this);
@@ -154,6 +157,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         if (sidebarInfoManager != null) {
             sidebarInfoManager.shutdown();
         }
+        if (fastLeafDecayManager != null) {
+            fastLeafDecayManager.shutdown();
+        }
         if (treeChopManager != null) {
             treeChopManager.shutdown();
         }
@@ -208,6 +214,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         }
         if (sidebarInfoManager != null) {
             sidebarInfoManager.reload();
+        }
+        if (fastLeafDecayManager != null) {
+            fastLeafDecayManager.reload();
         }
         if (treeChopManager != null) {
             treeChopManager.reload();
@@ -339,6 +348,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public NetworkBindingManager getNetworkBindingManager() { return networkBindingManager; }
     public NetworkTransferService getNetworkTransferService() { return networkTransferService; }
     public NetworkTerminalMenu getNetworkTerminalMenu() { return networkTerminalMenu; }
+    public FastLeafDecayManager getFastLeafDecayManager() { return fastLeafDecayManager; }
 
     @Override
     public @NotNull JavaPlugin getJavaPlugin() { return this; }
