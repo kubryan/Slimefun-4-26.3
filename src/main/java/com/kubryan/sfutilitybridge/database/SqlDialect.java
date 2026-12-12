@@ -24,6 +24,13 @@ public sealed interface SqlDialect permits SqlDialect.SqliteDialect, SqlDialect.
     String tableOptions();
 
     /**
+     * 適合儲存較大序列化文本（如背包快照、領地權限、任務進度）的欄位型別。
+     */
+    default String longTextType() {
+        return type() == DatabaseType.SQLITE ? "TEXT" : "MEDIUMTEXT";
+    }
+
+    /**
      * 預設時間戳記宣告。
      */
     default String currentTimestampDefault() {

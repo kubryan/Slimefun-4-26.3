@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.network;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.database.AbstractRepository;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.protection.Interaction;
@@ -29,12 +30,19 @@ public class NetworkBindingManager {
     private final SFUtilityBridge plugin;
     private final NamespacedKey boundTransceiverKey;
     private final File storageFile;
+    private final NetworkBindingRepository repository;
     private final Map<UUID, BoundTarget> playerBindings = new ConcurrentHashMap<>();
 
     public NetworkBindingManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
         this.boundTransceiverKey = new NamespacedKey(plugin, "bound_transceiver");
         this.storageFile = new File(plugin.getDataFolder(), "network-bindings.yml");
+        this.repository = (plugin.getDatabaseManager() != null)
+                ? new NetworkBindingRepository(plugin.getDatabaseManager())
+                : null;
+        if (this.repository != null) {
+            this.repository.initialize();
+        }
         load();
     }
 
@@ -174,6 +182,21 @@ public class NetworkBindingManager {
 
     private void load() {
         playerBindings.clear();
+        if (repository != null && repository.isReady()) {
+            playerBindings.putAll(repository.loadAllSync());
+            if (playerBindings.isEmpty() && storageFile.exists()) {
+                loadFromYaml();
+                if (!playerBindings.isEmpty()) {
+                    repository.saveAllSync(playerBindings);
+                }
+                AbstractRepository.archiveMigratedFile(storageFile, plugin.getLogger());
+            }
+            return;
+        }
+        loadFromYaml();
+    }
+
+    private void loadFromYaml() {
         if (!storageFile.exists()) {
             return;
         }
@@ -204,6 +227,22 @@ public class NetworkBindingManager {
     }
 
     public void save() {
+        if (repository != null && repository.isReady()) {
+            repository.saveAllAsync(playerBindings);
+            return;
+        }
+        saveToYaml();
+    }
+
+    public void saveSync() {
+        if (repository != null && repository.isReady()) {
+            repository.saveAllSync(playerBindings);
+            return;
+        }
+        saveToYaml();
+    }
+
+    private void saveToYaml() {
         YamlConfiguration config = new YamlConfiguration();
         for (Map.Entry<UUID, BoundTarget> entry : playerBindings.entrySet()) {
             String base = "players." + entry.getKey() + ".";

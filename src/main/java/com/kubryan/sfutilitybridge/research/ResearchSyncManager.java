@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.research;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.database.AbstractRepository;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.gui.MainMenu;
 import io.github.thebusybiscuit.slimefun4.api.events.ResearchUnlockEvent;
@@ -39,6 +40,7 @@ public class ResearchSyncManager implements Listener {
 
     private final SFUtilityBridge plugin;
     private final File storageFile;
+    private final ResearchLinkRepository repository;
     private final SecureRandom random = new SecureRandom();
 
     private final Map<UUID, LinkedAccount> linkedAccounts = new ConcurrentHashMap<>();
@@ -48,7 +50,17 @@ public class ResearchSyncManager implements Listener {
     public ResearchSyncManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
         this.storageFile = new File(plugin.getDataFolder(), "research-links.yml");
+        this.repository = (plugin.getDatabaseManager() != null)
+                ? new ResearchLinkRepository(plugin.getDatabaseManager())
+                : null;
+        if (this.repository != null) {
+            this.repository.initialize();
+        }
         loadLinks();
+    }
+
+    public void shutdown() {
+        saveLinksSync();
     }
 
     public boolean isFeatureEnabled() {
@@ -520,6 +532,21 @@ public class ResearchSyncManager implements Listener {
 
     private void loadLinks() {
         linkedAccounts.clear();
+        if (repository != null && repository.isReady()) {
+            linkedAccounts.putAll(repository.loadAllSync());
+            if (linkedAccounts.isEmpty() && storageFile.exists()) {
+                loadLinksFromYaml();
+                if (!linkedAccounts.isEmpty()) {
+                    repository.saveAllSync(linkedAccounts);
+                }
+                AbstractRepository.archiveMigratedFile(storageFile, plugin.getLogger());
+            }
+            return;
+        }
+        loadLinksFromYaml();
+    }
+
+    private void loadLinksFromYaml() {
         if (!storageFile.exists()) {
             return;
         }
@@ -543,6 +570,22 @@ public class ResearchSyncManager implements Listener {
     }
 
     private void saveLinks() {
+        if (repository != null && repository.isReady()) {
+            repository.saveAllAsync(linkedAccounts);
+            return;
+        }
+        saveLinksToYaml();
+    }
+
+    private void saveLinksSync() {
+        if (repository != null && repository.isReady()) {
+            repository.saveAllSync(linkedAccounts);
+            return;
+        }
+        saveLinksToYaml();
+    }
+
+    private void saveLinksToYaml() {
         if (!plugin.getDataFolder().exists() && !plugin.getDataFolder().mkdirs()) {
             return;
         }

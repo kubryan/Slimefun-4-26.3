@@ -1,10 +1,14 @@
 package com.kubryan.sfutilitybridge.database;
 
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.logging.Logger;
 
 /**
  * 供各功能模組繼承的資料存取（Repository / DAO）基底類別。
@@ -107,5 +111,28 @@ public abstract class AbstractRepository {
 
     protected final <T> CompletableFuture<T> completeOnMainThread(CompletableFuture<T> future) {
         return db.completeOnMainThread(future);
+    }
+
+    /**
+     * 舊 YAML 檔案匯入資料庫完成後，將原檔案重新命名為 {@code .migrated} 備份，避免重複匯入。
+     */
+    public static void archiveMigratedFile(File file, Logger logger) {
+        if (file == null || !file.exists()) {
+            return;
+        }
+        File target = new File(file.getParentFile(), file.getName() + ".migrated");
+        if (target.exists()) {
+            target = new File(file.getParentFile(), file.getName() + ".migrated." + System.currentTimeMillis());
+        }
+        try {
+            Files.move(file.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            if (logger != null) {
+                logger.info("已將舊資料檔 " + file.getName() + " 遷移至資料庫並備份為 " + target.getName());
+            }
+        } catch (Exception ex) {
+            if (logger != null) {
+                logger.warning("已遷移 " + file.getName() + " 至資料庫，但備份改名失敗: " + ex.getMessage());
+            }
+        }
     }
 }

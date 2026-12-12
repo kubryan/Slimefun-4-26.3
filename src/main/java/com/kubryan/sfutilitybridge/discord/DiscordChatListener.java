@@ -4,6 +4,9 @@ import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -11,6 +14,9 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -22,6 +28,21 @@ public final class DiscordChatListener implements Listener {
 
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private static final Pattern LEGACY_COLOR_PATTERN = Pattern.compile("[§&][0-9a-fk-orA-FK-OR]");
+    private static final Pattern GIF_URL_PATTERN = Pattern.compile(
+            "^https?://(?:(?:www\\.|media\\.|c\\.)?tenor\\.com/\\S+|(?:www\\.|media\\d*\\.)?giphy\\.com/\\S+|\\S+\\.gif(?:\\?\\S*)?)$",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    enum MediaKind {
+        IMAGE,
+        GIF,
+        VIDEO,
+        STICKER,
+        FILE
+    }
+
+    record DiscordMediaItem(MediaKind kind, String detail, String url) {
+    }
 
     private final SFUtilityBridge plugin;
     private final DiscordBridgeManager manager;
@@ -67,7 +88,7 @@ public final class DiscordChatListener implements Listener {
             String authorId,
             String authorDisplayName,
             String rawContent,
-            int attachmentCount
+            List<DiscordMediaItem> mediaItems
     ) {
         DiscordConfig cfg = manager.getConfig();
         if (!cfg.enabled() || !cfg.dcToMcEnabled() || !cfg.hasChatChannel()) {
@@ -85,16 +106,23 @@ public final class DiscordChatListener implements Listener {
         // 移除玩家可能貼入的 § 色碼控制字元，避免在遊戲聊天欄偽造系統格式
         content = content.replace("§", "");
 
+        List<DiscordMediaItem> allMedia = new ArrayList<>();
+        if (mediaItems != null) {
+            allMedia.addAll(mediaItems);
+        }
+
+        // Discord 內建 GIF 表情包選擇器會送出單獨的 Tenor / Giphy 網址，轉為可點擊的 [GIF 動圖] 標籤
+        if (!content.isEmpty() && GIF_URL_PATTERN.matcher(content).matches()) {
+            allMedia.add(new DiscordMediaItem(MediaKind.GIF, "GIF 動圖", content));
+            content = "";
+        }
+
         if (content.length() > cfg.dcToMcMaxLength()) {
             content = content.substring(0, cfg.dcToMcMaxLength()) + "...";
         }
 
-        if (attachmentCount > 0 && cfg.dcToMcShowAttachments()) {
-            String suffix = attachmentCount == 1 ? "[圖片/附件]" : "[圖片/附件 x" + attachmentCount + "]";
-            content = content.isEmpty() ? suffix : (content + " " + suffix);
-        }
-
-        if (content.isEmpty()) {
+        boolean showMedia = cfg.dcToMcShowAttachments() && !allMedia.isEmpty();
+        if (content.isEmpty() && !showMedia) {
             return;
         }
 
@@ -106,15 +134,71 @@ public final class DiscordChatListener implements Listener {
                 manager.getLinkManager().getCachedByDiscordId(authorId);
 
         String template = linked.isPresent() ? cfg.dcToMcLinkedFormat() : cfg.dcToMcFormat();
-        String formatted = template
+        String prefixWithMessage = template
                 .replace("%user%", safeUser)
                 .replace("%mc_name%", linked.map(DiscordLinkRepository.DiscordLinkRecord::mcName).orElse(safeUser))
                 .replace("%message%", content);
 
-        Component broadcastComponent = BaseMenu.colorizeItemText(formatted);
+        Component broadcastComponent = BaseMenu.colorizeItemText(prefixWithMessage.trim());
+        if (showMedia) {
+            for (DiscordMediaItem item : allMedia) {
+                broadcastComponent = broadcastComponent
+                        .append(Component.text(" "))
+                        .append(buildMediaBadge(item));
+            }
+        }
+
+        Component finalBroadcast = broadcastComponent;
         if (!plugin.isEnabled()) {
             return;
         }
-        Bukkit.getScheduler().runTask(plugin, () -> Bukkit.broadcast(broadcastComponent));
+        Bukkit.getScheduler().runTask(plugin, () -> Bukkit.broadcast(finalBroadcast));
+    }
+
+    private Component buildMediaBadge(DiscordMediaItem item) {
+        String safeDetail = (item.detail() == null || item.detail().isBlank())
+                ? ""
+                : item.detail().replace("§", "").trim();
+
+        String label;
+        NamedTextColor color;
+        String hoverTip;
+
+        switch (item.kind()) {
+            case IMAGE -> {
+                label = "[圖片]";
+                color = NamedTextColor.AQUA;
+                hoverTip = safeDetail.isEmpty() ? "點擊在瀏覽器開啟圖片" : ("圖片：" + safeDetail + "\n點擊在瀏覽器開啟");
+            }
+            case GIF -> {
+                label = "[GIF 動圖]";
+                color = NamedTextColor.LIGHT_PURPLE;
+                hoverTip = "點擊在瀏覽器開啟 GIF 動圖";
+            }
+            case VIDEO -> {
+                label = "[影片]";
+                color = NamedTextColor.LIGHT_PURPLE;
+                hoverTip = safeDetail.isEmpty() ? "點擊在瀏覽器開啟影片" : ("影片：" + safeDetail + "\n點擊在瀏覽器開啟");
+            }
+            case STICKER -> {
+                label = safeDetail.isEmpty() ? "[貼圖]" : ("[貼圖: " + safeDetail + "]");
+                color = NamedTextColor.YELLOW;
+                hoverTip = "Discord 貼圖（表情包）\n點擊在瀏覽器查看";
+            }
+            default -> {
+                label = safeDetail.isEmpty() ? "[附件]" : ("[附件: " + safeDetail + "]");
+                color = NamedTextColor.GOLD;
+                hoverTip = "點擊在瀏覽器開啟附件";
+            }
+        }
+
+        Component badge = Component.text(label, color)
+                .hoverEvent(HoverEvent.showText(Component.text(hoverTip, NamedTextColor.GRAY)));
+
+        String url = item.url();
+        if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
+            badge = badge.clickEvent(ClickEvent.openUrl(url));
+        }
+        return badge;
     }
 }

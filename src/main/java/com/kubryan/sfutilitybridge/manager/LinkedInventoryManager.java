@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.manager;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.database.AbstractRepository;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.gui.LinkedInventoryMenu;
 import com.kubryan.sfutilitybridge.research.ResearchSyncManager;
@@ -55,6 +56,7 @@ public class LinkedInventoryManager implements Listener {
     private final SFUtilityBridge plugin;
     private final ResearchSyncManager researchSyncManager;
     private final File snapshotDir;
+    private final LinkedInventoryRepository repository;
 
     /** key = targetUuid */
     private final Map<UUID, EditSession> sessionsByTarget = new ConcurrentHashMap<>();
@@ -94,7 +96,13 @@ public class LinkedInventoryManager implements Listener {
         this.plugin = plugin;
         this.researchSyncManager = researchSyncManager;
         this.snapshotDir = new File(plugin.getDataFolder(), "linked-inventories");
-        if (!snapshotDir.exists()) {
+        this.repository = (plugin.getDatabaseManager() != null)
+                ? new LinkedInventoryRepository(plugin.getDatabaseManager())
+                : null;
+        if (this.repository != null) {
+            this.repository.initialize();
+        }
+        if ((this.repository == null || !this.repository.isReady()) && !snapshotDir.exists()) {
             snapshotDir.mkdirs();
         }
     }
@@ -385,17 +393,14 @@ public class LinkedInventoryManager implements Listener {
         }
 
         // 情況 2：離線期間曾被綁定帳號修改（dirty == true）-> 寫回背包並清除 dirty
-        File file = getSnapshotFile(uuid);
-        if (file.exists()) {
-            YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
-            if (config.getBoolean("dirty", false)) {
-                ItemStack[] snapshot = readSlotsFromConfig(config);
-                applyPlayerContents(player.getInventory(), snapshot);
-                player.updateInventory();
-                saveOfflineSnapshot(uuid, snapshot, false);
-                sendMsg(player, "&a[背包同步] &7你離線期間綁定帳號曾存取你的背包，已自動同步最新物品。");
-                return;
-            }
+        YamlConfiguration offlineCfg = loadOfflineSnapshotConfig(uuid);
+        if (offlineCfg != null && offlineCfg.getBoolean("dirty", false)) {
+            ItemStack[] snapshot = readSlotsFromConfig(offlineCfg);
+            applyPlayerContents(player.getInventory(), snapshot);
+            player.updateInventory();
+            saveOfflineSnapshot(uuid, snapshot, false);
+            sendMsg(player, "&a[背包同步] &7你離線期間綁定帳號曾存取你的背包，已自動同步最新物品。");
+            return;
         }
 
         // 情況 3：非 dirty 狀態（初次上線或上次異常崩潰未觸發 Quit）-> 刷新離線快照
@@ -591,12 +596,39 @@ public class LinkedInventoryManager implements Listener {
         return new File(snapshotDir, uuid + ".yml");
     }
 
-    private synchronized ItemStack[] loadOfflineSnapshot(UUID uuid) {
+    private synchronized YamlConfiguration loadOfflineSnapshotConfig(UUID uuid) {
+        if (repository != null && repository.isReady()) {
+            Optional<LinkedInventoryRepository.SnapshotRecord> record = repository.findSync(uuid);
+            if (record.isPresent()) {
+                YamlConfiguration cfg = new YamlConfiguration();
+                try {
+                    cfg.loadFromString(record.get().payload());
+                    cfg.set("dirty", record.get().dirty());
+                    return cfg;
+                } catch (Exception ex) {
+                    plugin.getLogger().log(Level.WARNING, "解析資料庫離線背包快照失敗: " + uuid, ex);
+                }
+            }
+            File legacy = getSnapshotFile(uuid);
+            if (legacy.exists()) {
+                YamlConfiguration legacyCfg = YamlConfiguration.loadConfiguration(legacy);
+                boolean dirty = legacyCfg.getBoolean("dirty", false);
+                repository.upsertSync(uuid, dirty, legacyCfg.saveToString(), System.currentTimeMillis());
+                AbstractRepository.archiveMigratedFile(legacy, plugin.getLogger());
+                return legacyCfg;
+            }
+            return null;
+        }
         File file = getSnapshotFile(uuid);
         if (!file.exists()) {
             return null;
         }
-        return readSlotsFromConfig(YamlConfiguration.loadConfiguration(file));
+        return YamlConfiguration.loadConfiguration(file);
+    }
+
+    private synchronized ItemStack[] loadOfflineSnapshot(UUID uuid) {
+        YamlConfiguration cfg = loadOfflineSnapshotConfig(uuid);
+        return (cfg != null) ? readSlotsFromConfig(cfg) : null;
     }
 
     private ItemStack[] readSlotsFromConfig(YamlConfiguration config) {
@@ -608,14 +640,26 @@ public class LinkedInventoryManager implements Listener {
     }
 
     private synchronized void saveOfflineSnapshot(UUID uuid, ItemStack[] items, boolean dirty) {
+        long now = System.currentTimeMillis();
         YamlConfiguration config = new YamlConfiguration();
         config.set("uuid", uuid.toString());
-        config.set("updated-at", System.currentTimeMillis());
+        config.set("updated-at", now);
         config.set("dirty", dirty);
         for (int i = 0; i < TOTAL_PLAYER_SLOTS; i++) {
             config.set("slots." + i, cloneOrNull(items[i]));
         }
+        if (repository != null && repository.isReady()) {
+            try {
+                repository.upsertSync(uuid, dirty, config.saveToString(), now);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().log(Level.SEVERE, "無法儲存玩家離線背包快照至資料庫: " + uuid, ex);
+            }
+            return;
+        }
         try {
+            if (!snapshotDir.exists()) {
+                snapshotDir.mkdirs();
+            }
             config.save(getSnapshotFile(uuid));
         } catch (IOException ex) {
             plugin.getLogger().log(Level.SEVERE, "無法儲存玩家離線背包快照: " + uuid, ex);

@@ -16,7 +16,15 @@ public interface TeleportService {
 
     CompletableFuture<ServiceResult> acceptTpa(Player receiver);
 
+    default CompletableFuture<ServiceResult> acceptTpa(Player receiver, String requesterName) {
+        return acceptTpa(receiver);
+    }
+
     CompletableFuture<ServiceResult> denyTpa(Player receiver);
+
+    default CompletableFuture<ServiceResult> denyTpa(Player receiver, String requesterName) {
+        return denyTpa(receiver);
+    }
 
     default boolean isBedrockPlayer(Player player) {
         return false;

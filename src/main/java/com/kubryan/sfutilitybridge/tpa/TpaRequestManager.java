@@ -27,6 +27,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import com.kubryan.sfutilitybridge.service.ServiceResult;
+import com.kubryan.sfutilitybridge.service.TeleportService;
 import org.bukkit.Location;
 
 public class TpaRequestManager implements Listener {
@@ -35,6 +37,7 @@ public class TpaRequestManager implements Listener {
     private final Map<UUID, Deque<PendingTpaRequest>> pendingByTarget = new ConcurrentHashMap<>();
 
     private boolean featureEnabled;
+    private boolean overrideEssentialsCommands;
     private long requestTimeoutMillis;
     private boolean javaClickableChat;
     private boolean showTitleForBedrock;
@@ -49,6 +52,7 @@ public class TpaRequestManager implements Listener {
 
     public void reload() {
         this.featureEnabled = plugin.getConfig().getBoolean("tpa-notify.enabled", true);
+        this.overrideEssentialsCommands = plugin.getConfig().getBoolean("tpa-notify.override-essentials-commands", true);
         long timeoutSec = Math.max(10L, plugin.getConfig().getLong("tpa-notify.request-timeout-seconds", 120L));
         this.requestTimeoutMillis = timeoutSec * 1000L;
         this.javaClickableChat = plugin.getConfig().getBoolean("tpa-notify.java-clickable-chat", true);
@@ -64,6 +68,10 @@ public class TpaRequestManager implements Listener {
 
     public boolean isFeatureEnabled() {
         return featureEnabled;
+    }
+
+    public boolean isOverrideEssentialsCommands() {
+        return overrideEssentialsCommands;
     }
 
     public void handleIncomingRequest(Player requester, Player target, boolean teleportHere) {
@@ -159,12 +167,13 @@ public class TpaRequestManager implements Listener {
                     .hoverEvent(HoverEvent.showText(Component.text("點擊開啟 SFUtilityBridge 選單", NamedTextColor.AQUA)))
                     .clickEvent(ClickEvent.runCommand("/sfbridge"));
 
+            long timeoutSec = Math.max(1L, requestTimeoutMillis / 1000L);
             Component line = Component.text("▸ ", NamedTextColor.GOLD)
-                    .append(Component.text("快速回應 ", NamedTextColor.GRAY))
-                    .append(Component.text(requesterName, NamedTextColor.WHITE, TextDecoration.BOLD))
-                    .append(Component.text(" (", NamedTextColor.DARK_GRAY))
+                    .append(Component.text(requesterName, NamedTextColor.AQUA, TextDecoration.BOLD))
+                    .append(Component.text(" " + actionDesc + " ", NamedTextColor.WHITE))
+                    .append(Component.text("(", NamedTextColor.DARK_GRAY))
                     .append(BaseMenu.colorizeItemText(locationContext))
-                    .append(Component.text(")： ", NamedTextColor.DARK_GRAY))
+                    .append(Component.text(" · " + timeoutSec + "秒內有效)： ", NamedTextColor.DARK_GRAY))
                     .append(acceptButton)
                     .append(Component.text("  "))
                     .append(denyButton)
@@ -172,6 +181,13 @@ public class TpaRequestManager implements Listener {
                     .append(menuButton);
 
             target.sendMessage(line);
+        } else if (overrideEssentialsCommands) {
+            long timeoutSec = Math.max(1L, requestTimeoutMillis / 1000L);
+            target.sendMessage(BaseMenu.colorizeItemText(
+                    "&6▸ &b" + requesterName + " &f" + actionDesc
+                            + " &8(" + locationContext + " &8· " + timeoutSec + "秒內有效)"
+                            + " &7請輸入 &a/tpaccept &7接受、&c/tpdeny &7拒絕，或開啟傳送選單回應。"
+            ));
         }
 
         if (bedrock && plugin.getBedrockFormManager() != null && plugin.getBedrockFormManager().isTpaPopupEnabled()) {
@@ -235,6 +251,47 @@ public class TpaRequestManager implements Listener {
         return !getPendingRequests(targetUuid).isEmpty();
     }
 
+    public Optional<PendingTpaRequest> pollLatest(UUID targetUuid) {
+        Deque<PendingTpaRequest> deque = pendingByTarget.get(targetUuid);
+        if (deque == null) {
+            return Optional.empty();
+        }
+        long now = System.currentTimeMillis();
+        synchronized (deque) {
+            pruneDequeLocked(deque, now);
+            PendingTpaRequest first = deque.pollFirst();
+            if (deque.isEmpty()) {
+                pendingByTarget.remove(targetUuid, deque);
+            }
+            return Optional.ofNullable(first);
+        }
+    }
+
+    public Optional<PendingTpaRequest> pollByRequesterName(UUID targetUuid, String requesterName) {
+        Deque<PendingTpaRequest> deque = pendingByTarget.get(targetUuid);
+        if (deque == null || requesterName == null || requesterName.isBlank()) {
+            return Optional.empty();
+        }
+        long now = System.currentTimeMillis();
+        synchronized (deque) {
+            pruneDequeLocked(deque, now);
+            PendingTpaRequest matched = null;
+            var it = deque.iterator();
+            while (it.hasNext()) {
+                PendingTpaRequest req = it.next();
+                if (req.requesterName().equalsIgnoreCase(requesterName.trim())) {
+                    matched = req;
+                    it.remove();
+                    break;
+                }
+            }
+            if (deque.isEmpty()) {
+                pendingByTarget.remove(targetUuid, deque);
+            }
+            return Optional.ofNullable(matched);
+        }
+    }
+
     public void consumeLatest(UUID targetUuid) {
         Deque<PendingTpaRequest> deque = pendingByTarget.get(targetUuid);
         if (deque == null) {
@@ -293,8 +350,11 @@ public class TpaRequestManager implements Listener {
         });
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlayerCommand(PlayerCommandPreprocessEvent event) {
+        if (!featureEnabled) {
+            return;
+        }
         String raw = event.getMessage();
         if (raw.length() < 2 || raw.charAt(0) != '/') {
             return;
@@ -311,7 +371,57 @@ public class TpaRequestManager implements Listener {
             label = label.substring(colon + 1);
         }
 
-        UUID playerUuid = event.getPlayer().getUniqueId();
+        Player player = event.getPlayer();
+        UUID playerUuid = player.getUniqueId();
+
+        if (overrideEssentialsCommands) {
+            TeleportService teleportService = (plugin.getServiceManager() != null)
+                    ? plugin.getServiceManager().getTeleportService()
+                    : null;
+            if (teleportService != null && teleportService.isEnabled()) {
+                switch (label) {
+                    case "tpa", "etpa" -> {
+                        event.setCancelled(true);
+                        if (parts.length < 2) {
+                            BaseMenu.sendConfigMessage(plugin, player, "messages.tpa-usage", "&e用法：&f/tpa <玩家名稱>");
+                            return;
+                        }
+                        handleServiceFeedback(player, teleportService.sendTpa(player, parts[1]));
+                        return;
+                    }
+                    case "tpahere", "etpahere" -> {
+                        event.setCancelled(true);
+                        if (parts.length < 2) {
+                            BaseMenu.sendConfigMessage(plugin, player, "messages.tpahere-usage", "&e用法：&f/tpahere <玩家名稱>");
+                            return;
+                        }
+                        handleServiceFeedback(player, teleportService.sendTpaHere(player, parts[1]));
+                        return;
+                    }
+                    case "tpaccept", "etpaccept", "tpyes", "etpyes" -> {
+                        event.setCancelled(true);
+                        String targetRequester = (parts.length >= 2 && !"*".equals(parts[1])) ? parts[1] : null;
+                        handleServiceFeedback(player, teleportService.acceptTpa(player, targetRequester));
+                        return;
+                    }
+                    case "tpdeny", "etpdeny", "tpno", "etpno" -> {
+                        event.setCancelled(true);
+                        String targetRequester = (parts.length >= 2 && !"*".equals(parts[1])) ? parts[1] : null;
+                        handleServiceFeedback(player, teleportService.denyTpa(player, targetRequester));
+                        return;
+                    }
+                    case "tpacancel", "etpacancel" -> {
+                        event.setCancelled(true);
+                        clearRequestsFromRequester(playerUuid);
+                        BaseMenu.sendConfigMessage(plugin, player, "messages.tpa-cancelled", "&e已取消你發出的待處理傳送請求。");
+                        return;
+                    }
+                    default -> {
+                    }
+                }
+            }
+        }
+
         switch (label) {
             case "tpaccept", "etpaccept", "tpyes", "etpyes",
                  "tpdeny", "etpdeny", "tpno", "etpno" -> {
@@ -329,6 +439,29 @@ public class TpaRequestManager implements Listener {
             default -> {
             }
         }
+    }
+
+    private void handleServiceFeedback(Player player, java.util.concurrent.CompletableFuture<ServiceResult> future) {
+        future.whenComplete((result, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!player.isOnline() || result == null) {
+                return;
+            }
+            if (result.messageKey() != null || result.defaultMessage() != null) {
+                BaseMenu.sendConfigMessage(
+                        plugin,
+                        player,
+                        result.messageKey() != null ? result.messageKey() : "messages.internal-error",
+                        result.defaultMessage() != null ? result.defaultMessage() : "&c操作失敗。",
+                        text -> {
+                            String out = text;
+                            for (Map.Entry<String, String> e : result.placeholders().entrySet()) {
+                                out = out.replace(e.getKey(), e.getValue());
+                            }
+                            return out;
+                        }
+                );
+            }
+        }));
     }
 
     @EventHandler

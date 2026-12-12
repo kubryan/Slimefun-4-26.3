@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.quest;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.database.AbstractRepository;
 import com.kubryan.sfutilitybridge.filter.TrashFilterManager;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.input.InputValidator;
@@ -64,6 +65,7 @@ public class QuestManager implements Listener {
     private final SFUtilityBridge plugin;
     private final File questsFile;
     private final File progressFile;
+    private final QuestProgressRepository repository;
 
     private final Map<String, QuestCategory> categories = new LinkedHashMap<>();
     private final Map<String, QuestDefinition> questsById = new LinkedHashMap<>();
@@ -79,6 +81,12 @@ public class QuestManager implements Listener {
         this.plugin = plugin;
         this.questsFile = new File(plugin.getDataFolder(), "quests.yml");
         this.progressFile = new File(plugin.getDataFolder(), "quest-progress.yml");
+        this.repository = (plugin.getDatabaseManager() != null)
+                ? new QuestProgressRepository(plugin.getDatabaseManager())
+                : null;
+        if (this.repository != null) {
+            this.repository.initialize();
+        }
         reload();
     }
 
@@ -118,7 +126,7 @@ public class QuestManager implements Listener {
 
     public void shutdown() {
         stopTracker();
-        savePlayerProgress();
+        savePlayerProgressSync();
     }
 
     private void stopTracker() {
@@ -849,6 +857,28 @@ public class QuestManager implements Listener {
 
     private void loadPlayerProgress() {
         progressByPlayer.clear();
+        if (repository != null && repository.isReady()) {
+            Map<UUID, String> dbPayloads = repository.loadAllPayloadsSync();
+            for (Map.Entry<UUID, String> entry : dbPayloads.entrySet()) {
+                PlayerQuestProgress parsed = deserializeProgress(entry.getValue());
+                if (parsed != null) {
+                    progressByPlayer.put(entry.getKey(), parsed);
+                }
+            }
+            if (progressByPlayer.isEmpty() && progressFile.exists()) {
+                loadPlayerProgressFromYaml();
+                if (!progressByPlayer.isEmpty()) {
+                    repository.saveAllPayloadsSync(serializeAllProgress());
+                }
+                AbstractRepository.archiveMigratedFile(progressFile, plugin.getLogger());
+            }
+            dirty = false;
+            return;
+        }
+        loadPlayerProgressFromYaml();
+    }
+
+    private void loadPlayerProgressFromYaml() {
         if (!progressFile.exists()) {
             return;
         }
@@ -864,37 +894,89 @@ public class QuestManager implements Listener {
                 if (sec == null) {
                     continue;
                 }
-                PlayerQuestProgress p = new PlayerQuestProgress();
-                p.claimedQuests.addAll(sec.getStringList("claimed"));
-                for (String biome : sec.getStringList("biomes")) {
-                    if (biome != null && !biome.isBlank()) {
-                        p.visitedBiomes.add(biome.trim().toLowerCase(Locale.ROOT));
-                    }
-                }
-                for (String mb : sec.getStringList("multiblocks")) {
-                    if (mb != null && !mb.isBlank()) {
-                        p.usedMultiblocks.add(mb.trim().toUpperCase(Locale.ROOT));
-                    }
-                }
-                for (String sf : sec.getStringList("sf-items")) {
-                    if (sf != null && !sf.isBlank()) {
-                        p.obtainedSfItems.add(sf.trim().toUpperCase(Locale.ROOT));
-                    }
-                }
-                ConfigurationSection statsSec = sec.getConfigurationSection("stats");
-                if (statsSec != null) {
-                    for (String k : statsSec.getKeys(false)) {
-                        p.stats.put(k, statsSec.getInt(k, 0));
-                    }
-                }
-                progressByPlayer.put(uuid, p);
+                progressByPlayer.put(uuid, readProgressSection(sec));
             } catch (IllegalArgumentException ignored) {
             }
         }
         dirty = false;
     }
 
+    private static PlayerQuestProgress readProgressSection(ConfigurationSection sec) {
+        PlayerQuestProgress p = new PlayerQuestProgress();
+        p.claimedQuests.addAll(sec.getStringList("claimed"));
+        for (String biome : sec.getStringList("biomes")) {
+            if (biome != null && !biome.isBlank()) {
+                p.visitedBiomes.add(biome.trim().toLowerCase(Locale.ROOT));
+            }
+        }
+        for (String mb : sec.getStringList("multiblocks")) {
+            if (mb != null && !mb.isBlank()) {
+                p.usedMultiblocks.add(mb.trim().toUpperCase(Locale.ROOT));
+            }
+        }
+        for (String sf : sec.getStringList("sf-items")) {
+            if (sf != null && !sf.isBlank()) {
+                p.obtainedSfItems.add(sf.trim().toUpperCase(Locale.ROOT));
+            }
+        }
+        ConfigurationSection statsSec = sec.getConfigurationSection("stats");
+        if (statsSec != null) {
+            for (String k : statsSec.getKeys(false)) {
+                p.stats.put(k, statsSec.getInt(k, 0));
+            }
+        }
+        return p;
+    }
+
+    private static PlayerQuestProgress deserializeProgress(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        YamlConfiguration yaml = new YamlConfiguration();
+        try {
+            yaml.loadFromString(raw);
+        } catch (Exception ignored) {
+            return null;
+        }
+        return readProgressSection(yaml);
+    }
+
+    private Map<UUID, String> serializeAllProgress() {
+        Map<UUID, String> map = new LinkedHashMap<>();
+        for (Map.Entry<UUID, PlayerQuestProgress> entry : progressByPlayer.entrySet()) {
+            YamlConfiguration yaml = new YamlConfiguration();
+            PlayerQuestProgress p = entry.getValue();
+            yaml.set("claimed", new ArrayList<>(p.claimedQuests));
+            yaml.set("biomes", new ArrayList<>(p.visitedBiomes));
+            yaml.set("multiblocks", new ArrayList<>(p.usedMultiblocks));
+            yaml.set("sf-items", new ArrayList<>(p.obtainedSfItems));
+            for (Map.Entry<String, Integer> st : p.stats.entrySet()) {
+                yaml.set("stats." + st.getKey(), st.getValue());
+            }
+            map.put(entry.getKey(), yaml.saveToString());
+        }
+        return map;
+    }
+
     public void savePlayerProgress() {
+        if (repository != null && repository.isReady()) {
+            repository.saveAllPayloadsAsync(serializeAllProgress());
+            dirty = false;
+            return;
+        }
+        savePlayerProgressToYaml();
+    }
+
+    public void savePlayerProgressSync() {
+        if (repository != null && repository.isReady()) {
+            repository.saveAllPayloadsSync(serializeAllProgress());
+            dirty = false;
+            return;
+        }
+        savePlayerProgressToYaml();
+    }
+
+    private void savePlayerProgressToYaml() {
         YamlConfiguration cfg = new YamlConfiguration();
         for (Map.Entry<UUID, PlayerQuestProgress> entry : progressByPlayer.entrySet()) {
             String base = "players." + entry.getKey() + ".";

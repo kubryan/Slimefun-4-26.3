@@ -1,5 +1,7 @@
 package com.kubryan.sfutilitybridge.manager;
 
+import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.database.AbstractRepository;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.ConfigurationSection;
@@ -26,6 +28,7 @@ public class AccountLinkManager {
 
     private final JavaPlugin plugin;
     private final File storageFile;
+    private final AccountLinkRepository repository;
 
     private final Map<UUID, UUID> links = new ConcurrentHashMap<>();
     private final Map<UUID, String> lastKnownNames = new ConcurrentHashMap<>();
@@ -42,6 +45,12 @@ public class AccountLinkManager {
     public AccountLinkManager(JavaPlugin plugin) {
         this.plugin = plugin;
         this.storageFile = new File(plugin.getDataFolder(), "linked-accounts.yml");
+        this.repository = (plugin instanceof SFUtilityBridge sfub && sfub.getDatabaseManager() != null)
+                ? new AccountLinkRepository(sfub.getDatabaseManager())
+                : null;
+        if (this.repository != null) {
+            this.repository.initialize();
+        }
         load();
     }
 
@@ -156,6 +165,25 @@ public class AccountLinkManager {
     }
 
     private void load() {
+        links.clear();
+        lastKnownNames.clear();
+        if (repository != null && repository.isReady()) {
+            AccountLinkRepository.LoadedLinks loaded = repository.loadAllSync();
+            links.putAll(loaded.links());
+            lastKnownNames.putAll(loaded.names());
+            if (links.isEmpty() && storageFile.exists()) {
+                loadFromYaml();
+                if (!links.isEmpty()) {
+                    repository.saveAllSync(links, lastKnownNames);
+                }
+                AbstractRepository.archiveMigratedFile(storageFile, plugin.getLogger());
+            }
+            return;
+        }
+        loadFromYaml();
+    }
+
+    private void loadFromYaml() {
         if (!storageFile.exists()) return;
         YamlConfiguration config = YamlConfiguration.loadConfiguration(storageFile);
 
@@ -192,6 +220,22 @@ public class AccountLinkManager {
     }
 
     public synchronized void save() {
+        if (repository != null && repository.isReady()) {
+            repository.saveAllAsync(links, lastKnownNames);
+            return;
+        }
+        saveToYaml();
+    }
+
+    public synchronized void saveSync() {
+        if (repository != null && repository.isReady()) {
+            repository.saveAllSync(links, lastKnownNames);
+            return;
+        }
+        saveToYaml();
+    }
+
+    private void saveToYaml() {
         YamlConfiguration config = new YamlConfiguration();
         for (Map.Entry<UUID, UUID> entry : links.entrySet()) {
             config.set("links." + entry.getKey(), entry.getValue().toString());

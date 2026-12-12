@@ -54,6 +54,8 @@ slimefun:
 
 tpa-notify:
   enabled: true
+  # 接管 /tpa /tpahere /tpaccept /tpdeny /tpacancel，避免 EssentialsX 顯示重複黃字訊息
+  override-essentials-commands: true
   request-timeout-seconds: 120
   java-clickable-chat: true
   show-title-for-bedrock: true
@@ -230,12 +232,15 @@ home-teleport-animation:
   wait-move-threshold: 0.6
   cancel-on-damage-during-wait: true
   bedrock-use-direct-spectator: true
+  # 基岩版（手機端）優化：降低 teleport 封包頻率並限制最高升空高度，避免手機掉幀卡頓
+  bedrock-teleport-interval-ticks: 3
+  bedrock-max-ascent-height: 45.0
   effects:
     style: tech-anchor
     sounds: true
     particles: true
     particle-density: 1.0
-    bedrock-particle-density: 0.5
+    bedrock-particle-density: 0.25
     only-visible-to-teleporting-player: true
 
 auto-restart:
@@ -277,3 +282,17 @@ food-tooltip:
   #     nutrition: 4
   #     saturation: 2.4
   custom-values: {}
+
+ammo-quiz:
+  enabled: true
+  # 每隔幾分鐘全服廣播一題快問快答（預設 10 分鐘）
+  interval-minutes: 10
+  # 每題作答限時（秒）
+  answer-timeout-seconds: 45
+  # 至少幾位玩家在線才自動出題
+  min-online-players: 1
+  # 每位玩家每題最多可作答次數（預設 1 次，防止亂刷 A/B/C/D）
+  max-attempts-per-player: 1
+  # 輕量獎勵（不影響黏液科技進度）：答對給予經驗點數與可選少量 Vault 金幣（設 0 關閉）
+  reward-exp: 35
+  reward-money: 50.0

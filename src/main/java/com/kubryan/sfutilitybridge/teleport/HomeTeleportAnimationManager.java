@@ -103,6 +103,8 @@ public class HomeTeleportAnimationManager implements Listener {
     private double waitMoveThresholdSquared;
     private boolean cancelOnDamageDuringWait;
     private boolean bedrockUseDirectSpectator;
+    private int bedrockTeleportIntervalTicks;
+    private double bedrockMaxAscentHeight;
     private boolean soundsEnabled;
     private boolean particlesEnabled;
     private double javaParticleDensity;
@@ -131,11 +133,13 @@ public class HomeTeleportAnimationManager implements Listener {
         this.waitMoveThresholdSquared = threshold * threshold;
         this.cancelOnDamageDuringWait = cfg.getBoolean("home-teleport-animation.cancel-on-damage-during-wait", true);
         this.bedrockUseDirectSpectator = cfg.getBoolean("home-teleport-animation.bedrock-use-direct-spectator", true);
+        this.bedrockTeleportIntervalTicks = Math.clamp(cfg.getInt("home-teleport-animation.bedrock-teleport-interval-ticks", 3), 1, 5);
+        this.bedrockMaxAscentHeight = Math.clamp(cfg.getDouble("home-teleport-animation.bedrock-max-ascent-height", 45.0), 15.0, 120.0);
 
         this.soundsEnabled = cfg.getBoolean("home-teleport-animation.effects.sounds", true);
         this.particlesEnabled = cfg.getBoolean("home-teleport-animation.effects.particles", true);
         this.javaParticleDensity = Math.clamp(cfg.getDouble("home-teleport-animation.effects.particle-density", 1.0), 0.1, 2.0);
-        this.bedrockParticleDensity = Math.clamp(cfg.getDouble("home-teleport-animation.effects.bedrock-particle-density", 0.5), 0.1, 1.5);
+        this.bedrockParticleDensity = Math.clamp(cfg.getDouble("home-teleport-animation.effects.bedrock-particle-density", 0.25), 0.1, 1.5);
         this.onlyVisibleToTeleportingPlayer = cfg.getBoolean("home-teleport-animation.effects.only-visible-to-teleporting-player", true);
 
         if (!featureEnabled) {
@@ -251,8 +255,8 @@ public class HomeTeleportAnimationManager implements Listener {
         Location dest = destinationLocation.clone();
         boolean bedrock = InputValidator.isBedrockPlayer(player);
 
-        double originApexY = computeSafeApexY(origin);
-        double destApexY = computeSafeApexY(dest);
+        double originApexY = computeSafeApexY(origin, bedrock);
+        double destApexY = computeSafeApexY(dest, bedrock);
 
         CompletableFuture<Chunk> chunkFuture = dest.getWorld().getChunkAtAsync(dest.getBlockX() >> 4, dest.getBlockZ() >> 4);
         CompletableFuture<ServiceResult> resultFuture = new CompletableFuture<>();
@@ -357,7 +361,7 @@ public class HomeTeleportAnimationManager implements Listener {
             );
             playCountdownBeep(player, seconds);
             spawnWaitingRing(player, session, tick, true);
-        } else if (tick % 2 == 0) {
+        } else if (tick % (session.isBedrockPlayer() ? 4 : 2) == 0) {
             spawnWaitingRing(player, session, tick, false);
         }
 
@@ -384,7 +388,7 @@ public class HomeTeleportAnimationManager implements Listener {
         dismountAll(player);
 
         Location liveOrigin = player.getLocation().clone();
-        double liveOriginApexY = computeSafeApexY(liveOrigin);
+        double liveOriginApexY = computeSafeApexY(liveOrigin, session.isBedrockPlayer());
         PotionEffect existingBlindness = player.getPotionEffect(PotionEffectType.BLINDNESS);
         PotionEffect existingDarkness = player.getPotionEffect(PotionEffectType.DARKNESS);
 
@@ -431,9 +435,10 @@ public class HomeTeleportAnimationManager implements Listener {
         float pitch = (float) lerp(session.startAscentPitch(), APEX_PITCH, easeOutCubic(progress));
 
         Location cameraLoc = new Location(takeoff.getWorld(), takeoff.getX(), y, takeoff.getZ(), takeoff.getYaw(), pitch);
-        moveCamera(player, session, cameraLoc);
+        double nextY = lerp(startY, targetY, easeInOutCubic(Math.min(1.0, (double) (tick + 1) / ascentDurationTicks)));
+        moveCamera(player, session, cameraLoc, tick, nextY - y);
 
-        if (tick % 2 == 0) {
+        if (tick % (session.isBedrockPlayer() ? 4 : 2) == 0) {
             spawnAscentSpeedLines(player, session, cameraLoc, progress);
         }
         if (tick % 10 == 0 && tick > 0) {
@@ -443,7 +448,7 @@ public class HomeTeleportAnimationManager implements Listener {
         if (tick >= ascentDurationTicks) {
             // 涵蓋淡出、最大區塊等待與淡入時間，確保區塊載入較慢時高空畫面不會提前亮起
             int maskDuration = fadeOutDurationTicks + CHUNK_LOAD_TIMEOUT_TICKS + fadeInDurationTicks + 20;
-            applyFadeDarkness(player, maskDuration);
+            applyFadeDarkness(player, session, maskDuration);
             sendFadeHoldTitle(player, session, fadeOutDurationTicks, CHUNK_LOAD_TIMEOUT_TICKS + 12, fadeInDurationTicks);
             playApexGatherSound(player);
             session.transitionTo(HomeTeleportAnimationSession.Phase.FADING_OUT);
@@ -463,9 +468,9 @@ public class HomeTeleportAnimationManager implements Listener {
         double y = Math.min(maxY, session.originApexY() + (FADE_DRIFT_HEIGHT * progress));
 
         Location cameraLoc = new Location(world, takeoff.getX(), y, takeoff.getZ(), takeoff.getYaw(), APEX_PITCH);
-        moveCamera(player, session, cameraLoc);
+        moveCamera(player, session, cameraLoc, tick, FADE_DRIFT_HEIGHT / fadeOutDurationTicks);
 
-        if (tick % 2 == 0) {
+        if (tick % (session.isBedrockPlayer() ? 4 : 2) == 0) {
             spawnApexGatherRing(player, session, cameraLoc, progress);
         }
 
@@ -498,7 +503,7 @@ public class HomeTeleportAnimationManager implements Listener {
 
         // 畫面完全遮蔽後，切換鏡頭與玩家至 Home 上方（同世界與跨世界皆走同一路徑）
         // 目的地區塊已載入完成，重新計算安全高空點，確保地下室或礦洞目標也從地表上空俯衝降落
-        session.setDestinationApexY(computeSafeApexY(dest));
+        session.setDestinationApexY(computeSafeApexY(dest, session.isBedrockPlayer()));
         detachAndRemoveCamera(player, session);
 
         double destSwitchY = Math.min(
@@ -541,9 +546,9 @@ public class HomeTeleportAnimationManager implements Listener {
         double maxY = dest.getWorld().getMaxHeight() - 1.5;
         double y = Math.min(maxY, session.destinationApexY() + (FADE_DRIFT_HEIGHT * (1.0 - progress)));
         Location cameraLoc = new Location(dest.getWorld(), dest.getX(), y, dest.getZ(), dest.getYaw(), APEX_PITCH);
-        moveCamera(player, session, cameraLoc);
+        moveCamera(player, session, cameraLoc, tick, -FADE_DRIFT_HEIGHT / fadeInDurationTicks);
 
-        if (tick % 2 == 0) {
+        if (tick % (session.isBedrockPlayer() ? 4 : 2) == 0) {
             spawnLandingAnchorRing(player, session, tick);
         }
 
@@ -572,9 +577,10 @@ public class HomeTeleportAnimationManager implements Listener {
         float yaw = dest.getYaw();
 
         Location cameraLoc = new Location(dest.getWorld(), dest.getX(), y, dest.getZ(), yaw, pitch);
-        moveCamera(player, session, cameraLoc);
+        double nextY = lerp(startY, endY, easeOutCubic(Math.min(1.0, (double) (tick + 1) / descentDurationTicks)));
+        moveCamera(player, session, cameraLoc, tick, nextY - y);
 
-        if (tick % 2 == 0) {
+        if (tick % (session.isBedrockPlayer() ? 4 : 2) == 0) {
             spawnLandingAnchorRing(player, session, tick + fadeInDurationTicks);
         }
 
@@ -799,7 +805,7 @@ public class HomeTeleportAnimationManager implements Listener {
         }, 1L);
     }
 
-    private void moveCamera(Player player, HomeTeleportAnimationSession session, Location targetLoc) {
+    private void moveCamera(Player player, HomeTeleportAnimationSession session, Location targetLoc, int phaseTick, double vyPerTick) {
         if (shouldUseCameraEntity(session)) {
             ItemDisplay cam = session.cameraEntity();
             if (cam == null || cam.isDead() || !cam.getWorld().equals(targetLoc.getWorld())) {
@@ -811,7 +817,12 @@ public class HomeTeleportAnimationManager implements Listener {
                 player.setSpectatorTarget(cam);
             }
         } else {
-            internalTeleport(player, targetLoc);
+            // 基岩版透過 Geyser 轉譯：若每 tick（20Hz）都送 teleport 會導致手機端不斷重置插值與卡頓。
+            // 改為每 N tick 校準位置一次，並以垂直速度平滑推進中間幀。
+            if (phaseTick == 0 || (phaseTick % bedrockTeleportIntervalTicks) == 0) {
+                internalTeleport(player, targetLoc);
+            }
+            player.setVelocity(new Vector(0.0, Math.clamp(vyPerTick, -3.5, 3.5), 0.0));
         }
     }
 
@@ -853,10 +864,11 @@ public class HomeTeleportAnimationManager implements Listener {
         }
     }
 
-    private double computeSafeApexY(Location base) {
+    private double computeSafeApexY(Location base, boolean bedrock) {
+        double effectiveAscent = bedrock ? Math.min(ascentHeight, bedrockMaxAscentHeight) : ascentHeight;
         World world = base.getWorld();
         if (world == null) {
-            return base.getY() + ascentHeight;
+            return base.getY() + effectiveAscent;
         }
         double worldHardCap = world.getMaxHeight() - FADE_DRIFT_HEIGHT - 2.0;
         double ceiling = worldHardCap;
@@ -877,7 +889,7 @@ public class HomeTeleportAnimationManager implements Listener {
             }
         }
 
-        double desired = referenceY + ascentHeight;
+        double desired = referenceY + effectiveAscent;
         double minEyeCeiling = Math.min(worldHardCap, base.getY() + EYE_HEIGHT_OFFSET + 2.0);
         return Math.max(minEyeCeiling, Math.min(desired, ceiling));
     }
@@ -886,9 +898,12 @@ public class HomeTeleportAnimationManager implements Listener {
     // 畫面淡出／淡入與科技錨點特效（粒子與音效）
     // =========================================================================
 
-    private void applyFadeDarkness(Player player, int durationTicks) {
+    private void applyFadeDarkness(Player player, HomeTeleportAnimationSession session, int durationTicks) {
         player.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, durationTicks, 0, false, false, false));
-        player.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, durationTicks, 0, false, false, false));
+        // 基岩版手機端套用 DARKNESS（伏守者動態脈衝霧效）容易造成 GPU 掉幀，僅對 Java 版疊加
+        if (!session.isBedrockPlayer()) {
+            player.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, durationTicks, 0, false, false, false));
+        }
     }
 
     private void releaseDarknessAndFadeOutTitle(Player player, HomeTeleportAnimationSession session, int fadeOutTicks) {

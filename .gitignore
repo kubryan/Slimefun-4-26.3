@@ -1,15 +1,44 @@
-.gradle
+### Gradle / Build ###
+.gradle/
 build/
+.kotlin/
+*.jar
 !gradle/wrapper/gradle-wrapper.jar
+!libs/*.jar
 !**/src/main/**/build/
 !**/src/test/**/build/
-.kotlin
+
+### Archives & Local Server / Runtime Files ###
+*.zip
+*.7z
+*.rar
+*.tar.gz
+*.log
+*.bak
+*.tmp
+*.swp
+run/
+server/
+plugins/
+
+### Local Databases & Secrets ###
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.h2.db
+.env
+.env.*
+*secret*
+*token*
+
+### Personal / Scratch Notes ###
+code_artifact.md
+project-structure.txt
 
 ### IntelliJ IDEA ###
-.idea/modules.xml
-.idea/jarRepositories.xml
-.idea/compiler.xml
-.idea/libraries/
+.idea/
 *.iws
 *.iml
 *.ipr
@@ -22,7 +51,7 @@ out/
 .classpath
 .factorypath
 .project
-.settings
+.settings/
 .springBeans
 .sts4-cache
 bin/
@@ -36,8 +65,15 @@ bin/
 /nbdist/
 /.nb-gradle/
 
-### VS Code ###
+### VS Code & AI Editor Local State ###
 .vscode/
+.agent/
+.cursor/
 
-### Mac OS ###
+### OS Junk ###
 .DS_Store
+Thumbs.db
+Desktop.ini
+
+Thumbs.db
+Desktop.ini

@@ -7,7 +7,9 @@ import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.Activity;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.sticker.StickerItem;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
@@ -43,7 +45,7 @@ final class DiscordJdaClient {
                 String authorId,
                 String authorDisplayName,
                 String rawContent,
-                int attachmentCount
+                List<DiscordChatListener.DiscordMediaItem> mediaItems
         );
     }
 
@@ -307,13 +309,89 @@ final class DiscordJdaClient {
             String displayName = (event.getMember() != null)
                     ? event.getMember().getEffectiveName()
                     : event.getAuthor().getName();
+            List<DiscordChatListener.DiscordMediaItem> mediaItems = collectMediaItems(msg);
             incomingHandler.onDiscordMessage(
                     event.getChannel().getId(),
                     event.getAuthor().getId(),
                     displayName,
                     msg.getContentDisplay(),
-                    msg.getAttachments().size()
+                    mediaItems
             );
+        }
+
+        private List<DiscordChatListener.DiscordMediaItem> collectMediaItems(Message msg) {
+            List<DiscordChatListener.DiscordMediaItem> items = new ArrayList<>();
+
+            // 1. 附件（圖片、GIF、影片、一般檔案）
+            for (Message.Attachment att : msg.getAttachments()) {
+                if (att == null) {
+                    continue;
+                }
+                String fileName = att.getFileName();
+                String url = att.getUrl();
+                if (att.isImage()) {
+                    boolean isGif = fileName != null && fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".gif");
+                    items.add(new DiscordChatListener.DiscordMediaItem(
+                            isGif ? DiscordChatListener.MediaKind.GIF : DiscordChatListener.MediaKind.IMAGE,
+                            fileName,
+                            url
+                    ));
+                } else if (att.isVideo()) {
+                    items.add(new DiscordChatListener.DiscordMediaItem(
+                            DiscordChatListener.MediaKind.VIDEO,
+                            fileName,
+                            url
+                    ));
+                } else {
+                    items.add(new DiscordChatListener.DiscordMediaItem(
+                            DiscordChatListener.MediaKind.FILE,
+                            fileName,
+                            url
+                    ));
+                }
+            }
+
+            // 2. Discord 貼圖／表情包（Stickers）
+            for (StickerItem sticker : msg.getStickers()) {
+                if (sticker == null) {
+                    continue;
+                }
+                items.add(new DiscordChatListener.DiscordMediaItem(
+                        DiscordChatListener.MediaKind.STICKER,
+                        sticker.getName(),
+                        sticker.getIconUrl()
+                ));
+            }
+
+            // 3. 若無文字與附件但含有 Embed 圖片／影片（例如轉傳圖片或 GIF 卡片）
+            if (items.isEmpty() && msg.getContentDisplay().isBlank()) {
+                for (MessageEmbed embed : msg.getEmbeds()) {
+                    if (embed == null) {
+                        continue;
+                    }
+                    if (embed.getImage() != null && embed.getImage().getUrl() != null) {
+                        items.add(new DiscordChatListener.DiscordMediaItem(
+                                DiscordChatListener.MediaKind.IMAGE,
+                                embed.getTitle() != null ? embed.getTitle() : "嵌入圖片",
+                                embed.getImage().getUrl()
+                        ));
+                    } else if (embed.getVideoInfo() != null && embed.getVideoInfo().getUrl() != null) {
+                        items.add(new DiscordChatListener.DiscordMediaItem(
+                                DiscordChatListener.MediaKind.GIF,
+                                embed.getTitle() != null ? embed.getTitle() : "嵌入動圖",
+                                embed.getUrl() != null ? embed.getUrl() : embed.getVideoInfo().getUrl()
+                        ));
+                    } else if (embed.getThumbnail() != null && embed.getThumbnail().getUrl() != null) {
+                        items.add(new DiscordChatListener.DiscordMediaItem(
+                                DiscordChatListener.MediaKind.IMAGE,
+                                embed.getTitle() != null ? embed.getTitle() : "嵌入圖片",
+                                embed.getThumbnail().getUrl()
+                        ));
+                    }
+                }
+            }
+
+            return items;
         }
 
         @Override

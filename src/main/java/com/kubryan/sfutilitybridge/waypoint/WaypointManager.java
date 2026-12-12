@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.waypoint;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.database.AbstractRepository;
 import com.kubryan.sfutilitybridge.hud.SidebarInfoManager;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -31,6 +32,7 @@ public class WaypointManager implements Listener {
 
     private final SFUtilityBridge plugin;
     private final File storageFile;
+    private final WaypointRepository repository;
     private final Map<UUID, List<Waypoint>> playerWaypoints = new ConcurrentHashMap<>();
     private final Map<UUID, String> activeTrackingId = new ConcurrentHashMap<>();
 
@@ -41,6 +43,12 @@ public class WaypointManager implements Listener {
     public WaypointManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
         this.storageFile = new File(plugin.getDataFolder(), "waypoints.yml");
+        this.repository = (plugin.getDatabaseManager() != null)
+                ? new WaypointRepository(plugin.getDatabaseManager())
+                : null;
+        if (this.repository != null) {
+            this.repository.initialize();
+        }
         reload();
     }
 
@@ -61,7 +69,7 @@ public class WaypointManager implements Listener {
     public void shutdown() {
         stopTask();
         activeTrackingId.clear();
-        save();
+        saveSync();
     }
 
     private void stopTask() {
@@ -252,6 +260,21 @@ public class WaypointManager implements Listener {
 
     private void load() {
         playerWaypoints.clear();
+        if (repository != null && repository.isReady()) {
+            playerWaypoints.putAll(repository.loadAllSync());
+            if (playerWaypoints.isEmpty() && storageFile.exists()) {
+                loadFromYaml();
+                if (!playerWaypoints.isEmpty()) {
+                    repository.saveAllSync(playerWaypoints);
+                }
+                AbstractRepository.archiveMigratedFile(storageFile, plugin.getLogger());
+            }
+            return;
+        }
+        loadFromYaml();
+    }
+
+    private void loadFromYaml() {
         if (!storageFile.exists()) {
             return;
         }
@@ -292,6 +315,22 @@ public class WaypointManager implements Listener {
     }
 
     public void save() {
+        if (repository != null && repository.isReady()) {
+            repository.saveAllAsync(playerWaypoints);
+            return;
+        }
+        saveToYaml();
+    }
+
+    public void saveSync() {
+        if (repository != null && repository.isReady()) {
+            repository.saveAllSync(playerWaypoints);
+            return;
+        }
+        saveToYaml();
+    }
+
+    private void saveToYaml() {
         YamlConfiguration cfg = new YamlConfiguration();
         for (Map.Entry<UUID, List<Waypoint>> entry : playerWaypoints.entrySet()) {
             for (Waypoint wp : entry.getValue()) {

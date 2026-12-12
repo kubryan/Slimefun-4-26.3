@@ -1,0 +1,334 @@
+# =============================================================================
+# SFUtilityBridge 彈藥教冊快問快答題庫 (quiz.yml)
+# 依更新後之 code_artifact.md 編製，管理員可自由增刪題目並執行 /sfbridge reload 套用。
+# =============================================================================
+questions:
+  - id: safety-fire-1-1
+    category: 作業安全規定
+    question: "火警標誌 1.1 類（集體性爆炸）的標誌圖形為何？"
+    options:
+      A: "正八角形（橘底黑字 1）"
+      B: "交叉十字形（橘底黑字 2）"
+      C: "倒正三角形（橘底黑字 3）"
+      D: "菱形（橘底黑字 4）"
+    answer: "A"
+    explanation: "1.1 類為正八角形（集體性爆炸）；1.2 交叉十字；1.3 倒正三角形；1.4 菱形。"
+
+  - id: safety-fire-1-4
+    category: 作業安全規定
+    question: "火警標誌 1.4 類（非集體性燃燒，如輕兵器彈藥）的撤退安全距離為何？"
+    options:
+      A: "91.5 公尺（300 呎）"
+      B: "183 公尺（600 呎）"
+      C: "762 公尺（2,500 呎）"
+      D: "1,219 公尺（4,000 呎）"
+    answer: "A"
+    explanation: "1.4 類撤退安全距離為 91.5 公尺（300 呎）；1.3 類為 183 公尺；1.2 類為 762 公尺。"
+
+  - id: safety-wp-storage
+    category: 化學彈安全
+    question: "黃磷彈（化學彈 C 組）儲存時，彈頭方向與庫外加設藥劑為何？"
+    options:
+      A: "平放儲存，加設酒精槽"
+      B: "彈頭朝上直立儲存，加設消防水池與 5% 硫酸銅溶液"
+      C: "彈頭朝下倒立儲存，加設乾粉槽"
+      D: "任意擺放，禁止任何水源接近"
+    answer: "B"
+    explanation: "黃磷約 43.3°C 會融化，須彈頭朝上直立避免偏彈，並設消防水池與 5% 硫酸銅溶液隔絕空氣。"
+
+  - id: safety-lightning-rod
+    category: 庫房設施安全
+    question: "彈藥庫房避雷針與靜電棒的接地電阻上限分別為何？"
+    options:
+      A: "避雷針 5 Ω、靜電棒 10 Ω"
+      B: "避雷針 10 Ω、靜電棒 25 Ω"
+      C: "避雷針 25 Ω、靜電棒 10 Ω"
+      D: "兩者皆為 50 Ω"
+    answer: "B"
+    explanation: "避雷針接地電阻不可超過 10 Ω（每月外觀檢查、每季實測）；靜電棒不可超過 25 Ω。"
+
+  - id: explosive-high-low
+    category: 軍用火藥學
+    question: "依燃燒速度區分，高級火藥（猛性火藥）的燃燒方式與速度為何？"
+    options:
+      A: "爆燃，每秒 1,000 公尺以下"
+      B: "爆燃，每秒 1,000 公尺以上"
+      C: "爆轟，每秒 1,000 公尺以上"
+      D: "緩燃，每秒 340 公尺以下"
+    answer: "C"
+    explanation: "高級火藥為「爆轟」，速度在每秒 1,000 公尺以上；低級火藥為「爆燃」，每秒 1,000 公尺以下。"
+
+  - id: explosive-loading-method
+    category: 軍用火藥學
+    question: "熔點在攝氏 80～100°C、裝填密度最高（如 TNT、B 炸藥）應採用哪種裝填法？"
+    options:
+      A: "壓裝法"
+      B: "擠入法"
+      C: "熔鑄法"
+      D: "混合灌注法"
+    answer: "C"
+    explanation: "熔鑄法適用於熔點 80～100°C 的炸藥（如 TNT、B 炸藥），裝填密度最高；熔點 100°C 以上用壓裝法。"
+
+  - id: explosive-test-sand
+    category: 軍用火藥學
+    question: "「裂砂實驗」主要是檢驗火藥的哪一項特性？"
+    options:
+      A: "火藥敏感度（吋）"
+      B: "火藥力（C.C.）"
+      C: "爆速（m/sec）"
+      D: "猛度（克）"
+    answer: "D"
+    explanation: "落錘實驗測敏感度、塔茨爾鉛鑄測火藥力、爆速實驗測爆速、裂砂實驗測猛度（克）。"
+
+  - id: explosive-black-powder
+    category: 軍用火藥學
+    question: "黑藥的標準成分比例（硝酸鉀：硫磺：木炭）為何？"
+    options:
+      A: "75 : 10 : 15"
+      B: "70 : 15 : 15"
+      C: "80 : 10 : 10"
+      D: "60 : 20 : 20"
+    answer: "A"
+    explanation: "黑藥標準比例為硝酸鉀 75%、硫磺 10%、木炭 15%。"
+
+  - id: explosive-propellant-triple
+    category: 軍用火藥學
+    question: "三基發射藥（用於大口徑砲彈防止砲膛過熱）的三大成分為何？"
+    options:
+      A: "硝化纖維、硝酸鉀、木炭"
+      B: "硝化纖維、硝化甘油、硝基胍"
+      C: "TNT、RDX、PETN"
+      D: "硝化纖維、硫磺、黑藥"
+    answer: "B"
+    explanation: "單基為 NC；雙基為 NC+NG；三基為 NC（硝化纖維）+ NG（硝化甘油）+ NQ（硝基胍）。"
+
+  - id: explosive-hplc-d
+    category: 軍用火藥學
+    question: "使用 HPLC 檢測發射藥安定劑含量若低於 0.20%（D 類），應如何處置？"
+    options:
+      A: "仍可長期儲存，每 3 年複驗"
+      B: "一年內教育訓練消耗完畢"
+      C: "立即浸水儲存，並管制於 60 日內銷毀完畢"
+      D: "曬乾後改作練習彈使用"
+    answer: "C"
+    explanation: "D 類（0.20% 以下）安定劑嚴重消耗，必須立即浸水儲存（含運輸）並管制於 60 日內銷毀。"
+
+  - id: explosive-sensitivity-order
+    category: 軍用火藥學
+    question: "下列哪一種高級火藥「猛度最強（61.9 g）」，常用於製造導爆索與傳爆管？"
+    options:
+      A: "梯恩梯（TNT）"
+      B: "D 炸藥（苦味酸銨）"
+      C: "膨梯兒（PETN）"
+      D: "雷汞"
+    answer: "C"
+    explanation: "膨梯兒（PETN）敏感度 6 吋、爆速 8,300 m/sec，為炸藥中猛度最強者（61.9 g）。"
+
+  - id: explosive-d-amatol
+    category: 軍用火藥學
+    question: "關於阿馬圖（Amatol）與 D 炸藥（Explosive D）的成分，下列何者正確？"
+    options:
+      A: "阿馬圖為 TNT+硝酸鉀；D 炸藥為純苦味酸"
+      B: "阿馬圖為 TNT+硝酸銨；D 炸藥為苦味酸銨（最鈍感 18 吋）"
+      C: "阿馬圖為 RDX+蠟；D 炸藥為 TNT+RDX"
+      D: "兩者皆為起爆藥，敏感度 2～4 吋"
+    answer: "B"
+    explanation: "阿馬圖為 TNT 混合硝酸銨（不含硝酸鉀）；D 炸藥主要成分為苦味酸銨，敏感度 18 吋最鈍感。"
+
+  - id: explosive-munroe
+    category: 錐孔原理
+    question: "門羅效應（錐孔裝藥）中，臨界間距（Stand-off Distance）通常為藥柱直徑的幾倍？"
+    options:
+      A: "0.5～1 倍"
+      B: "2～3 倍"
+      C: "5～6 倍"
+      D: "10 倍以上"
+    answer: "B"
+    explanation: "錐孔裝藥臨界間距為藥柱直徑 2～3 倍，最常用錐角為 40°（EFP 則採 120°～160° 大錐角）。"
+
+  - id: color-small-arms
+    category: 槍彈識別
+    question: "輕兵器彈藥中，彈尖塗裝為「黑色」代表哪一種彈藥？"
+    options:
+      A: "曳光彈"
+      B: "燃燒彈"
+      C: "穿甲彈（碳化鎢鋼心）"
+      D: "鋼心彈（半穿甲）"
+    answer: "C"
+    explanation: "紅＝曳光彈、藍＝燃燒彈、綠＝鋼心彈、黑＝穿甲彈、銀＝穿甲燃燒彈。"
+
+  - id: color-practice-drill
+    category: 彈藥識別
+    question: "新式彈藥色碼中，「練習彈（TP，可發射）」與「鈍性訓練／操練彈（不可發射）」的彈體顏色分別為何？"
+    options:
+      A: "練習彈藍色、操練彈金黃色"
+      B: "練習彈橄欖綠、操練彈黑色"
+      C: "練習彈金黃色、操練彈藍色"
+      D: "兩者皆為淺綠色"
+    answer: "A"
+    explanation: "練習彈（TP）為藍色彈體白字；鈍性操練彈為金黃色彈體黑字。"
+
+  - id: grenade-mk3a2
+    category: 手榴彈
+    question: "MK3A2 式攻擊手榴彈的彈體材質與主要殺傷方式為何？"
+    options:
+      A: "鑄鐵外殼，破片殺傷"
+      B: "壓縮鋼＋鋼絲線圈，破片殺傷"
+      C: "纖維紙筒裝半磅 TNT，爆震殺傷"
+      D: "鋁熱劑，高溫燒夷破壞"
+    answer: "C"
+    explanation: "MK3A2 為圓筒狀纖維紙筒，內裝半磅 TNT，以爆震波為主，必要時可作爆破藥包。"
+
+  - id: artillery-caliber-def
+    category: 砲彈構造
+    question: "依據彈藥定義，口徑在多少以上之武器使用彈藥稱之為「砲彈」？"
+    options:
+      A: "0.30 吋以上"
+      B: "0.50 吋以上"
+      C: "0.6 吋以上（或裝有引信者）"
+      D: "40 公厘以上"
+    answer: "C"
+    explanation: "口徑 0.6 吋及 20 公厘以下謂之槍彈；0.6 吋以上或裝有引信者謂之砲彈。"
+
+  - id: artillery-length-ratio
+    category: 砲彈構造
+    question: "迫擊砲、榴彈砲、加農砲的「長徑比（砲管長／口徑）」區分何者正確？"
+    options:
+      A: "迫砲 20 以下、榴砲 20～35、加農砲 35 以上"
+      B: "迫砲 10 以下、榴砲 10～20、加農砲 20 以上"
+      C: "迫砲 35 以上、榴砲 20～35、加農砲 20 以下"
+      D: "三者皆以射角區分，無長徑比定義"
+    answer: "A"
+    explanation: "長徑比：迫擊砲（M）≤ 20；榴彈砲（H）20～35（含）；加農砲（G）> 35。"
+
+  - id: artillery-thread-direction
+    category: 砲彈構造
+    question: "砲彈引信與提環塞的螺紋旋轉方向規定為何？"
+    options:
+      A: "全部皆為順緊逆鬆"
+      B: "全部皆為逆緊順鬆"
+      C: "原則順緊逆鬆，唯獨「彈底引信（BD）」為逆緊順鬆"
+      D: "僅提環塞為逆緊順鬆"
+    answer: "C"
+    explanation: "引信、提環塞與引信塞皆順緊逆鬆，僅彈底引信因射擊旋轉方向因素為逆緊順鬆。"
+
+  - id: fuze-cvt
+    category: 引信
+    question: "時間控制近發引信（CVT）設定飛行時間的主要目的為何？"
+    options:
+      A: "讓砲彈在撞擊後延遲 0.15 秒再爆炸"
+      B: "使發射與接收器於目標前 3～5 秒才啟動，避免誤傷砲目線下友軍"
+      C: "增加砲彈在空中的飛行初速"
+      D: "取代彈底引信防止熾發"
+    answer: "B"
+    explanation: "CVT 於設定飛行時間前 3～5 秒始啟動近發感應，避免對路徑下方友軍誤炸。"
+
+  - id: rocket-safety
+    category: 火箭彈安全
+    question: "火箭彈發射時，發射筒後方多少距離的扇形區域內不得有人員及易燃物？"
+    options:
+      A: "5 碼"
+      B: "10 碼"
+      C: "25 碼"
+      D: "100 碼"
+    answer: "C"
+    explanation: "火箭彈發射時後方 25 碼扇形區域為尾焰危險區；儲運電發式火箭彈須加裝短路夾。"
+
+  - id: supply-characteristics
+    category: 彈藥補給作業
+    question: "彈藥補給五大特性口訣「儲補品需消」中，「儲、需、消」分別代表什麼？"
+    options:
+      A: "儲運危險性、需求連續性、消耗大量性"
+      B: "儲量固定性、需求間歇性、消耗穩定性"
+      C: "儲存安全性、需用即時性、消除廢彈性"
+      D: "儲位集中性、需要補給率、消耗核銷性"
+    answer: "A"
+    explanation: "五大特性：儲運危險性、補給跟進性、品種複雜性、需求連續性、消耗大量性。"
+
+  - id: supply-basic-load
+    category: 彈藥補給作業
+    question: "部隊之「彈藥基本攜行量」消耗達多少比例時，應申請補充？"
+    options:
+      A: "十分之一"
+      B: "四分之一"
+      C: "三分之一"
+      D: "二分之一"
+    answer: "C"
+    explanation: "彈藥基本攜行量消耗達三分之一時即應申請補充；射擊後空殼須於 3 日內繳回。"
+
+  - id: voucher-c9t
+    category: 彈藥憑單
+    question: "彈藥憑單代碼「C9T」的用途與核銷限制為何？"
+    options:
+      A: "單位戰備彈繳回，無管制區分限制"
+      B: "行政消耗銷毀用，限八級品"
+      C: "訓練消耗除帳（實彈核銷），僅能核銷管制區分小於 10 者"
+      D: "清點超出入帳，限一級品"
+    answer: "C"
+    explanation: "C9T 為訓練消耗除帳（實彈核銷），且僅能核銷管制區分小於 10（如 01、02、03、06）者。"
+
+  - id: quality-grade-8
+    category: 彈藥素質等級
+    question: "彈藥素質等級中，「八級品」與「九級品」分別代表什麼狀態？"
+    options:
+      A: "八級品待保養、九級品待整修"
+      B: "八級品廢品（紅色，報廢銷毀）、九級品停用（橘色，事故待鑑定）"
+      C: "八級品政策性停用、九級品廢品"
+      D: "八級品堪品、九級品待檢測"
+    answer: "B"
+    explanation: "六級待保養(黃)、七級待整修(藍)、八級廢品(紅)、九級停用(橘)、〇級政策性停用(白)。"
+
+  - id: storage-stacking
+    category: 彈藥庫儲
+    question: "彈藥堆積型式中，何者被稱為「彈藥堆積最好方法」（一壓二，底層不超過 8 箱高）？"
+    options:
+      A: "長方體式"
+      B: "屋頂式"
+      C: "圓筒式"
+      D: "靠背式"
+    answer: "B"
+    explanation: "屋頂式（一壓二）搬運方便且穩固，為彈藥堆積最好方法；靠背式則最適合需逐箱檢查者。"
+
+  - id: storage-aisle
+    category: 彈藥庫儲
+    question: "彈藥庫房通道寬度規定：主通道、側通道、牆距寬度分別為何？"
+    options:
+      A: "主通道 100 cm、側通道 50 cm、牆距 50 cm"
+      B: "主通道 120 cm、側通道 60 cm、牆距 60 cm"
+      C: "主通道 150 cm、側通道 90 cm、牆距 45 cm"
+      D: "主通道 180 cm、側通道 120 cm、牆距 60 cm"
+    answer: "B"
+    explanation: "主通道 120 cm、側通道 60 cm、牆距 60 cm；彈堆頂端須距庫頂至少 18 吋（45 cm）。"
+
+  - id: inspection-dsr-z
+    category: 彈藥技術檢查
+    question: "DSR 卡週期分類中，哪一個代號為「每 1 年檢查一次（100%）、綠色標誌」（如化學彈、黃磷彈）？"
+    options:
+      A: "W"
+      B: "X"
+      C: "Y"
+      D: "Z"
+    answer: "D"
+    explanation: "W＝每4年(紫25%)、X＝每3年(黃33%)、Y＝每2年(藍50%)、Z＝每1年(綠100%)。"
+
+  - id: maintenance-6-vs-7
+    category: 彈藥保修
+    question: "彈藥保修中，「6 級保養」與「7 級整修」最主要的差異為何？"
+    options:
+      A: "6 級僅外觀除鏽重噴漆換包材；7 級另須更換火工另件與變更料（批）號"
+      B: "6 級可直接報廢銷毀；7 級須後送原廠"
+      C: "6 級需要變更批號；7 級只需換外箱"
+      D: "兩者作業內容完全相同，僅工時不同"
+    answer: "A"
+    explanation: "6 級為除鏽、重噴漆、換包材；7 級整修則須更換火工另件並變更料（批）號。"
+
+  - id: maintenance-lot-month
+    category: 彈藥保修
+    question: "新併批批號第二組以英文字母代表開工月份，為避免與數字 1 混淆，跳過了哪個字母？"
+    options:
+      A: "跳過 O，12 月為 M"
+      B: "跳過 I，9 月為 J、12 月為 M"
+      C: "跳過 L，12 月為 N"
+      D: "沒有跳過，12 月為 L"
+    answer: "B"
+    explanation: "A=1月…H=8月，跳過 I，J=9月、K=10月、L=11月、M=12月。"

@@ -53,6 +53,7 @@ import org.jetbrains.annotations.NotNull;
 import com.kubryan.sfutilitybridge.listener.MenuShortcutListener;
 import org.jetbrains.annotations.Nullable;
 import com.kubryan.sfutilitybridge.leafdecay.FastLeafDecayManager;
+import com.kubryan.sfutilitybridge.quiz.AmmoQuizManager;
 import com.kubryan.sfutilitybridge.sort.AutoSortManager;
 
 import java.io.File;
@@ -99,6 +100,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     private DiscordBridgeManager discordBridgeManager;
     private AutoRestartManager autoRestartManager;
     private FoodTooltipManager foodTooltipManager;
+    private AmmoQuizManager ammoQuizManager;
     private HomeTeleportAnimationManager homeTeleportAnimationManager;
     private ClaimManager claimManager;
     private BoundaryDisplayManager boundaryDisplayManager;
@@ -144,6 +146,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.boundaryDisplayManager = new BoundaryDisplayManager(this, this.claimManager.settings());
         this.selectionManager = new SelectionManager(this, this.claimManager, this.boundaryDisplayManager);
         this.landProtectionListener = new LandProtectionListener(this, this.claimManager, this.selectionManager);
+        this.ammoQuizManager = new AmmoQuizManager(this);
 
         if (getCommand("sfu") != null) {
             getCommand("sfu").setExecutor(new MenuCommand(this));
@@ -166,6 +169,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         }
         pm.registerEvents(this.discordBridgeManager.getChatListener(), this);
         pm.registerEvents(this.discordBridgeManager.getEventNotifier(), this);
+        pm.registerEvents(this.ammoQuizManager, this);
         pm.registerEvents(this.sidebarInfoManager, this);
         pm.registerEvents(this.treeChopManager, this);
         pm.registerEvents(this.veinMinerManager, this);
@@ -237,10 +241,16 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
             cooldownManager.clearAll();
         }
         if (accountLinkManager != null) {
-            accountLinkManager.save();
+            accountLinkManager.saveSync();
+        }
+        if (researchSyncManager != null) {
+            researchSyncManager.shutdown();
+        }
+        if (xpBankManager != null) {
+            xpBankManager.shutdown();
         }
         if (networkBindingManager != null) {
-            networkBindingManager.save();
+            networkBindingManager.saveSync();
         }
         if (networkTransferService != null) {
             networkTransferService.clearAll();
@@ -251,11 +261,11 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         if (foodTooltipManager != null) {
             foodTooltipManager.shutdown();
         }
+        if (ammoQuizManager != null) {
+            ammoQuizManager.shutdown();
+        }
         if (discordBridgeManager != null) {
             discordBridgeManager.shutdown();
-        }
-        if (databaseManager != null) {
-            databaseManager.shutdown();
         }
         if (selectionManager != null) {
             selectionManager.shutdown();
@@ -265,6 +275,10 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         }
         if (claimManager != null) {
             claimManager.shutdown();
+        }
+        // 所有模組皆已完成最後同步落盤後，才關閉資料庫連線池與背景執行緒
+        if (databaseManager != null) {
+            databaseManager.shutdown();
         }
         instance = null;
     }
@@ -287,6 +301,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         }
         if (foodTooltipManager != null) {
             foodTooltipManager.reload();
+        }
+        if (ammoQuizManager != null) {
+            ammoQuizManager.reload();
         }
         if (chatInputManager != null) {
             chatInputManager.clearAll();
@@ -460,6 +477,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public DiscordBridgeManager getDiscordBridgeManager() { return discordBridgeManager; }
     public AutoRestartManager getAutoRestartManager() { return autoRestartManager; }
     public FoodTooltipManager getFoodTooltipManager() { return foodTooltipManager; }
+    public AmmoQuizManager getAmmoQuizManager() { return ammoQuizManager; }
     public HomeTeleportAnimationManager getHomeTeleportAnimationManager() { return homeTeleportAnimationManager; }
     public ClaimManager getClaimManager() { return claimManager; }
     public BoundaryDisplayManager getBoundaryDisplayManager() { return boundaryDisplayManager; }

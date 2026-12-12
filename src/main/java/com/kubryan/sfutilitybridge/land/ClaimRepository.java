@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.land;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.database.AbstractRepository;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -33,11 +34,18 @@ public final class ClaimRepository {
 
     private final SFUtilityBridge plugin;
     private final File claimsFile;
+    private final ClaimDbRepository dbRepository;
     private volatile boolean degradedMode = false;
 
     public ClaimRepository(SFUtilityBridge plugin) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.claimsFile = new File(plugin.getDataFolder(), "claims.yml");
+        this.dbRepository = (plugin.getDatabaseManager() != null)
+                ? new ClaimDbRepository(plugin.getDatabaseManager())
+                : null;
+        if (this.dbRepository != null) {
+            this.dbRepository.initialize();
+        }
     }
 
     public boolean isDegradedMode() {
@@ -45,6 +53,25 @@ public final class ClaimRepository {
     }
 
     public LoadedData load() {
+        if (dbRepository != null && dbRepository.isReady()) {
+            LoadedData fromDb = dbRepository.loadAllSync();
+            if (fromDb.profiles().isEmpty() && fromDb.claims().isEmpty() && claimsFile.exists()) {
+                LoadedData fromYaml = loadFromYaml();
+                if (!fromYaml.degraded()) {
+                    if (!fromYaml.profiles().isEmpty() || !fromYaml.claims().isEmpty()) {
+                        dbRepository.saveAllSync(fromYaml.profiles().values(), fromYaml.claims().values());
+                    }
+                    AbstractRepository.archiveMigratedFile(claimsFile, plugin.getLogger());
+                }
+                return fromYaml;
+            }
+            this.degradedMode = false;
+            return fromDb;
+        }
+        return loadFromYaml();
+    }
+
+    private LoadedData loadFromYaml() {
         Map<UUID, PlayerLandProfile> profiles = new HashMap<>();
         Map<UUID, Claim> claims = new HashMap<>();
 
@@ -165,6 +192,14 @@ public final class ClaimRepository {
         if (degradedMode) {
             plugin.getLogger().warning("claims.yml 目前處於損壞降級模式，已略過存檔以避免覆寫原始資料。");
             return false;
+        }
+        if (dbRepository != null && dbRepository.isReady()) {
+            try {
+                return dbRepository.saveAllSync(profiles, claims);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().log(Level.SEVERE, "寫入領地資料庫失敗", ex);
+                return false;
+            }
         }
 
         YamlConfiguration yaml = new YamlConfiguration();

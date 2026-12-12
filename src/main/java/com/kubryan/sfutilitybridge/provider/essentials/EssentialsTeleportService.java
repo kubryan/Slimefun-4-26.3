@@ -7,7 +7,10 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import com.earth2me.essentials.User;
+import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
+import org.bukkit.Location;
+import org.bukkit.Sound;
 import java.util.Optional;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -85,6 +88,22 @@ public class EssentialsTeleportService extends EssentialsServiceSupport implemen
                             Map.of("%target%", target.getName())
                     );
                 }
+            }
+
+            TpaRequestManager tpaManager = plugin.getTpaRequestManager();
+            if (tpaManager != null && tpaManager.isFeatureEnabled() && tpaManager.isOverrideEssentialsCommands()) {
+                tpaManager.handleIncomingRequest(sender, target, teleportHere);
+                return teleportHere
+                        ? ServiceResult.ok(
+                        "messages.tpahere-sent",
+                        "&a已向 &f%target% &a發送邀請傳送請求（TPAHere）。",
+                        Map.of("%target%", target.getName())
+                )
+                        : ServiceResult.ok(
+                        "messages.tpa-sent",
+                        "&a已向 &f%target% &a發送傳送請求。",
+                        Map.of("%target%", target.getName())
+                );
             }
 
             String command = (teleportHere ? "essentials:tpahere " : "essentials:tpa ") + target.getName();
@@ -278,13 +297,84 @@ public class EssentialsTeleportService extends EssentialsServiceSupport implemen
 
     @Override
     public CompletableFuture<ServiceResult> acceptTpa(Player receiver) {
+        return acceptTpa(receiver, null);
+    }
+
+    @Override
+    public CompletableFuture<ServiceResult> acceptTpa(Player receiver, String requesterName) {
         return supplyOnMainThread(() -> {
             if (!receiver.hasPermission("essentials.tpaccept")) {
                 return ServiceResult.noPermission();
             }
-            String command = "essentials:tpaccept";
             TpaRequestManager tpaManager = plugin.getTpaRequestManager();
-            if (tpaManager != null && tpaManager.isFeatureEnabled()) {
+            if (tpaManager != null && tpaManager.isFeatureEnabled() && tpaManager.isOverrideEssentialsCommands()) {
+                Optional<TpaRequestManager.PendingTpaRequest> reqOpt = (requesterName != null && !requesterName.isBlank())
+                        ? tpaManager.pollByRequesterName(receiver.getUniqueId(), requesterName)
+                        : tpaManager.pollLatest(receiver.getUniqueId());
+                if (reqOpt.isEmpty()) {
+                    return ServiceResult.fail(
+                            "messages.tpa-no-pending",
+                            "&c目前沒有待處理的傳送請求。"
+                    );
+                }
+
+                TpaRequestManager.PendingTpaRequest req = reqOpt.get();
+                Player requester = Bukkit.getPlayer(req.requesterUuid());
+                if (requester == null || !requester.isOnline()) {
+                    return ServiceResult.fail(
+                            "messages.tpa-target-offline",
+                            "&c找不到在線玩家：&f%target%",
+                            Map.of("%target%", req.requesterName())
+                    );
+                }
+
+                Player traveler = req.teleportHere() ? receiver : requester;
+                Player anchor = req.teleportHere() ? requester : receiver;
+                Location destination = anchor.getLocation().clone();
+
+                // 寫入 EssentialsX /back 紀錄，讓玩家傳送後仍可使用 /back
+                User travelerUser = ess.getUser(traveler);
+                if (travelerUser != null) {
+                    travelerUser.setLastLocation(traveler.getLocation().clone());
+                }
+
+                traveler.teleportAsync(destination).thenAccept(success ->
+                        Bukkit.getScheduler().runTask(plugin, () -> {
+                            if (Boolean.TRUE.equals(success)) {
+                                if (traveler.isOnline()) {
+                                    traveler.playSound(traveler.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 0.8f, 1.15f);
+                                }
+                                if (requester.isOnline()) {
+                                    BaseMenu.sendConfigMessage(
+                                            plugin,
+                                            requester,
+                                            "messages.tpa-accepted-by-target",
+                                            "&a玩家 &f%target% &a已接受你的傳送請求！",
+                                            text -> text.replace("%target%", receiver.getName())
+                                    );
+                                }
+                            } else if (receiver.isOnline()) {
+                                BaseMenu.sendConfigMessage(
+                                        plugin,
+                                        receiver,
+                                        "messages.tpa-teleport-failed",
+                                        "&c傳送執行失敗，請確認雙方位置是否安全。"
+                                );
+                            }
+                        })
+                );
+
+                return ServiceResult.ok(
+                        "messages.tpa-accept-requested",
+                        "&a已接受 &f%requester% &a的傳送請求。",
+                        Map.of("%requester%", requester.getName())
+                );
+            }
+
+            String command = "essentials:tpaccept";
+            if (requesterName != null && !requesterName.isBlank()) {
+                command = "essentials:tpaccept " + requesterName;
+            } else if (tpaManager != null && tpaManager.isFeatureEnabled()) {
                 Optional<TpaRequestManager.PendingTpaRequest> latest = tpaManager.getLatestRequest(receiver.getUniqueId());
                 if (latest.isPresent()) {
                     command = "essentials:tpaccept " + latest.get().requesterName();
@@ -300,13 +390,50 @@ public class EssentialsTeleportService extends EssentialsServiceSupport implemen
 
     @Override
     public CompletableFuture<ServiceResult> denyTpa(Player receiver) {
+        return denyTpa(receiver, null);
+    }
+
+    @Override
+    public CompletableFuture<ServiceResult> denyTpa(Player receiver, String requesterName) {
         return supplyOnMainThread(() -> {
             if (!receiver.hasPermission("essentials.tpdeny")) {
                 return ServiceResult.noPermission();
             }
-            String command = "essentials:tpdeny";
             TpaRequestManager tpaManager = plugin.getTpaRequestManager();
-            if (tpaManager != null && tpaManager.isFeatureEnabled()) {
+            if (tpaManager != null && tpaManager.isFeatureEnabled() && tpaManager.isOverrideEssentialsCommands()) {
+                Optional<TpaRequestManager.PendingTpaRequest> reqOpt = (requesterName != null && !requesterName.isBlank())
+                        ? tpaManager.pollByRequesterName(receiver.getUniqueId(), requesterName)
+                        : tpaManager.pollLatest(receiver.getUniqueId());
+                if (reqOpt.isEmpty()) {
+                    return ServiceResult.fail(
+                            "messages.tpa-no-pending",
+                            "&c目前沒有待處理的傳送請求。"
+                    );
+                }
+
+                TpaRequestManager.PendingTpaRequest req = reqOpt.get();
+                Player requester = Bukkit.getPlayer(req.requesterUuid());
+                if (requester != null && requester.isOnline()) {
+                    BaseMenu.sendConfigMessage(
+                            plugin,
+                            requester,
+                            "messages.tpa-denied-by-target",
+                            "&c玩家 &f%target% &c已拒絕你的傳送請求。",
+                            text -> text.replace("%target%", receiver.getName())
+                    );
+                }
+
+                return ServiceResult.ok(
+                        "messages.tpa-deny-requested",
+                        "&e已拒絕 &f%requester% &e的傳送請求。",
+                        Map.of("%requester%", req.requesterName())
+                );
+            }
+
+            String command = "essentials:tpdeny";
+            if (requesterName != null && !requesterName.isBlank()) {
+                command = "essentials:tpdeny " + requesterName;
+            } else if (tpaManager != null && tpaManager.isFeatureEnabled()) {
                 Optional<TpaRequestManager.PendingTpaRequest> latest = tpaManager.getLatestRequest(receiver.getUniqueId());
                 if (latest.isPresent()) {
                     command = "essentials:tpdeny " + latest.get().requesterName();

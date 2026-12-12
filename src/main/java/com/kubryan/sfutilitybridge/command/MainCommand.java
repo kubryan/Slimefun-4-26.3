@@ -66,6 +66,11 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args.length > 0 && args[0].equalsIgnoreCase("quiz")) {
+            handleQuizSubcommand(sender, args);
+            return true;
+        }
+
         if (!(sender instanceof Player player)) {
             BaseMenu.sendConfigMessage(
                     plugin,
@@ -333,6 +338,52 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    private void handleQuizSubcommand(CommandSender sender, String[] args) {
+        var quizManager = plugin.getAmmoQuizManager();
+        if (quizManager == null) {
+            BaseMenu.sendConfigMessage(plugin, sender, "messages.feature-not-enabled", "&e此功能目前已停用。");
+            return;
+        }
+
+        String action = (args.length >= 2) ? args[1].toLowerCase(Locale.ROOT) : "status";
+        switch (action) {
+            case "now", "start" -> {
+                if (!sender.hasPermission(PERMISSION_ADMIN)) {
+                    BaseMenu.sendConfigMessage(plugin, sender, "messages.no-permission", "&c你沒有使用此功能的權限。");
+                    return;
+                }
+                if (!quizManager.isFeatureEnabled()) {
+                    sender.sendMessage(BaseMenu.colorizeItemText("&e彈藥快問快答目前未啟用（請檢查 config.yml 的 ammo-quiz.enabled）。"));
+                    return;
+                }
+                if (!quizManager.triggerNextQuestion()) {
+                    sender.sendMessage(BaseMenu.colorizeItemText("&c題庫目前為空，無法出題，請檢查 quiz.yml。"));
+                    return;
+                }
+                sender.sendMessage(BaseMenu.colorizeItemText("&a已立即向全服廣播一題彈藥教冊快問快答！"));
+            }
+            case "skip", "stop" -> {
+                if (!sender.hasPermission(PERMISSION_ADMIN)) {
+                    BaseMenu.sendConfigMessage(plugin, sender, "messages.no-permission", "&c你沒有使用此功能的權限。");
+                    return;
+                }
+                if (!quizManager.cancelActiveRound(true)) {
+                    sender.sendMessage(BaseMenu.colorizeItemText("&7目前沒有進行中的快問快答題目。"));
+                }
+            }
+            default -> {
+                String state = quizManager.isFeatureEnabled() ? "&a啟用中" : "&c已停用";
+                String roundState = quizManager.hasActiveQuestion() ? "&e搶答進行中" : "&7待命中";
+                sender.sendMessage(BaseMenu.colorizeItemText(
+                        "&6[彈藥快問快答] &7狀態：" + state
+                                + " &8| &7題庫：&f" + quizManager.getQuestionCount() + " 題"
+                                + " &8| &7週期：&e每 " + quizManager.getIntervalMinutes() + " 分鐘"
+                                + " &8| &7目前：" + roundState
+                ));
+            }
+        }
+    }
+
     @Override
     public @NotNull List<String> onTabComplete(
             @NotNull CommandSender sender,
@@ -364,10 +415,29 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             if ("restart".startsWith(prefix)) {
                 suggestions.add("restart");
             }
+            if ("quiz".startsWith(prefix)) {
+                suggestions.add("quiz");
+            }
             if (sender.hasPermission(PERMISSION_ADMIN) && "reload".startsWith(prefix)) {
                 suggestions.add("reload");
             }
             return suggestions;
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("quiz")) {
+            String prefix = args[1].toLowerCase(Locale.ROOT);
+            List<String> sub = new ArrayList<>(3);
+            if ("status".startsWith(prefix)) {
+                sub.add("status");
+            }
+            if (sender.hasPermission(PERMISSION_ADMIN)) {
+                if ("now".startsWith(prefix)) {
+                    sub.add("now");
+                }
+                if ("skip".startsWith(prefix)) {
+                    sub.add("skip");
+                }
+            }
+            return sub;
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("restart")) {
             String prefix = args[1].toLowerCase(Locale.ROOT);

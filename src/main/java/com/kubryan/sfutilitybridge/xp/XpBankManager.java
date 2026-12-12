@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.xp;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.database.AbstractRepository;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import org.bukkit.Sound;
 import org.bukkit.configuration.ConfigurationSection;
@@ -18,13 +19,24 @@ public class XpBankManager {
 
     private final SFUtilityBridge plugin;
     private final File storageFile;
+    private final XpBankRepository repository;
     private final Map<UUID, Integer> balances = new ConcurrentHashMap<>();
     private static final int MAX_SAFE_LEVEL = 21863;
 
     public XpBankManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
         this.storageFile = new File(plugin.getDataFolder(), "xp-bank.yml");
+        this.repository = (plugin.getDatabaseManager() != null)
+                ? new XpBankRepository(plugin.getDatabaseManager())
+                : null;
+        if (this.repository != null) {
+            this.repository.initialize();
+        }
         loadBalances();
+    }
+
+    public void shutdown() {
+        saveBalancesSync();
     }
 
     public boolean isFeatureEnabled() {
@@ -338,6 +350,21 @@ public class XpBankManager {
 
     private void loadBalances() {
         balances.clear();
+        if (repository != null && repository.isReady()) {
+            balances.putAll(repository.loadAllSync());
+            if (balances.isEmpty() && storageFile.exists()) {
+                loadBalancesFromYaml();
+                if (!balances.isEmpty()) {
+                    repository.saveAllSync(balances);
+                }
+                AbstractRepository.archiveMigratedFile(storageFile, plugin.getLogger());
+            }
+            return;
+        }
+        loadBalancesFromYaml();
+    }
+
+    private void loadBalancesFromYaml() {
         if (!storageFile.exists()) {
             return;
         }
@@ -359,6 +386,23 @@ public class XpBankManager {
     }
 
     private void saveBalances() {
+        if (repository != null && repository.isReady()) {
+            Map<UUID, Integer> snapshot = Map.copyOf(balances);
+            plugin.getDatabaseManager().runAsync(conn -> repository.saveAllSync(snapshot));
+            return;
+        }
+        saveBalancesToYaml();
+    }
+
+    private void saveBalancesSync() {
+        if (repository != null && repository.isReady()) {
+            repository.saveAllSync(balances);
+            return;
+        }
+        saveBalancesToYaml();
+    }
+
+    private void saveBalancesToYaml() {
         if (!plugin.getDataFolder().exists() && !plugin.getDataFolder().mkdirs()) {
             return;
         }
