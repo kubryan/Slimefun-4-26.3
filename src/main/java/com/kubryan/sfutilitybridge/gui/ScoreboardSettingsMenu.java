@@ -18,7 +18,7 @@ public class ScoreboardSettingsMenu extends BaseMenu {
     private static final String MENU_PATH = "gui.scoreboard-settings-menu";
     private static final int[] MODULE_SLOTS = {
             10, 11, 12, 13, 14, 15, 16,
-            20, 21, 22, 23
+            19, 20, 21, 22, 23, 24, 25
     };
 
     public ScoreboardSettingsMenu(SFUtilityBridge plugin, Player viewer) {

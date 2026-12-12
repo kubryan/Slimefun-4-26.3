@@ -1,0 +1,75 @@
+# ==============================================================================
+# 傳送、探索與空間移動設定（gameplay/teleport.yml）
+# 包含：傳送冷卻與預熱、TPA 通知、隨機傳送 RTP、個人路標、無縫傳送鏡頭動畫、靈魂出竅
+# ==============================================================================
+
+cooldowns:
+  home-teleport: 5
+  warp-teleport: 5
+  tpa-send: 10
+  back: 15
+  rtp: 60
+
+teleport-warmup:
+  seconds: 3
+
+tpa-notify:
+  enabled: true
+  # 接管 /tpa /tpahere /tpaccept /tpdeny /tpacancel，避免 EssentialsX 顯示重複黃字訊息
+  override-essentials-commands: true
+  request-timeout-seconds: 120
+  java-clickable-chat: true
+  show-title-for-bedrock: true
+  show-title-for-java: false
+  show-actionbar: true
+  play-sound: true
+
+rtp:
+  free-uses: 3
+  diamond-cost: 5
+  min-radius: 500
+  max-radius: 5000
+  max-attempts: 15
+  allowed-worlds: []
+
+waypoints:
+  enabled: true
+  max-per-player: 8
+  # 抵達路徑點自動停止導航的 3D 判定半徑（格）
+  arrival-radius: 4.0
+  # 路徑點私密分享邀請有效時間（秒）
+  share-expire-seconds: 60
+  # 發送路徑點分享的防洗頻冷卻（秒）
+  share-cooldown-seconds: 10
+
+home-teleport-animation:
+  enabled: true
+  default-player-enabled: true
+  apply-to-home-command: true
+  wait-duration-ticks: 60
+  ascent-height: 80
+  ascent-duration-ticks: 30
+  fade-out-duration-ticks: 10
+  fade-in-duration-ticks: 10
+  descent-duration-ticks: 30
+  cancel-on-move-during-wait: true
+  wait-move-threshold: 0.6
+  cancel-on-damage-during-wait: true
+  bedrock-use-direct-spectator: true
+  # 基岩版（手機端）優化：降低 teleport 封包頻率並限制最高升空高度，避免手機掉幀卡頓
+  bedrock-teleport-interval-ticks: 3
+  bedrock-max-ascent-height: 45.0
+  effects:
+    style: tech-anchor
+    sounds: true
+    particles: true
+    particle-density: 1.0
+    bedrock-particle-density: 0.25
+    only-visible-to-teleporting-player: true
+
+soul-projection:
+  enabled: true
+  # 靈魂離真身最遠直線距離（格，預設 64）
+  max-distance: 64.0
+  sounds: true
+  particles: true

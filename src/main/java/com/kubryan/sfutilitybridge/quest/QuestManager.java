@@ -79,7 +79,7 @@ public class QuestManager implements Listener {
 
     public QuestManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
-        this.questsFile = new File(plugin.getDataFolder(), "quests.yml");
+        this.questsFile = new File(plugin.getDataFolder(), "content/quests.yml");
         this.progressFile = new File(plugin.getDataFolder(), "quest-progress.yml");
         this.repository = (plugin.getDatabaseManager() != null)
                 ? new QuestProgressRepository(plugin.getDatabaseManager())
@@ -358,12 +358,12 @@ public class QuestManager implements Listener {
 
     private void ensureQuestsFileExists() {
         if (!questsFile.exists()) {
-            if (plugin.getResource("quests.yml") != null) {
-                plugin.saveResource("quests.yml", false);
+            if (plugin.getResource("content/quests.yml") != null) {
+                plugin.saveResource("content/quests.yml", false);
             }
             return;
         }
-        try (InputStream in = plugin.getResource("quests.yml")) {
+        try (InputStream in = plugin.getResource("content/quests.yml")) {
             if (in == null) {
                 return;
             }

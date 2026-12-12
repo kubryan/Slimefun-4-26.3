@@ -33,9 +33,9 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
 
     public EssentialsWarpService(SFUtilityBridge plugin, Plugin essPlugin) {
         super(plugin, essPlugin);
-        this.warpsFile = new File(plugin.getDataFolder(), "warps.yml");
-        if (!this.warpsFile.exists() && plugin.getResource("warps.yml") != null) {
-            plugin.saveResource("warps.yml", false);
+        this.warpsFile = new File(plugin.getDataFolder(), "content/warps.yml");
+        if (!this.warpsFile.exists() && plugin.getResource("content/warps.yml") != null) {
+            plugin.saveResource("content/warps.yml", false);
         }
         this.warpsConfig = YamlConfiguration.loadConfiguration(this.warpsFile);
         migrateLegacyWarpData();

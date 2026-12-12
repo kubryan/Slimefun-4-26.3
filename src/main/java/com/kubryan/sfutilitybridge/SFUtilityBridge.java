@@ -37,6 +37,10 @@ import com.kubryan.sfutilitybridge.restock.AutoRestockManager;
 import com.kubryan.sfutilitybridge.service.ServiceManager;
 import com.kubryan.sfutilitybridge.slimefun.MultiblockBatchListener;
 import com.kubryan.sfutilitybridge.slimefun.SlimefunRegistry;
+import com.kubryan.sfutilitybridge.storage.StorageNetworkManager;
+import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager;
+import com.kubryan.sfutilitybridge.tutorial.TutorialManager;
+import com.kubryan.sfutilitybridge.planner.MaterialPlannerManager;
 import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
 import com.kubryan.sfutilitybridge.tpa.EssentialsTpaListener;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
@@ -109,6 +113,10 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     private SelectionManager selectionManager;
     private LandProtectionListener landProtectionListener;
     private MultiblockBatchListener multiblockBatchListener;
+    private StorageNetworkManager storageNetworkManager;
+    private ChunkLoaderManager chunkLoaderManager;
+    private TutorialManager tutorialManager;
+    private MaterialPlannerManager materialPlannerManager;
 
     @Override
     public void onEnable() {
@@ -161,6 +169,10 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.ammoQuizManager = new AmmoQuizManager(this);
         this.soulProjectionManager = new SoulProjectionManager(this);
         this.resourcePackManager = new ResourcePackManager(this);
+        this.storageNetworkManager = new StorageNetworkManager(this);
+        this.chunkLoaderManager = new ChunkLoaderManager(this);
+        this.tutorialManager = new TutorialManager(this);
+        this.materialPlannerManager = new MaterialPlannerManager(this);
 
         if (getCommand("sfu") != null) {
             getCommand("sfu").setExecutor(new MenuCommand(this));
@@ -203,6 +215,8 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         pm.registerEvents(this.headEquipGuardManager, this);
         pm.registerEvents(this.researchSyncManager, this);
         pm.registerEvents(this.linkedInventoryManager, this);
+        pm.registerEvents(this.chunkLoaderManager, this);
+        pm.registerEvents(this.tutorialManager, this);
         pm.registerEvents(new LinkedInventoryMenu.MenuListener(this, linkedInventoryManager), this);
 
         registerListeners();
@@ -219,6 +233,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.foodTooltipManager.start();
         this.questManager.start();
         this.soulProjectionManager.start();
+        this.chunkLoaderManager.start();
     }
 
     @Override
@@ -241,6 +256,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         // 階段 3：逐一安全關閉與同步落盤所有模組（單一模組例外不會中斷後續模組與連線池關閉）
         if (linkedInventoryManager != null) {
             runShutdownSafely("LinkedInventoryManager", linkedInventoryManager::shutdown);
+        }
+        if (chunkLoaderManager != null) {
+            runShutdownSafely("ChunkLoaderManager", chunkLoaderManager::shutdown);
         }
         if (jadeHudManager != null) {
             runShutdownSafely("JadeHudManager", jadeHudManager::shutdown);
@@ -409,6 +427,28 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         if (claimManager != null) {
             claimManager.reload();
         }
+        if (storageNetworkManager != null) {
+            storageNetworkManager.reload();
+        }
+        if (chunkLoaderManager != null) {
+            chunkLoaderManager.reload();
+        }
+        if (tutorialManager != null) {
+            tutorialManager.reload();
+        }
+        if (materialPlannerManager != null) {
+            materialPlannerManager.reload();
+        }
+    }
+
+    @Override
+    public @NotNull FileConfiguration getConfig() {
+        return configManager != null ? configManager.getMergedConfig() : super.getConfig();
+    }
+
+    /** 取得僅包含根目錄 config.yml 的核心設定物件（供 mergeDefaultConfig 與 ConfigManager 遷移使用） */
+    public FileConfiguration getCoreConfig() {
+        return super.getConfig();
     }
 
     private void mergeDefaultConfig() {
@@ -419,7 +459,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
             YamlConfiguration defaultConfig = YamlConfiguration.loadConfiguration(
                     new InputStreamReader(defaultStream, StandardCharsets.UTF_8)
             );
-            FileConfiguration currentConfig = getConfig();
+            FileConfiguration currentConfig = getCoreConfig();
             int addedCount = 0;
 
             for (String key : defaultConfig.getKeys(true)) {
@@ -541,6 +581,10 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public BoundaryDisplayManager getBoundaryDisplayManager() { return boundaryDisplayManager; }
     public SelectionManager getSelectionManager() { return selectionManager; }
     public MultiblockBatchListener getMultiblockBatchListener() { return multiblockBatchListener; }
+    public StorageNetworkManager getStorageNetworkManager() { return storageNetworkManager; }
+    public ChunkLoaderManager getChunkLoaderManager() { return chunkLoaderManager; }
+    public TutorialManager getTutorialManager() { return tutorialManager; }
+    public MaterialPlannerManager getMaterialPlannerManager() { return materialPlannerManager; }
 
 
 

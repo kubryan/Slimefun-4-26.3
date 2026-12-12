@@ -1,7 +1,9 @@
 package com.kubryan.sfutilitybridge.slimefun;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderSlimefunRegistry;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import com.kubryan.sfutilitybridge.storage.StorageSlimefunRegistry;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -24,6 +26,12 @@ public class SlimefunRegistry {
     public void register() {
         registerMainMenuGroup();
         registerQuestBookGroup();
+        if (plugin.getStorageNetworkManager() != null) {
+            new StorageSlimefunRegistry(plugin, plugin.getStorageNetworkManager()).register();
+        }
+        if (plugin.getChunkLoaderManager() != null) {
+            new ChunkLoaderSlimefunRegistry(plugin, plugin.getChunkLoaderManager()).register();
+        }
     }
 
     private void registerMainMenuGroup() {

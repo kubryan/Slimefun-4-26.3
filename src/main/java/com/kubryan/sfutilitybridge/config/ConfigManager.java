@@ -13,28 +13,82 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.logging.Level;
 
 /**
- * 集中管理獨立的 messages.yml 與 gui.yml 設定檔：
- * 1. 初次啟用時自動從舊 config.yml 遷移已修改的 messages / gui 設定並備份原檔。
- * 2. 開服與 reload 時自動補齊新版本新增的預設鍵值。
- * 3. 相容舊路徑前綴（如 "messages.xxx" 與 "gui.xxx"），無需逐一改寫既有呼叫端。
+ * 集中管理分資料夾的模組設定檔：
+ * <ul>
+ *     <li>根目錄：{@code config.yml}（核心系統設定）</li>
+ *     <li>{@code system/}：{@code database.yml}、{@code discord.yml}</li>
+ *     <li>{@code ui/}：{@code messages.yml}、{@code gui.yml}、{@code display.yml}</li>
+ *     <li>{@code gameplay/}：{@code teleport.yml}、{@code survival.yml}、{@code storage.yml}、{@code land.yml}</li>
+ *     <li>{@code content/}：{@code quests.yml}、{@code quiz.yml}、{@code warps.yml}</li>
+ * </ul>
+ * <p>
+ * 特色：
+ * 1. 自動將舊版位於插件根目錄的獨立 YAML 檔案搬移至新資料夾（不遺失任何既有設定）。
+ * 2. 自動將舊版龐大 {@code config.yml} 中的模組區塊遷移至對應子設定檔，並備份原檔為 {@code config.yml.bak}。
+ * 3. 每次開服與重載皆自動補齊新版本預設鍵值，並建構合併後的 {@link #getMergedConfig()} 供全專案模組無縫讀取。
  */
 public final class ConfigManager {
+
+    public static final String MESSAGES_PATH = "ui/messages.yml";
+    public static final String GUI_PATH = "ui/gui.yml";
+    public static final String DISPLAY_PATH = "ui/display.yml";
+    public static final String TELEPORT_PATH = "gameplay/teleport.yml";
+    public static final String SURVIVAL_PATH = "gameplay/survival.yml";
+    public static final String STORAGE_PATH = "gameplay/storage.yml";
+
+    /** 舊版根目錄檔案 -> 新版分類子路徑 */
+    private static final Map<String, String> LEGACY_FILE_MOVES = new LinkedHashMap<>();
+    /** 各模組設定檔對應的頂層設定區塊（用於從舊版 config.yml 自動遷移） */
+    private static final Map<String, List<String>> MODULE_SECTIONS = new LinkedHashMap<>();
+
+    static {
+        LEGACY_FILE_MOVES.put("database.yml", "system/database.yml");
+        LEGACY_FILE_MOVES.put("discord.yml", "system/discord.yml");
+        LEGACY_FILE_MOVES.put("messages.yml", MESSAGES_PATH);
+        LEGACY_FILE_MOVES.put("gui.yml", GUI_PATH);
+        LEGACY_FILE_MOVES.put("land.yml", "gameplay/land.yml");
+        LEGACY_FILE_MOVES.put("quests.yml", "content/quests.yml");
+        LEGACY_FILE_MOVES.put("quiz.yml", "content/quiz.yml");
+        LEGACY_FILE_MOVES.put("warps.yml", "content/warps.yml");
+
+        MODULE_SECTIONS.put(DISPLAY_PATH, List.of("hud", "sidebar", "food-tooltip"));
+        MODULE_SECTIONS.put(TELEPORT_PATH, List.of(
+                "cooldowns", "teleport-warmup", "tpa-notify", "rtp",
+                "waypoints", "home-teleport-animation", "soul-projection"
+        ));
+        MODULE_SECTIONS.put(SURVIVAL_PATH, List.of(
+                "durability-guard", "head-equip-guard", "linked-inventory",
+                "research-sync", "research", "xp-bank", "quests", "multiblock-batch",
+                "tree-chop", "fast-leaf-decay", "vein-miner", "auto-restock",
+                "auto-sort", "right-click-harvest", "trash-filter", "ammo-quiz"
+        ));
+        MODULE_SECTIONS.put(STORAGE_PATH, List.of("storage-network", "chunk-loader"));
+    }
 
     private final SFUtilityBridge plugin;
     private final File messagesFile;
     private final File guiFile;
+    private final Map<String, File> moduleFiles = new LinkedHashMap<>();
+    private final Map<String, YamlConfiguration> moduleConfigs = new LinkedHashMap<>();
 
     private YamlConfiguration messagesConfig;
     private YamlConfiguration guiConfig;
+    private YamlConfiguration mergedConfig;
 
     public ConfigManager(SFUtilityBridge plugin) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
-        this.messagesFile = new File(plugin.getDataFolder(), "messages.yml");
-        this.guiFile = new File(plugin.getDataFolder(), "gui.yml");
+        this.messagesFile = new File(plugin.getDataFolder(), MESSAGES_PATH);
+        this.guiFile = new File(plugin.getDataFolder(), GUI_PATH);
+        for (String path : MODULE_SECTIONS.keySet()) {
+            moduleFiles.put(path, new File(plugin.getDataFolder(), path));
+        }
         reload();
     }
 
@@ -43,65 +97,143 @@ public final class ConfigManager {
             plugin.getDataFolder().mkdirs();
         }
 
-        boolean messagesJustCreated = ensureDefaultResource(messagesFile, "messages.yml");
-        boolean guiJustCreated = ensureDefaultResource(guiFile, "gui.yml");
+        // 1. 先遷移舊版根目錄獨立 YAML 至新分類資料夾（須早於各模組載入）
+        migrateLegacyRootFiles();
 
+        // 2. 釋出並載入 messages.yml、gui.yml 與 4 個模組設定檔
+        boolean messagesJustCreated = ensureDefaultResource(messagesFile, MESSAGES_PATH);
+        boolean guiJustCreated = ensureDefaultResource(guiFile, GUI_PATH);
         this.messagesConfig = YamlConfiguration.loadConfiguration(messagesFile);
         this.guiConfig = YamlConfiguration.loadConfiguration(guiFile);
 
-        migrateLegacySectionsIfNeeded(messagesJustCreated, guiJustCreated);
+        Map<String, Boolean> moduleJustCreated = new LinkedHashMap<>();
+        moduleConfigs.clear();
+        for (Map.Entry<String, File> entry : moduleFiles.entrySet()) {
+            String resPath = entry.getKey();
+            File file = entry.getValue();
+            boolean created = ensureDefaultResource(file, resPath);
+            moduleJustCreated.put(resPath, created);
+            moduleConfigs.put(resPath, YamlConfiguration.loadConfiguration(file));
+        }
 
-        mergeDefaults(messagesFile, messagesConfig, "messages.yml");
-        mergeDefaults(guiFile, guiConfig, "gui.yml");
+        // 3. 若舊版 config.yml 仍殘留已拆分區塊，自動遷移至對應新檔並備份 config.yml
+        migrateLegacySectionsIfNeeded(messagesJustCreated, guiJustCreated, moduleJustCreated);
+
+        // 4. 補齊各檔案的新版本預設鍵值
+        mergeDefaults(messagesFile, messagesConfig, MESSAGES_PATH);
+        mergeDefaults(guiFile, guiConfig, GUI_PATH);
+        for (Map.Entry<String, File> entry : moduleFiles.entrySet()) {
+            String resPath = entry.getKey();
+            mergeDefaults(entry.getValue(), moduleConfigs.get(resPath), resPath);
+        }
+
+        // 5. 建構合併設定視圖供 plugin.getConfig() 透明讀取
+        rebuildMergedConfig();
     }
 
-    private boolean ensureDefaultResource(File targetFile, String resourceName) {
+    /**
+     * 將舊版位於插件根目錄的獨立 YAML（如 database.yml、land.yml 等）搬移至新分類資料夾。
+     */
+    private void migrateLegacyRootFiles() {
+        for (Map.Entry<String, String> entry : LEGACY_FILE_MOVES.entrySet()) {
+            File oldFile = new File(plugin.getDataFolder(), entry.getKey());
+            File newFile = new File(plugin.getDataFolder(), entry.getValue());
+            if (oldFile.exists() && !newFile.exists()) {
+                if (newFile.getParentFile() != null && !newFile.getParentFile().exists()) {
+                    newFile.getParentFile().mkdirs();
+                }
+                try {
+                    Files.move(oldFile.toPath(), newFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    plugin.getLogger().info("已自動將舊設定檔 " + entry.getKey() + " 搬移至 " + entry.getValue() + "。");
+                } catch (IOException ex) {
+                    plugin.getLogger().log(Level.WARNING,
+                            "自動搬移舊設定檔 " + entry.getKey() + " 至 " + entry.getValue() + " 失敗", ex);
+                }
+            }
+        }
+    }
+
+    private boolean ensureDefaultResource(File targetFile, String resourcePath) {
         if (targetFile.exists()) {
             return false;
         }
-        if (plugin.getResource(resourceName) != null) {
-            plugin.saveResource(resourceName, false);
+        if (targetFile.getParentFile() != null && !targetFile.getParentFile().exists()) {
+            targetFile.getParentFile().mkdirs();
+        }
+        if (plugin.getResource(resourcePath) != null) {
+            plugin.saveResource(resourcePath, false);
             return true;
         }
         try {
             targetFile.createNewFile();
             return true;
         } catch (IOException e) {
-            plugin.getLogger().log(Level.WARNING, "建立預設設定檔 " + resourceName + " 失敗", e);
+            plugin.getLogger().log(Level.WARNING, "建立預設設定檔 " + resourcePath + " 失敗", e);
             return false;
         }
     }
 
-    private void migrateLegacySectionsIfNeeded(boolean messagesJustCreated, boolean guiJustCreated) {
-        FileConfiguration mainConfig = plugin.getConfig();
+    private void migrateLegacySectionsIfNeeded(
+            boolean messagesJustCreated,
+            boolean guiJustCreated,
+            Map<String, Boolean> moduleJustCreated
+    ) {
+        FileConfiguration coreConfig = plugin.getCoreConfig();
         boolean migratedAny = false;
 
-        if (messagesJustCreated && mainConfig.isConfigurationSection("messages")) {
-            ConfigurationSection legacyMessages = mainConfig.getConfigurationSection("messages");
+        if (messagesJustCreated && coreConfig.isConfigurationSection("messages")) {
+            ConfigurationSection legacyMessages = coreConfig.getConfigurationSection("messages");
             if (legacyMessages != null) {
-                for (String key : legacyMessages.getKeys(true)) {
-                    if (!legacyMessages.isConfigurationSection(key)) {
-                        messagesConfig.set(key, legacyMessages.get(key));
-                    }
-                }
-                saveYaml(messagesConfig, messagesFile, "messages.yml");
+                copySectionValues(legacyMessages, messagesConfig);
+                saveYaml(messagesConfig, messagesFile, MESSAGES_PATH);
             }
-            mainConfig.set("messages", null);
+            coreConfig.set("messages", null);
             migratedAny = true;
         }
 
-        if (guiJustCreated && mainConfig.isConfigurationSection("gui")) {
-            ConfigurationSection legacyGui = mainConfig.getConfigurationSection("gui");
+        if (guiJustCreated && coreConfig.isConfigurationSection("gui")) {
+            ConfigurationSection legacyGui = coreConfig.getConfigurationSection("gui");
             if (legacyGui != null) {
-                for (String key : legacyGui.getKeys(true)) {
-                    if (!legacyGui.isConfigurationSection(key)) {
-                        guiConfig.set(key, legacyGui.get(key));
+                copySectionValues(legacyGui, guiConfig);
+                saveYaml(guiConfig, guiFile, GUI_PATH);
+            }
+            coreConfig.set("gui", null);
+            migratedAny = true;
+        }
+
+        // 遷移拆分至 ui/display.yml、gameplay/teleport.yml、gameplay/survival.yml、gameplay/storage.yml 的區塊
+        for (Map.Entry<String, List<String>> entry : MODULE_SECTIONS.entrySet()) {
+            String resPath = entry.getKey();
+            YamlConfiguration targetYaml = moduleConfigs.get(resPath);
+            File targetFile = moduleFiles.get(resPath);
+            boolean targetWasJustCreated = Boolean.TRUE.equals(moduleJustCreated.get(resPath));
+            boolean targetChanged = false;
+
+            for (String sectionKey : entry.getValue()) {
+                if (!coreConfig.contains(sectionKey)) {
+                    continue;
+                }
+                if (targetWasJustCreated && targetYaml != null) {
+                    ConfigurationSection legacySec = coreConfig.getConfigurationSection(sectionKey);
+                    if (legacySec != null) {
+                        for (String subKey : legacySec.getKeys(true)) {
+                            if (!legacySec.isConfigurationSection(subKey)) {
+                                targetYaml.set(sectionKey + "." + subKey, legacySec.get(subKey));
+                            }
+                        }
+                        targetChanged = true;
+                    } else {
+                        targetYaml.set(sectionKey, coreConfig.get(sectionKey));
+                        targetChanged = true;
                     }
                 }
-                saveYaml(guiConfig, guiFile, "gui.yml");
+                coreConfig.set(sectionKey, null);
+                migratedAny = true;
             }
-            mainConfig.set("gui", null);
-            migratedAny = true;
+
+            if (targetChanged && targetYaml != null && targetFile != null) {
+                saveYaml(targetYaml, targetFile, resPath);
+            }
         }
 
         if (migratedAny) {
@@ -115,7 +247,38 @@ public final class ConfigManager {
                 }
             }
             plugin.saveConfig();
-            plugin.getLogger().info("已自動將 config.yml 內的訊息與選單設定遷移至獨立的 messages.yml 與 gui.yml（原檔已備份為 config.yml.bak）。");
+            plugin.getLogger().info("已自動將舊版 config.yml 內的模組設定遷移至分類子資料夾（原檔已備份為 config.yml.bak）。");
+        }
+    }
+
+    private void rebuildMergedConfig() {
+        YamlConfiguration merged = new YamlConfiguration();
+        FileConfiguration core = plugin.getCoreConfig();
+        copyAllLeafValues(core, merged);
+        for (YamlConfiguration modCfg : moduleConfigs.values()) {
+            copyAllLeafValues(modCfg, merged);
+        }
+        this.mergedConfig = merged;
+    }
+
+    private static void copySectionValues(ConfigurationSection source, YamlConfiguration target) {
+        for (String key : source.getKeys(true)) {
+            if (!source.isConfigurationSection(key)) {
+                target.set(key, source.get(key));
+            }
+        }
+    }
+
+    private static void copyAllLeafValues(ConfigurationSection source, YamlConfiguration target) {
+        for (String key : source.getKeys(true)) {
+            if (source.isConfigurationSection(key)) {
+                ConfigurationSection sub = source.getConfigurationSection(key);
+                if (sub != null && sub.getKeys(false).isEmpty() && !target.contains(key)) {
+                    target.createSection(key);
+                }
+                continue;
+            }
+            target.set(key, source.get(key));
         }
     }
 
@@ -150,10 +313,17 @@ public final class ConfigManager {
 
     private void saveYaml(YamlConfiguration config, File file, String name) {
         try {
+            if (file.getParentFile() != null && !file.getParentFile().exists()) {
+                file.getParentFile().mkdirs();
+            }
             config.save(file);
         } catch (IOException e) {
             plugin.getLogger().log(Level.WARNING, "儲存 " + name + " 失敗", e);
         }
+    }
+
+    public FileConfiguration getMergedConfig() {
+        return mergedConfig != null ? mergedConfig : plugin.getCoreConfig();
     }
 
     public String getMessage(String path, String defaultValue) {
@@ -164,7 +334,7 @@ public final class ConfigManager {
         if (messagesConfig != null && messagesConfig.contains(normalized)) {
             return messagesConfig.getString(normalized, defaultValue);
         }
-        return plugin.getConfig().getString(path, defaultValue);
+        return getMergedConfig().getString(path, defaultValue);
     }
 
     public @Nullable ConfigurationSection getGuiSection(String path) {
@@ -178,7 +348,7 @@ public final class ConfigManager {
                 return section;
             }
         }
-        return plugin.getConfig().getConfigurationSection(path);
+        return getMergedConfig().getConfigurationSection(path);
     }
 
     public boolean getGuiBoolean(String path, boolean defaultValue) {
@@ -189,7 +359,7 @@ public final class ConfigManager {
         if (guiConfig != null && guiConfig.contains(normalized)) {
             return guiConfig.getBoolean(normalized, defaultValue);
         }
-        return plugin.getConfig().getBoolean(path, defaultValue);
+        return getMergedConfig().getBoolean(path, defaultValue);
     }
 
     public YamlConfiguration getMessagesConfig() {
@@ -198,5 +368,9 @@ public final class ConfigManager {
 
     public YamlConfiguration getGuiConfig() {
         return guiConfig;
+    }
+
+    public @Nullable YamlConfiguration getModuleConfig(String resourcePath) {
+        return moduleConfigs.get(resourcePath);
     }
 }

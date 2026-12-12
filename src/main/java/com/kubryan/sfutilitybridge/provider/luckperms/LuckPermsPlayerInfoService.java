@@ -54,7 +54,7 @@ public class LuckPermsPlayerInfoService implements PlayerInfoService {
         String prefix = (meta.getPrefix() != null && !meta.getPrefix().isBlank()) ? meta.getPrefix() : "&7無";
         String suffix = (meta.getSuffix() != null && !meta.getSuffix().isBlank()) ? meta.getSuffix() : "&7無";
         String worldName = player.getWorld().getName();
-        String ping = String.valueOf(player.getPing());
+        String ping = String.valueOf(com.kubryan.sfutilitybridge.bedrock.PlayerPingResolver.getPing(player));
 
         return CompletableFuture.completedFuture(
                 ServiceResult.ok(

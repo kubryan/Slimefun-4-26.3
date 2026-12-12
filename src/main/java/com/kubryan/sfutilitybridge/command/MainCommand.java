@@ -183,6 +183,60 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                     handleDiscordSubcommand(player, args);
                     return true;
                 }
+                case "wp", "waypoint", "waypoints" -> {
+                    if (plugin.getWaypointManager() == null || !plugin.getWaypointManager().isFeatureEnabled()) {
+                        BaseMenu.sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
+                        return true;
+                    }
+                    if (plugin.getBedrockFormManager() != null && plugin.getBedrockFormManager().openWaypointForm(player)) {
+                        return true;
+                    }
+                    new com.kubryan.sfutilitybridge.gui.WaypointMenu(plugin, player).open();
+                    return true;
+                }
+                case "tutorial", "guide", "learn" -> {
+                    if (plugin.getTutorialManager() == null || !plugin.getTutorialManager().isFeatureEnabled()) {
+                        BaseMenu.sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e新手教學系統目前已停用。");
+                        return true;
+                    }
+                    plugin.getTutorialManager().openTutorialHome(player);
+                    return true;
+                }
+                case "planner", "plan" -> {
+                    if (plugin.getMaterialPlannerManager() == null || !plugin.getMaterialPlannerManager().isFeatureEnabled()) {
+                        BaseMenu.sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e製作材料規劃器目前已停用。");
+                        return true;
+                    }
+                    if (plugin.getBedrockFormManager() != null && plugin.getBedrockFormManager().openPlannerHomeForm(player)) {
+                        return true;
+                    }
+                    new com.kubryan.sfutilitybridge.planner.PlannerHomeMenu(plugin, player).open();
+                    return true;
+                }
+                case "wpaccept" -> {
+                    if (plugin.getWaypointManager() == null || !plugin.getWaypointManager().isFeatureEnabled()) {
+                        BaseMenu.sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
+                        return true;
+                    }
+                    if (args.length < 2) {
+                        player.sendMessage(BaseMenu.colorizeItemText("&c用法：/sfbridge wpaccept <邀請ID>"));
+                        return true;
+                    }
+                    plugin.getWaypointManager().acceptShareInvite(player, args[1].trim());
+                    return true;
+                }
+                case "wpdeny" -> {
+                    if (plugin.getWaypointManager() == null || !plugin.getWaypointManager().isFeatureEnabled()) {
+                        BaseMenu.sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
+                        return true;
+                    }
+                    if (args.length < 2) {
+                        player.sendMessage(BaseMenu.colorizeItemText("&c用法：/sfbridge wpdeny <邀請ID>"));
+                        return true;
+                    }
+                    plugin.getWaypointManager().declineShareInvite(player, args[1].trim());
+                    return true;
+                }
                 default -> {
                 }
             }

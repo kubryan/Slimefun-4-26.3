@@ -1,0 +1,61 @@
+# ==============================================================================
+# 簡易儲物網路與區塊加載器設定（gameplay/storage.yml）
+# ==============================================================================
+
+# 簡易儲物網路（仿 Tom's Simple Storage，免電力、原版友善、支援領地保護與基岩版）
+storage-network:
+  enabled: true
+  # 黏液指南分類排序權重（緊接於實用橋接終端與任務書之後）
+  guide-tier: -98
+  # 單一容器連接方塊最多可掃描連接的容器數量（雙箱計為 1 個）
+  max-containers: 128
+  # 容器網路 BFS 最大遍歷節點數（線纜 + 容器）
+  max-scan-nodes: 512
+  # 終端／收發器尋找容器連接方塊的最大線纜節點數
+  max-cable-nodes: 256
+  # 是否允許無線終端跨世界連線（仍須確保收發器與連接方塊所在區塊已加載）
+  wireless-allow-cross-world: true
+  # 無線終端同世界最大連線距離（格；-1 表示不限距離，僅需區塊保持加載）
+  wireless-max-range: -1.0
+
+# 區塊加載器與進階區塊加載器（燃料驅動、可自由切換離線運作與範圍）
+chunk-loader:
+  enabled: true
+  # 黏液指南分類排序權重
+  guide-tier: -97
+  # 每位玩家放置上限（擁有 sfutilitybridge.chunkloader.bypass 權限可無視上限）
+  max-basic-per-player: 4
+  max-advanced-per-player: 2
+  # 單座加載器最大可儲存燃料時間（秒，預設 604800 = 7 天）
+  max-fuel-seconds: 604800
+  # 各載入範圍的燃料消耗倍率（每秒扣除的燃料秒數）
+  burn-multiplier:
+    radius-0: 1.0   # 1×1（1 區塊）
+    radius-1: 3.0   # 3×3（9 區塊）
+    radius-2: 6.0   # 5×5（25 區塊）
+  # 未單獨列出的原版可食用食物預設提供的燃料秒數（設 0 停用通用食物燃料）
+  default-food-fuel-seconds: 60
+  # 可自訂覆寫特定原版物品提供的燃料秒數（設 0 代表停用該物品）
+  fuels:
+    COAL: 180
+    CHARCOAL: 180
+    COAL_BLOCK: 1800
+    DRIED_KELP_BLOCK: 600
+    BLAZE_POWDER: 300
+    BLAZE_ROD: 600
+    AMETHYST_SHARD: 300
+    ENDER_PEARL: 900
+    ENDER_EYE: 1800
+    NETHER_STAR: 28800
+    BREAD: 120
+    BAKED_POTATO: 120
+    COOKED_BEEF: 150
+    COOKED_PORKCHOP: 150
+    COOKED_MUTTON: 130
+    COOKED_CHICKEN: 120
+    COOKED_SALMON: 120
+    COOKED_COD: 120
+    PUMPKIN_PIE: 150
+    GOLDEN_CARROT: 300
+    GOLDEN_APPLE: 1200
+    ENCHANTED_GOLDEN_APPLE: 7200

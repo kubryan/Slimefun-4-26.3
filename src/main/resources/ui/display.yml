@@ -1,0 +1,74 @@
+# ==============================================================================
+# 介面與資訊顯示設定（ui/display.yml）
+# 包含：Jade 風格 HUD、側邊探索記分板、食物飽食度與飽和度 Lore 顯示
+# ==============================================================================
+
+hud:
+  enabled: true
+  default-enabled: true
+  update-interval-ticks: 2
+  max-distance: 5.0
+  yield-to-slimehud: true
+  show-blocks: true
+  show-entities: true
+  show-dropped-items: true
+  show-harvest-info: true
+  show-machine-progress: true
+  show-animal-breeding: true
+  show-mining-progress: true
+
+sidebar:
+  enabled: true
+  default-enabled: true
+  update-ticks: 10
+  max-lines: 15
+  title: "&b&l✦ 探索與狀態資訊 ✦"
+  modules:
+    world:
+      enabled: true
+      default-enabled: true
+    coordinates:
+      enabled: true
+      default-enabled: true
+    biome:
+      enabled: true
+      default-enabled: true
+    geo-resource:
+      enabled: true
+      default-enabled: true
+    time-weather:
+      enabled: true
+      default-enabled: false
+    light-level:
+      enabled: true
+      default-enabled: false
+    online-players:
+      enabled: true
+      default-enabled: false
+    experience-level:
+      enabled: true
+      default-enabled: false
+    inventory-free-slots:
+      enabled: true
+      default-enabled: false
+    rtp-free-uses:
+      enabled: true
+      default-enabled: false
+    material-progress:
+      enabled: true
+      default-enabled: true
+    server-performance:
+      enabled: true
+      default-enabled: true
+
+food-tooltip:
+  enabled: true
+  # 套用 SFUtilityBridge 附加材質包後可改為 true，以 AppleSkin 風格像素雞腿與金色飽和度小圖示顯示
+  use-resourcepack-icons: true
+  lore-format: "&6飽食度：&e+%nutrition% &7(%drumsticks% 雞腿) &8| &6飽和度：&e+%saturation%"
+  # 選填：手動補充或覆寫特定 Slimefun ID 的飽食度與飽和度，例如：
+  # custom-values:
+  #   PEACH:
+  #     nutrition: 4
+  #     saturation: 2.4
+  custom-values: {}

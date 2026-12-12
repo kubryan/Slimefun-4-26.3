@@ -107,7 +107,7 @@ public class PlayerInfoMenu extends BaseMenu {
         // Slot 21: 位置、世界與連線狀態
         Location loc = viewer.getLocation();
         String worldDisplay = formatWorldDisplay(plugin, viewer.getWorld().getName(), true);
-        int ping = Math.max(0, viewer.getPing());
+        int ping = com.kubryan.sfutilitybridge.bedrock.PlayerPingResolver.getPing(viewer);
         String pingColor = ping < 60 ? "&a" : (ping < 150 ? "&e" : "&c");
         Claim standing = (plugin.getClaimManager() != null) ? plugin.getClaimManager().getClaimAt(loc) : null;
         String claimText = (standing != null)

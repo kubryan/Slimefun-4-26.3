@@ -52,7 +52,7 @@ public record DiscordConfig(
         int linkCodeExpireSeconds
 ) {
 
-    public static final String FILE_NAME = "discord.yml";
+    public static final String FILE_NAME = "system/discord.yml";
 
     public static DiscordConfig load(SFUtilityBridge plugin) {
         File file = new File(plugin.getDataFolder(), FILE_NAME);

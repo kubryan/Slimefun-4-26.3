@@ -1,0 +1,111 @@
+# ==============================================================================
+# 生存與黏液科技輔助功能設定（gameplay/survival.yml）
+# 包含：耐久保護、防誤戴頭顱、共享背包、科技研究同步、經驗銀行、任務書開關、
+#       多方塊批次合成、連鎖砍樹、樹葉速腐、連鎖挖礦、自動補貨、自動整理、
+#       右鍵收割、垃圾過濾器、快問快答
+# ==============================================================================
+
+durability-guard:
+  enabled: true
+  default-enabled: true
+  warn-threshold-percent: 10
+  warn-cooldown-ms: 2000
+  block-notify-cooldown-ms: 1200
+  play-sound: true
+
+head-equip-guard:
+  enabled: true
+  default-on: true
+
+linked-inventory:
+  enabled: true
+  allow-offline: true
+  block-soulbound: true
+
+research-sync:
+  enabled: true
+
+research:
+  enabled: true
+
+xp-bank:
+  enabled: true
+  max-points: 1000000
+
+quests:
+  enabled: true
+
+multiblock-batch:
+  enabled: true
+  max-operations: 16
+
+tree-chop:
+  enabled: true
+  default-enabled: true
+  invert-sneak: false
+  max-logs: 96
+  min-natural-leaves: 4
+  logs-per-chop: 3
+  max-chops: 12
+  extra-logs-per-durability: 2
+  fast-leaf-decay: true
+
+fast-leaf-decay:
+  enabled: true
+  min-delay-ticks: 20
+  max-delay-ticks: 60
+  max-leaves-per-tick: 16
+  max-leaves-per-tree: 512
+  search-depth: 6
+  play-break-effect: false
+  slimefun-sapling-drop-chance: 0.15
+
+vein-miner:
+  enabled: true
+  default-enabled: true
+  require-sneak: true
+  max-blocks: 64
+  ores-per-durability: 1
+
+auto-restock:
+  enabled: true
+  default-enabled: true
+
+auto-sort:
+  enabled: true
+  default-inventory-enabled: false
+  default-container-enabled: false
+  default-quick-enabled: true
+  play-sound: true
+
+right-click-harvest:
+  enabled: true
+  require-seed-in-drops: true
+  consume-hoe-durability: false
+  play-sound: true
+  fertilizer-slimefun-ids:
+    - ORGANIC_FERTILIZER
+  slimefun-crops: {}
+
+trash-filter:
+  enabled: true
+  default-enabled: true
+  max-entries: 36
+  play-destroy-sound: false
+  actionbar-notify: true
+
+ammo-quiz:
+  enabled: true
+  # 每隔幾分鐘全服廣播一題快問快答（預設 10 分鐘）
+  interval-minutes: 10
+  # 每題作答限時（秒）
+  answer-timeout-seconds: 45
+  # 至少幾位玩家在線才自動出題
+  min-online-players: 1
+  # 每位玩家每題最多可作答次數（預設 1 次，防止亂刷 A/B/C/D）
+  max-attempts-per-player: 1
+  # 輕量獎勵（不影響黏液科技進度）：答對給予經驗點數（設 0 關閉）
+  reward-exp: 35
+
+material-planner:
+  enabled: true

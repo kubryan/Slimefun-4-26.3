@@ -1,0 +1,488 @@
+# ==============================================================================
+# SFUtilityBridge 遊戲內 Slimefun 新手教學內容檔（content/tutorial.yml）
+# ------------------------------------------------------------------------------
+# Java 版（Paper Dialog）與基岩版（原生表單）共用此份內容，修改後 /sfbridge reload 即生效。
+# category 支援：mainline（新手主線）、addon（擴充專章）、appendix（附錄）
+# ==============================================================================
+
+settings:
+  enabled: true
+  # 玩家首次進服時延遲幾 tick 顯示教學提示（不強制彈窗干擾）
+  first-join-prompt-delay-ticks: 80
+  first-join-prompt-enabled: true
+
+chapters:
+  # ============================================================================
+  # 新手主線（12 章）
+  # ============================================================================
+  - id: main_1_intro
+    category: mainline
+    order: 1
+    title: "第 1 章：認識 Slimefun 與指南書"
+    icon: ENCHANTED_BOOK
+    pages:
+      - id: guide_basics
+        title: "打開指南與搜尋配方"
+        goal: "學會使用 Slimefun 指南書查詢所有分類、機器與物品配方。"
+        body: |
+          Slimefun 是免裝模組的科技與魔法擴充系統。輸入 /sf guide 或開啟背包中的「黏液科技指南」即可瀏覽所有分類。
+          指南上方有「搜尋」放大鏡，可直接輸入中文或英文關鍵字查找物品，點擊物品會顯示製作方式與所需機器。
+        common-mistakes: "直接把 Slimefun 物品放進原版工作台合成——大多數黏液物品必須在「強化工作台」或指定多方塊機器中製作。"
+        next-step: "前往下一頁，了解如何用經驗值解鎖研究。"
+        related-items:
+          - ENHANCED_CRAFTING_TABLE
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Getting-Started"
+        last-checked: "2026-12-12"
+      - id: research_basics
+        title: "研究系統與經驗解鎖"
+        goal: "了解如何解鎖上鎖的科技與快速檢視未解鎖研究。"
+        body: |
+          指南中顯示為屏障或鎖頭的物品代表尚未「研究」。點擊該物品即可消耗對應經驗等級永久解鎖該研究分類。
+          如果想一口氣查看自己還缺哪些研究，可從 SFU 主選單開啟「科技研究助手」，或在升級前先將多餘經驗存入「隨身經驗銀行」。
+        common-mistakes: "剛解鎖完研究卻找不到材料——請善用指南一層層點進子材料查看來源。"
+        next-step: "前往第 2 章，動手搭建你的第一台多方塊機器！"
+        related-items:
+          - ENHANCED_CRAFTING_TABLE
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Getting-Started"
+        last-checked: "2026-12-12"
+
+  - id: main_2_multiblock
+    category: mainline
+    order: 2
+    title: "第 2 章：第一台多方塊機器"
+    icon: CRAFTING_TABLE
+    pages:
+      - id: build_enhanced_table
+        title: "搭建強化工作台"
+        goal: "正確擺放並使用 Slimefun 最核心的多方塊：強化工作台。"
+        body: |
+          多方塊機器不是單一道具，而是用原版方塊在地上拼出指定形狀。
+          強化工作台最簡單：在地上放 1 個「發射器（Dispenser）」，正上方放 1 個「工作台（Crafting Table）」即可完成！
+          使用方式：把配方材料依指南 3×3 順序放進「發射器」裡，再右鍵點擊上方的「工作台」即可合成。
+        common-mistakes: "把發射器誤放成投擲器（Dropper），或是直接右鍵發射器而不是工作台。"
+        next-step: "繼續認識磨石機、壓縮機等其他基礎多方塊。"
+        related-items:
+          - ENHANCED_CRAFTING_TABLE
+          - GRIND_STONE
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Enhanced-Crafting-Table"
+        last-checked: "2026-12-12"
+      - id: multiblock_tips
+        title: "多方塊判讀與批次合成"
+        goal: "快速看懂指南中的多方塊結構圖並善用批次合成。"
+        body: |
+          指南中的 3×3 多方塊圖是「正面平視圖」：底排在最下面、頂排在最上面，空著的格子代表該位置留空。
+          本伺服器支援 SFU「多方塊批次合成」：在主選單開啟後，蹲下（Shift）右鍵多方塊即可一次連續加工多組材料，大幅省下重複點擊！
+        common-mistakes: "柵欄、活板門或鐵砧放錯上下層順序，導致右鍵沒有反應。"
+        next-step: "前往第 3 章，開始收集礦粉並煉製合金。"
+        related-items:
+          - GRIND_STONE
+          - ORE_CRUSHER
+          - COMPRESSOR
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Getting-Started"
+        last-checked: "2026-12-12"
+
+  - id: main_3_dust_alloy
+    category: mainline
+    order: 3
+    title: "第 3 章：粉塵、礦物與合金"
+    icon: IRON_INGOT
+    pages:
+      - id: panning_and_washing
+        title: "淘金盤與洗礦機"
+        goal: "學會取得篩選礦石並洗出 9 種基礎礦粉。"
+        body: |
+          製作「淘金盤（Gold Pan）」後，對著礫石（Gravel）按右鍵可淘出「篩選礦石（Sifted Ore）」。
+          搭建「洗礦機（Ore Washer）」多方塊，把篩選礦石放進發射器並右鍵柵欄，就能洗出鐵粉、金粉、銅粉、錫粉、銀粉、鉛粉、鋁粉、鋅粉與鎂粉。
+        common-mistakes: "用淘金盤挖泥土或石頭——原版淘金盤只對礫石生效，地獄淘金盤則對靈魂砂生效。"
+        next-step: "前往下一頁，使用冶煉爐把礦粉合成各種合金錠。"
+        related-items:
+          - GOLD_PAN
+          - SIFTED_ORE
+          - ORE_WASHER
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Ore-Washer"
+        last-checked: "2026-12-12"
+      - id: smeltery
+        title: "冶煉爐與基礎合金"
+        goal: "搭建冶煉爐並了解點火與合金合成流程。"
+        body: |
+          「冶煉爐（Smeltery）」能將礦粉燒成金屬錠，或混合多種礦粉／錠熔煉出青銅、硬鋁、鋼、大馬士革鋼、科林斯青銅等核心工業合金。
+          記得先用打火石點燃下方地獄石的火焰；每次冶煉有機率熄火，看到沒火時再補點一次即可。
+        common-mistakes: "忘記點燃下方的地獄石，或發射器裡同時塞入不相干的雜物導致無法配對配方。"
+        next-step: "前往第 4 章，認識基礎加工站、背包與食物。"
+        related-items:
+          - SMELTERY
+          - STEEL_INGOT
+          - BRONZE_INGOT
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Smeltery"
+        last-checked: "2026-12-12"
+
+  - id: main_4_machines_tools
+    category: mainline
+    order: 4
+    title: "第 4 章：基礎機器、背包與工具"
+    icon: CHEST
+    pages:
+      - id: backpacks_and_tools
+        title: "隨身背包與實用工具"
+        goal: "利用背包擴充攜帶空間，並認識前期必備加工機器。"
+        body: |
+          前期非常推薦優先製作「小型／中型背包」來大幅增加挖礦與探索容量，以及「磨石機」、「壓縮機」、「榨汁機」處理日常資源。
+          提醒：請勿將背包再塞進另一個背包裡，且背包類物品受保護不會被垃圾過濾器誤刪。
+        common-mistakes: "在強化工作台做完機器後，把機器當成方塊放地上卻不記得多方塊機器必須靠結構觸發。"
+        next-step: "前往第 5 章，踏入 Slimefun 魔法與護符世界。"
+        related-items:
+          - SMALL_BACKPACK
+          - MEDIUM_BACKPACK
+          - JUICER
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Backpacks"
+        last-checked: "2026-12-12"
+
+  - id: main_5_magic
+    category: mainline
+    order: 5
+    title: "第 5 章：魔法入門與護符"
+    icon: ENCHANTING_TABLE
+    pages:
+      - id: ancient_altar
+        title: "古代祭壇與元素符文"
+        goal: "掌握古代祭壇擺放與依序放材料的合成方法。"
+        body: |
+          製作魔法物品需要「古代祭壇（Ancient Altar）」與 8 個「古代基座（Ancient Pedestal）」圍繞成一圈。
+          合成時先將 8 個外圍材料依序右鍵放到基座上，最後拿「中心催化劑」右鍵中間的古代祭壇，就會啟動華麗的合成儀式！
+        common-mistakes: "基座距離祭壇太近或太遠（基座須與祭壇間隔正確格數），或把催化劑放錯位置。"
+        next-step: "認識各種放在背包就能生效的魔法護符。"
+        related-items:
+          - ANCIENT_ALTAR
+          - ANCIENT_PEDESTAL
+          - BLANK_RUNE
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Ancient-Altar"
+        last-checked: "2026-12-12"
+      - id: talismans
+        title: "護符系統（Talisman）"
+        goal: "善用背包護符獲得防摔、防火、額外掉落等強力加成。"
+        body: |
+          「護符」只要放在玩家背包內即可觸發效果（例如礦工護符額外掉礦、天使護符減免摔落傷害、防火護符免疫岩漿）。
+          普通護符觸發後會消耗，而透過強化製成的「終界護符（Ender Talisman）」放在終界箱內也能生效且不消耗！
+        common-mistakes: "把一般護符放進終界箱以為會觸發——只有終界護符才能在終界箱內生效。"
+        next-step: "前往第 6 章，建立你的第一個電力網路！"
+        related-items:
+          - COMMON_TALISMAN
+          - MAGIC_WORKBENCH
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Talismans"
+        last-checked: "2026-12-12"
+
+  - id: main_6_energy
+    category: mainline
+    order: 6
+    title: "第 6 章：電力系統核心"
+    icon: LIGHTNING_ROD
+    pages:
+      - id: energy_network
+        title: "能源調節器、發電機與電容器"
+        goal: "學會架設穩定的 Slimefun 電力網路（J/s）。"
+        body: |
+          每個電力網路必須有且只能有 1 台「能源調節器（Energy Regulator）」作為核心。
+          把發電機（太陽能、煤炭發電機、岩漿發電機等）與「電容器（Capacitor）」放在調節器 7 格直線範圍內，或用「能源連接器」延伸連線，即可讓機器獲得電力。
+        common-mistakes: "沒放電容器導致發電量存不起來，或在同一個網路裡放了 2 台能源調節器互相衝突。"
+        next-step: "前往第 7 章，開始運作電氣自動化機器！"
+        related-items:
+          - ENERGY_REGULATOR
+          - SMALL_CAPACITOR
+          - ENERGY_CONNECTOR
+          - SOLAR_GENERATOR
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Energy-Networks"
+        last-checked: "2026-12-12"
+
+  - id: main_7_electric_auto
+    category: mainline
+    order: 7
+    title: "第 7 章：電氣機器與自動製作"
+    icon: BLAST_FURNACE
+    pages:
+      - id: electric_machines
+        title: "電動機器階級與自動合成"
+        goal: "從手動多方塊升級到全自動電氣加工鏈。"
+        body: |
+          接上電力網路後，就可以用「電氣冶煉爐」、「電氣洗礦機」、「電氣淘金機」與「自動強化工作台」取代手動多方塊。
+          機器通常分為 I / II / III 階，階級越高處理速度越快，但耗電（J/t）也越高，請確保發電與電容足夠。
+        common-mistakes: "只看總電容量卻忽略每秒發電量，導致機器開一半斷電停擺。"
+        next-step: "前往第 8 章，用貨物網路把機器全部串連起來！"
+        related-items:
+          - ELECTRIC_FURNACE
+          - ELECTRIC_ORE_GRINDER
+          - ENHANCED_AUTO_CRAFTER
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Electric-Machines"
+        last-checked: "2026-12-12"
+
+  - id: main_8_cargo
+    category: mainline
+    order: 8
+    title: "第 8 章：貨物運輸網路"
+    icon: HOPPER
+    pages:
+      - id: cargo_basics
+        title: "貨物管理器與輸入／輸出節點"
+        goal: "學會使用頻道將物品在箱子與機器之間自動搬運。"
+        body: |
+          「貨物管理器（Cargo Manager）」是物流核心。貼在來源容器或機器上的稱為「輸入節點（吸取物品進入網路）」，貼在目標容器或機器上的稱為「輸出節點（把物品送出去）」。
+          左右兩端必須設定相同的「頻道顏色（1～16）」，若要延伸距離則用「貨物連接節點」。
+        common-mistakes: "把輸入節點與輸出節點貼反——記住「輸入 = 從箱子吸進貨物網」、「輸出 = 從貨物網送進箱子」。"
+        next-step: "前往第 9 章，解鎖 GPS 與地理資源開採。"
+        related-items:
+          - CARGO_MANAGER
+          - CARGO_INPUT_NODE
+          - CARGO_OUTPUT_NODE
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Cargo-Management"
+        last-checked: "2026-12-12"
+
+  - id: main_9_gps_geo
+    category: mainline
+    order: 9
+    title: "第 9 章：GPS、地理資源與石油"
+    icon: COMPASS
+    pages:
+      - id: gps_and_geo
+        title: "架設 GPS 與掃描石油／鹽"
+        goal: "提升 GPS 網路複雜度並開採區塊隱藏地理資源。"
+        body: |
+          在電力網路中放入「GPS 發射器」即可建立 GPS 網路（擺得越高 Y 值越大，複雜度越高）。
+          製作「GEO 掃描器」放在地面右鍵掃描該區塊，就能發現石油、鹽、鈾等地理資源，接著放上「GEO 採礦機」或「石油泵」接電開採！
+          提示：你也可以在 SFU 側邊欄開啟「地理資源」模組，邊走邊看腳下有沒有豐富礦脈。
+        common-mistakes: "還沒用 GEO 掃描器掃描該區塊就直接放石油泵，導致機器顯示未掃描。"
+        next-step: "前往第 10 章，了解可程式化機器人。"
+        related-items:
+          - GPS_TRANSMITTER
+          - GPS_GEO_SCANNER
+          - OIL_PUMP
+          - GEO_MINER
+        source: "https://github.com/Slimefun/Slimefun4/wiki/GPS"
+        last-checked: "2026-12-12"
+
+  - id: main_10_androids
+    category: mainline
+    order: 10
+    title: "第 10 章：可程式化機器人"
+    icon: OBSERVER
+    pages:
+      - id: androids_basics
+        title: "機器人類型、燃料與腳本"
+        goal: "了解如何讓機器人自動耕作、砍樹、挖礦或打怪。"
+        body: |
+          機器人依職業分為農夫、礦工、伐木工、屠夫與普通機器人，並依階級使用煤炭、石油或鈾作為燃料。
+          右鍵機器人可開啟腳本編輯器與物品欄；放置「機器人介面（物品／燃料）」在路徑旁，機器人就能自動倒出收穫並補充燃料。
+        common-mistakes: "在領地內放機器人卻沒開啟領地的 SF_ANDROID 權限，導致機器人無法挖掘方塊。"
+        next-step: "前往第 11 章，認識強大的裝備與工具。"
+        related-items:
+          - PROGRAMMABLE_ANDROID
+          - PROGRAMMABLE_ANDROID_FARMER
+          - ANDROID_INTERFACE_ITEMS
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Programmable-Androids"
+        last-checked: "2026-12-12"
+
+  - id: main_11_gear
+    category: mainline
+    order: 11
+    title: "第 11 章：裝備、武器與實用工具"
+    icon: DIAMOND_CHESTPLATE
+    pages:
+      - id: gear_and_tools
+        title: "盔甲鍛造、噴射背包與充能工具"
+        goal: "善用 Slimefun 特殊護具與工具大幅提升探索效率。"
+        body: |
+          透過「盔甲鍛造台（Armor Forge）」可打造史萊姆裝備、大馬士革鋼護甲、防輻射裝（處理鈾必備）與噴射背包。
+          部分電動工具與噴射背包需要放進「充電座（Charging Bench）」充電；記得開啟 SFU 的「耐久防爆保護」，避免珍貴工具不小心敲爆！
+        common-mistakes: "沒穿整套防輻射裝就拿著鈾到處跑，導致持續中毒與凋零。"
+        next-step: "前往第 12 章，整合你的自動化工業基地！"
+        related-items:
+          - ARMOR_FORGE
+          - CHARGING_BENCH
+          - HAZMAT_CHESTPLATE
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Armor-Forge"
+        last-checked: "2026-12-12"
+
+  - id: main_12_factory
+    category: mainline
+    order: 12
+    title: "第 12 章：建立自己的自動化工廠"
+    icon: REDSTONE_BLOCK
+    pages:
+      - id: factory_checklist
+        title: "產線規劃與故障排查"
+        goal: "學會排查電力、貨物與區塊加載問題，打造穩定工廠。"
+        body: |
+          建大型產線建議分區規劃：「發電區 → 原料加工區 → 自動合成區 → 統一儲存區」。
+          機器不動時依序檢查 4 件事：① 能源調節器是否有紅石／連線斷開 ② 總發電量是否大於總耗電 ③ 貨物輸出節點頻道與白名單是否正確 ④ 離開基地時該區塊是否有放「區塊加載器」。
+        common-mistakes: "把所有高耗電機器都塞在同一條單一電網，導致整座基地一起跳電。"
+        next-step: "恭喜完成新手主線！接下來可依興趣瀏覽「擴充專章」。"
+        related-items:
+          - ENERGY_REGULATOR
+          - CARGO_MANAGER
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Getting-Started"
+        last-checked: "2026-12-12"
+
+  # ============================================================================
+  # 擴充專章（A～G 分組）
+  # ============================================================================
+  - id: addon_a_farming
+    category: addon
+    order: 101
+    title: "A. 農業、食物與橡膠（ExoticGarden / TreeTaps）"
+    icon: GOLDEN_APPLE
+    pages:
+      - id: exotic_garden_and_taps
+        title: "異域花園與樹脂採集"
+        goal: "收集上百種特色蔬果料理，並利用樹液龍頭採集橡膠。"
+        body: |
+          ExoticGarden 在野外自然生成各種灌木與果樹，破壞後可取得新種子與水果，搭配「廚房（Kitchen）」做出高飽食度美食（滑鼠移到食物上即可透過 SFU 查看精準飽食度與飽和度）。
+          SlimyTreeTaps 則讓你對原木使用「樹液龍頭」採集樹脂，進而加工成橡膠與各類黏液材料。
+        common-mistakes: "忘記開啟 SFU「右鍵收割農作物」——開啟後右鍵即可一鍵收割並自動補種！"
+        next-step: "看看 B 篇如何用強力儲存系統整理海量物資。"
+        related-items:
+          - KITCHEN
+        source: "https://github.com/Slimefun/ExoticGarden"
+        last-checked: "2026-12-12"
+
+  - id: addon_b_storage
+    category: addon
+    order: 102
+    title: "B. 儲存與物流（Networks / SimpleStorage / Fluffy）"
+    icon: BARREL
+    pages:
+      - id: storage_addons_overview
+        title: "多種儲存方案選擇指南"
+        goal: "了解伺服器內各儲存擴充的特色，挑出最適合自己的方案。"
+        body: |
+          • 簡易儲物網路（SFU 內建）：免電力、原版友善！用「容器連接方塊」串連相鄰箱子／木桶，接上儲存／合成終端或無線收發器即可遠端存取。
+          • Networks：以網路控制器為核心的高速量子儲物（Quantum Storage）與跨網自動化。
+          • SimpleStorage & FluffyMachines：提供多容量儲物箱、自動壓縮／自動合成與實用的儲物桶。
+        common-mistakes: "使用無線終端時忘記在基地放置「區塊加載器」，離開太遠導致基地區塊卸載無法連線。"
+        next-step: "前往 C 篇了解高階發電與自動化擴充。"
+        related-items:
+          - SFU_STORAGE_CONNECTOR
+          - SFU_STORAGE_TERMINAL
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Addons"
+        last-checked: "2026-12-12"
+
+  - id: addon_c_energy
+    category: addon
+    order: 103
+    title: "C. 能源與自動化（EcoPower / DynaTech / Foxy）"
+    icon: DAYLIGHT_DETECTOR
+    pages:
+      - id: energy_and_auto_addons
+        title: "綠能發電與進階機械"
+        goal: "從基礎太陽能升級至高輸出發電機與進階自動化設備。"
+        body: |
+          • EcoPower：提供風力、蒸汽與高階閃電／高能綠能發電機，占地小且發電穩定。
+          • DynaTech：新增無線傳電（Wireless Energy Point/Bank）、進階自動溫室與多種科技道具。
+          • FoxyMachines & ExtraTools：提供自動農場、強力工具、祭壇武器與各式便利自動化機器。
+        common-mistakes: "無線傳電端點忘記先用綁定工具指定來源，或發電網本身電量不足。"
+        next-step: "前往 D 篇探索煉金與魔法擴充。"
+        related-items:
+          - ENERGY_REGULATOR
+        source: "https://github.com/ProfElements/DynaTech"
+        last-checked: "2026-12-12"
+
+  - id: addon_d_magic
+    category: addon
+    order: 104
+    title: "D. 煉金與魔法（AlchimiaVitae / FlowerPower / TranscEndence）"
+    icon: BREWING_STAND
+    pages:
+      - id: magic_addons
+        title: "煉金儀軌、花卉魔法與終界超脫"
+        goal: "認識進階魔法擴充的玩法路線與特色道具。"
+        body: |
+          • AlchimiaVitae：深入光明與黑暗煉金路線，可透過煉金大鍋製作強力藥水、進階工具與特殊魔法道具。
+          • FlowerPower：利用花卉能量製作魔法水晶、附魔輔助與功能道具。
+          • TranscEndence：圍繞終界粒子與穩定器，打造高階終界科技與強力附魔裝備。
+        common-mistakes: "未詳閱指南中儀式的擺放條件或未準備齊全催化劑就啟動合成。"
+        next-step: "前往 E 篇打造你的專屬武器與護甲。"
+        related-items:
+          - ANCIENT_ALTAR
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Addons"
+        last-checked: "2026-12-12"
+
+  - id: addon_e_combat
+    category: addon
+    order: 105
+    title: "E. 裝備與自訂工具（SlimeTinker / Warfare / ExtraGear）"
+    icon: NETHERITE_SWORD
+    pages:
+      - id: combat_and_tinker
+        title: "匠魂鍛造與現代軍火"
+        goal: "用 SlimeTinker 自由組裝工具部件，並體驗多樣化武器護甲。"
+        body: |
+          • SlimeTinker（黏液匠魂）：透過冶煉爐融化不同金屬澆鑄成刃部、握柄與綁帶，自由組裝可升級、可鑲嵌強化模組的專屬工具與護甲！
+          • SlimefunWarfare：提供槍械、近戰武器與動力裝甲。
+          • ExtraGear & Obsidian-Armor：補充各階級過渡與黑曜石系高防禦裝備。
+        common-mistakes: "匠魂工具損壞到 0 耐久後會失去效用，必須在修復台放入對應金屬錠修復（不會消失）。"
+        next-step: "前往 F 篇認識刷怪籠、靈魂瓶與快捷欄寵物。"
+        related-items:
+          - ARMOR_FORGE
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Addons"
+        last-checked: "2026-12-12"
+
+  - id: addon_f_mobs
+    category: addon
+    order: 106
+    title: "F. 生物、刷怪與寵物（SoulJars / Spawners / Pets）"
+    icon: SPAWNER
+    pages:
+      - id: mobs_and_pets
+        title: "靈魂收集、電動刷怪籠與隨身寵物"
+        goal: "學會收集生物靈魂建造自動刷怪農場，並飼養實用快捷欄寵物。"
+        body: |
+          • SoulJars & ElectricSpawners：手持「空靈魂瓶」擊殺指定怪物累積靈魂，裝滿後就能合成「已修復的刷怪籠」並透過「電動刷怪籠」接電穩定刷怪！
+          • HotbarPets：將寵物放在快捷欄（1～9 格）並餵食對應食物，就能獲得夜視、防火、抗性、飛行或自動補血等超實用效果。
+        common-mistakes: "快捷欄寵物沒有在背包準備它愛吃的食物，導致技能無法觸發。"
+        next-step: "前往 G 篇挑戰終局目標 InfinityExpansion！"
+        related-items:
+          - EMPTY_SOUL_JAR
+        source: "https://github.com/Slimefun/Slimefun4/wiki/Addons"
+        last-checked: "2026-12-12"
+
+  - id: addon_g_endgame
+    category: addon
+    order: 107
+    title: "G. 資源與終局內容（Infinity / OreChunks / LuckyBlocks）"
+    icon: NETHER_STAR
+    pages:
+      - id: endgame_overview
+        title: "無盡擴充與終極工業挑戰"
+        goal: "了解伺服器後期終局目標與高速資源產線。"
+        body: |
+          • InfinityExpansion（無盡擴充）：終局核心擴充！提供「虛空採礦機（Void Harvester）」、高倍率發電機、奇點（Singularity）壓縮與無盡套裝／工具。
+          • SlimefunOreChunks：開採礦物有機率掉出額外礦塊，加工後大幅提升產量。
+          • SlimefunLuckyBlocks：野外與合成可獲得幸運方塊，開出驚喜或挑戰！
+        common-mistakes: "前期電力與基礎產線還沒穩定就急著挑戰奇點，會非常消耗時間——建議先建好自動化資源產線。"
+        next-step: "最後別忘了看看「附錄」認識本服獨有的 SFU 實用功能！"
+        related-items:
+          - NETHER_STAR
+        source: "https://github.com/Riley31415/InfinityExpansion"
+        last-checked: "2026-12-12"
+
+  # ============================================================================
+  # 附錄：SFUtilityBridge 特色系統
+  # ============================================================================
+  - id: appendix_sfu
+    category: appendix
+    order: 201
+    title: "附錄：SFUtilityBridge 實用終端導覽"
+    icon: RECOVERY_COMPASS
+    pages:
+      - id: sfu_essentials
+        title: "隨身終端、領地、路徑點與區塊加載"
+        goal: "一次掌握本伺服器內建的 SFUtilityBridge 獨家便利功能。"
+        body: |
+          輸入 /sfu（或從黏液指南第一格「實用橋接終端」進入）即可使用全部功能：
+          • 傳送與探索：家園歸航動畫、公開地標、RTP 隨機傳送、個人探索路徑點（支援手動座標與好友私密分享）、靈魂出竅探勘。
+          • 生存與保護：領地保護與擴張、連鎖砍樹／挖礦、右鍵收割（可設不掉種子）、耐久防爆、自動整理與垃圾過濾。
+          • 自製黏液方塊：免電力「簡易儲物網路」與燃料驅動「區塊加載器／進階區塊加載器」。
+        common-mistakes: "不知道怎麼設定領地或開關個人功能——全部都在 /sfu 主選單裡，Java 與基岩版都能一鍵操作！"
+        next-step: "祝你在伺服器玩得愉快！隨時可回到這裡重讀任何章節。"
+        related-items:
+          - SFU_STORAGE_CONNECTOR
+          - SFU_CHUNK_LOADER
+        source: "SFUtilityBridge Internal"
+        last-checked: "2026-12-12"

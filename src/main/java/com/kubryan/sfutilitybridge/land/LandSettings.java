@@ -55,7 +55,7 @@ public final class LandSettings {
 
     public LandSettings(SFUtilityBridge plugin) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
-        this.file = new File(plugin.getDataFolder(), "land.yml");
+        this.file = new File(plugin.getDataFolder(), "gameplay/land.yml");
         reload();
     }
 
@@ -64,8 +64,8 @@ public final class LandSettings {
             if (!plugin.getDataFolder().exists()) {
                 plugin.getDataFolder().mkdirs();
             }
-            if (plugin.getResource("land.yml") != null) {
-                plugin.saveResource("land.yml", false);
+            if (plugin.getResource("gameplay/land.yml") != null) {
+                plugin.saveResource("gameplay/land.yml", false);
             }
         }
 
@@ -122,7 +122,7 @@ public final class LandSettings {
     }
 
     private void mergeDefaults(YamlConfiguration cfg) {
-        try (InputStream stream = plugin.getResource("land.yml")) {
+        try (InputStream stream = plugin.getResource("gameplay/land.yml")) {
             if (stream == null) {
                 return;
             }

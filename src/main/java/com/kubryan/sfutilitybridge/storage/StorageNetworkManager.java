@@ -1,0 +1,813 @@
+package com.kubryan.sfutilitybridge.storage;
+
+import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import com.kubryan.sfutilitybridge.land.Claim;
+import com.kubryan.sfutilitybridge.land.ClaimManager;
+import com.kubryan.sfutilitybridge.land.LandFlag;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import me.mrCookieSlime.Slimefun.api.BlockStorage;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 簡易儲物網路核心管理器（仿 Tom's Simple Storage，免電力、原版友善、支援領地保護與未來黏液儲物擴充）。
+ */
+public class StorageNetworkManager {
+
+    private static final BlockFace[] CARDINAL_FACES = {
+            BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST, BlockFace.UP, BlockFace.DOWN
+    };
+
+    private final SFUtilityBridge plugin;
+    private final List<StorageContainerAdapter> adapters = new ArrayList<>();
+    private final Map<UUID, SortMode> playerSortModes = new ConcurrentHashMap<>();
+    private final Map<UUID, WithdrawMode> playerWithdrawModes = new ConcurrentHashMap<>();
+
+    private final NamespacedKey wirelessWorldKey;
+    private final NamespacedKey wirelessXKey;
+    private final NamespacedKey wirelessYKey;
+    private final NamespacedKey wirelessZKey;
+
+    private boolean enabled;
+    private int maxContainers;
+    private int maxScanNodes;
+    private int maxCableNodes;
+    private boolean wirelessAllowCrossWorld;
+    private double wirelessMaxRange;
+
+    public enum SortMode {
+        COUNT_DESC("數量由多到少"),
+        COUNT_ASC("數量由少到多"),
+        NAME_ASC("名稱 A-Z");
+
+        private final String label;
+
+        SortMode(String label) {
+            this.label = label;
+        }
+
+        public String getLabel() {
+            return label;
+        }
+
+        public SortMode next() {
+            SortMode[] values = values();
+            return values[(ordinal() + 1) % values.length];
+        }
+    }
+
+    public enum WithdrawMode {
+        STACK("1 組"),
+        ONE("1 個"),
+        HALF("半組");
+
+        private final String label;
+
+        WithdrawMode(String label) {
+            this.label = label;
+        }
+
+        public String getLabel() {
+            return label;
+        }
+
+        public WithdrawMode next() {
+            WithdrawMode[] values = values();
+            return values[(ordinal() + 1) % values.length];
+        }
+    }
+
+    public record BoundLocation(String worldName, int x, int y, int z) {
+        public Location toLocation() {
+            World world = Bukkit.getWorld(worldName);
+            return world == null ? null : new Location(world, x, y, z);
+        }
+
+        public boolean isChunkLoaded() {
+            World world = Bukkit.getWorld(worldName);
+            return world != null && world.isChunkLoaded(x >> 4, z >> 4);
+        }
+    }
+
+    public record StorageNetwork(
+            Block connectorBlock,
+            List<Inventory> inventories,
+            int containerCount,
+            int usedSlots,
+            int totalSlots
+    ) {}
+
+    public record AggregatedItem(
+            ItemStack template,
+            int totalAmount,
+            String displayName,
+            String searchText
+    ) {}
+
+    public StorageNetworkManager(SFUtilityBridge plugin) {
+        this.plugin = plugin;
+        this.wirelessWorldKey = new NamespacedKey(plugin, "storage_wireless_world");
+        this.wirelessXKey = new NamespacedKey(plugin, "storage_wireless_x");
+        this.wirelessYKey = new NamespacedKey(plugin, "storage_wireless_y");
+        this.wirelessZKey = new NamespacedKey(plugin, "storage_wireless_z");
+        // 預設註冊原版純儲物容器適配器；未來可透過 registerAdapter() 擴充黏液科技儲物方塊
+        registerAdapter(new VanillaContainerAdapter());
+        reload();
+    }
+
+    public void reload() {
+        this.enabled = plugin.getConfig().getBoolean("storage-network.enabled", true);
+        this.maxContainers = Math.max(1, plugin.getConfig().getInt("storage-network.max-containers", 128));
+        this.maxScanNodes = Math.max(16, plugin.getConfig().getInt("storage-network.max-scan-nodes", 512));
+        this.maxCableNodes = Math.max(16, plugin.getConfig().getInt("storage-network.max-cable-nodes", 256));
+        this.wirelessAllowCrossWorld = plugin.getConfig().getBoolean("storage-network.wireless-allow-cross-world", true);
+        this.wirelessMaxRange = plugin.getConfig().getDouble("storage-network.wireless-max-range", -1.0);
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    /**
+     * 註冊新的容器適配器（擴充入口，未來支援黏液科技儲存方塊時使用）。
+     */
+    public void registerAdapter(StorageContainerAdapter adapter) {
+        if (adapter == null) {
+            return;
+        }
+        adapters.removeIf(existing -> existing.getAdapterId().equals(adapter.getAdapterId()));
+        adapters.add(adapter);
+    }
+
+    public List<StorageContainerAdapter> getAdapters() {
+        return List.copyOf(adapters);
+    }
+
+    public SortMode getSortMode(Player player) {
+        return playerSortModes.getOrDefault(player.getUniqueId(), SortMode.COUNT_DESC);
+    }
+
+    public SortMode cycleSortMode(Player player) {
+        SortMode next = getSortMode(player).next();
+        playerSortModes.put(player.getUniqueId(), next);
+        return next;
+    }
+
+    public WithdrawMode getWithdrawMode(Player player) {
+        return playerWithdrawModes.getOrDefault(player.getUniqueId(), WithdrawMode.STACK);
+    }
+
+    public WithdrawMode cycleWithdrawMode(Player player) {
+        WithdrawMode next = getWithdrawMode(player).next();
+        playerWithdrawModes.put(player.getUniqueId(), next);
+        return next;
+    }
+
+    /**
+     * 檢查玩家對指定網路方塊是否有領地容器存取權限。
+     */
+    public boolean canAccessLocation(Player player, Location location) {
+        if (player == null || location == null) {
+            return false;
+        }
+        ClaimManager claimManager = plugin.getClaimManager();
+        if (claimManager == null || !claimManager.settings().isEnabled()) {
+            return true;
+        }
+        Claim claim = claimManager.getClaimAt(location);
+        if (claim == null) {
+            return true;
+        }
+        return claimManager.flagResolver().isAllowed(player, claim, LandFlag.CONTAINER);
+    }
+
+    /**
+     * 取得某方塊的 Slimefun ID（若非 Slimefun 方塊或區塊未加載則回傳 null）。
+     */
+    public String getSlimefunBlockId(Block block) {
+        if (block == null || !isBlockChunkLoaded(block)) {
+            return null;
+        }
+        try {
+            SlimefunItem item = BlockStorage.check(block);
+            return item != null ? item.getId() : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    public boolean isBlockChunkLoaded(Block block) {
+        if (block == null || block.getWorld() == null) {
+            return false;
+        }
+        return block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4);
+    }
+
+    /**
+     * 從終端機或無線網路收發器出發，沿著相鄰的網路節點（線纜／終端／收發器）BFS 尋找連接的「容器連接方塊」。
+     */
+    public Block findConnectedConnector(Block startBlock) {
+        if (startBlock == null || !isBlockChunkLoaded(startBlock)) {
+            return null;
+        }
+        String startId = getSlimefunBlockId(startBlock);
+        if (StorageNodeType.CONNECTOR_ID.equals(startId)) {
+            return startBlock;
+        }
+        if (!StorageNodeType.isNetworkConductor(startId)) {
+            return null;
+        }
+
+        ArrayDeque<Block> queue = new ArrayDeque<>();
+        Set<String> visited = new HashSet<>();
+        queue.add(startBlock);
+        visited.add(blockKey(startBlock));
+
+        int scanned = 0;
+        while (!queue.isEmpty() && scanned < maxCableNodes) {
+            Block current = queue.poll();
+            scanned++;
+
+            for (BlockFace face : CARDINAL_FACES) {
+                Block neighbor = current.getRelative(face);
+                if (!isBlockChunkLoaded(neighbor)) {
+                    continue;
+                }
+                String key = blockKey(neighbor);
+                if (!visited.add(key)) {
+                    continue;
+                }
+                String sfId = getSlimefunBlockId(neighbor);
+                if (StorageNodeType.CONNECTOR_ID.equals(sfId)) {
+                    return neighbor;
+                }
+                if (StorageNodeType.isNetworkConductor(sfId)) {
+                    queue.add(neighbor);
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 從「容器連接方塊」出發，BFS 掃描所有相鄰的庫存線纜與可支援容器（包含相連成排的箱子／木桶／界伏盒）。
+     */
+    public StorageNetwork scanNetwork(Block connectorBlock) {
+        if (connectorBlock == null || !isBlockChunkLoaded(connectorBlock)) {
+            return null;
+        }
+        if (!StorageNodeType.CONNECTOR_ID.equals(getSlimefunBlockId(connectorBlock))) {
+            return null;
+        }
+
+        ArrayDeque<Block> queue = new ArrayDeque<>();
+        Set<String> visitedBlocks = new HashSet<>();
+        Set<String> seenContainerKeys = new HashSet<>();
+        List<Inventory> inventories = new ArrayList<>();
+
+        queue.add(connectorBlock);
+        visitedBlocks.add(blockKey(connectorBlock));
+
+        int scannedNodes = 0;
+        int containerCount = 0;
+
+        while (!queue.isEmpty() && scannedNodes < maxScanNodes && containerCount < maxContainers) {
+            Block current = queue.poll();
+            scannedNodes++;
+
+            for (BlockFace face : CARDINAL_FACES) {
+                Block neighbor = current.getRelative(face);
+                if (!isBlockChunkLoaded(neighbor)) {
+                    continue;
+                }
+                String bKey = blockKey(neighbor);
+                if (!visitedBlocks.add(bKey)) {
+                    continue;
+                }
+
+                // 1. 若為線纜，繼續向外延伸掃描
+                String sfId = getSlimefunBlockId(neighbor);
+                if (StorageNodeType.CABLE_ID.equals(sfId)) {
+                    queue.add(neighbor);
+                    continue;
+                }
+
+                // 2. 若為已註冊適配器支援的容器，加入網路並繼續延伸（相鄰箱子自動連通，仿 Tom's Storage）
+                StorageContainerAdapter adapter = findMatchingAdapter(neighbor);
+                if (adapter != null) {
+                    String canonicalKey = adapter.getCanonicalKey(neighbor);
+                    if (seenContainerKeys.add(canonicalKey)) {
+                        List<Inventory> found = adapter.getInventories(neighbor);
+                        if (!found.isEmpty()) {
+                            inventories.addAll(found);
+                            containerCount++;
+                            if (containerCount >= maxContainers) {
+                                break;
+                            }
+                        }
+                    }
+                    queue.add(neighbor);
+                }
+            }
+        }
+
+        int usedSlots = 0;
+        int totalSlots = 0;
+        for (Inventory inv : inventories) {
+            ItemStack[] contents = inv.getStorageContents();
+            totalSlots += contents.length;
+            for (ItemStack stack : contents) {
+                if (stack != null && !stack.getType().isAir() && stack.getAmount() > 0) {
+                    usedSlots++;
+                }
+            }
+        }
+
+        return new StorageNetwork(connectorBlock, inventories, containerCount, usedSlots, totalSlots);
+    }
+
+    private StorageContainerAdapter findMatchingAdapter(Block block) {
+        for (StorageContainerAdapter adapter : adapters) {
+            if (adapter.supports(block)) {
+                return adapter;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 彙整網路中所有物品，並依搜尋關鍵字與排序方式回傳清單。
+     */
+    public List<AggregatedItem> aggregateItems(StorageNetwork network, String searchQuery, SortMode sortMode) {
+        if (network == null || network.inventories().isEmpty()) {
+            return List.of();
+        }
+
+        Map<ItemStack, Integer> totals = new LinkedHashMap<>();
+        for (Inventory inv : network.inventories()) {
+            ItemStack[] contents = inv.getStorageContents();
+            for (ItemStack stack : contents) {
+                if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) {
+                    continue;
+                }
+                ItemStack key = stack.asOne();
+                totals.merge(key, stack.getAmount(), Integer::sum);
+            }
+        }
+
+        String normalizedQuery = (searchQuery == null) ? "" : searchQuery.trim().toLowerCase(Locale.ROOT);
+        List<AggregatedItem> results = new ArrayList<>(totals.size());
+        for (Map.Entry<ItemStack, Integer> entry : totals.entrySet()) {
+            ItemStack template = entry.getKey();
+            int count = entry.getValue();
+            String displayName = resolvePlainDisplayName(template);
+            String searchText = buildSearchText(template, displayName);
+            if (!normalizedQuery.isEmpty() && !searchText.contains(normalizedQuery)) {
+                continue;
+            }
+            results.add(new AggregatedItem(template, count, displayName, searchText));
+        }
+
+        Comparator<AggregatedItem> comparator = switch (sortMode) {
+            case COUNT_DESC -> Comparator.comparingInt(AggregatedItem::totalAmount).reversed()
+                    .thenComparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER);
+            case COUNT_ASC -> Comparator.comparingInt(AggregatedItem::totalAmount)
+                    .thenComparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER);
+            case NAME_ASC -> Comparator.comparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER)
+                    .thenComparing(Comparator.comparingInt(AggregatedItem::totalAmount).reversed());
+        };
+        results.sort(comparator);
+        return results;
+    }
+
+    /**
+     * 直接從底層真實容器扣除指定數量的物品，回傳實際成功取出的物品清單（防複製）。
+     */
+    public List<ItemStack> extractItems(StorageNetwork network, ItemStack template, int requestedAmount) {
+        if (network == null || template == null || template.getType().isAir() || requestedAmount <= 0) {
+            return List.of();
+        }
+
+        int remaining = requestedAmount;
+        List<ItemStack> extracted = new ArrayList<>();
+        List<Inventory> inventories = network.inventories();
+
+        // 由後往前掃描，優先消耗後端容器的零散堆疊
+        for (int invIdx = inventories.size() - 1; invIdx >= 0 && remaining > 0; invIdx--) {
+            Inventory inv = inventories.get(invIdx);
+            ItemStack[] contents = inv.getStorageContents();
+            boolean changed = false;
+
+            for (int slot = contents.length - 1; slot >= 0 && remaining > 0; slot--) {
+                ItemStack current = contents[slot];
+                if (current == null || current.getType().isAir() || current.getAmount() <= 0) {
+                    continue;
+                }
+                if (!current.isSimilar(template)) {
+                    continue;
+                }
+
+                int take = Math.min(remaining, current.getAmount());
+                ItemStack taken = current.clone();
+                taken.setAmount(take);
+                extracted.add(taken);
+
+                int left = current.getAmount() - take;
+                if (left <= 0) {
+                    contents[slot] = null;
+                } else {
+                    current.setAmount(left);
+                    contents[slot] = current;
+                }
+                remaining -= take;
+                changed = true;
+            }
+
+            if (changed) {
+                inv.setStorageContents(contents);
+            }
+        }
+        return extracted;
+    }
+
+    /**
+     * 將物品存入底層真實容器（優先堆疊至既有未滿槽位，再放入空格），回傳無法存入的剩餘物品（若全數存入則回傳 null）。
+     */
+    public ItemStack insertItem(StorageNetwork network, ItemStack toInsert) {
+        if (network == null || toInsert == null || toInsert.getType().isAir() || toInsert.getAmount() <= 0) {
+            return toInsert;
+        }
+
+        ItemStack remaining = toInsert.clone();
+        int maxStack = Math.max(1, remaining.getMaxStackSize());
+
+        // 第一輪：優先合併進現有同類未滿堆疊
+        for (Inventory inv : network.inventories()) {
+            if (remaining.getAmount() <= 0) {
+                return null;
+            }
+            ItemStack[] contents = inv.getStorageContents();
+            boolean changed = false;
+            for (int slot = 0; slot < contents.length && remaining.getAmount() > 0; slot++) {
+                ItemStack current = contents[slot];
+                if (current == null || current.getType().isAir()) {
+                    continue;
+                }
+                if (!current.isSimilar(remaining) || current.getAmount() >= maxStack) {
+                    continue;
+                }
+                int space = maxStack - current.getAmount();
+                int add = Math.min(space, remaining.getAmount());
+                current.setAmount(current.getAmount() + add);
+                contents[slot] = current;
+                remaining.setAmount(remaining.getAmount() - add);
+                changed = true;
+            }
+            if (changed) {
+                inv.setStorageContents(contents);
+            }
+        }
+
+        // 第二輪：放入空格
+        for (Inventory inv : network.inventories()) {
+            if (remaining.getAmount() <= 0) {
+                return null;
+            }
+            ItemStack[] contents = inv.getStorageContents();
+            boolean changed = false;
+            for (int slot = 0; slot < contents.length && remaining.getAmount() > 0; slot++) {
+                ItemStack current = contents[slot];
+                if (current != null && !current.getType().isAir()) {
+                    continue;
+                }
+                int place = Math.min(maxStack, remaining.getAmount());
+                ItemStack placed = remaining.clone();
+                placed.setAmount(place);
+                contents[slot] = placed;
+                remaining.setAmount(remaining.getAmount() - place);
+                changed = true;
+            }
+            if (changed) {
+                inv.setStorageContents(contents);
+            }
+        }
+
+        return remaining.getAmount() > 0 ? remaining : null;
+    }
+
+    /**
+     * 將玩家背包中「網路已有同類」的物品一鍵存入（不含快捷欄 0..8 與裝備，避免誤存工具）。
+     */
+    public int depositMatchingFromInventory(Player player, StorageNetwork network) {
+        if (player == null || network == null) {
+            return 0;
+        }
+        Set<ItemStack> existingKeys = new HashSet<>();
+        for (Inventory inv : network.inventories()) {
+            for (ItemStack stack : inv.getStorageContents()) {
+                if (stack != null && !stack.getType().isAir() && stack.getAmount() > 0) {
+                    existingKeys.add(stack.asOne());
+                }
+            }
+        }
+        if (existingKeys.isEmpty()) {
+            return 0;
+        }
+
+        int depositedTotal = 0;
+        Inventory pInv = player.getInventory();
+        for (int slot = 9; slot < 36; slot++) {
+            ItemStack stack = pInv.getItem(slot);
+            if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) {
+                continue;
+            }
+            if (!existingKeys.contains(stack.asOne())) {
+                continue;
+            }
+            int originalAmount = stack.getAmount();
+            ItemStack leftover = insertItem(network, stack);
+            int leftoverAmount = (leftover == null) ? 0 : leftover.getAmount();
+            int moved = originalAmount - leftoverAmount;
+            if (moved > 0) {
+                pInv.setItem(slot, leftover);
+                depositedTotal += moved;
+            }
+        }
+        return depositedTotal;
+    }
+
+    /**
+     * 將玩家主背包（9..35，不動快捷欄與裝備）全部一鍵存入網路。
+     */
+    public int depositBackpackToNetwork(Player player, StorageNetwork network) {
+        if (player == null || network == null) {
+            return 0;
+        }
+        int depositedTotal = 0;
+        Inventory pInv = player.getInventory();
+        for (int slot = 9; slot < 36; slot++) {
+            ItemStack stack = pInv.getItem(slot);
+            if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) {
+                continue;
+            }
+            // 不誤存無線終端本身
+            SlimefunItem sf = SlimefunItem.getByItem(stack);
+            if (sf != null && (StorageNodeType.WIRELESS_STORAGE_TERMINAL_ID.equals(sf.getId())
+                    || StorageNodeType.WIRELESS_CRAFTING_TERMINAL_ID.equals(sf.getId()))) {
+                continue;
+            }
+            int originalAmount = stack.getAmount();
+            ItemStack leftover = insertItem(network, stack);
+            int leftoverAmount = (leftover == null) ? 0 : leftover.getAmount();
+            int moved = originalAmount - leftoverAmount;
+            if (moved > 0) {
+                pInv.setItem(slot, leftover);
+                depositedTotal += moved;
+            }
+        }
+        return depositedTotal;
+    }
+
+    // ==================== 無線終端綁定與開啟 ====================
+
+    public void bindWirelessTerminal(Player player, ItemStack terminalItem, Block transceiverBlock) {
+        if (player == null || terminalItem == null || transceiverBlock == null) {
+            return;
+        }
+        if (!canAccessLocation(player, transceiverBlock.getLocation())) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.storage-no-land-permission",
+                    "&c你在此領地沒有容器權限，無法綁定無線網路收發器。");
+            return;
+        }
+        Block connector = findConnectedConnector(transceiverBlock);
+        if (connector == null) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.storage-transceiver-not-connected",
+                    "&c此無線網路收發器尚未連接至「容器連接方塊」（可直接相鄰或透過庫存線纜連接）。");
+            return;
+        }
+
+        ItemMeta meta = terminalItem.getItemMeta();
+        if (meta == null) {
+            return;
+        }
+        PersistentDataContainer pdc = meta.getPersistentDataContainer();
+        String worldName = transceiverBlock.getWorld().getName();
+        int x = transceiverBlock.getX();
+        int y = transceiverBlock.getY();
+        int z = transceiverBlock.getZ();
+
+        pdc.set(wirelessWorldKey, PersistentDataType.STRING, worldName);
+        pdc.set(wirelessXKey, PersistentDataType.INTEGER, x);
+        pdc.set(wirelessYKey, PersistentDataType.INTEGER, y);
+        pdc.set(wirelessZKey, PersistentDataType.INTEGER, z);
+
+        // 更新 Lore 顯示綁定座標
+        List<Component> lore = meta.lore() != null ? new ArrayList<>(meta.lore()) : new ArrayList<>();
+        lore.removeIf(line -> PlainTextComponentSerializer.plainText().serialize(line).contains("已綁定收發器："));
+        lore.add(BaseMenu.colorizeItemText("&a已綁定收發器：&f" + worldName + " &7(" + x + ", " + y + ", " + z + ")"));
+        meta.lore(lore);
+        terminalItem.setItemMeta(meta);
+
+        BaseMenu.sendConfigMessage(plugin, player, "messages.storage-wireless-bound",
+                "&a已成功綁定無線網路收發器！&7（%world% %x%, %y%, %z%）",
+                s -> s.replace("%world%", worldName)
+                        .replace("%x%", String.valueOf(x))
+                        .replace("%y%", String.valueOf(y))
+                        .replace("%z%", String.valueOf(z)));
+    }
+
+    public BoundLocation getBoundTransceiver(ItemStack terminalItem) {
+        if (terminalItem == null || !terminalItem.hasItemMeta()) {
+            return null;
+        }
+        PersistentDataContainer pdc = terminalItem.getItemMeta().getPersistentDataContainer();
+        String worldName = pdc.get(wirelessWorldKey, PersistentDataType.STRING);
+        Integer x = pdc.get(wirelessXKey, PersistentDataType.INTEGER);
+        Integer y = pdc.get(wirelessYKey, PersistentDataType.INTEGER);
+        Integer z = pdc.get(wirelessZKey, PersistentDataType.INTEGER);
+        if (worldName == null || x == null || y == null || z == null) {
+            return null;
+        }
+        return new BoundLocation(worldName, x, y, z);
+    }
+
+    /**
+     * 從方塊終端開啟對應介面（儲存終端／合成終端）。
+     */
+    public void openBlockTerminal(Player player, Block terminalBlock, boolean craftingMode) {
+        if (!enabled) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.storage-disabled",
+                    "&c簡易儲物網路功能目前已停用。");
+            return;
+        }
+        if (!canAccessLocation(player, terminalBlock.getLocation())) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.storage-no-land-permission",
+                    "&c你在此領地沒有容器存取權限。");
+            return;
+        }
+        Block connector = findConnectedConnector(terminalBlock);
+        if (connector == null) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.storage-no-connector",
+                    "&c此終端尚未連接至「容器連接方塊」！請直接相鄰擺放或使用「庫存線纜」連接。");
+            return;
+        }
+        if (!canAccessLocation(player, connector.getLocation())) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.storage-no-land-permission",
+                    "&c你對連接的容器網路沒有領地存取權限。");
+            return;
+        }
+        openTerminalForConnector(player, connector, craftingMode, false);
+    }
+
+    /**
+     * 從無線手持終端遠端開啟對應介面（檢查收發器區塊加載、收發器存在、連接方塊存在與區塊加載、距離與領地權限）。
+     */
+    public void openWirelessTerminal(Player player, ItemStack terminalItem, boolean craftingMode) {
+        if (!enabled) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.storage-disabled",
+                    "&c簡易儲物網路功能目前已停用。");
+            return;
+        }
+        BoundLocation bound = getBoundTransceiver(terminalItem);
+        if (bound == null) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.storage-wireless-unbound",
+                    "&e此無線終端尚未綁定！請對已連接網路的「無線網路收發器」按 &fShift + 右鍵 &e進行綁定。");
+            return;
+        }
+        World world = Bukkit.getWorld(bound.worldName());
+        if (world == null) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.storage-wireless-world-missing",
+                    "&c綁定的世界已不存在，請重新綁定無線網路收發器。");
+            return;
+        }
+        if (!wirelessAllowCrossWorld && !player.getWorld().equals(world)) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.storage-wireless-cross-world-denied",
+                    "&c目前伺服器設定不允許跨世界使用無線終端。");
+            return;
+        }
+        if (wirelessMaxRange > 0 && player.getWorld().equals(world)) {
+            double dist = player.getLocation().distance(new Location(world, bound.x() + 0.5, bound.y() + 0.5, bound.z() + 0.5));
+            if (dist > wirelessMaxRange) {
+                BaseMenu.sendConfigMessage(plugin, player, "messages.storage-wireless-out-of-range",
+                        "&c距離無線網路收發器過遠（目前 %dist% 格，上限 %max% 格）。",
+                        s -> s.replace("%dist%", String.valueOf((int) Math.round(dist)))
+                                .replace("%max%", String.valueOf((int) Math.round(wirelessMaxRange))));
+                return;
+            }
+        }
+        // 核心規定：必須確保無線收發器與容器連接方塊所在區塊皆已加載
+        if (!bound.isChunkLoaded()) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.storage-wireless-chunk-unloaded",
+                    "&c無線網路收發器所在區塊尚未加載，無法建立連線！請確保該區塊保持加載。");
+            return;
+        }
+
+        Block transceiverBlock = world.getBlockAt(bound.x(), bound.y(), bound.z());
+        if (!StorageNodeType.WIRELESS_TRANSCEIVER_ID.equals(getSlimefunBlockId(transceiverBlock))) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.storage-wireless-transceiver-missing",
+                    "&c原綁定位置的「無線網路收發器」已被移除，請重新綁定。");
+            return;
+        }
+        if (!canAccessLocation(player, transceiverBlock.getLocation())) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.storage-no-land-permission",
+                    "&c你在此領地沒有容器存取權限，無法遠端連線。");
+            return;
+        }
+
+        Block connector = findConnectedConnector(transceiverBlock);
+        if (connector == null || !isBlockChunkLoaded(connector)) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.storage-wireless-connector-offline",
+                    "&c無法連線至「容器連接方塊」（可能已斷開連線或連接方塊所在區塊未加載）。");
+            return;
+        }
+        if (!canAccessLocation(player, connector.getLocation())) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.storage-no-land-permission",
+                    "&c你對該容器連接方塊所在領地沒有存取權限。");
+            return;
+        }
+
+        openTerminalForConnector(player, connector, craftingMode, true);
+    }
+
+    private void openTerminalForConnector(Player player, Block connector, boolean craftingMode, boolean wireless) {
+        if (craftingMode) {
+            new CraftingTerminalMenu(plugin, this, player, connector, wireless, 0, "").open();
+        } else {
+            new StorageTerminalMenu(plugin, this, player, connector, wireless, 0, "").open();
+        }
+    }
+
+    /**
+     * 安全給予玩家物品，背包滿時掉落在腳邊。
+     */
+    public static void giveOrDrop(Player player, ItemStack stack) {
+        if (player == null || stack == null || stack.getType().isAir() || stack.getAmount() <= 0) {
+            return;
+        }
+        HashMap<Integer, ItemStack> overflow = player.getInventory().addItem(stack);
+        for (ItemStack drop : overflow.values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), drop);
+        }
+    }
+
+    public static String resolvePlainDisplayName(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return "";
+        }
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null && meta.hasDisplayName() && meta.displayName() != null) {
+            String plain = PlainTextComponentSerializer.plainText().serialize(meta.displayName()).trim();
+            if (!plain.isEmpty()) {
+                return plain;
+            }
+        }
+        String mat = item.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        return mat;
+    }
+
+    private static String buildSearchText(ItemStack item, String displayName) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(displayName.toLowerCase(Locale.ROOT)).append(' ');
+        sb.append(item.getType().name().toLowerCase(Locale.ROOT)).append(' ');
+        sb.append(item.getType().name().toLowerCase(Locale.ROOT).replace('_', ' '));
+        try {
+            SlimefunItem sf = SlimefunItem.getByItem(item);
+            if (sf != null) {
+                sb.append(' ').append(sf.getId().toLowerCase(Locale.ROOT));
+                sb.append(' ').append(sf.getItemName().toLowerCase(Locale.ROOT));
+            }
+        } catch (Throwable ignored) {
+        }
+        return sb.toString();
+    }
+
+    private static String blockKey(Block block) {
+        return block.getWorld().getName() + ":" + block.getX() + "," + block.getY() + "," + block.getZ();
+    }
+}

@@ -162,7 +162,7 @@ final class DiscordSlashCommandHandler {
             String platform = InputValidator.isBedrockPlayer(target) ? "基岩版 (Bedrock)" : "Java 版";
             String worldName = BaseMenu.formatWorldDisplay(plugin, target.getWorld().getName(), true)
                     .replaceAll("&[0-9a-fk-orA-FK-OR]", "");
-            int ping = target.getPing();
+            int ping = com.kubryan.sfutilitybridge.bedrock.PlayerPingResolver.getPing(target);
             int level = target.getLevel();
             Optional<DiscordLinkRepository.DiscordLinkRecord> linked =
                     manager.getLinkManager().getCachedByMcUuid(target.getUniqueId());

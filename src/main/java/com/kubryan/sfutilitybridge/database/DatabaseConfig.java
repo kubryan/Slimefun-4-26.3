@@ -43,7 +43,7 @@ public record DatabaseConfig(
         int asyncThreads
 ) {
 
-    public static final String FILE_NAME = "database.yml";
+    public static final String FILE_NAME = "system/database.yml";
     private static final Pattern SAFE_PREFIX_PATTERN = Pattern.compile("^[a-zA-Z0-9_]{0,24}$");
 
     public static DatabaseConfig load(SFUtilityBridge plugin) {

@@ -211,6 +211,61 @@ public class MainMenu extends BaseMenu {
         registerResearchButton(21);
         registerXpBankButton(23);
         registerMultiblockBatchButton(25);
+        registerTutorialButton(30);
+        registerMaterialPlannerButton(32);
+    }
+
+    private void registerMaterialPlannerButton(int slot) {
+        var pm = plugin.getMaterialPlannerManager();
+        if (pm == null || !pm.isFeatureEnabled()) {
+            return;
+        }
+        int savedCount = pm.getSavedPlans(viewer).size();
+        registerButton(
+                null,
+                "material-planner",
+                slot,
+                Material.CRAFTING_TABLE,
+                "&b&l製作材料規劃器",
+                List.of(
+                        "&7選定任何 Slimefun 物品即可自動計算所需材料",
+                        "&7支援「直接材料／基礎材料」與智慧扣除背包中間產物",
+                        "&7顯示總需求、背包已有、缺少數量與研究狀態",
+                        "",
+                        "&7已保存規劃：&e" + savedCount + " &7/ &f" + com.kubryan.sfutilitybridge.planner.MaterialPlannerManager.MAX_SAVED_PLANS + " &7筆",
+                        "&e▸ 點擊開啟材料規劃器"
+                )
+        );
+    }
+
+    private void registerTutorialButton(int slot) {
+        var tm = plugin.getTutorialManager();
+        if (tm == null || !tm.isFeatureEnabled()) {
+            return;
+        }
+        int read = tm.countReadChapters(viewer);
+        int total = tm.getAllChapters().size();
+        String lastChId = tm.getProgressManager().getLastChapterId(viewer);
+        var lastCh = tm.getChapter(lastChId);
+        List<String> lore = new ArrayList<>();
+        lore.add("&7免開瀏覽器，在遊戲內直接閱讀繁體中文教學");
+        lore.add("&7涵蓋 Slimefun 主線 12 章、本服 7 大擴充與 SFU 附錄");
+        lore.add("");
+        lore.add("&7閱讀進度：&a" + read + " &7/ &f" + total + " &7章已讀");
+        if (lastCh != null) {
+            lore.add("&7上次閱讀：&e" + lastCh.title());
+        }
+        lore.add("");
+        lore.add("&e▸ 點擊開啟遊戲內新手教學（Java Dialog / 基岩表單）");
+
+        registerButton(
+                null,
+                "slimefun-tutorial",
+                slot,
+                Material.KNOWLEDGE_BOOK,
+                "&6&lSlimefun 新手教學",
+                lore
+        );
     }
 
     private void setupExplorationTab(ServiceManager services) {
@@ -846,7 +901,7 @@ public class MainMenu extends BaseMenu {
 
     private void registerPlayerInfoButton(int slot, ServiceManager services) {
         String worldDisplay = formatWorldDisplay(plugin, viewer.getWorld().getName(), true);
-        int ping = Math.max(0, viewer.getPing());
+        int ping = com.kubryan.sfutilitybridge.bedrock.PlayerPingResolver.getPing(viewer);
         String pingColor = ping < 60 ? "&a" : (ping < 150 ? "&e" : "&c");
         PlayerInfoMenu.IdentityInfo idInfo = PlayerInfoMenu.resolveIdentity(viewer);
         long playMin = PlayerInfoMenu.safeStatistic(viewer, org.bukkit.Statistic.PLAY_ONE_MINUTE) / (20L * 60L);
@@ -1320,6 +1375,30 @@ public class MainMenu extends BaseMenu {
             case "right-click-harvest" -> handleRightClickHarvestClick(player, event.isRightClick());
             case "xp-bank" -> handleXpBankClick(player, event.isRightClick(), event.isShiftClick());
             case "multiblock-batch" -> handleMultiblockBatchToggle(player);
+            case "slimefun-tutorial" -> {
+                var tm = plugin.getTutorialManager();
+                if (tm == null || !tm.isFeatureEnabled()) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e新手教學系統目前已停用。");
+                    return;
+                }
+                playClickSound(player);
+                player.closeInventory();
+                Bukkit.getScheduler().runTask(plugin, () -> tm.openTutorialHome(player));
+            }
+            case "material-planner" -> {
+                var pm = plugin.getMaterialPlannerManager();
+                if (pm == null || !pm.isFeatureEnabled()) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e製作材料規劃器目前已停用。");
+                    return;
+                }
+                playClickSound(player);
+                if (plugin.getBedrockFormManager() != null && plugin.getBedrockFormManager().openPlannerHomeForm(player)) {
+                    return;
+                }
+                new com.kubryan.sfutilitybridge.planner.PlannerHomeMenu(plugin, player).open();
+            }
             case "auto-restart-status" -> handleAutoRestartStatusClick(player);
             case "resource-pack" -> handleResourcePackClick(player, event.isRightClick());
             case "research" -> {

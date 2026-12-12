@@ -91,6 +91,14 @@ public enum ScoreboardModule {
             false,
             "顯示隨機傳送剩餘免費次數"
     ),
+    MATERIAL_PROGRESS(
+            "material_progress",
+            "material-progress",
+            "材料規劃進度",
+            Material.CRAFTING_TABLE,
+            true,
+            "釘選已保存材料規劃後，顯示目標、進度與最缺三種材料"
+    ),
     SERVER_PERFORMANCE(
             "server_performance",
             "server-performance",

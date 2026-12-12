@@ -1,0 +1,441 @@
+package com.kubryan.sfutilitybridge.storage;
+
+import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.bedrock.BedrockFormManager;
+import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.ItemFlag;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+
+import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * 儲存終端介面（54 格）：
+ * - 上方 5 排（0..44）：網路內彙整物品列表（支援分頁、搜尋、排序）
+ * - 最底排（45..53）：翻頁、搜尋（Java 聊天 / 基岩版表單）、排序、領取模式、一鍵存入、網路狀態
+ * - 點擊下方玩家背包：直接存入儲物網路
+ */
+public class StorageTerminalMenu extends BaseMenu {
+
+    private static final int PAGE_SIZE = 45;
+    private static final int SLOT_PREV = 45;
+    private static final int SLOT_SEARCH = 46;
+    private static final int SLOT_SORT = 47;
+    private static final int SLOT_WITHDRAW_MODE = 48;
+    private static final int SLOT_DEPOSIT_MATCHING = 49;
+    private static final int SLOT_DEPOSIT_BACKPACK = 50;
+    private static final int SLOT_INFO_REFRESH = 51;
+    private static final int SLOT_CLEAR_SEARCH = 52;
+    private static final int SLOT_NEXT = 53;
+
+    private final StorageNetworkManager networkManager;
+    private final Block connectorBlock;
+    private final boolean wireless;
+    private int page;
+    private String searchQuery;
+
+    private StorageNetworkManager.StorageNetwork currentNetwork;
+    private List<StorageNetworkManager.AggregatedItem> currentItems = List.of();
+    private int totalPages = 1;
+
+    public StorageTerminalMenu(
+            SFUtilityBridge plugin,
+            StorageNetworkManager networkManager,
+            Player viewer,
+            Block connectorBlock,
+            boolean wireless,
+            int page,
+            String searchQuery
+    ) {
+        super(
+                plugin,
+                viewer,
+                "gui.storage-terminal-menu",
+                wireless ? "&b&l無線儲存終端" : "&6&l儲存終端",
+                54
+        );
+        this.networkManager = networkManager;
+        this.connectorBlock = connectorBlock;
+        this.wireless = wireless;
+        this.page = Math.max(0, page);
+        this.searchQuery = searchQuery == null ? "" : searchQuery.trim();
+    }
+
+    @Override
+    protected void setupItems() {
+        currentNetwork = networkManager.scanNetwork(connectorBlock);
+        if (currentNetwork == null) {
+            viewer.closeInventory();
+            sendConfigMessage(plugin, viewer, "messages.storage-connector-lost",
+                    "&c容器連接方塊已失效或所在區塊未加載，終端已自動關閉。");
+            return;
+        }
+
+        StorageNetworkManager.SortMode sortMode = networkManager.getSortMode(viewer);
+        StorageNetworkManager.WithdrawMode withdrawMode = networkManager.getWithdrawMode(viewer);
+        currentItems = networkManager.aggregateItems(currentNetwork, searchQuery, sortMode);
+
+        totalPages = Math.max(1, (int) Math.ceil(currentItems.size() / (double) PAGE_SIZE));
+        if (page >= totalPages) {
+            page = totalPages - 1;
+        }
+
+        int start = page * PAGE_SIZE;
+        int end = Math.min(start + PAGE_SIZE, currentItems.size());
+        NumberFormat nf = NumberFormat.getIntegerInstance(Locale.US);
+
+        for (int i = start; i < end; i++) {
+            int slot = i - start;
+            StorageNetworkManager.AggregatedItem entry = currentItems.get(i);
+            ItemStack display = entry.template().clone();
+            display.setAmount(Math.min(64, Math.max(1, entry.totalAmount())));
+            ItemMeta meta = display.getItemMeta();
+            if (meta != null) {
+                List<Component> lore = meta.lore() != null ? new ArrayList<>(meta.lore()) : new ArrayList<>();
+                lore.add(Component.empty());
+                lore.add(colorizeItemText("&8&m────────────────────"));
+                lore.add(colorizeItemText("&7庫存數量：&e&l" + nf.format(entry.totalAmount())));
+                lore.add(colorizeItemText("&e▸ 左鍵：&f領取 " + withdrawMode.getLabel() + " &8（可於下方切換）"));
+                lore.add(colorizeItemText("&e▸ 右鍵：&f領取 1 個 &8| &eShift+左鍵：&f領取半組"));
+                meta.lore(lore);
+                display.setItemMeta(meta);
+            }
+            inventory.setItem(slot, display);
+            slotActions.put(slot, "item:" + i);
+        }
+
+        renderControlBar(sortMode, withdrawMode);
+    }
+
+    private void renderControlBar(
+            StorageNetworkManager.SortMode sortMode,
+            StorageNetworkManager.WithdrawMode withdrawMode
+    ) {
+        // 上一頁
+        if (page > 0) {
+            setControlButton(SLOT_PREV, "prev", Material.ARROW, "&e◀ 上一頁",
+                    List.of("&7目前第 &f" + (page + 1) + " &7/ &f" + totalPages + " &7頁"));
+        } else {
+            setControlButton(SLOT_PREV, "noop", Material.GRAY_STAINED_GLASS_PANE, "&8◀ 已是第一頁", List.of());
+        }
+
+        // 搜尋
+        List<String> searchLore = new ArrayList<>();
+        searchLore.add(searchQuery.isEmpty()
+                ? "&7目前條件：&8無（顯示全部物品）"
+                : "&7目前條件：&b" + searchQuery);
+        searchLore.add("&7支援中文名稱、英文材質名與黏液科技 ID");
+        searchLore.add("");
+        searchLore.add("&e▸ 點擊輸入搜尋關鍵字");
+        setControlButton(SLOT_SEARCH, "search", Material.COMPASS, "&b&l搜尋物品", searchLore);
+
+        // 排序
+        setControlButton(SLOT_SORT, "sort", Material.HOPPER, "&a&l排序方式",
+                List.of(
+                        "&7目前排序：&f" + sortMode.getLabel(),
+                        "",
+                        "&e▸ 點擊切換排序方式"
+                ));
+
+        // 領取模式（對基岩版單點超友善）
+        setControlButton(SLOT_WITHDRAW_MODE, "withdraw_mode", Material.CHEST_MINECART, "&e&l左鍵領取數量",
+                List.of(
+                        "&7目前設定：&a" + withdrawMode.getLabel(),
+                        "&7切換後，左鍵／手機點擊物品即領取對應數量",
+                        "",
+                        "&e▸ 點擊切換（1 組 / 1 個 / 半組）"
+                ));
+
+        // 一鍵存入同類
+        setControlButton(SLOT_DEPOSIT_MATCHING, "deposit_matching", Material.LIME_SHULKER_BOX, "&a&l一鍵存入同類",
+                List.of(
+                        "&7將主背包（不含快捷欄）中",
+                        "&7「網路內已有同類」的物品一次存入",
+                        "",
+                        "&e▸ 點擊立即存入"
+                ));
+
+        // 一鍵存入主背包
+        setControlButton(SLOT_DEPOSIT_BACKPACK, "deposit_backpack", Material.ENDER_CHEST, "&6&l一鍵存入主背包",
+                List.of(
+                        "&7將主背包 27 格物品全數存入網路",
+                        "&8（自動保護快捷欄、裝備與無線終端）",
+                        "",
+                        "&e▸ 點擊存入全部主背包"
+                ));
+
+        // 網路資訊與重新整理
+        int pct = currentNetwork.totalSlots() > 0
+                ? (int) Math.round(currentNetwork.usedSlots() * 100.0 / currentNetwork.totalSlots())
+                : 0;
+        setControlButton(SLOT_INFO_REFRESH, "refresh", Material.CLOCK, "&b&l儲物網路資訊",
+                List.of(
+                        "&7連線方式：" + (wireless ? "&b無線遠端連線" : "&a實體終端連線"),
+                        "&7連接容器：&f" + currentNetwork.containerCount() + " &7個",
+                        "&7容量使用：&f" + currentNetwork.usedSlots() + " &7/ &f" + currentNetwork.totalSlots() + " &7格 (" + pct + "%)",
+                        "&7物品種類：&e" + currentItems.size() + " &7種",
+                        "&8提示：點擊下方背包物品即可快速存入",
+                        "",
+                        "&e▸ 點擊重新掃描並刷新"
+                ));
+
+        // 清除搜尋
+        if (!searchQuery.isEmpty()) {
+            setControlButton(SLOT_CLEAR_SEARCH, "clear_search", Material.BARRIER, "&c&l清除搜尋條件",
+                    List.of("&7目前關鍵字：&f" + searchQuery, "", "&e▸ 點擊顯示全部物品"));
+        } else {
+            setControlButton(SLOT_CLEAR_SEARCH, "noop", Material.GRAY_STAINED_GLASS_PANE, "&8無搜尋條件", List.of());
+        }
+
+        // 下一頁
+        if (page + 1 < totalPages) {
+            setControlButton(SLOT_NEXT, "next", Material.ARROW, "&e下一頁 ▶",
+                    List.of("&7目前第 &f" + (page + 1) + " &7/ &f" + totalPages + " &7頁"));
+        } else {
+            setControlButton(SLOT_NEXT, "noop", Material.GRAY_STAINED_GLASS_PANE, "&8已是最後一頁 ▶", List.of());
+        }
+    }
+
+    private void setControlButton(int slot, String action, Material material, String name, List<String> loreLines) {
+        ItemStack icon = new ItemStack(material);
+        ItemMeta meta = icon.getItemMeta();
+        if (meta != null) {
+            meta.displayName(colorizeItemText(name));
+            if (!loreLines.isEmpty()) {
+                List<Component> lore = new ArrayList<>(loreLines.size());
+                for (String line : loreLines) {
+                    lore.add(colorizeItemText(line));
+                }
+                meta.lore(lore);
+            }
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            icon.setItemMeta(meta);
+        }
+        inventory.setItem(slot, icon);
+        slotActions.put(slot, action);
+    }
+
+    @Override
+    public void handleClick(InventoryClickEvent event) {
+        String action = slotActions.get(event.getRawSlot());
+        if (action == null || action.equals("noop")) {
+            return;
+        }
+
+        // 每次操作前重新驗證連接方塊與領地權限
+        if (!validateNetworkAlive()) {
+            return;
+        }
+
+        if (action.startsWith("item:")) {
+            int idx;
+            try {
+                idx = Integer.parseInt(action.substring(5));
+            } catch (NumberFormatException ex) {
+                return;
+            }
+            if (idx < 0 || idx >= currentItems.size()) {
+                refresh();
+                return;
+            }
+            StorageNetworkManager.AggregatedItem entry = currentItems.get(idx);
+            int maxStack = Math.max(1, entry.template().getMaxStackSize());
+            int requested = resolveWithdrawAmount(event.getClick(), maxStack);
+
+            List<ItemStack> extracted = networkManager.extractItems(currentNetwork, entry.template(), requested);
+            if (extracted.isEmpty()) {
+                playErrorSound(viewer);
+                refresh();
+                return;
+            }
+            for (ItemStack stack : extracted) {
+                StorageNetworkManager.giveOrDrop(viewer, stack);
+            }
+            playClickSound(viewer);
+            refresh();
+            return;
+        }
+
+        switch (action) {
+            case "prev" -> {
+                if (page > 0) {
+                    page--;
+                    playClickSound(viewer);
+                    refresh();
+                }
+            }
+            case "next" -> {
+                if (page + 1 < totalPages) {
+                    page++;
+                    playClickSound(viewer);
+                    refresh();
+                }
+            }
+            case "sort" -> {
+                networkManager.cycleSortMode(viewer);
+                playClickSound(viewer);
+                refresh();
+            }
+            case "withdraw_mode" -> {
+                networkManager.cycleWithdrawMode(viewer);
+                playClickSound(viewer);
+                refresh();
+            }
+            case "deposit_matching" -> {
+                int moved = networkManager.depositMatchingFromInventory(viewer, currentNetwork);
+                if (moved > 0) {
+                    playSuccessSound(viewer);
+                    sendConfigMessage(plugin, viewer, "messages.storage-deposited-count",
+                            "&a已存入 &e%count% &a個物品至儲物網路。",
+                            s -> s.replace("%count%", String.valueOf(moved)));
+                } else {
+                    playErrorSound(viewer);
+                    sendConfigMessage(plugin, viewer, "messages.storage-deposit-none",
+                            "&7主背包內沒有可存入的同類物品或儲物網路已滿。");
+                }
+                refresh();
+            }
+            case "deposit_backpack" -> {
+                int moved = networkManager.depositBackpackToNetwork(viewer, currentNetwork);
+                if (moved > 0) {
+                    playSuccessSound(viewer);
+                    sendConfigMessage(plugin, viewer, "messages.storage-deposited-count",
+                            "&a已存入 &e%count% &a個物品至儲物網路。",
+                            s -> s.replace("%count%", String.valueOf(moved)));
+                } else {
+                    playErrorSound(viewer);
+                    sendConfigMessage(plugin, viewer, "messages.storage-deposit-none",
+                            "&7主背包內沒有可存入的物品或儲物網路已滿。");
+                }
+                refresh();
+            }
+            case "refresh" -> {
+                playClickSound(viewer);
+                refresh();
+            }
+            case "clear_search" -> {
+                searchQuery = "";
+                page = 0;
+                playClickSound(viewer);
+                refresh();
+            }
+            case "search" -> promptSearchInput();
+            default -> {
+            }
+        }
+    }
+
+    @Override
+    public void handleBottomClick(InventoryClickEvent event) {
+        ItemStack clicked = event.getCurrentItem();
+        if (clicked == null || clicked.getType().isAir() || clicked.getAmount() <= 0) {
+            return;
+        }
+        if (!validateNetworkAlive()) {
+            return;
+        }
+
+        int slot = event.getSlot();
+        if (event.getClick() == ClickType.RIGHT && clicked.getAmount() > 1) {
+            ItemStack one = clicked.clone();
+            one.setAmount(1);
+            ItemStack leftover = networkManager.insertItem(currentNetwork, one);
+            if (leftover == null) {
+                clicked.setAmount(clicked.getAmount() - 1);
+                viewer.getInventory().setItem(slot, clicked);
+                playClickSound(viewer);
+                refresh();
+            } else {
+                playErrorSound(viewer);
+                sendConfigMessage(plugin, viewer, "messages.storage-network-full",
+                        "&c儲物網路空間已滿，無法繼續存入！");
+            }
+            return;
+        }
+
+        int originalAmount = clicked.getAmount();
+        ItemStack leftover = networkManager.insertItem(currentNetwork, clicked);
+        int leftoverAmount = (leftover == null) ? 0 : leftover.getAmount();
+        if (leftoverAmount < originalAmount) {
+            viewer.getInventory().setItem(slot, leftover);
+            playClickSound(viewer);
+            refresh();
+        } else {
+            playErrorSound(viewer);
+            sendConfigMessage(plugin, viewer, "messages.storage-network-full",
+                    "&c儲物網路空間已滿，無法繼續存入！");
+        }
+    }
+
+    private int resolveWithdrawAmount(ClickType click, int maxStack) {
+        if (click == ClickType.RIGHT) {
+            return 1;
+        }
+        if (click == ClickType.SHIFT_LEFT) {
+            return Math.max(1, maxStack / 2);
+        }
+        return switch (networkManager.getWithdrawMode(viewer)) {
+            case ONE -> 1;
+            case HALF -> Math.max(1, maxStack / 2);
+            case STACK -> maxStack;
+        };
+    }
+
+    private boolean validateNetworkAlive() {
+        if (!networkManager.canAccessLocation(viewer, connectorBlock.getLocation())) {
+            viewer.closeInventory();
+            sendConfigMessage(plugin, viewer, "messages.storage-no-land-permission",
+                    "&c你已失去此領地的容器存取權限，終端已自動關閉。");
+            return false;
+        }
+        currentNetwork = networkManager.scanNetwork(connectorBlock);
+        if (currentNetwork == null) {
+            viewer.closeInventory();
+            sendConfigMessage(plugin, viewer, "messages.storage-connector-lost",
+                    "&c容器連接方塊已失效或所在區塊未加載，終端已自動關閉。");
+            return false;
+        }
+        return true;
+    }
+
+    private void promptSearchInput() {
+        playClickSound(viewer);
+        BedrockFormManager bedrock = plugin.getBedrockFormManager();
+        if (bedrock != null && bedrock.isAvailableFor(viewer)) {
+            viewer.closeInventory();
+            bedrock.openStorageSearchInputForm(
+                    viewer,
+                    searchQuery,
+                    input -> new StorageTerminalMenu(plugin, networkManager, viewer, connectorBlock, wireless, 0, input).open(),
+                    () -> new StorageTerminalMenu(plugin, networkManager, viewer, connectorBlock, wireless, page, searchQuery).open()
+            );
+            return;
+        }
+
+        plugin.getChatInputManager().requestInput(
+                viewer,
+                "messages.storage-search-prompt",
+                "&b請在聊天室輸入要搜尋的物品名稱（輸入 &eclear &b清除條件，輸入 &ccancel &b取消，%timeout% 秒後逾時）：",
+                input -> {
+                    String nextQuery = input.equalsIgnoreCase("clear") ? "" : input.trim();
+                    new StorageTerminalMenu(plugin, networkManager, viewer, connectorBlock, wireless, 0, nextQuery).open();
+                },
+                () -> new StorageTerminalMenu(plugin, networkManager, viewer, connectorBlock, wireless, page, searchQuery).open()
+        );
+    }
+
+    private void refresh() {
+        inventory.clear();
+        slotActions.clear();
+        setupItems();
+    }
+}

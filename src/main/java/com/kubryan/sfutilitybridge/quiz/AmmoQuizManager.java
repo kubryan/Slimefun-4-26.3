@@ -111,9 +111,9 @@ public final class AmmoQuizManager implements Listener {
         questionBank.clear();
         shuffledDeck.clear();
 
-        File quizFile = new File(plugin.getDataFolder(), "quiz.yml");
+        File quizFile = new File(plugin.getDataFolder(), "content/quiz.yml");
         if (!quizFile.exists()) {
-            plugin.saveResource("quiz.yml", false);
+            plugin.saveResource("content/quiz.yml", false);
         }
 
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(quizFile);

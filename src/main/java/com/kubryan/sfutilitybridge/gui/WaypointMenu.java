@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.gui;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.bedrock.BedrockFormManager;
 import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
@@ -17,23 +18,35 @@ public class WaypointMenu extends BaseMenu {
 
     private static final String MENU_PATH = "gui.waypoint-menu";
 
-    private final boolean deleteMode;
+    public enum Mode {
+        NORMAL,
+        SHARE,
+        DELETE
+    }
+
+    private final Mode mode;
 
     public WaypointMenu(SFUtilityBridge plugin, Player viewer) {
-        this(plugin, viewer, false);
+        this(plugin, viewer, Mode.NORMAL);
     }
 
     public WaypointMenu(SFUtilityBridge plugin, Player viewer, boolean deleteMode) {
+        this(plugin, viewer, deleteMode ? Mode.DELETE : Mode.NORMAL);
+    }
+
+    public WaypointMenu(SFUtilityBridge plugin, Player viewer, Mode mode) {
         super(
                 plugin,
                 viewer,
                 MENU_PATH,
-                deleteMode
-                        ? "&8&lSFUtilityBridge &7| &c&l路徑點刪除模式"
-                        : "&8&lSFUtilityBridge &7| &b個人探索路徑點",
+                switch (mode) {
+                    case DELETE -> "&8&lSFUtilityBridge &7| &c&l路徑點刪除模式";
+                    case SHARE -> "&8&lSFUtilityBridge &7| &b&l路徑點分享模式";
+                    case NORMAL -> "&8&lSFUtilityBridge &7| &b個人探索路徑點";
+                },
                 54
         );
-        this.deleteMode = deleteMode;
+        this.mode = mode;
     }
 
     @Override
@@ -58,7 +71,7 @@ public class WaypointMenu extends BaseMenu {
                     "&7&l尚未記錄任何探索路徑點",
                     List.of(
                             "&7發現石油群系、地底大洞穴或稀有生態域時",
-                            "&7可點擊下方「記錄目前位置」建立羅盤導航"
+                            "&7可點擊下方「記錄目前位置」或「手動輸入座標」建立羅盤導航"
                     )
             );
         } else {
@@ -68,14 +81,20 @@ public class WaypointMenu extends BaseMenu {
                 boolean tracking = wp.id().equals(activeId);
                 String worldDisplay = formatWorldDisplay(plugin, wp.worldName(), true);
 
-                ItemStack icon = new ItemStack(deleteMode ? Material.TNT : wp.icon());
+                Material displayMat = switch (mode) {
+                    case DELETE -> Material.TNT;
+                    case SHARE -> Material.ENDER_EYE;
+                    case NORMAL -> wp.icon();
+                };
+                ItemStack icon = new ItemStack(displayMat);
                 ItemMeta meta = icon.getItemMeta();
                 if (meta != null) {
-                    if (deleteMode) {
-                        meta.displayName(colorizeItemText("&c&l[點擊刪除] &f" + wp.name()));
-                    } else {
-                        meta.displayName(colorizeItemText((tracking ? "&a&l[導航中] &f" : "&b&l") + wp.name()));
-                    }
+                    String title = switch (mode) {
+                        case DELETE -> "&c&l[點擊刪除] &f" + wp.name();
+                        case SHARE -> "&b&l[點擊分享] &f" + wp.name();
+                        case NORMAL -> (tracking ? "&a&l[導航中] &f" : "&b&l") + wp.name();
+                    };
+                    meta.displayName(colorizeItemText(title));
 
                     List<Component> lore = new ArrayList<>();
                     lore.add(colorizeItemText("&7所在世界：&f" + worldDisplay));
@@ -83,18 +102,21 @@ public class WaypointMenu extends BaseMenu {
                     lore.add(colorizeItemText("&7生態群系：&e" + wp.biomeDisplay()));
                     lore.add(Component.empty());
 
-                    if (deleteMode) {
-                        lore.add(colorizeItemText("&c&l▸ 點擊立即刪除此路徑點！"));
-                    } else {
-                        lore.add(colorizeItemText(tracking
-                                ? "&e▸ 點擊：&7停止羅盤導航"
-                                : "&a▸ 點擊：&7啟動 ActionBar 羅盤導航"));
-                        lore.add(colorizeItemText("&8（電腦版可直接右鍵刪除；手機版請開啟下方刪除模式）"));
+                    switch (mode) {
+                        case DELETE -> lore.add(colorizeItemText("&c&l▸ 點擊立即刪除此路徑點！"));
+                        case SHARE -> lore.add(colorizeItemText("&b&l▸ 點擊選擇在線玩家私密分享此路徑點"));
+                        case NORMAL -> {
+                            lore.add(colorizeItemText(tracking
+                                    ? "&e▸ 左鍵：&7停止羅盤導航"
+                                    : "&a▸ 左鍵：&7啟動 ActionBar 羅盤導航"));
+                            lore.add(colorizeItemText("&b▸ Shift+左鍵：&7私密分享給指定在線玩家"));
+                            lore.add(colorizeItemText("&8（電腦版右鍵刪除；手機版可點下方模式切換）"));
+                        }
                     }
 
                     meta.lore(lore);
                     meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-                    if (tracking && !deleteMode) {
+                    if (tracking && mode == Mode.NORMAL) {
                         meta.setEnchantmentGlintOverride(true);
                     }
                     icon.setItemMeta(meta);
@@ -107,13 +129,27 @@ public class WaypointMenu extends BaseMenu {
         registerButton(
                 null,
                 "create-wp",
-                46,
+                45,
                 Material.SPYGLASS,
                 "&a&l記錄目前位置",
                 List.of(
                         "&7自動以當前生態域命名並儲存目前座標",
                         "&7已使用額度：&e" + waypoints.size() + " &7/ &e" + wm.getMaxWaypointsPerPlayer() + " &7個",
                         "&e▸ 點擊立即記錄並開始導航"
+                )
+        );
+
+        registerButton(
+                null,
+                "manual-wp",
+                46,
+                Material.WRITABLE_BOOK,
+                "&b&l手動輸入座標",
+                List.of(
+                        "&7可自由選擇目標世界（預設目前世界）",
+                        "&7並輸入 X、Y、Z 與自訂路徑點名稱",
+                        "&7已使用額度：&e" + waypoints.size() + " &7/ &e" + wm.getMaxWaypointsPerPlayer() + " &7個",
+                        "&e▸ 點擊手動建立路徑點"
                 )
         );
 
@@ -137,18 +173,35 @@ public class WaypointMenu extends BaseMenu {
 
         registerButton(
                 null,
-                "toggle-delete-mode",
+                "toggle-share-mode",
                 50,
-                deleteMode ? Material.RED_DYE : Material.SHEARS,
-                deleteMode ? "&c&l刪除模式：&a&l開啟中" : "&e&l刪除模式：&7已關閉",
-                deleteMode
+                mode == Mode.SHARE ? Material.ENDER_EYE : Material.PAPER,
+                mode == Mode.SHARE ? "&b&l分享模式：&a&l開啟中" : "&b&l分享路徑點給玩家",
+                mode == Mode.SHARE
+                        ? List.of(
+                        "&b目前點擊上方任何路徑點即可選擇玩家分享！",
+                        "&e▸ 點擊切回一般導航模式"
+                )
+                        : List.of(
+                        "&7私密分享指定路徑點給在線玩家（不公開廣播）",
+                        "&7對方接受後會建立獨立副本並啟動導航",
+                        "&e▸ 點擊開啟分享模式"
+                )
+        );
+
+        registerButton(
+                null,
+                "toggle-delete-mode",
+                51,
+                mode == Mode.DELETE ? Material.RED_DYE : Material.SHEARS,
+                mode == Mode.DELETE ? "&c&l刪除模式：&a&l開啟中" : "&e&l刪除模式：&7已關閉",
+                mode == Mode.DELETE
                         ? List.of(
                         "&c目前點擊上方任何路徑點都會直接刪除！",
                         "&e▸ 點擊切回一般導航模式"
                 )
                         : List.of(
                         "&7開啟後可直接單擊刪除不需要的路徑點",
-                        "&8（專為手機／基岩版觸控操作設計）",
                         "&e▸ 點擊開啟刪除模式"
                 )
         );
@@ -156,7 +209,7 @@ public class WaypointMenu extends BaseMenu {
         registerButton(
                 null,
                 "close",
-                52,
+                53,
                 Material.BARRIER,
                 "&c&l關閉選單",
                 List.of()
@@ -177,13 +230,27 @@ public class WaypointMenu extends BaseMenu {
 
         if (action.startsWith("wp:")) {
             String id = action.substring("wp:".length());
-            if (deleteMode || event.isRightClick()) {
+            WaypointManager.Waypoint wp = wm.getWaypointById(player.getUniqueId(), id);
+
+            if (mode == Mode.SHARE || (mode == Mode.NORMAL && event.isShiftClick())) {
+                if (wp != null) {
+                    playClickSound(player);
+                    new WaypointShareTargetMenu(plugin, player, wp.id(), wp.name()).open();
+                } else {
+                    new WaypointMenu(plugin, player, Mode.NORMAL).open();
+                }
+                return;
+            }
+
+            if (mode == Mode.DELETE || event.isRightClick()) {
                 if (wm.deleteWaypoint(player.getUniqueId(), id)) {
                     playClickSound(player);
                     sendConfigMessage(plugin, player, "messages.waypoint-deleted", "&e已刪除該個人探索路徑點。");
                 }
-                boolean keepDeleteMode = deleteMode && !wm.getWaypoints(player.getUniqueId()).isEmpty();
-                new WaypointMenu(plugin, player, keepDeleteMode).open();
+                Mode nextMode = (mode == Mode.DELETE && !wm.getWaypoints(player.getUniqueId()).isEmpty())
+                        ? Mode.DELETE
+                        : Mode.NORMAL;
+                new WaypointMenu(plugin, player, nextMode).open();
             } else {
                 boolean nowTracking = wm.toggleTracking(player, id);
                 playToggleSound(player, nowTracking);
@@ -193,7 +260,7 @@ public class WaypointMenu extends BaseMenu {
                         nowTracking ? "messages.waypoint-tracking-start" : "messages.waypoint-tracking-stop",
                         nowTracking ? "&a已啟動路徑點羅盤導航（請留意畫面上方指示）。" : "&e已停止路徑點羅盤導航。"
                 );
-                new WaypointMenu(plugin, player, false).open();
+                new WaypointMenu(plugin, player, Mode.NORMAL).open();
             }
             return;
         }
@@ -220,18 +287,45 @@ public class WaypointMenu extends BaseMenu {
                             text -> text.replace("%max%", String.valueOf(wm.getMaxWaypointsPerPlayer()))
                     );
                 }
-                new WaypointMenu(plugin, player, false).open();
+                new WaypointMenu(plugin, player, Mode.NORMAL).open();
+            }
+            case "manual-wp" -> {
+                if (wm.getWaypoints(player.getUniqueId()).size() >= wm.getMaxWaypointsPerPlayer()) {
+                    playErrorSound(player);
+                    sendConfigMessage(
+                            plugin,
+                            player,
+                            "messages.waypoint-limit",
+                            "&c你的個人路徑點已達上限（最多 %max% 個），請先刪除舊路徑點。",
+                            text -> text.replace("%max%", String.valueOf(wm.getMaxWaypointsPerPlayer()))
+                    );
+                    new WaypointMenu(plugin, player, Mode.NORMAL).open();
+                    return;
+                }
+                playClickSound(player);
+                BedrockFormManager bedrock = plugin.getBedrockFormManager();
+                if (bedrock != null && bedrock.isAvailableFor(player)) {
+                    player.closeInventory();
+                    bedrock.openManualWaypointForm(player, player.getWorld().getName(), "", "", "", "");
+                } else {
+                    new WaypointWorldSelectMenu(plugin, player).open();
+                }
+            }
+            case "toggle-share-mode" -> {
+                Mode next = (mode == Mode.SHARE) ? Mode.NORMAL : Mode.SHARE;
+                playToggleSound(player, next == Mode.SHARE);
+                new WaypointMenu(plugin, player, next).open();
             }
             case "toggle-delete-mode" -> {
-                boolean nextMode = !deleteMode;
-                playToggleSound(player, nextMode);
-                new WaypointMenu(plugin, player, nextMode).open();
+                Mode next = (mode == Mode.DELETE) ? Mode.NORMAL : Mode.DELETE;
+                playToggleSound(player, next == Mode.DELETE);
+                new WaypointMenu(plugin, player, next).open();
             }
             case "stop-tracking" -> {
                 wm.stopTracking(player.getUniqueId());
                 playClickSound(player);
                 sendConfigMessage(plugin, player, "messages.waypoint-tracking-stop", "&e已停止路徑點羅盤導航。");
-                new WaypointMenu(plugin, player, false).open();
+                new WaypointMenu(plugin, player, Mode.NORMAL).open();
             }
             case "back-main" -> {
                 playClickSound(player);

@@ -1,3 +1,22 @@
+# ==============================================================================
+# SFUtilityBridge 核心主設定檔（config.yml）
+# ------------------------------------------------------------------------------
+# 本檔案僅保留核心系統、跨平台入口與伺服器級設定。
+# 其餘模組設定已依類別整理至各資料夾，修改後輸入 /sfbridge reload 即可套用：
+#   - system/database.yml     資料庫連線設定
+#   - system/discord.yml      Discord 雙向連通設定
+#   - ui/messages.yml         全插件訊息文本
+#   - ui/gui.yml              選單外觀與按鈕排版
+#   - ui/display.yml          Jade HUD、側邊欄記分板、食物飽食度顯示
+#   - gameplay/teleport.yml   傳送冷卻、TPA、RTP、路標、歸航動畫、靈魂出竅
+#   - gameplay/survival.yml   生存與黏液輔助（砍樹、挖礦、收割、補貨、整理、快問快答等）
+#   - gameplay/storage.yml    簡易儲物網路、區塊加載器與燃料表
+#   - gameplay/land.yml       領地保護系統設定
+#   - content/quests.yml      SFU 任務書定義
+#   - content/quiz.yml        快問快答題庫
+#   - content/warps.yml       公開地標資料
+# ==============================================================================
+
 services:
   home:
     provider: auto
@@ -14,18 +33,6 @@ services:
 
 input:
   timeout-seconds: 30
-
-cooldowns:
-  home-teleport: 5
-  warp-teleport: 5
-  tpa-send: 10
-  back: 15
-  rtp: 60
-
-
-
-teleport-warmup:
-  seconds: 3
 
 world-aliases:
   world: "主世界"
@@ -53,197 +60,6 @@ slimefun:
       - "&7整合家園、傳送、地標與玩家資訊的隨身終端"
       - ""
       - "&e▸ 點擊開啟 &7SFUtilityBridge 主選單"
-
-tpa-notify:
-  enabled: true
-  # 接管 /tpa /tpahere /tpaccept /tpdeny /tpacancel，避免 EssentialsX 顯示重複黃字訊息
-  override-essentials-commands: true
-  request-timeout-seconds: 120
-  java-clickable-chat: true
-  show-title-for-bedrock: true
-  show-title-for-java: false
-  show-actionbar: true
-  play-sound: true
-
-rtp:
-  free-uses: 3
-  diamond-cost: 5
-  min-radius: 500
-  max-radius: 5000
-  max-attempts: 15
-  allowed-worlds: []
-
-waypoints:
-  enabled: true
-  max-per-player: 8
-
-durability-guard:
-  enabled: true
-  default-enabled: true
-  warn-threshold-percent: 10
-  warn-cooldown-ms: 2000
-  block-notify-cooldown-ms: 1200
-  play-sound: true
-
-head-equip-guard:
-  enabled: true
-  default-on: true
-
-linked-inventory:
-  enabled: true
-  allow-offline: true
-  block-soulbound: true
-
-research-sync:
-  enabled: true
-
-research:
-  enabled: true
-
-xp-bank:
-  enabled: true
-  max-points: 1000000
-
-quests:
-  enabled: true
-
-multiblock-batch:
-  enabled: true
-  max-operations: 16
-
-tree-chop:
-  enabled: true
-  default-enabled: true
-  invert-sneak: false
-  max-logs: 96
-  min-natural-leaves: 4
-  logs-per-chop: 3
-  max-chops: 12
-  extra-logs-per-durability: 2
-  fast-leaf-decay: true
-
-fast-leaf-decay:
-  enabled: true
-  min-delay-ticks: 20
-  max-delay-ticks: 60
-  max-leaves-per-tick: 16
-  max-leaves-per-tree: 512
-  search-depth: 6
-  play-break-effect: false
-  slimefun-sapling-drop-chance: 0.15
-
-vein-miner:
-  enabled: true
-  default-enabled: true
-  require-sneak: true
-  max-blocks: 64
-  ores-per-durability: 1
-
-auto-restock:
-  enabled: true
-  default-enabled: true
-
-auto-sort:
-  enabled: true
-  default-inventory-enabled: false
-  default-container-enabled: false
-  default-quick-enabled: true
-  play-sound: true
-
-right-click-harvest:
-  enabled: true
-  require-seed-in-drops: true
-  consume-hoe-durability: false
-  play-sound: true
-  fertilizer-slimefun-ids:
-    - ORGANIC_FERTILIZER
-  slimefun-crops: {}
-
-trash-filter:
-  enabled: true
-  default-enabled: true
-  max-entries: 36
-  play-destroy-sound: false
-  actionbar-notify: true
-
-hud:
-  enabled: true
-  default-enabled: true
-  update-interval-ticks: 2
-  max-distance: 5.0
-  yield-to-slimehud: true
-  show-blocks: true
-  show-entities: true
-  show-dropped-items: true
-  show-harvest-info: true
-  show-machine-progress: true
-  show-animal-breeding: true
-  show-mining-progress: true
-
-sidebar:
-  enabled: true
-  default-enabled: true
-  update-ticks: 10
-  max-lines: 15
-  title: "&b&l✦ 探索與狀態資訊 ✦"
-  modules:
-    world:
-      enabled: true
-      default-enabled: true
-    coordinates:
-      enabled: true
-      default-enabled: true
-    biome:
-      enabled: true
-      default-enabled: true
-    geo-resource:
-      enabled: true
-      default-enabled: true
-    time-weather:
-      enabled: true
-      default-enabled: false
-    light-level:
-      enabled: true
-      default-enabled: false
-    online-players:
-      enabled: true
-      default-enabled: false
-    experience-level:
-      enabled: true
-      default-enabled: false
-    inventory-free-slots:
-      enabled: true
-      default-enabled: false
-    rtp-free-uses:
-      enabled: true
-      default-enabled: false
-    server-performance:
-      enabled: true
-      default-enabled: true
-home-teleport-animation:
-  enabled: true
-  default-player-enabled: true
-  apply-to-home-command: true
-  wait-duration-ticks: 60
-  ascent-height: 80
-  ascent-duration-ticks: 30
-  fade-out-duration-ticks: 10
-  fade-in-duration-ticks: 10
-  descent-duration-ticks: 30
-  cancel-on-move-during-wait: true
-  wait-move-threshold: 0.6
-  cancel-on-damage-during-wait: true
-  bedrock-use-direct-spectator: true
-  # 基岩版（手機端）優化：降低 teleport 封包頻率並限制最高升空高度，避免手機掉幀卡頓
-  bedrock-teleport-interval-ticks: 3
-  bedrock-max-ascent-height: 45.0
-  effects:
-    style: tech-anchor
-    sounds: true
-    particles: true
-    particle-density: 1.0
-    bedrock-particle-density: 0.25
-    only-visible-to-teleporting-player: true
 
 auto-restart:
   enabled: true
@@ -274,38 +90,6 @@ auto-restart:
   # Paper/Spigot 預設使用 "restart"（需於 spigot.yml 設定 restart-script）；
   # 若使用 Docker／面板自動重啟迴圈，可改為 "stop"
   restart-command: "restart"
-
-food-tooltip:
-  enabled: true
-  # 套用 SFUtilityBridge 附加材質包後可改為 true，以 AppleSkin 風格像素雞腿與金色飽和度小圖示顯示
-  use-resourcepack-icons: true
-  lore-format: "&6飽食度：&e+%nutrition% &7(%drumsticks% 雞腿) &8| &6飽和度：&e+%saturation%"
-  # 選填：手動補充或覆寫特定 Slimefun ID 的飽食度與飽和度，例如：
-  # custom-values:
-  #   PEACH:
-  #     nutrition: 4
-  #     saturation: 2.4
-  custom-values: {}
-
-ammo-quiz:
-  enabled: true
-  # 每隔幾分鐘全服廣播一題快問快答（預設 10 分鐘）
-  interval-minutes: 10
-  # 每題作答限時（秒）
-  answer-timeout-seconds: 45
-  # 至少幾位玩家在線才自動出題
-  min-online-players: 1
-  # 每位玩家每題最多可作答次數（預設 1 次，防止亂刷 A/B/C/D）
-  max-attempts-per-player: 1
-  # 輕量獎勵（不影響黏液科技進度）：答對給予經驗點數（設 0 關閉）
-  reward-exp: 35
-
-soul-projection:
-  enabled: true
-  # 靈魂離真身最遠直線距離（格，預設 64）
-  max-distance: 64.0
-  sounds: true
-  particles: true
 
 # Paper 26.3 原生多材質包疊加設定（會自動疊加在 server.properties 的黏液科技材質包之上，互不衝突）
 resource-pack:

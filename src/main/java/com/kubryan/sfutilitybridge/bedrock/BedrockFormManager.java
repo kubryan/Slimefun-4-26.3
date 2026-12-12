@@ -47,6 +47,14 @@ import com.kubryan.sfutilitybridge.system.AutoRestartManager;
 import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
 import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationSession;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
+import com.kubryan.sfutilitybridge.tutorial.TutorialManager;
+import com.kubryan.sfutilitybridge.tutorial.TutorialModels;
+import com.kubryan.sfutilitybridge.tutorial.TutorialProgressManager;
+import com.kubryan.sfutilitybridge.planner.MaterialKey;
+import com.kubryan.sfutilitybridge.planner.MaterialPlannerManager;
+import com.kubryan.sfutilitybridge.planner.PlannerModels;
+import com.kubryan.sfutilitybridge.planner.RecipeCalculator;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
 import com.kubryan.sfutilitybridge.xp.XpBankManager;
 import org.bukkit.*;
@@ -113,6 +121,8 @@ public class BedrockFormManager {
     private Method customAsInputMethod;
     private Method customToggleMethod;
     private Method customAsToggleMethod;
+    private Method customDropdownMethod;
+    private Method customAsDropdownMethod;
 
     public BedrockFormManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
@@ -368,7 +378,9 @@ public class BedrockFormManager {
                     buttons.add("§b§l[導航] 個人探索路徑點§r\n§8已記錄 " + wpCount + " / " + waypointManager.getMaxWaypointsPerPlayer() + " 個羅盤地標");
                     actions.add(() -> {
                         playClickSound(player);
-                        new WaypointMenu(plugin, player).open();
+                        if (!openWaypointForm(player)) {
+                            new WaypointMenu(plugin, player).open();
+                        }
                     });
                 }
 
@@ -503,6 +515,27 @@ public class BedrockFormManager {
                 }
             }
             case SLIMEFUN -> {
+                TutorialManager tutorialManager = plugin.getTutorialManager();
+                if (tutorialManager != null && tutorialManager.isFeatureEnabled()) {
+                    int read = tutorialManager.countReadChapters(player);
+                    int total = tutorialManager.getAllChapters().size();
+                    buttons.add("§6§l[教學] Slimefun 新手教學§r\n§8已讀 " + read + " / " + total + " 章 · 主線 12 章＋全擴充導覽");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        openTutorialHomeForm(player);
+                    });
+                }
+
+                MaterialPlannerManager plannerManager = plugin.getMaterialPlannerManager();
+                if (plannerManager != null && plannerManager.isFeatureEnabled()) {
+                    int savedCount = plannerManager.getSavedPlans(player).size();
+                    buttons.add("§b§l[規劃] 製作材料規劃器§r\n§8已保存 " + savedCount + " 筆規劃 · 直接／基礎材料與背包缺料計算");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        openPlannerHomeForm(player);
+                    });
+                }
+
                 if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
                     buttons.add("§a§l[指南] 黏液科技指南書§r\n§8免攜帶實體書，點擊立即開啟");
                     actions.add(() -> {
@@ -588,7 +621,7 @@ public class BedrockFormManager {
 
                 {
                     String worldDisplay = toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, player.getWorld().getName(), true));
-                    buttons.add("§3§l[資訊] 玩家資訊儀表板§r\n§8" + worldDisplay + " · 延遲 " + Math.max(0, player.getPing()) + "ms · Lv." + player.getLevel());
+                    buttons.add("§3§l[資訊] 玩家資訊儀表板§r\n§8" + worldDisplay + " · 延遲 " + PlayerPingResolver.getPing(player) + "ms · Lv." + player.getLevel());
                     actions.add(() -> {
                         playClickSound(player);
                         openPlayerInfoForm(player);
@@ -837,7 +870,7 @@ public class BedrockFormManager {
         content.append("§7權限組：§e").append(toBedrockSafeText(idInfo.group())).append("\n");
         content.append("§7前綴：§r").append(toBedrockSafeText(idInfo.prefix())).append(" §8| §7後綴：§r").append(toBedrockSafeText(idInfo.suffix())).append("\n");
         content.append("§7位置：§b").append(worldDisplay).append(" §8(").append(loc.getBlockX()).append(", ").append(loc.getBlockY()).append(", ").append(loc.getBlockZ()).append(")\n");
-        content.append("§7延遲：§a").append(Math.max(0, player.getPing())).append("ms §8| §7遊玩：§f").append(playMin / 60L).append("h ").append(playMin % 60L).append("m\n\n");
+        content.append("§7延遲：§a").append(PlayerPingResolver.getPing(player)).append("ms §8| §7遊玩：§f").append(playMin / 60L).append("h ").append(playMin % 60L).append("m\n\n");
 
         content.append("§a§l■ 生存與經驗\n");
         content.append("§7等級：§aLv.").append(player.getLevel());
@@ -3134,6 +3167,11 @@ public class BedrockFormManager {
                 this.customAsToggleMethod = customResponseClass.getMethod("asToggle", int.class);
             } catch (Throwable ignored) {
             }
+            try {
+                this.customDropdownMethod = customBuilderClass.getMethod("dropdown", String.class, List.class, int.class);
+                this.customAsDropdownMethod = customResponseClass.getMethod("asDropdown", int.class);
+            } catch (Throwable ignored) {
+            }
 
             this.cumulusAvailable = true;
             plugin.getLogger().info("已偵測到 Floodgate / Cumulus，基岩版原生表單模組已啟用。");
@@ -3326,6 +3364,1019 @@ public class BedrockFormManager {
                     }
                 },
                 onCancel
+        );
+    }
+
+    public boolean openStorageSearchInputForm(
+            Player player,
+            String currentQuery,
+            java.util.function.Consumer<String> onSubmit,
+            Runnable onCancel
+    ) {
+        if (!isAvailableFor(player)) {
+            return false;
+        }
+        String def = currentQuery == null ? "" : currentQuery;
+        return sendCustomInputForm(
+                player,
+                "§8§l搜尋儲物網路物品",
+                "§f請輸入物品名稱關鍵字（留空可顯示全部）：",
+                "例如：鐵錠、diamond、電路",
+                def,
+                input -> {
+                    if (onSubmit != null) {
+                        onSubmit.accept(input == null ? "" : input.trim());
+                    }
+                },
+                onCancel
+        );
+    }
+
+    // =========================================================================
+    // 個人探索路徑點原生表單（建立／手動輸入／私密分享／接收確認）
+    // =========================================================================
+
+    public boolean openWaypointForm(Player player) {
+        WaypointManager wm = plugin.getWaypointManager();
+        if (wm == null || !wm.isFeatureEnabled() || !isAvailableFor(player)) {
+            return false;
+        }
+
+        List<WaypointManager.Waypoint> waypoints = wm.getWaypoints(player.getUniqueId());
+        String activeId = wm.getActiveTrackingId(player.getUniqueId());
+
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        buttons.add("§a§l[+] 記錄目前位置§r\n§8自動記錄當前座標並開始羅盤導航");
+        actions.add(() -> {
+            WaypointManager.Waypoint created = wm.createWaypointAtCurrentLocation(player, null);
+            if (created != null) {
+                playSuccessSound(player);
+                BaseMenu.sendConfigMessage(plugin, player, "messages.waypoint-created",
+                        "&a已記錄探索路徑點「&f%name%&a」並開啟羅盤導航。",
+                        s -> s.replace("%name%", created.name()));
+            } else {
+                playErrorSound(player);
+                BaseMenu.sendConfigMessage(plugin, player, "messages.waypoint-limit",
+                        "&c你的個人路徑點已達上限（最多 %max% 個）。",
+                        s -> s.replace("%max%", String.valueOf(wm.getMaxWaypointsPerPlayer())));
+            }
+            openWaypointForm(player);
+        });
+
+        buttons.add("§b§l[+] 手動輸入座標§r\n§8選擇世界並輸入 X、Y、Z 與名稱");
+        actions.add(() -> {
+            if (waypoints.size() >= wm.getMaxWaypointsPerPlayer()) {
+                playErrorSound(player);
+                BaseMenu.sendConfigMessage(plugin, player, "messages.waypoint-limit",
+                        "&c你的個人路徑點已達上限（最多 %max% 個），請先刪除舊路徑點。",
+                        s -> s.replace("%max%", String.valueOf(wm.getMaxWaypointsPerPlayer())));
+                openWaypointForm(player);
+                return;
+            }
+            playClickSound(player);
+            openManualWaypointForm(player, player.getWorld().getName(), "", "", "", "");
+        });
+
+        if (activeId != null) {
+            buttons.add("§e§l[停止] 停止目前羅盤導航§r\n§8關閉畫面上方的方向與距離指引");
+            actions.add(() -> {
+                wm.stopTracking(player.getUniqueId());
+                playClickSound(player);
+                BaseMenu.sendConfigMessage(plugin, player, "messages.waypoint-tracking-stop", "&e已停止路徑點羅盤導航。");
+                openWaypointForm(player);
+            });
+        }
+
+        for (WaypointManager.Waypoint wp : waypoints) {
+            boolean tracking = wp.id().equals(activeId);
+            String worldAlias = toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, wp.worldName(), true));
+            String prefix = tracking ? "§a§l[導航中] " : "§f§l";
+            buttons.add(prefix + toBedrockSafeText(wp.name()) + "§r\n§8" + worldAlias + " (" + wp.x() + ", " + wp.y() + ", " + wp.z() + ")");
+            actions.add(() -> {
+                playClickSound(player);
+                openWaypointDetailForm(player, wp);
+            });
+        }
+
+        buttons.add("§7返回分類選單");
+        actions.add(() -> {
+            playClickSound(player);
+            openCategoryForm(player, MainMenu.Category.TELEPORT);
+        });
+
+        return sendSimpleForm(
+                player,
+                "§8§l個人探索路徑點 §7(" + waypoints.size() + "/" + wm.getMaxWaypointsPerPlayer() + ")",
+                "§7管理你的探索路徑點、手動輸入座標，或私密分享給在線好友：",
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                () -> openCategoryForm(player, MainMenu.Category.TELEPORT)
+        );
+    }
+
+    public boolean openWaypointDetailForm(Player player, WaypointManager.Waypoint wp) {
+        WaypointManager wm = plugin.getWaypointManager();
+        if (wm == null || wp == null || !isAvailableFor(player)) {
+            return false;
+        }
+        boolean tracking = wp.id().equals(wm.getActiveTrackingId(player.getUniqueId()));
+        String worldAlias = toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, wp.worldName(), true));
+
+        List<String> buttons = List.of(
+                tracking ? "§e§l[停止] 停止導航此路徑點" : "§a§l[導航] 啟動 ActionBar 羅盤導航",
+                "§b§l[分享] 私密分享給指定在線玩家",
+                "§c§l[刪除] 刪除此路徑點",
+                "§7返回路徑點清單"
+        );
+
+        String content = "§7名稱：§f§l" + toBedrockSafeText(wp.name())
+                + "\n§7世界：§b" + worldAlias
+                + "\n§7座標：§a" + wp.x() + ", " + wp.y() + ", " + wp.z()
+                + "\n§7生態群系：§e" + toBedrockSafeText(wp.biomeDisplay());
+
+        return sendSimpleForm(
+                player,
+                "§8§l路徑點管理",
+                content,
+                buttons,
+                idx -> {
+                    switch (idx) {
+                        case 0 -> {
+                            boolean nowTracking = wm.toggleTracking(player, wp.id());
+                            playToggleSound(player, nowTracking);
+                            BaseMenu.sendConfigMessage(plugin, player,
+                                    nowTracking ? "messages.waypoint-tracking-start" : "messages.waypoint-tracking-stop",
+                                    nowTracking ? "&a已啟動路徑點羅盤導航。" : "&e已停止路徑點羅盤導航。");
+                            openWaypointForm(player);
+                        }
+                        case 1 -> {
+                            playClickSound(player);
+                            openWaypointShareTargetForm(player, wp);
+                        }
+                        case 2 -> {
+                            if (wm.deleteWaypoint(player.getUniqueId(), wp.id())) {
+                                playClickSound(player);
+                                BaseMenu.sendConfigMessage(plugin, player, "messages.waypoint-deleted", "&e已刪除該個人探索路徑點。");
+                            }
+                            openWaypointForm(player);
+                        }
+                        default -> {
+                            playClickSound(player);
+                            openWaypointForm(player);
+                        }
+                    }
+                },
+                () -> openWaypointForm(player)
+        );
+    }
+
+    public boolean openWaypointShareTargetForm(Player player, WaypointManager.Waypoint wp) {
+        WaypointManager wm = plugin.getWaypointManager();
+        if (wm == null || wp == null || !isAvailableFor(player)) {
+            return false;
+        }
+        List<Player> onlineTargets = new ArrayList<>();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (!p.getUniqueId().equals(player.getUniqueId()) && player.canSee(p)) {
+                onlineTargets.add(p);
+            }
+        }
+        onlineTargets.sort(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER));
+
+        List<String> buttons = new ArrayList<>();
+        for (Player t : onlineTargets) {
+            buttons.add("§b§l" + toBedrockSafeText(t.getName()) + "§r\n§8點擊發送私密路徑點分享邀請");
+        }
+        buttons.add("§7返回上一頁");
+
+        String content = onlineTargets.isEmpty()
+                ? "§7目前沒有其他在線玩家可分享。"
+                : "§7請選擇要私密分享「§f" + toBedrockSafeText(wp.name()) + "§7」的在線玩家（不會公開廣播）：";
+
+        return sendSimpleForm(
+                player,
+                "§8§l分享路徑點給玩家",
+                content,
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < onlineTargets.size()) {
+                        Player target = onlineTargets.get(idx);
+                        if (target.isOnline() && wm.sendShareInvite(player, wp.id(), target)) {
+                            playSuccessSound(player);
+                        } else {
+                            playErrorSound(player);
+                        }
+                        openWaypointForm(player);
+                    } else {
+                        playClickSound(player);
+                        openWaypointDetailForm(player, wp);
+                    }
+                },
+                () -> openWaypointDetailForm(player, wp)
+        );
+    }
+
+    public boolean openWaypointShareInviteModal(Player receiver, WaypointManager.ShareInvite invite) {
+        WaypointManager wm = plugin.getWaypointManager();
+        if (wm == null || invite == null || !isAvailableFor(receiver)) {
+            return false;
+        }
+        String worldAlias = toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, invite.worldName(), true));
+        String content = "§e" + toBedrockSafeText(invite.senderName()) + " §7向你私密分享了一個探索路徑點：\n\n"
+                + "§7名稱：§f§l" + toBedrockSafeText(invite.waypointName()) + "\n"
+                + "§7世界：§b" + worldAlias + "\n"
+                + "§7座標：§a" + invite.x() + ", " + invite.y() + ", " + invite.z() + "\n\n"
+                + "§7接受後將存入你的路徑點清單並自動啟動導航。\n"
+                + "§8（邀請有效時間 " + wm.getShareExpireSeconds() + " 秒）";
+
+        return sendModalForm(
+                receiver,
+                "§b§l收到路徑點分享邀請",
+                content,
+                "§a§l接受並開始導航",
+                "§c§l拒絕",
+                accepted -> {
+                    if (Boolean.TRUE.equals(accepted)) {
+                        wm.acceptShareInvite(receiver, invite.inviteId());
+                    } else {
+                        wm.declineShareInvite(receiver, invite.inviteId());
+                    }
+                },
+                () -> wm.declineShareInvite(receiver, invite.inviteId())
+        );
+    }
+
+    public boolean openManualWaypointForm(
+            Player player,
+            String defaultWorldName,
+            String defaultX,
+            String defaultY,
+            String defaultZ,
+            String defaultName
+    ) {
+        WaypointManager wm = plugin.getWaypointManager();
+        if (wm == null || !isAvailableFor(player) || customDropdownMethod == null || customAsDropdownMethod == null) {
+            return false;
+        }
+
+        List<World> worlds = new ArrayList<>(Bukkit.getWorlds());
+        World currentWorld = player.getWorld();
+        worlds.sort((a, b) -> {
+            if (a.equals(currentWorld)) return -1;
+            if (b.equals(currentWorld)) return 1;
+            return a.getName().compareToIgnoreCase(b.getName());
+        });
+
+        List<String> worldLabels = new ArrayList<>(worlds.size());
+        int defaultWorldIdx = 0;
+        for (int i = 0; i < worlds.size(); i++) {
+            World w = worlds.get(i);
+            String alias = toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, w.getName(), true));
+            worldLabels.add(alias + " (" + w.getName() + ")");
+            if (w.getName().equals(defaultWorldName)) {
+                defaultWorldIdx = i;
+            }
+        }
+
+        try {
+            Object builder = customBuilderFactory.invoke(null);
+            customTitleMethod.invoke(builder, "§8§l手動輸入路徑點座標");
+            customDropdownMethod.invoke(builder, "§f選擇目標世界（預設目前世界）", worldLabels, defaultWorldIdx);
+            customInputMethod.invoke(builder, "§fX 座標", "例如：120", defaultX == null ? "" : defaultX);
+            customInputMethod.invoke(builder, "§fY 座標（高度）", "例如：64", defaultY == null ? "" : defaultY);
+            customInputMethod.invoke(builder, "§fZ 座標", "例如：-350", defaultZ == null ? "" : defaultZ);
+            customInputMethod.invoke(builder, "§f路徑點名稱（留空自動命名）", "例如：石油礦區", defaultName == null ? "" : defaultName);
+
+            Consumer<Object> validHandler = response -> Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!player.isOnline()) {
+                    return;
+                }
+                try {
+                    int selectedWorldIdx = (int) customAsDropdownMethod.invoke(response, 0);
+                    String rawX = String.valueOf(customAsInputMethod.invoke(response, 1)).trim();
+                    String rawY = String.valueOf(customAsInputMethod.invoke(response, 2)).trim();
+                    String rawZ = String.valueOf(customAsInputMethod.invoke(response, 3)).trim();
+                    String rawName = String.valueOf(customAsInputMethod.invoke(response, 4)).trim();
+
+                    String selectedWorld = (selectedWorldIdx >= 0 && selectedWorldIdx < worlds.size())
+                            ? worlds.get(selectedWorldIdx).getName()
+                            : player.getWorld().getName();
+
+                    int x;
+                    int y;
+                    int z;
+                    try {
+                        x = (int) Math.round(Double.parseDouble(rawX));
+                        y = (int) Math.round(Double.parseDouble(rawY));
+                        z = (int) Math.round(Double.parseDouble(rawZ));
+                    } catch (NumberFormatException ex) {
+                        playErrorSound(player);
+                        player.sendMessage(BaseMenu.colorizeItemText("&c座標 X、Y、Z 必須為有效數字，請重新確認！"));
+                        openManualWaypointForm(player, selectedWorld, rawX, rawY, rawZ, rawName);
+                        return;
+                    }
+
+                    WaypointManager.CreateResult result = wm.createWaypointManual(player, selectedWorld, x, y, z, rawName);
+                    if (result.success() && result.waypoint() != null) {
+                        playSuccessSound(player);
+                        BaseMenu.sendConfigMessage(plugin, player, "messages.waypoint-created",
+                                "&a已建立探索路徑點「&f%name%&a」並開啟羅盤導航。",
+                                s -> s.replace("%name%", result.waypoint().name()));
+                        openWaypointForm(player);
+                    } else {
+                        playErrorSound(player);
+                        player.sendMessage(BaseMenu.colorizeItemText(
+                                result.errorMessage() != null ? result.errorMessage() : "&c建立路徑點失敗。"));
+                        openManualWaypointForm(player, selectedWorld, rawX, rawY, rawZ, rawName);
+                    }
+                } catch (Throwable ex) {
+                    plugin.getLogger().log(Level.WARNING, "處理基岩版手動路徑點表單失敗", ex);
+                }
+            });
+
+            customValidHandlerMethod.invoke(builder, validHandler);
+            customCloseHandlerMethod.invoke(builder, (Runnable) () -> Bukkit.getScheduler().runTask(plugin, () -> {
+                if (player.isOnline()) {
+                    openWaypointForm(player);
+                }
+            }));
+
+            Object form = customBuildMethod.invoke(builder);
+            sendFormMethod.invoke(floodgateApiInstance, player.getUniqueId(), form);
+            return true;
+        } catch (Throwable ex) {
+            plugin.getLogger().log(Level.WARNING, "開啟基岩版手動路徑點表單失敗", ex);
+            return false;
+        }
+    }
+
+    // =========================================================================
+    // 遊戲內 Slimefun 新手教學原生表單（與 Java Dialog 共用 TutorialManager 資料）
+    // =========================================================================
+
+    public boolean openTutorialHomeForm(Player player) {
+        TutorialManager tm = plugin.getTutorialManager();
+        if (tm == null || !tm.isFeatureEnabled() || !isAvailableFor(player)) {
+            return false;
+        }
+        TutorialProgressManager progress = tm.getProgressManager();
+        int total = tm.getAllChapters().size();
+        int read = tm.countReadChapters(player);
+
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        String lastChId = progress.getLastChapterId(player);
+        TutorialModels.TutorialChapter lastCh = tm.getChapter(lastChId);
+        if (lastCh != null) {
+            int lastIdx = lastCh.indexOfPage(progress.getLastPageId(player));
+            buttons.add("§a§l[繼續] 上次進度：" + toBedrockSafeText(lastCh.title()) + "§r\n§8回到第 " + (lastIdx + 1) + " 頁");
+            actions.add(() -> {
+                playClickSound(player);
+                openTutorialPageForm(player, lastCh, lastIdx);
+            });
+        }
+
+        for (TutorialModels.TutorialCategory cat : TutorialModels.TutorialCategory.values()) {
+            List<TutorialModels.TutorialChapter> catList = tm.getChaptersByCategory(cat);
+            if (catList.isEmpty()) {
+                continue;
+            }
+            int catRead = 0;
+            for (TutorialModels.TutorialChapter ch : catList) {
+                if (progress.isChapterRead(player, ch.id())) {
+                    catRead++;
+                }
+            }
+            buttons.add("§b§l[" + cat.displayName() + "] §7(" + catRead + "/" + catList.size() + " 已讀)§r\n§8" + cat.description());
+            actions.add(() -> {
+                playClickSound(player);
+                openTutorialCategoryForm(player, cat);
+            });
+        }
+
+        buttons.add("§7返回主選單");
+        actions.add(() -> {
+            playClickSound(player);
+            openMainForm(player);
+        });
+
+        String content = "§7免開瀏覽器，直接在遊戲內學習 Slimefun 與本服所有擴充玩法！\n"
+                + "§7目前閱讀進度：§a§l" + read + " / " + total + " 章已讀";
+
+        return sendSimpleForm(
+                player,
+                "§6§lSlimefun 新手教學總覽",
+                content,
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                () -> openMainForm(player)
+        );
+    }
+
+    public boolean openTutorialCategoryForm(Player player, TutorialModels.TutorialCategory category) {
+        TutorialManager tm = plugin.getTutorialManager();
+        if (tm == null || !tm.isFeatureEnabled() || !isAvailableFor(player)) {
+            return false;
+        }
+        TutorialProgressManager progress = tm.getProgressManager();
+        List<TutorialModels.TutorialChapter> list = tm.getChaptersByCategory(category);
+
+        List<String> buttons = new ArrayList<>();
+        for (TutorialModels.TutorialChapter ch : list) {
+            boolean read = progress.isChapterRead(player, ch.id());
+            String tag = read ? "§a✔ " : "§e○ ";
+            buttons.add(tag + "§f" + toBedrockSafeText(ch.title()) + "§r\n§8" + (read ? "已讀（點擊可重讀）" : "共 " + ch.pages().size() + " 頁"));
+        }
+        buttons.add("§7返回教學首頁");
+
+        return sendSimpleForm(
+                player,
+                "§b§l" + category.displayName(),
+                "§7" + category.description(),
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < list.size()) {
+                        playClickSound(player);
+                        openTutorialPageForm(player, list.get(idx), 0);
+                    } else {
+                        playClickSound(player);
+                        openTutorialHomeForm(player);
+                    }
+                },
+                () -> openTutorialHomeForm(player)
+        );
+    }
+
+    public boolean openTutorialPageForm(Player player, TutorialModels.TutorialChapter chapter, int pageIndex) {
+        TutorialManager tm = plugin.getTutorialManager();
+        if (tm == null || chapter == null || chapter.pages().isEmpty() || !isAvailableFor(player)) {
+            return false;
+        }
+        TutorialProgressManager progress = tm.getProgressManager();
+        int safeIdx = Math.max(0, Math.min(pageIndex, chapter.pages().size() - 1));
+        TutorialModels.TutorialPage page = chapter.pages().get(safeIdx);
+        progress.saveLastProgress(player, chapter.id(), page.id());
+
+        boolean read = progress.isChapterRead(player, chapter.id());
+        boolean isLast = (safeIdx == chapter.pages().size() - 1);
+
+        StringBuilder content = new StringBuilder();
+        content.append("§e第 ").append(safeIdx + 1).append(" / ").append(chapter.pages().size()).append(" 頁  ")
+                .append(read ? "§a[已讀]" : "§7[閱讀中]").append("\n\n");
+        if (!page.goal().isEmpty()) {
+            content.append("§6§l■ 本頁目標\n§f").append(page.goal()).append("\n\n");
+        }
+        content.append("§b§l■ 教學說明\n§f").append(page.body()).append("\n\n");
+        if (!page.commonMistakes().isEmpty()) {
+            content.append("§c§l■ 常見錯誤\n§7").append(page.commonMistakes()).append("\n\n");
+        }
+        if (!page.nextStep().isEmpty()) {
+            content.append("§a§l■ 下一步\n§7").append(page.nextStep());
+        }
+
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        if (safeIdx > 0) {
+            int prevIdx = safeIdx - 1;
+            buttons.add("§e◀ 上一頁");
+            actions.add(() -> {
+                playClickSound(player);
+                openTutorialPageForm(player, chapter, prevIdx);
+            });
+        }
+        if (!isLast) {
+            int nextIdx = safeIdx + 1;
+            buttons.add("§a§l下一頁 ▶");
+            actions.add(() -> {
+                playClickSound(player);
+                openTutorialPageForm(player, chapter, nextIdx);
+            });
+        } else {
+            TutorialModels.TutorialChapter nextChapter = tm.getNextChapter(chapter.id());
+            if (nextChapter != null) {
+                buttons.add("§a§l✔ 完成本章並前往下一章 ▶");
+                actions.add(() -> {
+                    progress.markChapterRead(player, chapter.id());
+                    playSuccessSound(player);
+                    openTutorialPageForm(player, nextChapter, 0);
+                });
+            } else {
+                buttons.add("§a§l✔ 標記本章已讀");
+                actions.add(() -> {
+                    progress.markChapterRead(player, chapter.id());
+                    playSuccessSound(player);
+                    openTutorialCategoryForm(player, chapter.category());
+                });
+            }
+        }
+
+        buttons.add("§b返回章節目錄");
+        actions.add(() -> {
+            playClickSound(player);
+            openTutorialCategoryForm(player, chapter.category());
+        });
+
+        buttons.add("§7返回教學首頁");
+        actions.add(() -> {
+            playClickSound(player);
+            openTutorialHomeForm(player);
+        });
+
+        return sendSimpleForm(
+                player,
+                "§6§l" + toBedrockSafeText(page.title()),
+                content.toString(),
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                () -> openTutorialCategoryForm(player, chapter.category())
+        );
+    }
+
+    // =========================================================================
+    // 製作材料規劃器原生表單（搜尋／分類／歷史／數量調整／模式切換／手動保存）
+    // =========================================================================
+
+    public boolean openPlannerHomeForm(Player player) {
+        MaterialPlannerManager pm = plugin.getMaterialPlannerManager();
+        if (pm == null || !pm.isFeatureEnabled() || !isAvailableFor(player)) {
+            return false;
+        }
+        int savedCount = pm.getSavedPlans(player).size();
+        int historyCount = pm.getSearchHistory(player).size();
+
+        List<String> buttons = List.of(
+                "§b§l[搜尋] 搜尋 Slimefun 物品§r\n§8依名稱或 Slimefun ID 搜尋全部物品",
+                "§a§l[分類] 依 Slimefun 分類瀏覽§r\n§8瀏覽伺服器全部 " + pm.getCategories().size() + " 個分類",
+                "§e§l[歷史] 搜尋歷史紀錄 §7(" + historyCount + "/" + MaterialPlannerManager.MAX_SEARCH_HISTORY + ")§r\n§8快速重查近期搜尋過的關鍵字",
+                "§6§l[清單] 已保存的材料規劃 §7(" + savedCount + "/" + MaterialPlannerManager.MAX_SAVED_PLANS + ")§r\n§8開啟後依目前背包即時重算缺料",
+                "§7返回分類選單"
+        );
+
+        return sendSimpleForm(
+                player,
+                "§6§l製作材料規劃器",
+                "§7選擇 Slimefun 物品即可計算直接／基礎材料需求、背包已有、缺少數量與研究狀態：",
+                buttons,
+                idx -> {
+                    playClickSound(player);
+                    switch (idx) {
+                        case 0 -> openPlannerSearchForm(player);
+                        case 1 -> openPlannerCategoriesForm(player, 0);
+                        case 2 -> openPlannerHistoryForm(player);
+                        case 3 -> openPlannerSavedPlansForm(player);
+                        default -> openCategoryForm(player, MainMenu.Category.SLIMEFUN);
+                    }
+                },
+                () -> openCategoryForm(player, MainMenu.Category.SLIMEFUN)
+        );
+    }
+
+    public boolean openPlannerSearchForm(Player player) {
+        MaterialPlannerManager pm = plugin.getMaterialPlannerManager();
+        if (pm == null || !isAvailableFor(player)) {
+            return false;
+        }
+        return sendCustomInputForm(
+                player,
+                "§8§l搜尋 Slimefun 物品",
+                "§f請輸入物品顯示名稱或 Slimefun ID：",
+                "例如：太陽能、SOLAR_GENERATOR、電路",
+                "",
+                input -> {
+                    String q = input == null ? "" : input.trim();
+                    if (q.isEmpty()) {
+                        openPlannerHomeForm(player);
+                        return;
+                    }
+                    pm.recordSearchHistory(player, q);
+                    List<MaterialPlannerManager.IndexedItem> found = pm.searchItems(q);
+                    openPlannerItemListForm(player, "§b搜尋：" + q, found, 0, () -> openPlannerHomeForm(player));
+                },
+                () -> openPlannerHomeForm(player)
+        );
+    }
+
+    public boolean openPlannerHistoryForm(Player player) {
+        MaterialPlannerManager pm = plugin.getMaterialPlannerManager();
+        if (pm == null || !isAvailableFor(player)) {
+            return false;
+        }
+        List<String> history = pm.getSearchHistory(player);
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        for (String kw : history) {
+            buttons.add("§b§l" + toBedrockSafeText(kw) + "§r\n§8點擊重新搜尋");
+            actions.add(() -> {
+                pm.recordSearchHistory(player, kw);
+                playClickSound(player);
+                List<MaterialPlannerManager.IndexedItem> found = pm.searchItems(kw);
+                openPlannerItemListForm(player, "§b搜尋：" + kw, found, 0, () -> openPlannerHistoryForm(player));
+            });
+        }
+        if (!history.isEmpty()) {
+            buttons.add("§c§l[清空] 清空全部搜尋歷史");
+            actions.add(() -> {
+                pm.clearSearchHistory(player);
+                playClickSound(player);
+                openPlannerHistoryForm(player);
+            });
+        }
+        buttons.add("§7返回規劃器首頁");
+        actions.add(() -> {
+            playClickSound(player);
+            openPlannerHomeForm(player);
+        });
+
+        return sendSimpleForm(
+                player,
+                "§e§l搜尋歷史紀錄",
+                history.isEmpty() ? "§7目前沒有搜尋歷史紀錄。" : "§7點擊下方關鍵字立即重新搜尋：",
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                () -> openPlannerHomeForm(player)
+        );
+    }
+
+    public boolean openPlannerCategoriesForm(Player player, int page) {
+        MaterialPlannerManager pm = plugin.getMaterialPlannerManager();
+        if (pm == null || !isAvailableFor(player)) {
+            return false;
+        }
+        List<MaterialPlannerManager.CategoryEntry> cats = pm.getCategories();
+        int pageSize = 15;
+        int totalPages = Math.max(1, (int) Math.ceil(cats.size() / (double) pageSize));
+        int safePage = Math.clamp(page, 0, totalPages - 1);
+        int start = safePage * pageSize;
+        int end = Math.min(start + pageSize, cats.size());
+
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        for (int i = start; i < end; i++) {
+            MaterialPlannerManager.CategoryEntry cat = cats.get(i);
+            buttons.add("§a§l" + toBedrockSafeText(cat.displayName()) + "§r\n§8共 " + cat.items().size() + " 項物品");
+            actions.add(() -> {
+                playClickSound(player);
+                openPlannerItemListForm(player, "§a" + cat.displayName(), cat.items(), 0,
+                        () -> openPlannerCategoriesForm(player, safePage));
+            });
+        }
+        if (safePage > 0) {
+            buttons.add("§e◀ 上一頁");
+            actions.add(() -> {
+                playClickSound(player);
+                openPlannerCategoriesForm(player, safePage - 1);
+            });
+        }
+        if (safePage + 1 < totalPages) {
+            buttons.add("§e下一頁 ▶");
+            actions.add(() -> {
+                playClickSound(player);
+                openPlannerCategoriesForm(player, safePage + 1);
+            });
+        }
+        buttons.add("§7返回規劃器首頁");
+        actions.add(() -> {
+            playClickSound(player);
+            openPlannerHomeForm(player);
+        });
+
+        return sendSimpleForm(
+                player,
+                "§a§lSlimefun 分類 §7(" + (safePage + 1) + "/" + totalPages + ")",
+                "§7請選擇要瀏覽的分類：",
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                () -> openPlannerHomeForm(player)
+        );
+    }
+
+    public boolean openPlannerItemListForm(
+            Player player,
+            String title,
+            List<MaterialPlannerManager.IndexedItem> items,
+            int page,
+            Runnable onBack
+    ) {
+        MaterialPlannerManager pm = plugin.getMaterialPlannerManager();
+        if (pm == null || !isAvailableFor(player)) {
+            return false;
+        }
+        int pageSize = 15;
+        int totalPages = Math.max(1, (int) Math.ceil(items.size() / (double) pageSize));
+        int safePage = Math.clamp(page, 0, totalPages - 1);
+        int start = safePage * pageSize;
+        int end = Math.min(start + pageSize, items.size());
+
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        for (int i = start; i < end; i++) {
+            MaterialPlannerManager.IndexedItem entry = items.get(i);
+            PlannerModels.ResearchStatus rs = pm.resolveResearchStatus(player, entry.item());
+            buttons.add("§f§l" + toBedrockSafeText(entry.displayName()) + "§r\n§8" + entry.id() + " · " + rs.bedrockBadge());
+            actions.add(() -> {
+                playClickSound(player);
+                openPlannerResultForm(player, entry.item(), 1, PlannerModels.PlanMode.BASE,
+                        () -> openPlannerItemListForm(player, title, items, safePage, onBack));
+            });
+        }
+        if (safePage > 0) {
+            buttons.add("§e◀ 上一頁");
+            actions.add(() -> {
+                playClickSound(player);
+                openPlannerItemListForm(player, title, items, safePage - 1, onBack);
+            });
+        }
+        if (safePage + 1 < totalPages) {
+            buttons.add("§e下一頁 ▶");
+            actions.add(() -> {
+                playClickSound(player);
+                openPlannerItemListForm(player, title, items, safePage + 1, onBack);
+            });
+        }
+        buttons.add("§7返回上一頁");
+        actions.add(() -> {
+            playClickSound(player);
+            if (onBack != null) onBack.run();
+            else openPlannerHomeForm(player);
+        });
+
+        String content = items.isEmpty()
+                ? "§7找不到符合條件的物品。"
+                : "§7共 " + items.size() + " 項物品（第 " + (safePage + 1) + "/" + totalPages + " 頁）：";
+
+        return sendSimpleForm(
+                player,
+                toBedrockSafeText(title),
+                content,
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                onBack != null ? onBack : () -> openPlannerHomeForm(player)
+        );
+    }
+
+    public boolean openPlannerSavedPlansForm(Player player) {
+        MaterialPlannerManager pm = plugin.getMaterialPlannerManager();
+        if (pm == null || !isAvailableFor(player)) {
+            return false;
+        }
+        List<PlannerModels.SavedPlan> plans = pm.getSavedPlans(player);
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        String pinnedId = pm.getPinnedPlanId(player);
+        for (PlannerModels.SavedPlan plan : plans) {
+            SlimefunItem sf = SlimefunItem.getById(plan.targetId());
+            boolean valid = sf != null && !sf.isDisabled();
+            boolean pinned = plan.planId().equals(pinnedId);
+            if (valid) {
+                PlannerModels.ResearchStatus rs = pm.resolveResearchStatus(player, sf);
+                String tag = pinned ? "§a§l[追蹤中] " : "§6§l";
+                buttons.add(tag + toBedrockSafeText(MaterialKey.stripColors(sf.getItemName()))
+                        + " §ex" + plan.targetAmount() + "§r\n§8" + plan.mode().label() + " · " + rs.bedrockBadge());
+                actions.add(() -> {
+                    playClickSound(player);
+                    openPlannerSavedPlanActionForm(player, plan, sf);
+                });
+            } else {
+                buttons.add("§c§l[已失效] §7" + plan.targetId() + "§r\n§8點擊刪除此失效規劃");
+                actions.add(() -> {
+                    pm.deleteSavedPlan(player, plan.planId());
+                    playClickSound(player);
+                    openPlannerSavedPlansForm(player);
+                });
+            }
+        }
+        buttons.add("§7返回規劃器首頁");
+        actions.add(() -> {
+            playClickSound(player);
+            openPlannerHomeForm(player);
+        });
+
+        return sendSimpleForm(
+                player,
+                "§6§l已保存的材料規劃 §7(" + plans.size() + "/" + MaterialPlannerManager.MAX_SAVED_PLANS + ")",
+                plans.isEmpty() ? "§7目前尚未保存任何規劃。" : "§7選擇規劃以依目前背包即時重算，或進行刪除：",
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                () -> openPlannerHomeForm(player)
+        );
+    }
+
+    private void openPlannerSavedPlanActionForm(Player player, PlannerModels.SavedPlan plan, SlimefunItem sf) {
+        MaterialPlannerManager pm = plugin.getMaterialPlannerManager();
+        boolean pinned = plan.planId().equals(pm.getPinnedPlanId(player));
+        sendSimpleForm(
+                player,
+                "§6§l規劃操作",
+                "§7目標：§f" + toBedrockSafeText(MaterialKey.stripColors(sf.getItemName()))
+                        + " §ex" + plan.targetAmount()
+                        + "\n§7模式：§b" + plan.mode().label()
+                        + "\n§7側邊欄追蹤：" + (pinned ? "§a進行中" : "§7未釘選"),
+                List.of(
+                        "§a§l開啟並依目前背包重算",
+                        pinned ? "§e§l[取消] 取消側邊欄進度追蹤" : "§b§l[釘選] 追蹤此規劃至側邊欄",
+                        "§c§l刪除此已保存規劃",
+                        "§7返回清單"
+                ),
+                idx -> {
+                    switch (idx) {
+                        case 0 -> {
+                            playClickSound(player);
+                            openPlannerResultForm(player, sf, plan.targetAmount(), plan.mode(),
+                                    () -> openPlannerSavedPlansForm(player));
+                        }
+                        case 1 -> {
+                            if (pinned) {
+                                pm.unpinPlan(player);
+                                playToggleSound(player, false);
+                                player.sendMessage(BaseMenu.colorizeItemText("&e已取消側邊欄材料進度追蹤。"));
+                            } else {
+                                pm.pinPlan(player, plan.planId());
+                                playToggleSound(player, true);
+                                player.sendMessage(BaseMenu.colorizeItemText("&a已釘選此規劃至側邊欄即時追蹤！"));
+                            }
+                            openPlannerSavedPlansForm(player);
+                        }
+                        case 2 -> {
+                            pm.deleteSavedPlan(player, plan.planId());
+                            playClickSound(player);
+                            openPlannerSavedPlansForm(player);
+                        }
+                        default -> {
+                            playClickSound(player);
+                            openPlannerSavedPlansForm(player);
+                        }
+                    }
+                },
+                () -> openPlannerSavedPlansForm(player)
+        );
+    }
+
+    public boolean openPlannerResultForm(
+            Player player,
+            SlimefunItem target,
+            int amount,
+            PlannerModels.PlanMode mode,
+            Runnable onBack
+    ) {
+        MaterialPlannerManager pm = plugin.getMaterialPlannerManager();
+        if (pm == null || target == null || !isAvailableFor(player)) {
+            return false;
+        }
+        PlannerModels.PlanResult res = pm.calculatePlan(player, target, amount, mode);
+        StringBuilder sb = new StringBuilder();
+        sb.append("§7目標：§6§l").append(toBedrockSafeText(res.targetName())).append(" §e×").append(res.targetAmount()).append("\n");
+        sb.append("§7ID：§f").append(res.targetId()).append(" §8| §7研究：").append(res.targetResearchStatus().bedrockBadge()).append("\n");
+        sb.append("§7模式：§b").append(res.mode().label()).append("\n");
+
+        if (res.mode() == PlannerModels.PlanMode.BASE && !res.deductedIntermediates().isEmpty()) {
+            sb.append("§a已智慧扣除背包中間產物：§f").append(res.deductedIntermediates().size()).append(" 種\n");
+        }
+        sb.append("\n");
+
+        if (res.targetUnresolvable()) {
+            sb.append("§c⚠ 此目標物品無法拆解：§7").append(res.targetUnresolvableReason());
+        } else if (res.materials().isEmpty()) {
+            sb.append("§a✔ 背包已有材料已完全滿足製作需求！");
+        } else {
+            sb.append("§f§l■ 材料需求清單（需 / 有 / 缺）：\n");
+            int limit = Math.min(res.materials().size(), 25);
+            for (int i = 0; i < limit; i++) {
+                PlannerModels.MaterialLine line = res.materials().get(i);
+                String tag = line.unresolvable() ? "§e⚠ " : (line.missing() == 0 ? "§a✔ " : "§c✖ ");
+                sb.append(tag).append("§f").append(toBedrockSafeText(line.key().getPlainDisplayName()))
+                        .append(" §7(").append(line.required()).append("/")
+                        .append("§a").append(line.owned()).append("§7/")
+                        .append(line.missing() == 0 ? "§a0" : "§c" + line.missing()).append("§7)");
+                if (line.key().isSlimefun()) {
+                    sb.append(" ").append(line.researchStatus().bedrockBadge());
+                }
+                if (line.unresolvable()) {
+                    sb.append(" §e[無法拆解]");
+                }
+                sb.append("\n");
+            }
+            if (res.materials().size() > limit) {
+                sb.append("§8…另有 ").append(res.materials().size() - limit).append(" 項材料");
+            }
+        }
+
+        PlannerModels.SavedPlan currentPinned = pm.getPinnedPlan(player);
+        boolean thisPinned = currentPinned != null
+                && currentPinned.targetId().equalsIgnoreCase(target.getId())
+                && currentPinned.mode() == mode;
+
+        List<String> buttons = List.of(
+                "§e§l[數量] 調整目標製作數量（目前 ×" + res.targetAmount() + "）",
+                "§b§l[模式] 切換為「" + res.mode().toggle().label() + "」",
+                thisPinned ? "§e§l[取消] 取消側邊欄進度追蹤" : "§b§l[釘選] 保存並追蹤至側邊欄",
+                "§a§l[保存] 僅手動保存此規劃至清單",
+                "§f§l[刷新] 重新掃描背包數量",
+                "§7返回上一頁"
+        );
+
+        return sendSimpleForm(
+                player,
+                "§6§l材料規劃結果",
+                sb.toString(),
+                buttons,
+                idx -> {
+                    switch (idx) {
+                        case 0 -> {
+                            playClickSound(player);
+                            sendCustomInputForm(
+                                    player,
+                                    "§8§l調整目標製作數量",
+                                    "§f請輸入目標製作數量（1 ~ " + RecipeCalculator.MAX_TARGET_AMOUNT + "）：",
+                                    "例如：16、64",
+                                    String.valueOf(res.targetAmount()),
+                                    raw -> {
+                                        int nextQty = res.targetAmount();
+                                        try {
+                                            nextQty = Math.clamp(Integer.parseInt(raw.trim()),
+                                                    RecipeCalculator.MIN_TARGET_AMOUNT, RecipeCalculator.MAX_TARGET_AMOUNT);
+                                        } catch (NumberFormatException ignored) {
+                                        }
+                                        openPlannerResultForm(player, target, nextQty, mode, onBack);
+                                    },
+                                    () -> openPlannerResultForm(player, target, res.targetAmount(), mode, onBack)
+                            );
+                        }
+                        case 1 -> {
+                            playToggleSound(player, mode.toggle() == PlannerModels.PlanMode.BASE);
+                            openPlannerResultForm(player, target, res.targetAmount(), mode.toggle(), onBack);
+                        }
+                        case 2 -> {
+                            if (thisPinned) {
+                                pm.unpinPlan(player);
+                                playToggleSound(player, false);
+                                player.sendMessage(BaseMenu.colorizeItemText("&e已取消側邊欄材料進度追蹤。"));
+                            } else if (pm.saveAndPinPlan(player, target.getId(), res.targetAmount(), mode) != null) {
+                                playToggleSound(player, true);
+                                player.sendMessage(BaseMenu.colorizeItemText("&a已保存並釘選至側邊欄即時追蹤！"));
+                            } else {
+                                playErrorSound(player);
+                                player.sendMessage(BaseMenu.colorizeItemText("&c已保存規劃已達上限（" + MaterialPlannerManager.MAX_SAVED_PLANS + " 筆），請先刪除舊規劃。"));
+                            }
+                            openPlannerResultForm(player, target, res.targetAmount(), mode, onBack);
+                        }
+                        case 3 -> {
+                            if (pm.savePlan(player, target.getId(), res.targetAmount(), mode)) {
+                                playSuccessSound(player);
+                                player.sendMessage(BaseMenu.colorizeItemText("&a已保存材料規劃「&f" + res.targetName() + " ×" + res.targetAmount() + "&a」。"));
+                            } else {
+                                playErrorSound(player);
+                                player.sendMessage(BaseMenu.colorizeItemText("&c已保存規劃已達上限（" + MaterialPlannerManager.MAX_SAVED_PLANS + " 筆），請先刪除舊規劃。"));
+                            }
+                            openPlannerResultForm(player, target, res.targetAmount(), mode, onBack);
+                        }
+                        case 4 -> {
+                            playClickSound(player);
+                            openPlannerResultForm(player, target, res.targetAmount(), mode, onBack);
+                        }
+                        default -> {
+                            playClickSound(player);
+                            if (onBack != null) onBack.run();
+                            else openPlannerHomeForm(player);
+                        }
+                    }
+                },
+                onBack != null ? onBack : () -> openPlannerHomeForm(player)
         );
     }
 

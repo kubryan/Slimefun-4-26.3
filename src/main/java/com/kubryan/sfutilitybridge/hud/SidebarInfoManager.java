@@ -511,12 +511,18 @@ public class SidebarInfoManager implements Listener {
                 case EXPERIENCE_LEVEL -> "&7等級：" + formatExperienceLevel(player);
                 case INVENTORY_FREE_SLOTS -> "&7空位：" + formatInventoryFreeSlots(player);
                 case RTP_FREE_USES -> "&7RTP：" + formatRtpFreeUses(player);
-                case SERVER_PERFORMANCE -> "&7TPS：" + formattedTps + " &8| &7延遲：" + formatPing(Math.max(0, player.getPing()));
+                case MATERIAL_PROGRESS -> null;
+                case SERVER_PERFORMANCE -> "&7TPS：" + formattedTps + " &8| &7延遲：" + formatPing(com.kubryan.sfutilitybridge.bedrock.PlayerPingResolver.getPing(player));
             };
 
-            if (module == ScoreboardModule.SERVER_PERFORMANCE) {
+            if (module == ScoreboardModule.MATERIAL_PROGRESS) {
+                List<String> matLines = renderMaterialProgressLines(player);
+                if (!matLines.isEmpty()) {
+                    bodyBeforePerf.addAll(matLines);
+                }
+            } else if (module == ScoreboardModule.SERVER_PERFORMANCE) {
                 perfLine = rendered;
-            } else {
+            } else if (rendered != null) {
                 bodyBeforePerf.add(rendered);
             }
         }
@@ -550,6 +556,40 @@ public class SidebarInfoManager implements Listener {
             return new ArrayList<>(finalLines.subList(0, maxLines));
         }
         return finalLines;
+    }
+
+    private List<String> renderMaterialProgressLines(Player player) {
+        var pm = plugin.getMaterialPlannerManager();
+        if (pm == null || !pm.isFeatureEnabled()) {
+            return List.of();
+        }
+        var snap = pm.evaluatePinnedProgressForHud(player);
+        if (snap == null) {
+            return List.of();
+        }
+        List<String> lines = new ArrayList<>(5);
+        String targetName = trimForSidebar(snap.result().targetName(), 12);
+        lines.add("&b材料：&f" + targetName + " &e×" + snap.result().targetAmount());
+        String pctLine = snap.hasUnresolvable()
+                ? "&7進度：&e" + snap.percent() + "% &8(含不可拆)"
+                : "&7進度：&a" + snap.percent() + "%";
+        lines.add(pctLine);
+        for (var missing : snap.topMissing()) {
+            String matName = trimForSidebar(missing.key().getPlainDisplayName(), 11);
+            String mark = missing.unresolvable() ? "&e⚠" : "";
+            lines.add("&7缺：" + mark + "&f" + matName + " &c×" + missing.missing());
+        }
+        return lines;
+    }
+
+    private static String trimForSidebar(String text, int maxChars) {
+        if (text == null) {
+            return "";
+        }
+        if (text.length() <= maxChars) {
+            return text;
+        }
+        return text.substring(0, Math.max(1, maxChars - 1)) + "…";
     }
 
     // =========================================================================

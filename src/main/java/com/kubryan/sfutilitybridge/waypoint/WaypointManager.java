@@ -1,21 +1,30 @@
 package com.kubryan.sfutilitybridge.waypoint;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.bedrock.BedrockFormManager;
 import com.kubryan.sfutilitybridge.database.AbstractRepository;
+import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.hud.SidebarInfoManager;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
@@ -30,15 +39,52 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class WaypointManager implements Listener {
 
+    private static final int MAX_NAME_LENGTH = 24;
+
     private final SFUtilityBridge plugin;
     private final File storageFile;
     private final WaypointRepository repository;
     private final Map<UUID, List<Waypoint>> playerWaypoints = new ConcurrentHashMap<>();
     private final Map<UUID, String> activeTrackingId = new ConcurrentHashMap<>();
+    private final Map<String, ShareInvite> pendingShares = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastShareSentAtMs = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> suppressedActionBarUntilMs = new ConcurrentHashMap<>();
 
     private BukkitTask compassTask;
     private boolean featureEnabled;
     private int maxWaypointsPerPlayer;
+    private double arrivalRadius;
+    private int shareExpireSeconds;
+    private int shareCooldownSeconds;
+
+    public record CreateResult(boolean success, Waypoint waypoint, String errorMessage) {
+        public static CreateResult ok(Waypoint wp) {
+            return new CreateResult(true, wp, null);
+        }
+
+        public static CreateResult fail(String message) {
+            return new CreateResult(false, null, message);
+        }
+    }
+
+    public record ShareInvite(
+            String inviteId,
+            UUID senderUuid,
+            String senderName,
+            UUID receiverUuid,
+            String waypointName,
+            String worldName,
+            int x,
+            int y,
+            int z,
+            String biomeDisplay,
+            Material icon,
+            long expiresAtMs
+    ) {
+        public boolean isExpired() {
+            return System.currentTimeMillis() > expiresAtMs;
+        }
+    }
 
     public WaypointManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
@@ -55,10 +101,14 @@ public class WaypointManager implements Listener {
     public void reload() {
         this.featureEnabled = plugin.getConfig().getBoolean("waypoints.enabled", true);
         this.maxWaypointsPerPlayer = Math.clamp(plugin.getConfig().getInt("waypoints.max-per-player", 8), 1, 21);
+        this.arrivalRadius = Math.max(1.5, plugin.getConfig().getDouble("waypoints.arrival-radius", 4.0));
+        this.shareExpireSeconds = Math.clamp(plugin.getConfig().getInt("waypoints.share-expire-seconds", 60), 15, 300);
+        this.shareCooldownSeconds = Math.clamp(plugin.getConfig().getInt("waypoints.share-cooldown-seconds", 10), 1, 120);
         load();
         if (!featureEnabled) {
             stopTask();
             activeTrackingId.clear();
+            pendingShares.clear();
         } else if (plugin.isEnabled() && compassTask == null) {
             start();
         }
@@ -75,6 +125,8 @@ public class WaypointManager implements Listener {
     public void shutdown() {
         stopTask();
         activeTrackingId.clear();
+        pendingShares.clear();
+        suppressedActionBarUntilMs.clear();
         saveSync();
     }
 
@@ -93,8 +145,16 @@ public class WaypointManager implements Listener {
         return maxWaypointsPerPlayer;
     }
 
+    public int getShareExpireSeconds() {
+        return shareExpireSeconds;
+    }
+
     public List<Waypoint> getWaypoints(UUID uuid) {
         return Collections.unmodifiableList(playerWaypoints.getOrDefault(uuid, List.of()));
+    }
+
+    public Waypoint getWaypointById(UUID uuid, String id) {
+        return findWaypoint(uuid, id);
     }
 
     public String getActiveTrackingId(UUID uuid) {
@@ -105,6 +165,17 @@ public class WaypointManager implements Listener {
         activeTrackingId.remove(uuid);
     }
 
+    /**
+     * 暫時讓位 ActionBar（供高優先即時通知如耐久警告／TPA 使用），逾時後自動恢復導航顯示而不中斷追蹤。
+     */
+    public void suppressActionBar(UUID uuid, long durationMs) {
+        if (uuid == null || durationMs <= 0L) {
+            return;
+        }
+        long until = System.currentTimeMillis() + durationMs;
+        suppressedActionBarUntilMs.merge(uuid, until, Math::max);
+    }
+
     public boolean toggleTracking(Player player, String waypointId) {
         UUID uuid = player.getUniqueId();
         if (waypointId.equals(activeTrackingId.get(uuid))) {
@@ -112,6 +183,7 @@ public class WaypointManager implements Listener {
             return false;
         }
         activeTrackingId.put(uuid, waypointId);
+        evaluateNavigationForPlayer(player, true);
         return true;
     }
 
@@ -133,9 +205,7 @@ public class WaypointManager implements Listener {
         String biomeKey = loc.getBlock().getBiome().getKey().getKey().toLowerCase(Locale.ROOT);
         String biomeDisplay = SidebarInfoManager.translateBiomePublic(biomeKey);
 
-        String finalName = (customName == null || customName.isBlank())
-                ? biomeDisplay + " #" + (list.size() + 1)
-                : customName.trim();
+        String finalName = sanitizeWaypointName(customName, biomeDisplay + " #" + (list.size() + 1));
 
         String id = UUID.randomUUID().toString().substring(0, 8);
         Waypoint wp = new Waypoint(
@@ -158,6 +228,69 @@ public class WaypointManager implements Listener {
         return wp;
     }
 
+    /**
+     * 手動輸入目標世界與 X、Y、Z 建立路徑點（含完整世界存在、高度範圍與上限檢查）。
+     */
+    public CreateResult createWaypointManual(
+            Player player,
+            String worldName,
+            int x,
+            int y,
+            int z,
+            String customName
+    ) {
+        if (!featureEnabled || player == null) {
+            return CreateResult.fail("&c個人探索路徑點系統目前已停用。");
+        }
+        if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+            return CreateResult.fail("&c靈魂出竅期間無法建立路徑點。");
+        }
+        UUID uuid = player.getUniqueId();
+        List<Waypoint> list = playerWaypoints.computeIfAbsent(uuid, k -> new ArrayList<>());
+        if (list.size() >= maxWaypointsPerPlayer) {
+            return CreateResult.fail("&c你的個人路徑點已達上限（最多 " + maxWaypointsPerPlayer + " 個），請先刪除舊路徑點。");
+        }
+        if (worldName == null || worldName.isBlank()) {
+            return CreateResult.fail("&c請選擇有效的目標世界。");
+        }
+        World targetWorld = Bukkit.getWorld(worldName);
+        if (targetWorld == null) {
+            return CreateResult.fail("&c目標世界「" + worldName + "」不存在或尚未載入。");
+        }
+        int minY = targetWorld.getMinHeight();
+        int maxY = targetWorld.getMaxHeight() - 1;
+        if (y < minY || y > maxY) {
+            return CreateResult.fail("&cY 座標超出目標世界允許範圍（" + minY + " ~ " + maxY + "）。");
+        }
+        if (Math.abs(x) > 30_000_000 || Math.abs(z) > 30_000_000) {
+            return CreateResult.fail("&cX 或 Z 座標超出合法世界邊界。");
+        }
+
+        String biomeDisplay = "手動座標";
+        Material icon = Material.COMPASS;
+        if (targetWorld.isChunkLoaded(x >> 4, z >> 4)) {
+            String biomeKey = targetWorld.getBlockAt(x, y, z).getBiome().getKey().getKey().toLowerCase(Locale.ROOT);
+            biomeDisplay = SidebarInfoManager.translateBiomePublic(biomeKey);
+            icon = resolveIconForBiome(biomeKey);
+        }
+
+        String worldAlias = BaseMenu.formatWorldDisplay(plugin, targetWorld.getName(), true)
+                .replaceAll("&[0-9a-fk-orA-FK-OR]", "");
+        String finalName = sanitizeWaypointName(customName, worldAlias + "座標 #" + (list.size() + 1));
+
+        String id = UUID.randomUUID().toString().substring(0, 8);
+        Waypoint wp = new Waypoint(id, finalName, targetWorld.getName(), x, y, z, biomeDisplay, icon);
+        list.add(wp);
+        activeTrackingId.put(uuid, id);
+        save();
+
+        if (plugin.getQuestManager() != null) {
+            plugin.getQuestManager().recordStatIncrement(uuid, "waypoint_created", 1);
+        }
+        evaluateNavigationForPlayer(player, true);
+        return CreateResult.ok(wp);
+    }
+
     public boolean deleteWaypoint(UUID uuid, String waypointId) {
         List<Waypoint> list = playerWaypoints.get(uuid);
         if (list == null) {
@@ -173,9 +306,261 @@ public class WaypointManager implements Listener {
         return removed;
     }
 
+    // ==================== 私密分享路徑點 ====================
+
+    public boolean sendShareInvite(Player sender, String waypointId, Player target) {
+        if (!featureEnabled || sender == null || target == null || !target.isOnline()) {
+            return false;
+        }
+        if (sender.getUniqueId().equals(target.getUniqueId())) {
+            BaseMenu.sendConfigMessage(plugin, sender, "messages.waypoint-share-self",
+                    "&c無法將路徑點分享給自己。");
+            return false;
+        }
+
+        Waypoint wp = findWaypoint(sender.getUniqueId(), waypointId);
+        if (wp == null) {
+            BaseMenu.sendConfigMessage(plugin, sender, "messages.waypoint-not-found",
+                    "&c找不到該路徑點，可能已被刪除。");
+            return false;
+        }
+
+        long now = System.currentTimeMillis();
+        Long lastSent = lastShareSentAtMs.get(sender.getUniqueId());
+        if (lastSent != null && (now - lastSent) < shareCooldownSeconds * 1000L) {
+            long waitSec = Math.max(1L, ((shareCooldownSeconds * 1000L) - (now - lastSent) + 999L) / 1000L);
+            BaseMenu.sendConfigMessage(plugin, sender, "messages.waypoint-share-cooldown",
+                    "&e分享過於頻繁，請於 &f%seconds% 秒 &e後再試。",
+                    s -> s.replace("%seconds%", String.valueOf(waitSec)));
+            return false;
+        }
+
+        purgeExpiredShares();
+
+        // 若同一對分享者→接收者已有未處理邀請，直接替換成最新一筆，避免洗頻堆疊
+        pendingShares.values().removeIf(inv ->
+                inv.senderUuid().equals(sender.getUniqueId())
+                        && inv.receiverUuid().equals(target.getUniqueId())
+        );
+
+        String inviteId = UUID.randomUUID().toString().substring(0, 8);
+        ShareInvite invite = new ShareInvite(
+                inviteId,
+                sender.getUniqueId(),
+                sender.getName(),
+                target.getUniqueId(),
+                wp.name(),
+                wp.worldName(),
+                wp.x(),
+                wp.y(),
+                wp.z(),
+                wp.biomeDisplay(),
+                wp.icon(),
+                now + shareExpireSeconds * 1000L
+        );
+        pendingShares.put(inviteId, invite);
+        lastShareSentAtMs.put(sender.getUniqueId(), now);
+
+        String worldDisplay = BaseMenu.formatWorldDisplay(plugin, wp.worldName(), true);
+        BaseMenu.sendConfigMessage(plugin, sender, "messages.waypoint-share-sent",
+                "&a已私密分享路徑點「&f%name%&a」給 &b%target%&a（有效時間 %seconds% 秒）。",
+                s -> s.replace("%name%", wp.name())
+                        .replace("%target%", target.getName())
+                        .replace("%seconds%", String.valueOf(shareExpireSeconds)));
+
+        deliverShareInviteToReceiver(target, invite, worldDisplay);
+        return true;
+    }
+
+    private void deliverShareInviteToReceiver(Player target, ShareInvite invite, String worldDisplay) {
+        target.playSound(target.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.35f);
+
+        BedrockFormManager bedrock = plugin.getBedrockFormManager();
+        if (bedrock != null && bedrock.isAvailableFor(target)) {
+            bedrock.openWaypointShareInviteModal(target, invite);
+            return;
+        }
+
+        String cleanWorld = worldDisplay.replaceAll("&[0-9a-fk-orA-FK-OR]", "");
+        Component header = Component.text("🧭 ", NamedTextColor.AQUA)
+                .append(Component.text(invite.senderName(), NamedTextColor.YELLOW, TextDecoration.BOLD))
+                .append(Component.text(" 分享了一個探索路徑點給你：", NamedTextColor.GRAY));
+        Component detail = Component.text("   「" + invite.waypointName() + "」 ", NamedTextColor.WHITE, TextDecoration.BOLD)
+                .append(Component.text(cleanWorld + " ", NamedTextColor.AQUA))
+                .append(Component.text("(" + invite.x() + ", " + invite.y() + ", " + invite.z() + ")", NamedTextColor.GREEN));
+
+        Component acceptBtn = Component.text("[✔ 接受並導航]", NamedTextColor.GREEN, TextDecoration.BOLD)
+                .clickEvent(ClickEvent.runCommand("/sfbridge wpaccept " + invite.inviteId()))
+                .hoverEvent(HoverEvent.showText(Component.text("將此路徑點存入你的清單並開始羅盤導航", NamedTextColor.GREEN)));
+        Component denyBtn = Component.text("[✘ 拒絕]", NamedTextColor.RED, TextDecoration.BOLD)
+                .clickEvent(ClickEvent.runCommand("/sfbridge wpdeny " + invite.inviteId()))
+                .hoverEvent(HoverEvent.showText(Component.text("拒絕此次路徑點分享", NamedTextColor.RED)));
+
+        Component actions = Component.text("   ")
+                .append(acceptBtn)
+                .append(Component.text("  "))
+                .append(denyBtn)
+                .append(Component.text("  (" + shareExpireSeconds + "秒內有效)", NamedTextColor.DARK_GRAY));
+
+        target.sendMessage(header);
+        target.sendMessage(detail);
+        target.sendMessage(actions);
+    }
+
+    public boolean acceptShareInvite(Player receiver, String inviteId) {
+        if (receiver == null || inviteId == null || inviteId.isBlank()) {
+            return false;
+        }
+        purgeExpiredShares();
+
+        ShareInvite invite = pendingShares.get(inviteId);
+        if (invite == null || !invite.receiverUuid().equals(receiver.getUniqueId()) || invite.isExpired()) {
+            pendingShares.remove(inviteId);
+            BaseMenu.sendConfigMessage(plugin, receiver, "messages.waypoint-share-expired",
+                    "&c該路徑點分享邀請已失效或逾時。");
+            return false;
+        }
+
+        World targetWorld = Bukkit.getWorld(invite.worldName());
+        if (targetWorld == null) {
+            pendingShares.remove(inviteId);
+            BaseMenu.sendConfigMessage(plugin, receiver, "messages.waypoint-share-world-missing",
+                    "&c分享路徑點所屬的世界「%world%」已不存在，無法接受。",
+                    s -> s.replace("%world%", invite.worldName()));
+            return false;
+        }
+
+        if (invite.y() < targetWorld.getMinHeight() || invite.y() >= targetWorld.getMaxHeight()) {
+            pendingShares.remove(inviteId);
+            BaseMenu.sendConfigMessage(plugin, receiver, "messages.waypoint-share-invalid-coord",
+                    "&c該路徑點座標高度無效，無法接受。");
+            return false;
+        }
+
+        UUID receiverUuid = receiver.getUniqueId();
+        List<Waypoint> list = playerWaypoints.computeIfAbsent(receiverUuid, k -> new ArrayList<>());
+        if (list.size() >= maxWaypointsPerPlayer) {
+            BaseMenu.sendConfigMessage(plugin, receiver, "messages.waypoint-share-list-full",
+                    "&c你的路徑點清單已滿（%max% 個），請先刪除舊路徑點再接受分享！",
+                    s -> s.replace("%max%", String.valueOf(maxWaypointsPerPlayer)));
+            return false;
+        }
+
+        pendingShares.remove(inviteId);
+
+        // 建立完全獨立的副本，分享者後續改名或刪除均不影響接收者
+        String copyId = UUID.randomUUID().toString().substring(0, 8);
+        Waypoint copy = new Waypoint(
+                copyId,
+                invite.waypointName(),
+                invite.worldName(),
+                invite.x(),
+                invite.y(),
+                invite.z(),
+                invite.biomeDisplay(),
+                invite.icon()
+        );
+        list.add(copy);
+        activeTrackingId.put(receiverUuid, copyId);
+        save();
+
+        receiver.playSound(receiver.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.25f);
+        BaseMenu.sendConfigMessage(plugin, receiver, "messages.waypoint-share-accepted",
+                "&a已接受 &b%sender% &a分享的路徑點「&f%name%&a」，並啟動羅盤導航！",
+                s -> s.replace("%sender%", invite.senderName())
+                        .replace("%name%", copy.name()));
+
+        Player sender = Bukkit.getPlayer(invite.senderUuid());
+        if (sender != null && sender.isOnline()) {
+            BaseMenu.sendConfigMessage(plugin, sender, "messages.waypoint-share-accepted-sender",
+                    "&a%target% 已接受你分享的路徑點「&f%name%&a」。",
+                    s -> s.replace("%target%", receiver.getName())
+                            .replace("%name%", copy.name()));
+        }
+
+        evaluateNavigationForPlayer(receiver, true);
+        return true;
+    }
+
+    public boolean declineShareInvite(Player receiver, String inviteId) {
+        if (receiver == null || inviteId == null || inviteId.isBlank()) {
+            return false;
+        }
+        ShareInvite invite = pendingShares.get(inviteId);
+        if (invite == null || !invite.receiverUuid().equals(receiver.getUniqueId())) {
+            BaseMenu.sendConfigMessage(plugin, receiver, "messages.waypoint-share-expired",
+                    "&c該路徑點分享邀請已失效或逾時。");
+            return false;
+        }
+        pendingShares.remove(inviteId);
+        BaseMenu.sendConfigMessage(plugin, receiver, "messages.waypoint-share-declined",
+                "&e已拒絕 &b%sender% &e的路徑點分享。",
+                s -> s.replace("%sender%", invite.senderName()));
+
+        Player sender = Bukkit.getPlayer(invite.senderUuid());
+        if (sender != null && sender.isOnline()) {
+            BaseMenu.sendConfigMessage(plugin, sender, "messages.waypoint-share-declined-sender",
+                    "&7%target% 拒絕了你的路徑點分享。",
+                    s -> s.replace("%target%", receiver.getName()));
+        }
+        return true;
+    }
+
+    private void purgeExpiredShares() {
+        pendingShares.values().removeIf(ShareInvite::isExpired);
+    }
+
+    // ==================== 事件監聽（跨世界暫停／恢復、登出清理） ====================
+
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
-        activeTrackingId.remove(event.getPlayer().getUniqueId());
+        UUID uuid = event.getPlayer().getUniqueId();
+        activeTrackingId.remove(uuid);
+        suppressedActionBarUntilMs.remove(uuid);
+        pendingShares.values().removeIf(inv -> inv.receiverUuid().equals(uuid));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerChangedWorld(PlayerChangedWorldEvent event) {
+        Player player = event.getPlayer();
+        if (activeTrackingId.containsKey(player.getUniqueId())) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (player.isOnline()) {
+                    evaluateNavigationForPlayer(player, true);
+                }
+            }, 5L);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerRespawn(PlayerRespawnEvent event) {
+        Player player = event.getPlayer();
+        if (activeTrackingId.containsKey(player.getUniqueId())) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (player.isOnline()) {
+                    evaluateNavigationForPlayer(player, true);
+                }
+            }, 10L);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlayerTeleport(PlayerTeleportEvent event) {
+        Player player = event.getPlayer();
+        if (!activeTrackingId.containsKey(player.getUniqueId())) {
+            return;
+        }
+        if (event.getTo() == null) {
+            return;
+        }
+        boolean worldChanged = event.getFrom().getWorld() != event.getTo().getWorld();
+        if (worldChanged) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (player.isOnline()) {
+                    evaluateNavigationForPlayer(player, true);
+                }
+            }, 5L);
+        }
     }
 
     private void tickCompass() {
@@ -188,55 +573,80 @@ public class WaypointManager implements Listener {
                 activeTrackingId.remove(entry.getKey());
                 continue;
             }
-            // 靈魂出竅、無縫傳送動畫或伺服器最後 60 秒重啟倒數期間暫停導航 ActionBar，避免覆蓋高優先提示
-            if ((plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player))
-                    || (plugin.getHomeTeleportAnimationManager() != null && plugin.getHomeTeleportAnimationManager().isAnimating(player))
-                    || (plugin.getAutoRestartManager() != null && plugin.getAutoRestartManager().isScheduled()
-                        && plugin.getAutoRestartManager().getRemainingSeconds() <= 60L)) {
-                continue;
-            }
-            Waypoint target = findWaypoint(entry.getKey(), entry.getValue());
-            if (target == null) {
-                activeTrackingId.remove(entry.getKey());
-                continue;
-            }
-
-            Location loc = player.getLocation();
-            if (loc.getWorld() == null || !loc.getWorld().getName().equals(target.worldName())) {
-                String worldDisplay = plugin.getConfig().getString("world-aliases." + target.worldName(), target.worldName());
-                player.sendActionBar(
-                        Component.text("🧭 路徑點「" + target.name() + "」位於其他世界：", NamedTextColor.GRAY)
-                                .append(Component.text(worldDisplay, NamedTextColor.YELLOW))
-                );
-                continue;
-            }
-
-            double dx = (target.x() + 0.5) - loc.getX();
-            double dy = target.y() - loc.getY();
-            double dz = (target.z() + 0.5) - loc.getZ();
-            double horizontalDist = Math.hypot(dx, dz);
-            double dist3D = Math.sqrt(dx * dx + dy * dy + dz * dz);
-
-            if (dist3D <= 4.0) {
-                activeTrackingId.remove(entry.getKey());
-                player.playSound(loc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.2f);
-                player.sendActionBar(
-                        Component.text("✔ 已抵達路徑點「" + target.name() + "」！", NamedTextColor.GREEN, TextDecoration.BOLD)
-                );
-                continue;
-            }
-
-            String arrow = computeRelativeArrow(loc.getYaw(), dx, dz);
-            int yDiff = (int) Math.round(dy);
-            String heightText = yDiff == 0 ? "同高度" : (yDiff > 0 ? "▲ +" + yDiff + "m" : "▼ " + yDiff + "m");
-
-            Component bar = Component.text("🧭 ", NamedTextColor.AQUA)
-                    .append(Component.text(target.name(), NamedTextColor.WHITE, TextDecoration.BOLD))
-                    .append(Component.text("  " + arrow + "  ", NamedTextColor.YELLOW, TextDecoration.BOLD))
-                    .append(Component.text((int) Math.round(horizontalDist) + "m", NamedTextColor.GREEN))
-                    .append(Component.text(" (" + heightText + ")", NamedTextColor.GRAY));
-            player.sendActionBar(bar);
+            evaluateNavigationForPlayer(player, false);
         }
+    }
+
+    private void evaluateNavigationForPlayer(Player player, boolean sendWorldHintChat) {
+        UUID uuid = player.getUniqueId();
+        String targetId = activeTrackingId.get(uuid);
+        if (targetId == null) {
+            return;
+        }
+        // 靈魂出竅、無縫傳送動畫、重啟倒數或暫時讓位期間不覆蓋高優先 ActionBar
+        Long suppressedUntil = suppressedActionBarUntilMs.get(uuid);
+        if (suppressedUntil != null) {
+            if (System.currentTimeMillis() < suppressedUntil) {
+                return;
+            }
+            suppressedActionBarUntilMs.remove(uuid);
+        }
+        if ((plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player))
+                || (plugin.getHomeTeleportAnimationManager() != null && plugin.getHomeTeleportAnimationManager().isAnimating(player))
+                || (plugin.getAutoRestartManager() != null && plugin.getAutoRestartManager().isScheduled()
+                    && plugin.getAutoRestartManager().getRemainingSeconds() <= 60L)) {
+            return;
+        }
+
+        Waypoint target = findWaypoint(uuid, targetId);
+        if (target == null) {
+            activeTrackingId.remove(uuid);
+            return;
+        }
+
+        Location loc = player.getLocation();
+        if (loc.getWorld() == null || !loc.getWorld().getName().equals(target.worldName())) {
+            String worldDisplay = plugin.getConfig().getString("world-aliases." + target.worldName(), target.worldName());
+            player.sendActionBar(
+                    Component.text("🧭 導航已暫停｜目標「" + target.name() + "」位於：", NamedTextColor.GRAY)
+                            .append(Component.text(worldDisplay, NamedTextColor.YELLOW, TextDecoration.BOLD))
+            );
+            if (sendWorldHintChat) {
+                BaseMenu.sendConfigMessage(plugin, player, "messages.waypoint-cross-world-paused",
+                        "&e路徑點「&f%name%&e」位於 &b%world%&e，已暫停導航，回到該世界後將自動恢復。",
+                        s -> s.replace("%name%", target.name()).replace("%world%", worldDisplay));
+            }
+            return;
+        }
+
+        double dx = (target.x() + 0.5) - loc.getX();
+        double dy = target.y() - loc.getY();
+        double dz = (target.z() + 0.5) - loc.getZ();
+        double horizontalDist = Math.hypot(dx, dz);
+        double dist3D = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+        if (dist3D <= arrivalRadius) {
+            activeTrackingId.remove(uuid);
+            player.playSound(loc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.2f);
+            player.sendActionBar(
+                    Component.text("✔ 已抵達路徑點「" + target.name() + "」！", NamedTextColor.GREEN, TextDecoration.BOLD)
+            );
+            BaseMenu.sendConfigMessage(plugin, player, "messages.waypoint-arrived",
+                    "&a✔ 已抵達路徑點「&f%name%&a」，已自動停止導航（路徑點仍保留於清單中）。",
+                    s -> s.replace("%name%", target.name()));
+            return;
+        }
+
+        String arrow = computeRelativeArrow(loc.getYaw(), dx, dz);
+        int yDiff = (int) Math.round(dy);
+        String heightText = yDiff == 0 ? "同高度" : (yDiff > 0 ? "▲ +" + yDiff + "m" : "▼ " + yDiff + "m");
+
+        Component bar = Component.text("🧭 ", NamedTextColor.AQUA)
+                .append(Component.text(target.name(), NamedTextColor.WHITE, TextDecoration.BOLD))
+                .append(Component.text("  " + arrow + "  ", NamedTextColor.YELLOW, TextDecoration.BOLD))
+                .append(Component.text((int) Math.round(horizontalDist) + "m", NamedTextColor.GREEN))
+                .append(Component.text(" (" + heightText + ")", NamedTextColor.GRAY));
+        player.sendActionBar(bar);
     }
 
     private Waypoint findWaypoint(UUID uuid, String id) {
@@ -250,6 +660,23 @@ public class WaypointManager implements Listener {
             }
         }
         return null;
+    }
+
+    private static String sanitizeWaypointName(String raw, String fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        String cleaned = raw.replaceAll("[§&][0-9a-fk-orA-FK-OR]", "")
+                .replace("\r", "")
+                .replace("\n", "")
+                .trim();
+        if (cleaned.isEmpty()) {
+            return fallback;
+        }
+        if (cleaned.length() > MAX_NAME_LENGTH) {
+            return cleaned.substring(0, MAX_NAME_LENGTH);
+        }
+        return cleaned;
     }
 
     private static String computeRelativeArrow(float playerYaw, double dx, double dz) {
