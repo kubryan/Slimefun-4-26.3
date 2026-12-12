@@ -71,6 +71,12 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args.length > 0 && args[0].equalsIgnoreCase("soul")) {
+            String[] forwarded = (args.length > 1) ? java.util.Arrays.copyOfRange(args, 1, args.length) : new String[0];
+            new SoulCommand(plugin).onCommand(sender, command, label, forwarded);
+            return true;
+        }
+
         if (!(sender instanceof Player player)) {
             BaseMenu.sendConfigMessage(
                     plugin,
@@ -417,6 +423,9 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             }
             if ("quiz".startsWith(prefix)) {
                 suggestions.add("quiz");
+            }
+            if ("soul".startsWith(prefix)) {
+                suggestions.add("soul");
             }
             if (sender.hasPermission(PERMISSION_ADMIN) && "reload".startsWith(prefix)) {
                 suggestions.add("reload");

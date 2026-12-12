@@ -22,6 +22,7 @@ import com.kubryan.sfutilitybridge.service.RtpService;
 import com.kubryan.sfutilitybridge.service.ServiceManager;
 import com.kubryan.sfutilitybridge.service.WarpService;
 import com.kubryan.sfutilitybridge.sort.AutoSortManager;
+import com.kubryan.sfutilitybridge.soul.SoulProjectionManager;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
 import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
 import io.github.thebusybiscuit.slimefun4.api.player.PlayerProfile;
@@ -204,6 +205,7 @@ public class MainMenu extends BaseMenu {
         registerSidebarInfoButton(21);
         registerHudToggleButton(23);
         registerPlayerInfoButton(25, services);
+        registerSoulProjectionButton(31, false);
     }
 
     private void setupAccountTab() {
@@ -236,6 +238,9 @@ public class MainMenu extends BaseMenu {
                         ? List.of("&7立即回到上一次傳送或死亡地點", "&e▸ 點擊立即返回")
                         : List.of("&c（返回系統尚未啟用）")
         );
+
+        // Slot 48: 快捷切換靈魂出竅／立即回魂
+        registerSoulProjectionButton(48, true);
 
         // Slot 49: 關閉選單
         registerButton(
@@ -272,6 +277,42 @@ public class MainMenu extends BaseMenu {
                         ? List.of("&7立即依個人大分類規則整理主背包（9～35 格）", "&8（不動快捷欄、裝備欄與副手）", "&e▸ 點擊立即整理")
                         : List.of("&c（自動整理功能已停用）")
         );
+    }
+
+    private void registerSoulProjectionButton(int slot, boolean shortcut) {
+        SoulProjectionManager soulManager = plugin.getSoulProjectionManager();
+        boolean available = soulManager != null && soulManager.isFeatureEnabled();
+        boolean projecting = available && soulManager.isProjecting(viewer);
+        int maxDist = available ? (int) Math.round(soulManager.getMaxDistance()) : 64;
+
+        String title;
+        List<String> lore;
+        Material mat;
+        if (!available) {
+            mat = Material.GRAY_DYE;
+            title = shortcut ? "&7[捷徑] 靈魂出竅" : "&7靈魂出竅";
+            lore = List.of("&c（靈魂出竅功能已停用）");
+        } else if (projecting) {
+            mat = Material.ENDER_EYE;
+            title = shortcut ? "&b&l[立即回魂] 結束靈魂出竅" : "&b&l靈魂出竅 &7[&a出竅中&7]";
+            lore = List.of(
+                    "&7目前正處於靈魂出竅旁觀狀態",
+                    "&7真身留於原位（受傷將自動強制回魂）",
+                    "",
+                    "&e▸ 點擊立即返回真身位置"
+            );
+        } else {
+            mat = Material.SOUL_LANTERN;
+            title = shortcut ? "&3&l[捷徑] 靈魂出竅" : "&3&l靈魂出竅 &7[&8未啟動&7]";
+            lore = List.of(
+                    "&7將真身留於原位，以靈魂視角自由飛行查看",
+                    "&7最遠可離真身 &e" + maxDist + " &7格｜無消耗、無冷卻",
+                    "&8（可只讀查看箱子與機器，受傷或傳送自動回魂）",
+                    "",
+                    "&e▸ 點擊啟動靈魂出竅（或輸入 /soul）"
+            );
+        }
+        registerButton(null, "soul-projection", slot, mat, title, lore);
     }
 
     private void registerLandButton(int slot) {
@@ -1006,7 +1047,30 @@ public class MainMenu extends BaseMenu {
             case "back" -> executeServiceAction(player, "back", () -> services.getBackService().teleportBack(player), true);
             case "rtp" -> executeServiceAction(player, "rtp", () -> services.getRtpService().randomTeleport(player), true);
             case "player-info" -> executeServiceAction(player, services.getPlayerInfoService().showPlayerInfo(player), false);
-            case "quick-sort-now" -> handleQuickSortNow(player);
+            case "quick-sort-now" -> {
+                if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.soul-action-blocked", "&e靈魂出竅期間無法操作背包或機器，請先回魂！");
+                    return;
+                }
+                handleQuickSortNow(player);
+            }
+            case "soul-projection" -> {
+                SoulProjectionManager soulManager = plugin.getSoulProjectionManager();
+                if (soulManager == null || !soulManager.isFeatureEnabled()) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
+                    return;
+                }
+                if (!player.hasPermission("sfutilitybridge.soul")) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.no-permission", "&c你沒有使用此功能的權限。");
+                    return;
+                }
+                playClickSound(player);
+                player.closeInventory();
+                soulManager.toggle(player);
+            }
             case "auto-sort" -> {
                 if (plugin.getAutoSortManager() == null || !plugin.getAutoSortManager().isFeatureEnabled()) {
                     playErrorSound(player);
@@ -1060,9 +1124,21 @@ public class MainMenu extends BaseMenu {
                 openSubMenu(player, () -> new TrashFilterMenu(plugin, player).open());
             }
             case "research-sync" -> handleResearchSyncClick(player, event.isRightClick());
-            case "linked-inventory" -> handleLinkedInventoryClick(player, event.isRightClick());
+            case "linked-inventory" -> {
+                if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.soul-action-blocked", "&e靈魂出竅期間無法操作背包或機器，請先回魂！");
+                    return;
+                }
+                handleLinkedInventoryClick(player, event.isRightClick());
+            }
             case "discord-link" -> handleDiscordLinkClick(player, event.isRightClick());
             case "ae-network" -> {
+                if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.soul-action-blocked", "&e靈魂出竅期間無法操作背包或機器，請先回魂！");
+                    return;
+                }
                 if (!Bukkit.getPluginManager().isPluginEnabled("Networks") || plugin.getNetworkTerminalMenu() == null) {
                     playErrorSound(player);
                     sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");

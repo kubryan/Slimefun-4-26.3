@@ -251,6 +251,11 @@ public class HomeTeleportAnimationManager implements Listener {
 
         player.closeInventory();
 
+        // 若玩家正處於靈魂出竅狀態，先強制回魂並恢復真身位置與遊戲模式，再啟動無縫傳送動畫
+        if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+            plugin.getSoulProjectionManager().forceReturnBeforeTeleport(player);
+        }
+
         Location origin = player.getLocation().clone();
         Location dest = destinationLocation.clone();
         boolean bedrock = InputValidator.isBedrockPlayer(player);

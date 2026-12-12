@@ -22,7 +22,7 @@ libraries:
 commands:
   sfbridge:
     description: 開啟 SFUtilityBridge 主選單或重載設定
-    usage: /sfbridge [reload|hud|guard|research|trash|homeanim|discord|restart]
+    usage: /sfbridge [reload|hud|guard|research|trash|homeanim|discord|restart|quiz|soul]
   linv:
     description: 雙向綁定帳號跨線上／離線背包
     usage: /linv [open|code|bind|unbind|status]
@@ -32,6 +32,11 @@ commands:
     usage: /<command>
     aliases: [ m, sfmenu ]
     permission: sfutilitybridge.menu
+  soul:
+    description: 切換靈魂出竅／立即回魂
+    usage: /soul [玩家名稱]
+    aliases: [ soulout, freecam ]
+    permission: sfutilitybridge.soul
 
 permissions:
   sfutilitybridge.use:
@@ -60,4 +65,7 @@ permissions:
     default: true
   sfutilitybridge.menu:
     description: 允許開啟橋接終端主選單
+    default: true
+  sfutilitybridge.soul:
+    description: 允許使用靈魂出竅／回魂功能
     default: true

@@ -296,3 +296,10 @@ ammo-quiz:
   # 輕量獎勵（不影響黏液科技進度）：答對給予經驗點數與可選少量 Vault 金幣（設 0 關閉）
   reward-exp: 35
   reward-money: 50.0
+
+soul-projection:
+  enabled: true
+  # 靈魂離真身最遠直線距離（格，預設 64）
+  max-distance: 64.0
+  sounds: true
+  particles: true

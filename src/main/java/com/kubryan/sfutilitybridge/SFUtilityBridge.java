@@ -52,9 +52,11 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import com.kubryan.sfutilitybridge.listener.MenuShortcutListener;
 import org.jetbrains.annotations.Nullable;
+import com.kubryan.sfutilitybridge.command.SoulCommand;
 import com.kubryan.sfutilitybridge.leafdecay.FastLeafDecayManager;
 import com.kubryan.sfutilitybridge.quiz.AmmoQuizManager;
 import com.kubryan.sfutilitybridge.sort.AutoSortManager;
+import com.kubryan.sfutilitybridge.soul.SoulProjectionManager;
 
 import java.io.File;
 import java.io.IOException;
@@ -101,6 +103,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     private AutoRestartManager autoRestartManager;
     private FoodTooltipManager foodTooltipManager;
     private AmmoQuizManager ammoQuizManager;
+    private SoulProjectionManager soulProjectionManager;
     private HomeTeleportAnimationManager homeTeleportAnimationManager;
     private ClaimManager claimManager;
     private BoundaryDisplayManager boundaryDisplayManager;
@@ -147,6 +150,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.selectionManager = new SelectionManager(this, this.claimManager, this.boundaryDisplayManager);
         this.landProtectionListener = new LandProtectionListener(this, this.claimManager, this.selectionManager);
         this.ammoQuizManager = new AmmoQuizManager(this);
+        this.soulProjectionManager = new SoulProjectionManager(this);
 
         if (getCommand("sfu") != null) {
             getCommand("sfu").setExecutor(new MenuCommand(this));
@@ -170,6 +174,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         pm.registerEvents(this.discordBridgeManager.getChatListener(), this);
         pm.registerEvents(this.discordBridgeManager.getEventNotifier(), this);
         pm.registerEvents(this.ammoQuizManager, this);
+        pm.registerEvents(this.soulProjectionManager, this);
         pm.registerEvents(this.sidebarInfoManager, this);
         pm.registerEvents(this.treeChopManager, this);
         pm.registerEvents(this.veinMinerManager, this);
@@ -196,12 +201,16 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.autoRestartManager.start();
         this.foodTooltipManager.start();
         this.questManager.start();
+        this.soulProjectionManager.start();
     }
 
     @Override
     public void onDisable() {
         if (homeTeleportAnimationManager != null) {
             homeTeleportAnimationManager.shutdown();
+        }
+        if (soulProjectionManager != null) {
+            soulProjectionManager.shutdown();
         }
         if (linkedInventoryManager != null) {
             linkedInventoryManager.shutdown();
@@ -304,6 +313,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         }
         if (ammoQuizManager != null) {
             ammoQuizManager.reload();
+        }
+        if (soulProjectionManager != null) {
+            soulProjectionManager.reload();
         }
         if (chatInputManager != null) {
             chatInputManager.clearAll();
@@ -442,6 +454,14 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         } else {
             getLogger().warning("找不到指令 'linv'，請確認 plugin.yml 是否已正確註冊。");
         }
+        PluginCommand soulCommand = getCommand("soul");
+        if (soulCommand != null) {
+            SoulCommand soulCmd = new SoulCommand(this);
+            soulCommand.setExecutor(soulCmd);
+            soulCommand.setTabCompleter(soulCmd);
+        } else {
+            getLogger().warning("找不到指令 'soul'，請確認 plugin.yml 是否已正確註冊。");
+        }
     }
 
     public static SFUtilityBridge getInstance() { return instance; }
@@ -478,6 +498,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public AutoRestartManager getAutoRestartManager() { return autoRestartManager; }
     public FoodTooltipManager getFoodTooltipManager() { return foodTooltipManager; }
     public AmmoQuizManager getAmmoQuizManager() { return ammoQuizManager; }
+    public SoulProjectionManager getSoulProjectionManager() { return soulProjectionManager; }
     public HomeTeleportAnimationManager getHomeTeleportAnimationManager() { return homeTeleportAnimationManager; }
     public ClaimManager getClaimManager() { return claimManager; }
     public BoundaryDisplayManager getBoundaryDisplayManager() { return boundaryDisplayManager; }

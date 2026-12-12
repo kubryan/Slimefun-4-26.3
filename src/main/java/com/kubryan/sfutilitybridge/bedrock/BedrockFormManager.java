@@ -220,6 +220,19 @@ public class BedrockFormManager {
             openCategoryForm(player, MainMenu.Category.ACCOUNT);
         });
 
+        // 快捷：靈魂出竅／立即回魂（單擊切換）
+        var soulManager = plugin.getSoulProjectionManager();
+        if (soulManager != null && soulManager.isFeatureEnabled() && player.hasPermission("sfutilitybridge.soul")) {
+            boolean projecting = soulManager.isProjecting(player);
+            buttons.add(projecting
+                    ? "§b§l[立即回魂] 結束靈魂出竅§r\n§8點擊立即返回真身位置"
+                    : "§3§l[捷徑] 靈魂出竅§r\n§8離體自由飛行查看（最遠 " + (int) Math.round(soulManager.getMaxDistance()) + " 格）");
+            actions.add(() -> {
+                playClickSound(player);
+                soulManager.toggle(player);
+            });
+        }
+
         // 快捷：返回上個位置
         if (services.getBackService().isEnabled()) {
             buttons.add("§d§l[捷徑] 返回上個位置§r\n§8立即回到上一次傳送或死亡地點");
@@ -530,6 +543,18 @@ public class BedrockFormManager {
                             null,
                             () -> services.getPlayerInfoService().showPlayerInfo(player)
                     ));
+                }
+
+                var soulMgr = plugin.getSoulProjectionManager();
+                if (soulMgr != null && soulMgr.isFeatureEnabled() && player.hasPermission("sfutilitybridge.soul")) {
+                    boolean projecting = soulMgr.isProjecting(player);
+                    buttons.add(projecting
+                            ? "§b§l[靈魂] 立即回魂 §7[§a出竅中§7]§r\n§8點擊返回真身位置"
+                            : "§3§l[靈魂] 靈魂出竅 §7[§8未啟動§7]§r\n§8自由飛行查看建築與機器（最遠 " + (int) Math.round(soulMgr.getMaxDistance()) + " 格）");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        soulMgr.toggle(player);
+                    });
                 }
             }
             case ACCOUNT -> {
