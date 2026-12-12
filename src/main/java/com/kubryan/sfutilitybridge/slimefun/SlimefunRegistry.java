@@ -3,6 +3,7 @@ package com.kubryan.sfutilitybridge.slimefun;
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderSlimefunRegistry;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import com.kubryan.sfutilitybridge.multiblock.MultiblockWrenchItem;
 import com.kubryan.sfutilitybridge.storage.StorageSlimefunRegistry;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
@@ -31,6 +32,15 @@ public class SlimefunRegistry {
         }
         if (plugin.getChunkLoaderManager() != null) {
             new ChunkLoaderSlimefunRegistry(plugin, plugin.getChunkLoaderManager()).register();
+        }
+        if (plugin.getMultiblockManager() != null) {
+            MultiblockWrenchItem.register(plugin);
+        }
+        if (plugin.getDebugStickManager() != null) {
+            plugin.getDebugStickManager().registerSlimefunItem();
+        }
+        if (plugin.getFarmManagerService() != null) {
+            plugin.getFarmManagerService().registerSlimefunItem();
         }
     }
 

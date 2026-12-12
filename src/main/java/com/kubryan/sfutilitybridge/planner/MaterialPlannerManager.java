@@ -60,10 +60,42 @@ public final class MaterialPlannerManager {
 
     public record CategoryEntry(
             String key,
+            ItemGroup group,
             String displayName,
             ItemStack icon,
             List<IndexedItem> items
-    ) {}
+    ) {
+        public ItemStack resolveIconFor(Player viewer) {
+            if (group != null && viewer != null) {
+                try {
+                    ItemStack localized = group.getItem(viewer);
+                    if (localized != null && !localized.getType().isAir()) {
+                        return localized.clone();
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            return icon != null ? icon.clone() : new ItemStack(Material.CHEST);
+        }
+
+        public String resolveDisplayNameFor(Player viewer) {
+            if (group != null && viewer != null) {
+                try {
+                    String localizedName = MaterialKey.stripColors(group.getDisplayName(viewer));
+                    if (!localizedName.isEmpty()) {
+                        return localizedName;
+                    }
+                    ItemStack localized = group.getItem(viewer);
+                    String fromItem = MaterialKey.plainDisplayNameOf(localized);
+                    if (!fromItem.isEmpty()) {
+                        return fromItem;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            return displayName;
+        }
+    }
 
     public record ProgressSnapshot(
             PlannerModels.SavedPlan plan,
@@ -144,16 +176,16 @@ public final class MaterialPlannerManager {
             String gName;
             ItemStack gIcon;
             if (group != null) {
-                gIcon = resolveGroupIcon(group);
+                gIcon = resolveGroupIconFallback(group, groupItems);
                 gName = MaterialKey.plainDisplayNameOf(gIcon);
-                if (gName.isEmpty()) {
+                if (gName.isEmpty() || gName.equalsIgnoreCase("Book") || gName.equalsIgnoreCase("Chest")) {
                     gName = group.getKey().getKey();
                 }
             } else {
-                gIcon = new ItemStack(Material.CHEST);
+                gIcon = !groupItems.isEmpty() ? groupItems.get(0).item().getItem().clone() : new ItemStack(Material.CHEST);
                 gName = "其他物品";
             }
-            categories.add(new CategoryEntry(gKey, gName, gIcon, Collections.unmodifiableList(groupItems)));
+            categories.add(new CategoryEntry(gKey, group, gName, gIcon, Collections.unmodifiableList(groupItems)));
         }
         categories.sort(Comparator.comparing(CategoryEntry::displayName, String.CASE_INSENSITIVE_ORDER));
 
@@ -162,16 +194,33 @@ public final class MaterialPlannerManager {
         this.cachedRegistrySize = all.size();
     }
 
-    private static ItemStack resolveGroupIcon(ItemGroup group) {
+    private static ItemStack resolveGroupIconFallback(ItemGroup group, List<IndexedItem> groupItems) {
+        // 1. 透過反射讀取 ItemGroup.item 原始圖示（不依賴 Player 物件）
         try {
-            // Slimefun ItemGroup.getItem(Player) 在部分版本接受 null，或可取預設 icon
-            ItemStack item = group.getItem(null);
-            if (item != null && !item.getType().isAir()) {
-                return item.clone();
+            Class<?> cls = group.getClass();
+            while (cls != null && cls != Object.class) {
+                try {
+                    java.lang.reflect.Field f = cls.getDeclaredField("item");
+                    f.setAccessible(true);
+                    Object val = f.get(group);
+                    if (val instanceof ItemStack stack && !stack.getType().isAir()) {
+                        return stack.clone();
+                    }
+                    break;
+                } catch (NoSuchFieldException ignored) {
+                    cls = cls.getSuperclass();
+                }
             }
         } catch (Throwable ignored) {
         }
-        return new ItemStack(Material.BOOK);
+        // 2. 退回使用該分類第一個 Slimefun 物品當代表圖示
+        if (groupItems != null && !groupItems.isEmpty()) {
+            ItemStack first = groupItems.get(0).item().getItem();
+            if (first != null && !first.getType().isAir()) {
+                return first.clone();
+            }
+        }
+        return new ItemStack(Material.CHEST);
     }
 
     public List<CategoryEntry> getCategories() {

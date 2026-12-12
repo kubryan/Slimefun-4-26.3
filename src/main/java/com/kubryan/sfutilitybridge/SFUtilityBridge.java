@@ -41,6 +41,19 @@ import com.kubryan.sfutilitybridge.storage.StorageNetworkManager;
 import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager;
 import com.kubryan.sfutilitybridge.tutorial.TutorialManager;
 import com.kubryan.sfutilitybridge.planner.MaterialPlannerManager;
+import com.kubryan.sfutilitybridge.multiblock.MultiblockManager;
+import com.kubryan.sfutilitybridge.debugstick.DebugStickManager;
+import com.kubryan.sfutilitybridge.leash.LeashEnhancementManager;
+import com.kubryan.sfutilitybridge.farm.FarmManagerService;
+import com.kubryan.sfutilitybridge.villager.VillagerInventoryManager;
+import com.kubryan.sfutilitybridge.naming.SpecialNamingManager;
+import com.kubryan.sfutilitybridge.copper.CopperOxidationManager;
+import com.kubryan.sfutilitybridge.beehive.BeehiveInfoManager;
+import com.kubryan.sfutilitybridge.tool.AutoBestToolManager;
+import com.kubryan.sfutilitybridge.tool.BestToolCommand;
+import com.kubryan.sfutilitybridge.nether.NetherRoofPassManager;
+import com.kubryan.sfutilitybridge.phantom.PhantomCommand;
+import com.kubryan.sfutilitybridge.phantom.PhantomControlManager;
 import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
 import com.kubryan.sfutilitybridge.tpa.EssentialsTpaListener;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
@@ -117,6 +130,17 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     private ChunkLoaderManager chunkLoaderManager;
     private TutorialManager tutorialManager;
     private MaterialPlannerManager materialPlannerManager;
+    private MultiblockManager multiblockManager;
+    private DebugStickManager debugStickManager;
+    private LeashEnhancementManager leashEnhancementManager;
+    private FarmManagerService farmManagerService;
+    private VillagerInventoryManager villagerInventoryManager;
+    private SpecialNamingManager specialNamingManager;
+    private CopperOxidationManager copperOxidationManager;
+    private BeehiveInfoManager beehiveInfoManager;
+    private AutoBestToolManager autoBestToolManager;
+    private NetherRoofPassManager netherRoofPassManager;
+    private PhantomControlManager phantomControlManager;
 
     @Override
     public void onEnable() {
@@ -173,6 +197,17 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.chunkLoaderManager = new ChunkLoaderManager(this);
         this.tutorialManager = new TutorialManager(this);
         this.materialPlannerManager = new MaterialPlannerManager(this);
+        this.multiblockManager = new MultiblockManager(this);
+        this.debugStickManager = new DebugStickManager(this);
+        this.leashEnhancementManager = new LeashEnhancementManager(this);
+        this.farmManagerService = new FarmManagerService(this);
+        this.villagerInventoryManager = new VillagerInventoryManager(this);
+        this.specialNamingManager = new SpecialNamingManager(this);
+        this.copperOxidationManager = new CopperOxidationManager(this);
+        this.beehiveInfoManager = new BeehiveInfoManager(this);
+        this.autoBestToolManager = new AutoBestToolManager(this);
+        this.netherRoofPassManager = new NetherRoofPassManager(this);
+        this.phantomControlManager = new PhantomControlManager(this);
 
         if (getCommand("sfu") != null) {
             getCommand("sfu").setExecutor(new MenuCommand(this));
@@ -186,16 +221,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
             pm.registerEvents(this.discordBridgeManager.getEventNotifier().createSlimefunListener(), this);
             pm.registerEvents(this.landProtectionListener.createSlimefunListener(), this);
             pm.registerEvents(this.foodTooltipManager, this);
-            try {
-                io.github.thebusybiscuit.slimefun4.implementation.Slimefun.getProtectionManager().registerModule(
-                        pm,
-                        getName(),
-                        p -> new SlimefunLandProtectionModule(this, this.claimManager)
-                );
-                getLogger().info("已向 Slimefun4 註冊 SFUtilityBridge 領地保護模組（SlimefunLandProtectionModule）。");
-            } catch (Throwable ex) {
-                getLogger().warning("向 Slimefun4 註冊領地保護模組失敗: " + ex.getMessage());
-            }
+            pm.registerEvents(this.multiblockManager, this);
+            pm.registerEvents(this.debugStickManager, this);
+            scheduleSlimefunProtectionRegistration(pm, 1);
         }
         pm.registerEvents(this.discordBridgeManager.getChatListener(), this);
         pm.registerEvents(this.discordBridgeManager.getEventNotifier(), this);
@@ -217,6 +245,15 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         pm.registerEvents(this.linkedInventoryManager, this);
         pm.registerEvents(this.chunkLoaderManager, this);
         pm.registerEvents(this.tutorialManager, this);
+        pm.registerEvents(this.leashEnhancementManager, this);
+        pm.registerEvents(this.farmManagerService, this);
+        pm.registerEvents(this.villagerInventoryManager, this);
+        pm.registerEvents(this.specialNamingManager, this);
+        pm.registerEvents(this.copperOxidationManager, this);
+        pm.registerEvents(this.beehiveInfoManager, this);
+        pm.registerEvents(this.autoBestToolManager, this);
+        pm.registerEvents(this.netherRoofPassManager, this);
+        pm.registerEvents(this.phantomControlManager, this);
         pm.registerEvents(new LinkedInventoryMenu.MenuListener(this, linkedInventoryManager), this);
 
         registerListeners();
@@ -234,6 +271,8 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.questManager.start();
         this.soulProjectionManager.start();
         this.chunkLoaderManager.start();
+        this.farmManagerService.start();
+        this.specialNamingManager.start();
     }
 
     @Override
@@ -259,6 +298,15 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         }
         if (chunkLoaderManager != null) {
             runShutdownSafely("ChunkLoaderManager", chunkLoaderManager::shutdown);
+        }
+        if (farmManagerService != null) {
+            runShutdownSafely("FarmManagerService", farmManagerService::shutdown);
+        }
+        if (villagerInventoryManager != null) {
+            runShutdownSafely("VillagerInventoryManager", villagerInventoryManager::shutdown);
+        }
+        if (specialNamingManager != null) {
+            runShutdownSafely("SpecialNamingManager", specialNamingManager::shutdown);
         }
         if (jadeHudManager != null) {
             runShutdownSafely("JadeHudManager", jadeHudManager::shutdown);
@@ -329,6 +377,33 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
             runShutdownSafely("DatabaseManager", databaseManager::shutdown);
         }
         instance = null;
+    }
+
+    private void scheduleSlimefunProtectionRegistration(PluginManager pm, int attempt) {
+        getServer().getScheduler().runTaskLater(this, () -> {
+            if (!isEnabled() || !pm.isPluginEnabled("Slimefun")) {
+                return;
+            }
+            try {
+                var protectionManager = io.github.thebusybiscuit.slimefun4.implementation.Slimefun.getProtectionManager();
+                if (protectionManager == null) {
+                    if (attempt < 5) {
+                        scheduleSlimefunProtectionRegistration(pm, attempt + 1);
+                    } else {
+                        getLogger().warning("Slimefun4 ProtectionManager 於重試 5 次後仍未就緒，略過領地保護模組註冊。");
+                    }
+                    return;
+                }
+                protectionManager.registerModule(
+                        pm,
+                        getName(),
+                        p -> new SlimefunLandProtectionModule(this, this.claimManager)
+                );
+                getLogger().info("已向 Slimefun4 註冊 SFUtilityBridge 領地保護模組（SlimefunLandProtectionModule）。");
+            } catch (Throwable ex) {
+                getLogger().warning("向 Slimefun4 註冊領地保護模組失敗: " + ex.getMessage());
+            }
+        }, attempt == 1 ? 2L : 20L);
     }
 
     private void runShutdownSafely(String moduleName, Runnable task) {
@@ -439,6 +514,36 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         if (materialPlannerManager != null) {
             materialPlannerManager.reload();
         }
+        if (debugStickManager != null) {
+            debugStickManager.reload();
+        }
+        if (leashEnhancementManager != null) {
+            leashEnhancementManager.reload();
+        }
+        if (farmManagerService != null) {
+            farmManagerService.reload();
+        }
+        if (villagerInventoryManager != null) {
+            villagerInventoryManager.reload();
+        }
+        if (specialNamingManager != null) {
+            specialNamingManager.reload();
+        }
+        if (copperOxidationManager != null) {
+            copperOxidationManager.reload();
+        }
+        if (beehiveInfoManager != null) {
+            beehiveInfoManager.reload();
+        }
+        if (autoBestToolManager != null) {
+            autoBestToolManager.reload();
+        }
+        if (netherRoofPassManager != null) {
+            netherRoofPassManager.reload();
+        }
+        if (phantomControlManager != null) {
+            phantomControlManager.reload();
+        }
     }
 
     @Override
@@ -541,6 +646,20 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         } else {
             getLogger().warning("找不到指令 'land'，請確認 plugin.yml 是否已正確註冊。");
         }
+        PluginCommand btCommand = getCommand("bt");
+        if (btCommand != null) {
+            btCommand.setExecutor(new BestToolCommand(this));
+        } else {
+            getLogger().warning("找不到指令 'bt'，請確認 plugin.yml 是否已正確註冊。");
+        }
+        PluginCommand ptCommand = getCommand("pt");
+        if (ptCommand != null) {
+            PhantomCommand ptCmd = new PhantomCommand(this);
+            ptCommand.setExecutor(ptCmd);
+            ptCommand.setTabCompleter(ptCmd);
+        } else {
+            getLogger().warning("找不到指令 'pt'，請確認 plugin.yml 是否已正確註冊。");
+        }
     }
 
     public static SFUtilityBridge getInstance() { return instance; }
@@ -585,6 +704,17 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public ChunkLoaderManager getChunkLoaderManager() { return chunkLoaderManager; }
     public TutorialManager getTutorialManager() { return tutorialManager; }
     public MaterialPlannerManager getMaterialPlannerManager() { return materialPlannerManager; }
+    public MultiblockManager getMultiblockManager() { return multiblockManager; }
+    public DebugStickManager getDebugStickManager() { return debugStickManager; }
+    public LeashEnhancementManager getLeashEnhancementManager() { return leashEnhancementManager; }
+    public FarmManagerService getFarmManagerService() { return farmManagerService; }
+    public VillagerInventoryManager getVillagerInventoryManager() { return villagerInventoryManager; }
+    public SpecialNamingManager getSpecialNamingManager() { return specialNamingManager; }
+    public CopperOxidationManager getCopperOxidationManager() { return copperOxidationManager; }
+    public BeehiveInfoManager getBeehiveInfoManager() { return beehiveInfoManager; }
+    public AutoBestToolManager getAutoBestToolManager() { return autoBestToolManager; }
+    public NetherRoofPassManager getNetherRoofPassManager() { return netherRoofPassManager; }
+    public PhantomControlManager getPhantomControlManager() { return phantomControlManager; }
 
 
 

@@ -169,6 +169,7 @@ public final class SelectionManager implements Listener {
             }
             meta.lore(lore);
             meta.setUnbreakable(true);
+            meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_UNBREAKABLE, org.bukkit.inventory.ItemFlag.HIDE_ATTRIBUTES);
             meta.getPersistentDataContainer().set(toolKey, PersistentDataType.BYTE, (byte) 1);
             item.setItemMeta(meta);
         }
@@ -242,6 +243,44 @@ public final class SelectionManager implements Listener {
         }
         ServiceResult result = selectPoint(player, clicked.getWorld(), clicked.getX(), clicked.getZ());
         BaseMenu.sendResult(plugin, player, result);
+    }
+
+    /** 禁止使用免費無法破壞的領地圈選工具挖掘方塊 */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onSelectionToolBlockBreak(org.bukkit.event.block.BlockBreakEvent event) {
+        Player player = event.getPlayer();
+        if (isSelectionTool(player.getInventory().getItemInMainHand())) {
+            event.setCancelled(true);
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    player,
+                    "messages.land-tool-cannot-mine",
+                    "&c領地圈選工具僅供圈選領地，無法用來挖掘方塊！"
+            );
+        }
+    }
+
+    /** 禁止使用領地圈選工具開始敲擊破壞方塊 */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onSelectionToolBlockDamage(org.bukkit.event.block.BlockDamageEvent event) {
+        if (isSelectionTool(event.getItemInHand())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** 禁止使用領地圈選工具攻擊生物或玩家 */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onSelectionToolEntityDamage(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
+        if (event.getDamager() instanceof Player player
+                && isSelectionTool(player.getInventory().getItemInMainHand())) {
+            event.setCancelled(true);
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    player,
+                    "messages.land-tool-cannot-attack",
+                    "&c領地圈選工具僅供圈選領地，無法用來攻擊生物！"
+            );
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

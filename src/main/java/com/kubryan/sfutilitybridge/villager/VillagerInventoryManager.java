@@ -1,0 +1,283 @@
+package com.kubryan.sfutilitybridge.villager;
+
+import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import com.kubryan.sfutilitybridge.land.Claim;
+import com.kubryan.sfutilitybridge.land.ClaimManager;
+import com.kubryan.sfutilitybridge.land.LandFlag;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.entity.AbstractVillager;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Villager;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemFlag;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 類 Tweakeroo 村民背包檢視／編輯器（Shift + 右鍵村民開啟）：
+ * - 將村民原生 8 格內部背包封裝為 9 格標準介面（0..7 為真實物品格、8 為資訊鎖定格），Java 與基岩版皆完美相容。
+ * - 同一隻村民同時僅允許 1 位玩家開啟，每次操作即時回寫並於死亡／斷線時自動安全關閉，防複製零風險。
+ * - 整合領地保護（需 CONTAINER 權限）、自動排除伺服器 NPC，且不與手持拴繩衝突。
+ */
+public final class VillagerInventoryManager implements Listener {
+
+    private static final int INFO_SLOT = 8;
+
+    private final SFUtilityBridge plugin;
+    /** villagerUuid -> activeSession */
+    private final Map<UUID, VillagerInvHolder> activeSessions = new ConcurrentHashMap<>();
+
+    private boolean enabled;
+    private boolean readOnly;
+
+    public VillagerInventoryManager(SFUtilityBridge plugin) {
+        this.plugin = plugin;
+        reload();
+    }
+
+    public void reload() {
+        this.enabled = plugin.getConfig().getBoolean("villager-inventory.enabled", true);
+        this.readOnly = plugin.getConfig().getBoolean("villager-inventory.read-only", false);
+    }
+
+    public boolean isFeatureEnabled() {
+        return enabled;
+    }
+
+    public void shutdown() {
+        for (VillagerInvHolder holder : new ArrayList<>(activeSessions.values())) {
+            syncToVillager(holder);
+            Player viewer = Bukkit.getPlayer(holder.viewerUuid);
+            if (viewer != null && viewer.isOnline()
+                    && viewer.getOpenInventory().getTopInventory().getHolder() == holder) {
+                viewer.closeInventory();
+            }
+        }
+        activeSessions.clear();
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlayerInteractEntity(PlayerInteractEntityEvent event) {
+        if (!enabled || event.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (!player.isSneaking()) {
+            return;
+        }
+        // 手持拴繩時讓位給栓繩優化，不衝突
+        if (player.getInventory().getItemInMainHand().getType() == Material.LEAD) {
+            return;
+        }
+        if (!(event.getRightClicked() instanceof AbstractVillager villager)) {
+            return;
+        }
+        // 排除伺服器 NPC（如 Citizens 商店村民）
+        if (villager.hasMetadata("NPC")) {
+            return;
+        }
+        if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+            return;
+        }
+
+        // 領地容器權限檢查
+        ClaimManager cm = plugin.getClaimManager();
+        if (cm != null && cm.settings().isEnabled()) {
+            Claim claim = cm.getClaimAt(villager.getLocation());
+            if (claim != null && !cm.flagResolver().isAllowed(player, claim, LandFlag.CONTAINER)) {
+                event.setCancelled(true);
+                BaseMenu.sendConfigMessage(plugin, player, "messages.villager-inv-no-land-permission",
+                        "&c你在此領地沒有容器權限，無法打開村民背包。");
+                return;
+            }
+        }
+
+        event.setCancelled(true);
+
+        UUID villagerId = villager.getUniqueId();
+        VillagerInvHolder existing = activeSessions.get(villagerId);
+        if (existing != null && !existing.viewerUuid.equals(player.getUniqueId())) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.villager-inv-in-use",
+                    "&e目前已有其他玩家正在檢視這隻村民的背包，請稍候再試。");
+            return;
+        }
+
+        openVillagerInventory(player, villager);
+    }
+
+    private void openVillagerInventory(Player player, AbstractVillager villager) {
+        String title = buildTitle(villager);
+        VillagerInvHolder holder = new VillagerInvHolder(villager, player.getUniqueId(), title);
+        Inventory gui = holder.getInventory();
+
+        // 載入村民原生 8 格背包
+        Inventory vInv = villager.getInventory();
+        int copyLen = Math.min(8, vInv.getSize());
+        for (int i = 0; i < copyLen; i++) {
+            ItemStack item = vInv.getItem(i);
+            gui.setItem(i, (item != null && !item.getType().isAir()) ? item.clone() : null);
+        }
+
+        // Slot 8：村民資訊鎖定格
+        gui.setItem(INFO_SLOT, createInfoIcon(villager));
+
+        activeSessions.put(villager.getUniqueId(), holder);
+        player.playSound(villager.getLocation(), Sound.BLOCK_CHEST_OPEN, 0.6f, 1.2f);
+        player.openInventory(gui);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!(event.getView().getTopInventory().getHolder() instanceof VillagerInvHolder holder)) {
+            return;
+        }
+        // 永遠禁止點擊第 9 格資訊槽，或在唯讀模式下禁止一切更動
+        if (readOnly || (event.getClickedInventory() == holder.getInventory() && event.getRawSlot() == INFO_SLOT)) {
+            event.setCancelled(true);
+            return;
+        }
+        // 檢查村民是否依然存活有效
+        if (!holder.villager.isValid() || holder.villager.isDead()) {
+            event.setCancelled(true);
+            event.getWhoClicked().closeInventory();
+            return;
+        }
+        // 1 tick 後即時回寫至村民真實背包，確保零複製視窗
+        Bukkit.getScheduler().runTask(plugin, () -> syncToVillager(holder));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (!(event.getView().getTopInventory().getHolder() instanceof VillagerInvHolder holder)) {
+            return;
+        }
+        if (readOnly || event.getRawSlots().contains(INFO_SLOT)) {
+            event.setCancelled(true);
+            return;
+        }
+        if (!holder.villager.isValid() || holder.villager.isDead()) {
+            event.setCancelled(true);
+            event.getWhoClicked().closeInventory();
+            return;
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> syncToVillager(holder));
+    }
+
+    @EventHandler
+    public void onInventoryClose(InventoryCloseEvent event) {
+        if (!(event.getView().getTopInventory().getHolder() instanceof VillagerInvHolder holder)) {
+            return;
+        }
+        syncToVillager(holder);
+        activeSessions.remove(holder.villager.getUniqueId(), holder);
+    }
+
+    @EventHandler
+    public void onEntityDeath(EntityDeathEvent event) {
+        VillagerInvHolder holder = activeSessions.remove(event.getEntity().getUniqueId());
+        if (holder != null) {
+            holder.closedByDeath = true;
+            Player viewer = Bukkit.getPlayer(holder.viewerUuid);
+            if (viewer != null && viewer.isOnline()
+                    && viewer.getOpenInventory().getTopInventory().getHolder() == holder) {
+                viewer.closeInventory();
+            }
+        }
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        UUID uuid = event.getPlayer().getUniqueId();
+        activeSessions.values().removeIf(holder -> {
+            if (holder.viewerUuid.equals(uuid)) {
+                syncToVillager(holder);
+                return true;
+            }
+            return false;
+        });
+    }
+
+    private void syncToVillager(VillagerInvHolder holder) {
+        if (holder == null || holder.closedByDeath || !holder.villager.isValid() || holder.villager.isDead()) {
+            return;
+        }
+        Inventory gui = holder.getInventory();
+        Inventory vInv = holder.villager.getInventory();
+        int copyLen = Math.min(8, vInv.getSize());
+        for (int i = 0; i < copyLen; i++) {
+            ItemStack item = gui.getItem(i);
+            vInv.setItem(i, (item != null && !item.getType().isAir()) ? item.clone() : null);
+        }
+    }
+
+    private ItemStack createInfoIcon(AbstractVillager villager) {
+        ItemStack icon = new ItemStack(Material.EMERALD);
+        ItemMeta meta = icon.getItemMeta();
+        if (meta != null) {
+            meta.displayName(BaseMenu.colorizeItemText("&a&l村民背包資訊"));
+            List<Component> lore = new ArrayList<>();
+            if (villager instanceof Villager v) {
+                lore.add(BaseMenu.colorizeItemText("&7職業：&e" + v.getProfession().getKey().getKey()));
+                lore.add(BaseMenu.colorizeItemText("&7等級：&bLv." + v.getVillagerLevel()));
+            } else {
+                lore.add(BaseMenu.colorizeItemText("&7類型：&e流浪商人"));
+            }
+            lore.add(BaseMenu.colorizeItemText("&7容量：&f8 格（左側 1～8 格）"));
+            lore.add(Component.empty());
+            lore.add(BaseMenu.colorizeItemText(readOnly
+                    ? "&c目前為唯讀檢視模式"
+                    : "&a可直接放入食物／種子或取出多餘物品"));
+            meta.lore(lore);
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            icon.setItemMeta(meta);
+        }
+        return icon;
+    }
+
+    private static String buildTitle(AbstractVillager villager) {
+        if (villager instanceof Villager v) {
+            return "&8&l村民背包 &7| &e" + v.getProfession().getKey().getKey();
+        }
+        return "&8&l流浪商人背包";
+    }
+
+    private static final class VillagerInvHolder implements InventoryHolder {
+        private final AbstractVillager villager;
+        private final UUID viewerUuid;
+        private final Inventory inventory;
+        private boolean closedByDeath = false;
+
+        private VillagerInvHolder(AbstractVillager villager, UUID viewerUuid, String title) {
+            this.villager = villager;
+            this.viewerUuid = viewerUuid;
+            this.inventory = Bukkit.createInventory(this, 9, BaseMenu.colorizeItemText(title));
+        }
+
+        @Override
+        public @NotNull Inventory getInventory() {
+            return inventory;
+        }
+    }
+}

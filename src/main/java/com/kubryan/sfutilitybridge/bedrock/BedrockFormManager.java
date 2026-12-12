@@ -54,6 +54,9 @@ import com.kubryan.sfutilitybridge.planner.MaterialKey;
 import com.kubryan.sfutilitybridge.planner.MaterialPlannerManager;
 import com.kubryan.sfutilitybridge.planner.PlannerModels;
 import com.kubryan.sfutilitybridge.planner.RecipeCalculator;
+import com.kubryan.sfutilitybridge.debugstick.DebugStickManager;
+import com.kubryan.sfutilitybridge.debugstick.DebugStickProperty;
+import com.kubryan.sfutilitybridge.backpack.BackpackQuickService;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
 import com.kubryan.sfutilitybridge.xp.XpBankManager;
@@ -441,6 +444,20 @@ public class BedrockFormManager {
                     });
                 }
 
+                var bestToolManager = plugin.getAutoBestToolManager();
+                if (bestToolManager != null && bestToolManager.isFeatureEnabled()) {
+                    boolean btOn = bestToolManager.isEnabledFor(player);
+                    buttons.add("§b§l[工具] 自動切換最佳工具 §7[" + (btOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8挖掘方塊時自動從快捷欄切換至最快工具（/bt）");
+                    actions.add(() -> {
+                        boolean next = bestToolManager.toggle(player);
+                        playToggleSound(player, next);
+                        BaseMenu.sendConfigMessage(plugin, player,
+                                next ? "messages.auto-best-tool-enabled" : "messages.auto-best-tool-off",
+                                next ? "&a已開啟「自動切換效率最高工具」。" : "&e已關閉「自動切換效率最高工具」。");
+                        openCategoryForm(player, category);
+                    });
+                }
+
                 AutoSortManager sortManager = plugin.getAutoSortManager();
                 if (sortManager != null && sortManager.isFeatureEnabled()) {
                     AutoSortManager.PlayerSortSettings sortSettings = sortManager.getSettings(player);
@@ -533,6 +550,15 @@ public class BedrockFormManager {
                     actions.add(() -> {
                         playClickSound(player);
                         openPlannerHomeForm(player);
+                    });
+                }
+
+                if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+                    int bpCount = BackpackQuickService.findBackpacks(player).size();
+                    buttons.add("§e§l[背包] 快速開啟黏液背包 §7(" + bpCount + " 個)§r\n§8免放快捷欄直接開啟（單一背包直接開／多個選單選擇）");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        BackpackQuickService.quickOpen(plugin, player);
                     });
                 }
 
@@ -4035,10 +4061,11 @@ public class BedrockFormManager {
 
         for (int i = start; i < end; i++) {
             MaterialPlannerManager.CategoryEntry cat = cats.get(i);
-            buttons.add("§a§l" + toBedrockSafeText(cat.displayName()) + "§r\n§8共 " + cat.items().size() + " 項物品");
+            String catName = cat.resolveDisplayNameFor(player);
+            buttons.add("§a§l" + toBedrockSafeText(catName) + "§r\n§8共 " + cat.items().size() + " 項物品");
             actions.add(() -> {
                 playClickSound(player);
-                openPlannerItemListForm(player, "§a" + cat.displayName(), cat.items(), 0,
+                openPlannerItemListForm(player, "§a" + catName, cat.items(), 0,
                         () -> openPlannerCategoriesForm(player, safePage));
             });
         }
@@ -4377,6 +4404,77 @@ public class BedrockFormManager {
                     }
                 },
                 onBack != null ? onBack : () -> openPlannerHomeForm(player)
+        );
+    }
+
+    // =========================================================================
+    // 生存調試棒（SFU_DEBUG_STICK）基岩版原生屬性調整表單
+    // =========================================================================
+
+    public boolean openDebugStickForm(Player player, org.bukkit.block.Block block) {
+        DebugStickManager mgr = plugin.getDebugStickManager();
+        if (mgr == null || !mgr.isFeatureEnabled() || block == null || !isAvailableFor(player)) {
+            return false;
+        }
+        String err = mgr.validateEditableBlock(player, block);
+        if (err != null) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c✖ " + err));
+            return false;
+        }
+        org.bukkit.block.data.BlockData data = block.getBlockData();
+        List<DebugStickProperty> props = DebugStickProperty.resolveSafeProperties(data);
+        if (props.isEmpty()) {
+            player.sendMessage(BaseMenu.colorizeItemText("&7此方塊沒有可供生存模式微調的外觀屬性。"));
+            return false;
+        }
+
+        List<String> buttons = new ArrayList<>();
+        for (DebugStickProperty prop : props) {
+            buttons.add("§b§l" + prop.displayName() + "§r\n§7目前：§e" + prop.formatValue(data) + " §8(點擊切換下一個值)");
+        }
+        buttons.add("§7完成並關閉");
+
+        return sendSimpleForm(
+                player,
+                "§d§lSFU 生存調試棒",
+                "§7目標方塊：§f" + block.getType().name() + " §8(" + block.getX() + ", " + block.getY() + ", " + block.getZ() + ")\n§7點擊下方屬性即可立即切換外觀狀態：",
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < props.size()) {
+                        if (mgr.applyPropertyCycle(player, block, props.get(idx), false)) {
+                            openDebugStickForm(player, block);
+                        }
+                    }
+                },
+                null
+        );
+    }
+
+    public boolean openBackpackQuickForm(Player player, List<BackpackQuickService.FoundBackpack> backpacks) {
+        if (backpacks == null || backpacks.isEmpty() || !isAvailableFor(player)) {
+            return false;
+        }
+        List<String> buttons = new ArrayList<>();
+        for (BackpackQuickService.FoundBackpack bp : backpacks) {
+            buttons.add("§6§l" + toBedrockSafeText(bp.displayName()) + " §7(" + bp.size() + " 格)§r\n§8位置：" + bp.slotLabel() + " · 點擊直接開啟");
+        }
+        buttons.add("§7返回分類選單");
+
+        return sendSimpleForm(
+                player,
+                "§6§l快速開啟黏液背包",
+                "§7偵測到物品欄內共有 §e" + backpacks.size() + " §7個黏液科技背包，請選擇要開啟的背包：",
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < backpacks.size()) {
+                        playClickSound(player);
+                        BackpackQuickService.openSpecificSlot(plugin, player, backpacks.get(idx).slot());
+                    } else {
+                        playClickSound(player);
+                        openCategoryForm(player, MainMenu.Category.SLIMEFUN);
+                    }
+                },
+                () -> openCategoryForm(player, MainMenu.Category.SLIMEFUN)
         );
     }
 

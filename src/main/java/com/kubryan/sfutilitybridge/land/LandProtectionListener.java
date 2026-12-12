@@ -12,6 +12,7 @@ import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.data.Directional;
+import org.bukkit.entity.AbstractVillager;
 import org.bukkit.entity.Allay;
 import org.bukkit.entity.Ambient;
 import org.bukkit.entity.Animals;
@@ -47,7 +48,9 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockFadeEvent;
 import org.bukkit.event.block.BlockFertilizeEvent;
+import org.bukkit.event.block.BlockFormEvent;
 import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockMultiPlaceEvent;
@@ -55,6 +58,8 @@ import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.BlockSpreadEvent;
+import org.bukkit.event.block.EntityBlockFormEvent;
+import org.bukkit.event.block.LeavesDecayEvent;
 import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.entity.AreaEffectCloudApplyEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
@@ -62,8 +67,11 @@ import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityMountEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
+import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.PlayerLeashEntityEvent;
 import org.bukkit.event.entity.PotionSplashEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
@@ -74,6 +82,7 @@ import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketEntityEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -264,7 +273,44 @@ public final class LandProtectionListener implements Listener {
             return;
         }
 
-        // 3. 門、活板門、柵欄門、按鈕、拉桿、壓力板、TNT、蛋糕、莓果、蜂箱等互動方塊
+        // 3. 細項機關 Flag（門、按鈕、拉桿、鐵砧、烽火台），未單獨設定時回退至 USE
+        if (Tag.DOORS.isTagged(type) || Tag.TRAPDOORS.isTagged(type) || Tag.FENCE_GATES.isTagged(type)) {
+            if (!canUseSubFlag(player, claim, LandFlag.DOOR)) {
+                event.setCancelled(true);
+                notifyDenied(player, "messages.land-deny-door", "&c你沒有權限開關此領地的門與柵欄門。");
+            }
+            return;
+        }
+        if (Tag.BUTTONS.isTagged(type) || Tag.PRESSURE_PLATES.isTagged(type)) {
+            if (!canUseSubFlag(player, claim, LandFlag.BUTTON)) {
+                event.setCancelled(true);
+                notifyDenied(player, "messages.land-deny-button", "&c你沒有權限操作此領地的按鈕或壓力板。");
+            }
+            return;
+        }
+        if (type == Material.LEVER) {
+            if (!canUseSubFlag(player, claim, LandFlag.LEVER)) {
+                event.setCancelled(true);
+                notifyDenied(player, "messages.land-deny-lever", "&c你沒有權限操作此領地的拉桿。");
+            }
+            return;
+        }
+        if (Tag.ANVIL.isTagged(type)) {
+            if (!canUseSubFlag(player, claim, LandFlag.ANVIL)) {
+                event.setCancelled(true);
+                notifyDenied(player, "messages.land-deny-anvil", "&c你沒有權限使用此領地的鐵砧。");
+            }
+            return;
+        }
+        if (type == Material.BEACON) {
+            if (!canUseSubFlag(player, claim, LandFlag.BEACON)) {
+                event.setCancelled(true);
+                notifyDenied(player, "messages.land-deny-beacon", "&c你沒有權限操作此領地的烽火台。");
+            }
+            return;
+        }
+
+        // 4. 其他一般互動方塊（工作台、TNT、蛋糕、莓果、蜂箱、告示牌等）
         if (isUsableBlock(type) || Tag.SIGNS.isTagged(type) || Tag.ALL_HANGING_SIGNS.isTagged(type)) {
             if (!resolver.isAllowed(player, claim, LandFlag.USE)) {
                 event.setCancelled(true);
@@ -377,6 +423,21 @@ public final class LandProtectionListener implements Listener {
             }
         }
 
+        // 玩家摔落傷害與非 PvP 環境傷害保護（保留 /kill 與虛空）
+        if (victim instanceof Player && cause != EntityDamageEvent.DamageCause.KILL && cause != EntityDamageEvent.DamageCause.VOID) {
+            if (cause == EntityDamageEvent.DamageCause.FALL && !resolver.resolveEnvironmentFlag(claim, LandFlag.FALL_DAMAGE)) {
+                event.setCancelled(true);
+                return;
+            }
+            boolean isPvpHit = (event instanceof EntityDamageByEntityEvent byE)
+                    && resolvePlayerAttacker(byE.getDamager()) != null
+                    && !victim.equals(resolvePlayerAttacker(byE.getDamager()));
+            if (!isPvpHit && !resolver.resolveEnvironmentFlag(claim, LandFlag.DAMAGE)) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+
         if (!(event instanceof EntityDamageByEntityEvent byEntity)) {
             return;
         }
@@ -435,9 +496,9 @@ public final class LandProtectionListener implements Listener {
             }
             return;
         }
-        // 僅阻擋具破壞性的敵對生物改動領地方塊（不干擾沙子／礫石／鐵砧落地、羊吃草、村民農田）
+        // 僅阻擋具破壞性的敵對生物改動領地方塊（依 MOB_GRIEF 判定，不干擾沙子／礫石／鐵砧落地、羊吃草、村民農田）
         if (isGriefingMob(entity)) {
-            if (!resolver.resolveEnvironmentFlag(claim, LandFlag.EXPLOSION_DAMAGE)) {
+            if (!resolver.resolveEnvironmentFlag(claim, LandFlag.MOB_GRIEF)) {
                 event.setCancelled(true);
             }
         }
@@ -467,12 +528,111 @@ public final class LandProtectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBlockSpread(BlockSpreadEvent event) {
-        if (!claimManager.settings().isEnabled() || event.getSource().getType() != Material.FIRE) {
+        if (!claimManager.settings().isEnabled()) {
             return;
         }
         Claim claim = claimManager.getClaimAt(event.getBlock().getLocation());
-        if (claim != null && !claimManager.flagResolver().resolveEnvironmentFlag(claim, LandFlag.FIRE_SPREAD)) {
+        if (claim == null) {
+            return;
+        }
+        if (event.getSource().getType() == Material.FIRE) {
+            if (!claimManager.flagResolver().resolveEnvironmentFlag(claim, LandFlag.FIRE_SPREAD)) {
+                event.setCancelled(true);
+            }
+            return;
+        }
+        if (!claimManager.flagResolver().resolveEnvironmentFlag(claim, LandFlag.SPREAD)) {
             event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onLeavesDecay(LeavesDecayEvent event) {
+        if (!claimManager.settings().isEnabled()) {
+            return;
+        }
+        Claim claim = claimManager.getClaimAt(event.getBlock().getLocation());
+        if (claim != null && !claimManager.flagResolver().resolveEnvironmentFlag(claim, LandFlag.LEAF_DECAY)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockForm(BlockFormEvent event) {
+        if (!claimManager.settings().isEnabled()) {
+            return;
+        }
+        Material formed = event.getNewState().getType();
+        if (formed != Material.ICE && formed != Material.FROSTED_ICE && formed != Material.SNOW) {
+            return;
+        }
+        Claim claim = claimManager.getClaimAt(event.getBlock().getLocation());
+        if (claim != null && !claimManager.flagResolver().resolveEnvironmentFlag(claim, LandFlag.ICE_FORM)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityBlockForm(EntityBlockFormEvent event) {
+        if (!claimManager.settings().isEnabled()) {
+            return;
+        }
+        if (!(event.getEntity() instanceof Snowman)) {
+            return;
+        }
+        Claim claim = claimManager.getClaimAt(event.getBlock().getLocation());
+        if (claim != null && !claimManager.flagResolver().resolveEnvironmentFlag(claim, LandFlag.SNOW_TRAIL)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockFade(BlockFadeEvent event) {
+        if (!claimManager.settings().isEnabled()) {
+            return;
+        }
+        Material mat = event.getBlock().getType();
+        if (mat != Material.ICE && mat != Material.FROSTED_ICE && mat != Material.SNOW && mat != Material.SNOW_BLOCK) {
+            return;
+        }
+        Claim claim = claimManager.getClaimAt(event.getBlock().getLocation());
+        if (claim != null && !claimManager.flagResolver().resolveEnvironmentFlag(claim, LandFlag.ICE_MELT)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFoodLevelChange(FoodLevelChangeEvent event) {
+        if (!claimManager.settings().isEnabled() || !(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        if (event.getFoodLevel() >= player.getFoodLevel()) {
+            return;
+        }
+        Claim claim = claimManager.getClaimAt(player.getLocation());
+        if (claim != null && !claimManager.flagResolver().resolveEnvironmentFlag(claim, LandFlag.HUNGER)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onPlayerDeath(PlayerDeathEvent event) {
+        if (!claimManager.settings().isEnabled()) {
+            return;
+        }
+        Player player = event.getEntity();
+        Claim claim = claimManager.getClaimAt(player.getLocation());
+        if (claim == null) {
+            return;
+        }
+        FlagResolver resolver = claimManager.flagResolver();
+        if (resolver.resolveEnvironmentFlag(claim, LandFlag.KEEP_INVENTORY)) {
+            event.setKeepInventory(true);
+            event.getDrops().clear();
+        }
+        if (resolver.resolveEnvironmentFlag(claim, LandFlag.KEEP_EXP)) {
+            event.setKeepLevel(true);
+            event.setDroppedExp(0);
         }
     }
 
@@ -591,9 +751,9 @@ public final class LandProtectionListener implements Listener {
         }
         Player player = event.getPlayer();
         if (player != null) {
-            if (!canBreakOrPlace(player, claim, LandFlag.PLACE)) {
+            if (!canIgnite(player, claim)) {
                 event.setCancelled(true);
-                notifyDenied(player, "messages.land-deny-place", "&c你沒有權限在此領地點火。");
+                notifyDenied(player, "messages.land-deny-ignite", "&c你沒有權限在此領地點火。");
             }
             return;
         }
@@ -704,6 +864,13 @@ public final class LandProtectionListener implements Listener {
             }
             return;
         }
+        if (target instanceof AbstractVillager) {
+            if (!claimManager.flagResolver().isAllowed(player, claim, LandFlag.TRADE)) {
+                event.setCancelled(true);
+                notifyDenied(player, "messages.land-deny-trade", "&c你沒有權限與此領地內的村民交易。");
+            }
+            return;
+        }
         if (target instanceof InventoryHolder) {
             if (!claimManager.flagResolver().isAllowed(player, claim, LandFlag.CONTAINER)) {
                 event.setCancelled(true);
@@ -805,9 +972,9 @@ public final class LandProtectionListener implements Listener {
             return;
         }
         Claim claim = claimManager.getClaimAt(event.getEntity().getLocation());
-        if (claim != null && !claimManager.flagResolver().isAllowed(event.getPlayer(), claim, LandFlag.USE)) {
+        if (claim != null && !canUseSubFlag(event.getPlayer(), claim, LandFlag.LEASH)) {
             event.setCancelled(true);
-            notifyDenied(event.getPlayer(), "messages.land-deny-use", "&c你沒有權限牽走此領地內的生物。");
+            notifyDenied(event.getPlayer(), "messages.land-deny-leash", "&c你沒有權限牽走此領地內的生物。");
         }
     }
 
@@ -817,9 +984,37 @@ public final class LandProtectionListener implements Listener {
             return;
         }
         Claim claim = claimManager.getClaimAt(event.getEntity().getLocation());
-        if (claim != null && !claimManager.flagResolver().isAllowed(event.getPlayer(), claim, LandFlag.USE)) {
+        if (claim != null && !canUseSubFlag(event.getPlayer(), claim, LandFlag.SHEAR)) {
             event.setCancelled(true);
-            notifyDenied(event.getPlayer(), "messages.land-deny-use", "&c你沒有權限修剪此領地內的生物。");
+            notifyDenied(event.getPlayer(), "messages.land-deny-shear", "&c你沒有權限修剪此領地內的生物。");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onEntityMount(EntityMountEvent event) {
+        if (!claimManager.settings().isEnabled() || !(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        Claim claim = claimManager.getClaimAt(event.getMount().getLocation());
+        if (claim != null && !canUseSubFlag(player, claim, LandFlag.RIDING)) {
+            event.setCancelled(true);
+            notifyDenied(player, "messages.land-deny-riding", "&c你沒有權限騎乘此領地內的生物或載具。");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onPlayerFish(PlayerFishEvent event) {
+        if (!claimManager.settings().isEnabled()) {
+            return;
+        }
+        Entity caught = event.getCaught();
+        if (caught == null || caught instanceof org.bukkit.entity.Item) {
+            return;
+        }
+        Claim claim = claimManager.getClaimAt(caught.getLocation());
+        if (claim != null && !canUseSubFlag(event.getPlayer(), claim, LandFlag.HOOK)) {
+            event.setCancelled(true);
+            notifyDenied(event.getPlayer(), "messages.land-deny-hook", "&c你沒有權限用釣竿勾拉此領地內的生物。");
         }
     }
 
@@ -1072,13 +1267,32 @@ public final class LandProtectionListener implements Listener {
         if (to == null) {
             return;
         }
+        Player player = event.getPlayer();
+        FlagResolver resolver = claimManager.flagResolver();
+        Claim fromClaim = claimManager.getClaimAt(event.getFrom());
         Claim toClaim = claimManager.getClaimAt(to);
+
+        PlayerTeleportEvent.TeleportCause cause = event.getCause();
+        if (cause == PlayerTeleportEvent.TeleportCause.ENDER_PEARL) {
+            if ((toClaim != null && !resolver.isAllowed(player, toClaim, LandFlag.ENDER_PEARL))
+                    || (fromClaim != null && !resolver.isAllowed(player, fromClaim, LandFlag.ENDER_PEARL))) {
+                event.setCancelled(true);
+                notifyDenied(player, "messages.land-deny-ender-pearl", "&c此領地禁止使用終界珍珠傳送。");
+                return;
+            }
+        } else if (cause == PlayerTeleportEvent.TeleportCause.CHORUS_FRUIT) {
+            if ((toClaim != null && !resolver.isAllowed(player, toClaim, LandFlag.CHORUS_FRUIT))
+                    || (fromClaim != null && !resolver.isAllowed(player, fromClaim, LandFlag.CHORUS_FRUIT))) {
+                event.setCancelled(true);
+                notifyDenied(player, "messages.land-deny-chorus-fruit", "&c此領地禁止使用歌萊果傳送。");
+                return;
+            }
+        }
+
         if (toClaim == null) {
             return;
         }
 
-        Player player = event.getPlayer();
-        FlagResolver resolver = claimManager.flagResolver();
         if (!resolver.isAllowed(player, toClaim, LandFlag.TP)
                 || !resolver.isAllowed(player, toClaim, LandFlag.MOVE)) {
             event.setCancelled(true);
@@ -1107,6 +1321,39 @@ public final class LandProtectionListener implements Listener {
         }
         return resolver.isAllowed(player, claim, LandFlag.BUILD)
                 || resolver.isAllowed(player, claim, specificFlag);
+    }
+
+    /**
+     * 若針對特定玩家或領地明確設定了細項互動 Flag（DOOR / BUTTON / LEVER / ANVIL / BEACON / SHEAR / LEASH / RIDING / HOOK），
+     * 優先以該細項為準；否則相容舊領地回退至總開關 USE。
+     */
+    private boolean canUseSubFlag(Player player, Claim claim, LandFlag specificFlag) {
+        FlagResolver resolver = claimManager.flagResolver();
+        if (resolver.isAdminBypass(player) || claim.owner().equals(player.getUniqueId())) {
+            return true;
+        }
+        UUID uuid = player.getUniqueId();
+        boolean hasSpecificOverride = claim.getPlayerFlag(uuid, specificFlag) != FlagState.INHERIT
+                || claim.getClaimFlag(specificFlag) != FlagState.INHERIT;
+        if (hasSpecificOverride) {
+            return resolver.isAllowed(player, claim, specificFlag);
+        }
+        return resolver.isAllowed(player, claim, LandFlag.USE)
+                || resolver.isAllowed(player, claim, specificFlag);
+    }
+
+    private boolean canIgnite(Player player, Claim claim) {
+        FlagResolver resolver = claimManager.flagResolver();
+        if (resolver.isAdminBypass(player) || claim.owner().equals(player.getUniqueId())) {
+            return true;
+        }
+        UUID uuid = player.getUniqueId();
+        boolean hasIgniteOverride = claim.getPlayerFlag(uuid, LandFlag.IGNITE) != FlagState.INHERIT
+                || claim.getClaimFlag(LandFlag.IGNITE) != FlagState.INHERIT;
+        if (hasIgniteOverride) {
+            return resolver.isAllowed(player, claim, LandFlag.IGNITE);
+        }
+        return canBreakOrPlace(player, claim, LandFlag.PLACE);
     }
 
     private boolean isUsableBlock(Material type) {

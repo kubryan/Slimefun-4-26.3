@@ -41,6 +41,14 @@ commands:
     description: 領地管理與 Residence 風格領地擴充／縮減
     usage: /land [expand|contract|info] [方向] [格數]
     aliases: [ res, claim ]
+  bt:
+    description: 開關「自動切換效率最高工具」
+    usage: /bt
+    aliases: [ besttool ]
+  pt:
+    description: 夜魅生成控制與睡眠計數查詢
+    usage: /pt [toggle|info]
+    aliases: [ phantom ]
 
 permissions:
   sfutilitybridge.use:

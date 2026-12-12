@@ -19,6 +19,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 
@@ -104,8 +105,24 @@ public class CraftingTerminalMenu extends BaseMenu {
     }
 
     @Override
+    public void open() {
+        if (!networkManager.canAccessLocation(viewer, connectorBlock.getLocation())) {
+            sendConfigMessage(plugin, viewer, "messages.storage-no-land-permission",
+                    "&c你在此領地沒有容器存取權限。");
+            return;
+        }
+        currentNetwork = networkManager.scanNetwork(connectorBlock, viewer);
+        if (currentNetwork == null) {
+            sendConfigMessage(plugin, viewer, "messages.storage-connector-lost",
+                    "&c容器連接方塊已失效或所在區塊未加載，無法開啟終端。");
+            return;
+        }
+        super.open();
+    }
+
+    @Override
     protected void setupItems() {
-        currentNetwork = networkManager.scanNetwork(connectorBlock);
+        currentNetwork = networkManager.scanNetwork(connectorBlock, viewer);
         if (currentNetwork == null) {
             returnGridItemsSafely();
             viewer.closeInventory();
@@ -282,7 +299,7 @@ public class CraftingTerminalMenu extends BaseMenu {
                 List.of("&7將主背包中網路已有同類物品存入", "", "&e▸ 點擊存入"));
 
         setControlButton(SLOT_DEPOSIT_BACKPACK, "deposit_backpack", Material.ENDER_CHEST, "&6&l一鍵存入主背包",
-                List.of("&7將主背包 27 格物品存入網路", "", "&e▸ 點擊存入"));
+                List.of("&7將主背包 27 格物品存入網路", "&8（自動保護快捷欄、裝備、背包、界伏盒與無線終端）", "", "&e▸ 點擊存入"));
 
         if (!searchQuery.isEmpty()) {
             setControlButton(SLOT_CLEAR_SEARCH, "clear_search", Material.BARRIER, "&c&l清除搜尋",
@@ -335,6 +352,10 @@ public class CraftingTerminalMenu extends BaseMenu {
         }
 
         if (action.startsWith("item:")) {
+            ClickType click = event.getClick();
+            if (click != ClickType.LEFT && click != ClickType.RIGHT && click != ClickType.SHIFT_LEFT) {
+                return;
+            }
             int idx;
             try {
                 idx = Integer.parseInt(action.substring(5));
@@ -348,7 +369,7 @@ public class CraftingTerminalMenu extends BaseMenu {
             StorageNetworkManager.AggregatedItem entry = currentItems.get(idx);
 
             // 放入合成格模式 或 Shift+左鍵：從網路取出 1 個放進 3x3 合成格
-            if (placeToGridMode || event.getClick() == ClickType.SHIFT_LEFT) {
+            if (placeToGridMode || click == ClickType.SHIFT_LEFT) {
                 int targetGridIdx = findFirstAvailableGridSlot(entry.template());
                 if (targetGridIdx < 0) {
                     playErrorSound(viewer);
@@ -362,23 +383,39 @@ public class CraftingTerminalMenu extends BaseMenu {
                     refresh();
                     return;
                 }
-                placeOneIntoGridSlot(targetGridIdx, taken.get(0));
+                if (!placeOneIntoGridSlot(targetGridIdx, taken.get(0))) {
+                    returnStackToNetworkOrPlayer(taken.get(0));
+                    playErrorSound(viewer);
+                    refresh();
+                    return;
+                }
                 playClickSound(viewer);
                 refresh();
                 return;
             }
 
-            // 一般領取至背包
+            // 一般領取至背包（先檢查剩餘容量，背包滿不丟地上）
             int maxStack = Math.max(1, entry.template().getMaxStackSize());
-            int requested = resolveWithdrawAmount(event.getClick(), maxStack);
-            List<ItemStack> extracted = networkManager.extractItems(currentNetwork, entry.template(), requested);
+            int requested = resolveWithdrawAmount(click, maxStack);
+            int availableSpace = StorageNetworkManager.computePlayerInventorySpace(viewer, entry.template());
+            if (availableSpace <= 0) {
+                playErrorSound(viewer);
+                sendConfigMessage(plugin, viewer, "messages.storage-inventory-full",
+                        "&c你的背包空間已滿，無法領取更多物品！");
+                return;
+            }
+            int actualRequest = Math.min(requested, availableSpace);
+            List<ItemStack> extracted = networkManager.extractItems(currentNetwork, entry.template(), actualRequest);
             if (extracted.isEmpty()) {
                 playErrorSound(viewer);
                 refresh();
                 return;
             }
             for (ItemStack stack : extracted) {
-                StorageNetworkManager.giveOrDrop(viewer, stack);
+                HashMap<Integer, ItemStack> overflow = viewer.getInventory().addItem(stack);
+                for (ItemStack leftover : overflow.values()) {
+                    returnStackToNetworkOrPlayer(leftover);
+                }
             }
             playClickSound(viewer);
             refresh();
@@ -386,6 +423,10 @@ public class CraftingTerminalMenu extends BaseMenu {
         }
 
         if (action.startsWith("grid:")) {
+            ClickType click = event.getClick();
+            if (click != ClickType.LEFT && click != ClickType.RIGHT && click != ClickType.SHIFT_LEFT) {
+                return;
+            }
             int gridIdx;
             try {
                 gridIdx = Integer.parseInt(action.substring(5));
@@ -399,7 +440,7 @@ public class CraftingTerminalMenu extends BaseMenu {
             if (current == null || current.getType().isAir() || current.getAmount() <= 0) {
                 return;
             }
-            boolean removeAll = event.getClick() == ClickType.RIGHT || event.getClick() == ClickType.SHIFT_LEFT;
+            boolean removeAll = click == ClickType.RIGHT || click == ClickType.SHIFT_LEFT;
             if (removeAll || current.getAmount() <= 1) {
                 craftGrid[gridIdx] = null;
                 returnStackToNetworkOrPlayer(current);
@@ -415,7 +456,12 @@ public class CraftingTerminalMenu extends BaseMenu {
         }
 
         switch (action) {
-            case "craft_result" -> handleCraftAction(event.getClick() == ClickType.SHIFT_LEFT);
+            case "craft_result" -> {
+                ClickType click = event.getClick();
+                if (click == ClickType.LEFT || click == ClickType.RIGHT || click == ClickType.SHIFT_LEFT) {
+                    handleCraftAction(click == ClickType.SHIFT_LEFT);
+                }
+            }
             case "clear_grid" -> {
                 clearGridToNetwork();
                 playClickSound(viewer);
@@ -509,6 +555,10 @@ public class CraftingTerminalMenu extends BaseMenu {
 
     @Override
     public void handleBottomClick(InventoryClickEvent event) {
+        ClickType click = event.getClick();
+        if (click != ClickType.LEFT && click != ClickType.RIGHT && click != ClickType.SHIFT_LEFT) {
+            return;
+        }
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || clicked.getType().isAir() || clicked.getAmount() <= 0) {
             return;
@@ -519,7 +569,7 @@ public class CraftingTerminalMenu extends BaseMenu {
 
         int slot = event.getSlot();
         // 放入合成格模式 或 右鍵：取 1 個放入 3x3 合成格
-        if (placeToGridMode || event.getClick() == ClickType.RIGHT) {
+        if (placeToGridMode || click == ClickType.RIGHT) {
             int targetGridIdx = findFirstAvailableGridSlot(clicked);
             if (targetGridIdx < 0) {
                 playErrorSound(viewer);
@@ -529,13 +579,17 @@ public class CraftingTerminalMenu extends BaseMenu {
             }
             ItemStack one = clicked.clone();
             one.setAmount(1);
+            if (!placeOneIntoGridSlot(targetGridIdx, one)) {
+                playErrorSound(viewer);
+                refresh();
+                return;
+            }
             if (clicked.getAmount() <= 1) {
                 viewer.getInventory().setItem(slot, null);
             } else {
                 clicked.setAmount(clicked.getAmount() - 1);
                 viewer.getInventory().setItem(slot, clicked);
             }
-            placeOneIntoGridSlot(targetGridIdx, one);
             playClickSound(viewer);
             refresh();
             return;
@@ -603,60 +657,77 @@ public class CraftingTerminalMenu extends BaseMenu {
                 : 1;
         int craftedCount = 0;
 
-        for (int attempt = 0; attempt < maxCrafts; attempt++) {
-            ItemStack result = resolveCraftResult();
-            if (result == null || !result.isSimilar(firstResult)) {
-                break;
-            }
-
-            // 記錄消耗前的配方範本，供合成後從網路自動補料
-            ItemStack[] usedTemplates = new ItemStack[9];
-            List<ItemStack> containerRemainders = new ArrayList<>();
-
-            for (int i = 0; i < 9; i++) {
-                ItemStack slotItem = craftGrid[i];
-                if (slotItem == null || slotItem.getType().isAir() || slotItem.getAmount() <= 0) {
-                    continue;
-                }
-                usedTemplates[i] = slotItem.asOne();
-                Material remainingMat = slotItem.getType().getCraftingRemainingItem();
-                if (remainingMat != null && !remainingMat.isAir()) {
-                    containerRemainders.add(new ItemStack(remainingMat, 1));
+        try {
+            for (int attempt = 0; attempt < maxCrafts; attempt++) {
+                ItemStack result = resolveCraftResult();
+                if (result == null || !result.isSimilar(firstResult)) {
+                    break;
                 }
 
-                if (slotItem.getAmount() <= 1) {
-                    craftGrid[i] = null;
-                } else {
-                    slotItem.setAmount(slotItem.getAmount() - 1);
+                // 合成前先確認背包可容納本次產物，背包滿時停止合成不丟地上
+                int availableSpace = StorageNetworkManager.computePlayerInventorySpace(viewer, result);
+                if (availableSpace < result.getAmount()) {
+                    if (craftedCount == 0) {
+                        sendConfigMessage(plugin, viewer, "messages.storage-inventory-full",
+                                "&c你的背包空間不足，無法容納合成產物！");
+                    }
+                    break;
                 }
-            }
 
-            // 給予合成產物
-            StorageNetworkManager.giveOrDrop(viewer, result);
+                // 記錄消耗前的配方範本，供合成後從網路自動補料
+                ItemStack[] usedTemplates = new ItemStack[9];
+                List<ItemStack> containerRemainders = new ArrayList<>();
 
-            // 歸還容器殘餘物（例如空桶、空玻璃瓶）
-            for (ItemStack rem : containerRemainders) {
-                returnStackToNetworkOrPlayer(rem);
-            }
+                for (int i = 0; i < 9; i++) {
+                    ItemStack slotItem = craftGrid[i];
+                    if (slotItem == null || slotItem.getType().isAir() || slotItem.getAmount() <= 0) {
+                        continue;
+                    }
+                    usedTemplates[i] = slotItem.asOne();
+                    Material remainingMat = slotItem.getType().getCraftingRemainingItem();
+                    if (remainingMat != null && !remainingMat.isAir()) {
+                        containerRemainders.add(new ItemStack(remainingMat, 1));
+                    }
 
-            // 嘗試自動從儲物網路補料至剛清空的合成格
-            for (int i = 0; i < 9; i++) {
-                if (craftGrid[i] == null && usedTemplates[i] != null) {
-                    List<ItemStack> refilled = networkManager.extractItems(currentNetwork, usedTemplates[i], 1);
-                    if (!refilled.isEmpty()) {
-                        craftGrid[i] = refilled.get(0);
+                    if (slotItem.getAmount() <= 1) {
+                        craftGrid[i] = null;
+                    } else {
+                        slotItem.setAmount(slotItem.getAmount() - 1);
                     }
                 }
-            }
-            craftedCount++;
-        }
 
-        if (craftedCount > 0) {
-            playSuccessSound(viewer);
-        } else {
-            playErrorSound(viewer);
+                // 給予合成產物（若有意外溢出先退回網路，避免遺失）
+                HashMap<Integer, ItemStack> overflow = viewer.getInventory().addItem(result);
+                for (ItemStack leftover : overflow.values()) {
+                    returnStackToNetworkOrPlayer(leftover);
+                }
+
+                // 歸還容器殘餘物（例如空桶、空玻璃瓶）
+                for (ItemStack rem : containerRemainders) {
+                    returnStackToNetworkOrPlayer(rem);
+                }
+
+                // 嘗試自動從儲物網路補料至剛清空的合成格
+                for (int i = 0; i < 9; i++) {
+                    if (craftGrid[i] == null && usedTemplates[i] != null) {
+                        List<ItemStack> refilled = networkManager.extractItems(currentNetwork, usedTemplates[i], 1);
+                        if (!refilled.isEmpty()) {
+                            craftGrid[i] = refilled.get(0);
+                        }
+                    }
+                }
+                craftedCount++;
+            }
+        } catch (Throwable ex) {
+            plugin.getLogger().warning("合成終端執行合成時發生異常: " + ex.getMessage());
+        } finally {
+            if (craftedCount > 0) {
+                playSuccessSound(viewer);
+            } else {
+                playErrorSound(viewer);
+            }
+            refresh();
         }
-        refresh();
     }
 
     private int findFirstAvailableGridSlot(ItemStack template) {
@@ -676,15 +747,22 @@ public class CraftingTerminalMenu extends BaseMenu {
         return -1;
     }
 
-    private void placeOneIntoGridSlot(int gridIdx, ItemStack singleItem) {
+    private boolean placeOneIntoGridSlot(int gridIdx, ItemStack singleItem) {
+        if (gridIdx < 0 || gridIdx >= 9 || singleItem == null || singleItem.getType().isAir()) {
+            return false;
+        }
         ItemStack cur = craftGrid[gridIdx];
         if (cur == null || cur.getType().isAir()) {
             ItemStack placed = singleItem.clone();
             placed.setAmount(1);
             craftGrid[gridIdx] = placed;
-        } else if (cur.isSimilar(singleItem) && cur.getAmount() < cur.getMaxStackSize()) {
-            cur.setAmount(cur.getAmount() + 1);
+            return true;
         }
+        if (cur.isSimilar(singleItem) && cur.getAmount() < cur.getMaxStackSize()) {
+            cur.setAmount(cur.getAmount() + 1);
+            return true;
+        }
+        return false;
     }
 
     private int refillGridFromNetwork() {
@@ -718,7 +796,7 @@ public class CraftingTerminalMenu extends BaseMenu {
             return;
         }
         gridReturned = true;
-        StorageNetworkManager.StorageNetwork liveNet = networkManager.scanNetwork(connectorBlock);
+        StorageNetworkManager.StorageNetwork liveNet = networkManager.scanNetwork(connectorBlock, viewer);
         for (int i = 0; i < 9; i++) {
             ItemStack cur = craftGrid[i];
             if (cur == null || cur.getType().isAir() || cur.getAmount() <= 0) {
@@ -765,7 +843,7 @@ public class CraftingTerminalMenu extends BaseMenu {
                     "&c你已失去此領地的容器存取權限，終端已自動關閉。");
             return false;
         }
-        currentNetwork = networkManager.scanNetwork(connectorBlock);
+        currentNetwork = networkManager.scanNetwork(connectorBlock, viewer);
         if (currentNetwork == null) {
             returnGridItemsSafely();
             viewer.closeInventory();

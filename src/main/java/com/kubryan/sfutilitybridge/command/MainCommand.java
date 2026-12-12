@@ -213,6 +213,18 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                     new com.kubryan.sfutilitybridge.planner.PlannerHomeMenu(plugin, player).open();
                     return true;
                 }
+                case "multiblock", "mb" -> {
+                    if (plugin.getMultiblockManager() == null) {
+                        BaseMenu.sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e多方塊系統尚未就緒。");
+                        return true;
+                    }
+                    new com.kubryan.sfutilitybridge.multiblock.MultiblockBlueprintMenu(plugin, player).open();
+                    return true;
+                }
+                case "bp", "backpack", "backpacks" -> {
+                    com.kubryan.sfutilitybridge.backpack.BackpackQuickService.quickOpen(plugin, player);
+                    return true;
+                }
                 case "wpaccept" -> {
                     if (plugin.getWaypointManager() == null || !plugin.getWaypointManager().isFeatureEnabled()) {
                         BaseMenu.sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");

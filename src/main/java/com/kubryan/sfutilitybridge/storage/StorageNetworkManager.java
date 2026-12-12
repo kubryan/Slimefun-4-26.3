@@ -6,17 +6,22 @@ import com.kubryan.sfutilitybridge.land.Claim;
 import com.kubryan.sfutilitybridge.land.ClaimManager;
 import com.kubryan.sfutilitybridge.land.LandFlag;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import io.github.thebusybiscuit.slimefun4.implementation.items.backpacks.SlimefunBackpack;
 import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.DoubleChest;
 import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -279,10 +284,21 @@ public class StorageNetworkManager {
      * 從「容器連接方塊」出發，BFS 掃描所有相鄰的庫存線纜與可支援容器（包含相連成排的箱子／木桶／界伏盒）。
      */
     public StorageNetwork scanNetwork(Block connectorBlock) {
+        return scanNetwork(connectorBlock, null);
+    }
+
+    /**
+     * 從「容器連接方塊」出發，BFS 掃描所有相鄰的庫存線纜與可支援容器。
+     * 當 {@code accessor} 不為 null 時，逐格檢查領地容器權限，避免跨領地邊界存取他人箱子。
+     */
+    public StorageNetwork scanNetwork(Block connectorBlock, Player accessor) {
         if (connectorBlock == null || !isBlockChunkLoaded(connectorBlock)) {
             return null;
         }
         if (!StorageNodeType.CONNECTOR_ID.equals(getSlimefunBlockId(connectorBlock))) {
+            return null;
+        }
+        if (accessor != null && !canAccessLocation(accessor, connectorBlock.getLocation())) {
             return null;
         }
 
@@ -310,6 +326,10 @@ public class StorageNetworkManager {
                 if (!visitedBlocks.add(bKey)) {
                     continue;
                 }
+                // 逐格檢查領地權限：不可穿越或讀取他人領地內的線纜與容器
+                if (accessor != null && !canAccessLocation(accessor, neighbor.getLocation())) {
+                    continue;
+                }
 
                 // 1. 若為線纜，繼續向外延伸掃描
                 String sfId = getSlimefunBlockId(neighbor);
@@ -324,12 +344,23 @@ public class StorageNetworkManager {
                     String canonicalKey = adapter.getCanonicalKey(neighbor);
                     if (seenContainerKeys.add(canonicalKey)) {
                         List<Inventory> found = adapter.getInventories(neighbor);
-                        if (!found.isEmpty()) {
+                        boolean allAllowed = true;
+                        if (accessor != null) {
+                            for (Inventory inv : found) {
+                                if (!canAccessInventory(accessor, inv)) {
+                                    allAllowed = false;
+                                    break;
+                                }
+                            }
+                        }
+                        if (allAllowed && !found.isEmpty()) {
                             inventories.addAll(found);
                             containerCount++;
                             if (containerCount >= maxContainers) {
                                 break;
                             }
+                        } else if (!allAllowed) {
+                            continue;
                         }
                     }
                     queue.add(neighbor);
@@ -350,6 +381,28 @@ public class StorageNetworkManager {
         }
 
         return new StorageNetwork(connectorBlock, inventories, containerCount, usedSlots, totalSlots);
+    }
+
+    private boolean canAccessInventory(Player player, Inventory inv) {
+        if (player == null || inv == null) {
+            return true;
+        }
+        InventoryHolder holder = inv.getHolder();
+        if (holder instanceof DoubleChest dc) {
+            Location leftLoc = (dc.getLeftSide() != null && dc.getLeftSide().getInventory() != null)
+                    ? dc.getLeftSide().getInventory().getLocation() : null;
+            Location rightLoc = (dc.getRightSide() != null && dc.getRightSide().getInventory() != null)
+                    ? dc.getRightSide().getInventory().getLocation() : null;
+            if (leftLoc != null && !canAccessLocation(player, leftLoc)) {
+                return false;
+            }
+            if (rightLoc != null && !canAccessLocation(player, rightLoc)) {
+                return false;
+            }
+            return true;
+        }
+        Location loc = inv.getLocation();
+        return loc == null || canAccessLocation(player, loc);
     }
 
     private StorageContainerAdapter findMatchingAdapter(Block block) {
@@ -407,7 +460,7 @@ public class StorageNetworkManager {
     }
 
     /**
-     * 直接從底層真實容器扣除指定數量的物品，回傳實際成功取出的物品清單（防複製）。
+     * 直接從底層真實容器扣除指定數量的物品，回傳實際成功取出的物品清單（防複製、逐格更新不覆寫其他槽位）。
      */
     public List<ItemStack> extractItems(StorageNetwork network, ItemStack template, int requestedAmount) {
         if (network == null || template == null || template.getType().isAir() || requestedAmount <= 0) {
@@ -421,11 +474,10 @@ public class StorageNetworkManager {
         // 由後往前掃描，優先消耗後端容器的零散堆疊
         for (int invIdx = inventories.size() - 1; invIdx >= 0 && remaining > 0; invIdx--) {
             Inventory inv = inventories.get(invIdx);
-            ItemStack[] contents = inv.getStorageContents();
-            boolean changed = false;
+            int size = inv.getStorageContents().length;
 
-            for (int slot = contents.length - 1; slot >= 0 && remaining > 0; slot--) {
-                ItemStack current = contents[slot];
+            for (int slot = size - 1; slot >= 0 && remaining > 0; slot--) {
+                ItemStack current = inv.getItem(slot);
                 if (current == null || current.getType().isAir() || current.getAmount() <= 0) {
                     continue;
                 }
@@ -440,17 +492,13 @@ public class StorageNetworkManager {
 
                 int left = current.getAmount() - take;
                 if (left <= 0) {
-                    contents[slot] = null;
+                    inv.setItem(slot, null);
                 } else {
-                    current.setAmount(left);
-                    contents[slot] = current;
+                    ItemStack updated = current.clone();
+                    updated.setAmount(left);
+                    inv.setItem(slot, updated);
                 }
                 remaining -= take;
-                changed = true;
-            }
-
-            if (changed) {
-                inv.setStorageContents(contents);
             }
         }
         return extracted;
@@ -458,6 +506,9 @@ public class StorageNetworkManager {
 
     /**
      * 將物品存入底層真實容器（優先堆疊至既有未滿槽位，再放入空格），回傳無法存入的剩餘物品（若全數存入則回傳 null）。
+     * - 嚴格禁止界伏盒塞進界伏盒（防吃物／損毀）
+     * - 遵守容器與物品兩者的最大堆疊上限
+     * - 逐格以 {@code inv.setItem(slot, ...)} 寫入，避免整箱回寫覆蓋併發異動
      */
     public ItemStack insertItem(StorageNetwork network, ItemStack toInsert) {
         if (network == null || toInsert == null || toInsert.getType().isAir() || toInsert.getAmount() <= 0) {
@@ -465,17 +516,19 @@ public class StorageNetworkManager {
         }
 
         ItemStack remaining = toInsert.clone();
-        int maxStack = Math.max(1, remaining.getMaxStackSize());
 
         // 第一輪：優先合併進現有同類未滿堆疊
         for (Inventory inv : network.inventories()) {
             if (remaining.getAmount() <= 0) {
                 return null;
             }
-            ItemStack[] contents = inv.getStorageContents();
-            boolean changed = false;
-            for (int slot = 0; slot < contents.length && remaining.getAmount() > 0; slot++) {
-                ItemStack current = contents[slot];
+            if (!canInsertIntoInventory(inv, remaining)) {
+                continue;
+            }
+            int maxStack = Math.max(1, Math.min(inv.getMaxStackSize(), remaining.getMaxStackSize()));
+            int size = inv.getStorageContents().length;
+            for (int slot = 0; slot < size && remaining.getAmount() > 0; slot++) {
+                ItemStack current = inv.getItem(slot);
                 if (current == null || current.getType().isAir()) {
                     continue;
                 }
@@ -484,13 +537,10 @@ public class StorageNetworkManager {
                 }
                 int space = maxStack - current.getAmount();
                 int add = Math.min(space, remaining.getAmount());
-                current.setAmount(current.getAmount() + add);
-                contents[slot] = current;
+                ItemStack merged = current.clone();
+                merged.setAmount(current.getAmount() + add);
+                inv.setItem(slot, merged);
                 remaining.setAmount(remaining.getAmount() - add);
-                changed = true;
-            }
-            if (changed) {
-                inv.setStorageContents(contents);
             }
         }
 
@@ -499,30 +549,94 @@ public class StorageNetworkManager {
             if (remaining.getAmount() <= 0) {
                 return null;
             }
-            ItemStack[] contents = inv.getStorageContents();
-            boolean changed = false;
-            for (int slot = 0; slot < contents.length && remaining.getAmount() > 0; slot++) {
-                ItemStack current = contents[slot];
+            if (!canInsertIntoInventory(inv, remaining)) {
+                continue;
+            }
+            int maxStack = Math.max(1, Math.min(inv.getMaxStackSize(), remaining.getMaxStackSize()));
+            int size = inv.getStorageContents().length;
+            for (int slot = 0; slot < size && remaining.getAmount() > 0; slot++) {
+                ItemStack current = inv.getItem(slot);
                 if (current != null && !current.getType().isAir()) {
                     continue;
                 }
                 int place = Math.min(maxStack, remaining.getAmount());
                 ItemStack placed = remaining.clone();
                 placed.setAmount(place);
-                contents[slot] = placed;
+                inv.setItem(slot, placed);
                 remaining.setAmount(remaining.getAmount() - place);
-                changed = true;
-            }
-            if (changed) {
-                inv.setStorageContents(contents);
             }
         }
 
         return remaining.getAmount() > 0 ? remaining : null;
     }
 
+    public static boolean isShulkerBoxItem(ItemStack item) {
+        return item != null && !item.getType().isAir() && Tag.SHULKER_BOXES.isTagged(item.getType());
+    }
+
+    private static boolean canInsertIntoInventory(Inventory inv, ItemStack item) {
+        if (inv == null || item == null || item.getType().isAir()) {
+            return false;
+        }
+        // 原版與 Paper 嚴格禁止界伏盒放入界伏盒，直接跳過避免吃物品或損毀
+        if (inv.getType() == InventoryType.SHULKER_BOX && isShulkerBoxItem(item)) {
+            return false;
+        }
+        return true;
+    }
+
     /**
-     * 將玩家背包中「網路已有同類」的物品一鍵存入（不含快捷欄 0..8 與裝備，避免誤存工具）。
+     * 判斷物品是否受「一鍵存入」保護（不應誤存的貴重容器與隨身工具）。
+     */
+    private boolean isProtectedFromQuickDeposit(ItemStack stack) {
+        if (stack == null || stack.getType().isAir()) {
+            return true;
+        }
+        if (isShulkerBoxItem(stack)) {
+            return true;
+        }
+        if (plugin.getSelectionManager() != null && plugin.getSelectionManager().isSelectionTool(stack)) {
+            return true;
+        }
+        try {
+            SlimefunItem sf = SlimefunItem.getByItem(stack);
+            if (sf != null) {
+                if (sf instanceof SlimefunBackpack) {
+                    return true;
+                }
+                if (StorageNodeType.WIRELESS_STORAGE_TERMINAL_ID.equals(sf.getId())
+                        || StorageNodeType.WIRELESS_CRAFTING_TERMINAL_ID.equals(sf.getId())) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /**
+     * 計算玩家主背包（含快捷欄 0..35）目前最多可再安全容納多少個 {@code template} 物品（不會掉地上）。
+     */
+    public static int computePlayerInventorySpace(Player player, ItemStack template) {
+        if (player == null || template == null || template.getType().isAir()) {
+            return 0;
+        }
+        Inventory pInv = player.getInventory();
+        int maxStack = Math.max(1, Math.min(pInv.getMaxStackSize(), template.getMaxStackSize()));
+        int space = 0;
+        ItemStack[] storage = pInv.getStorageContents();
+        for (ItemStack slotItem : storage) {
+            if (slotItem == null || slotItem.getType().isAir()) {
+                space += maxStack;
+            } else if (slotItem.isSimilar(template) && slotItem.getAmount() < maxStack) {
+                space += (maxStack - slotItem.getAmount());
+            }
+        }
+        return space;
+    }
+
+    /**
+     * 將玩家背包中「網路已有同類」的物品一鍵存入（不含快捷欄 0..8 與裝備，並保護貴重容器與隨身工具）。
      */
     public int depositMatchingFromInventory(Player player, StorageNetwork network) {
         if (player == null || network == null) {
@@ -547,6 +661,9 @@ public class StorageNetworkManager {
             if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) {
                 continue;
             }
+            if (isProtectedFromQuickDeposit(stack)) {
+                continue;
+            }
             if (!existingKeys.contains(stack.asOne())) {
                 continue;
             }
@@ -563,7 +680,7 @@ public class StorageNetworkManager {
     }
 
     /**
-     * 將玩家主背包（9..35，不動快捷欄與裝備）全部一鍵存入網路。
+     * 將玩家主背包（9..35，不動快捷欄與裝備）全部一鍵存入網路（自動保護黏液背包、界伏盒、無線終端與圈地工具）。
      */
     public int depositBackpackToNetwork(Player player, StorageNetwork network) {
         if (player == null || network == null) {
@@ -576,10 +693,7 @@ public class StorageNetworkManager {
             if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) {
                 continue;
             }
-            // 不誤存無線終端本身
-            SlimefunItem sf = SlimefunItem.getByItem(stack);
-            if (sf != null && (StorageNodeType.WIRELESS_STORAGE_TERMINAL_ID.equals(sf.getId())
-                    || StorageNodeType.WIRELESS_CRAFTING_TERMINAL_ID.equals(sf.getId()))) {
+            if (isProtectedFromQuickDeposit(stack)) {
                 continue;
             }
             int originalAmount = stack.getAmount();

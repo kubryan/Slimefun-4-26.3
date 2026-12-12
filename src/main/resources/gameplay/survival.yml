@@ -109,3 +109,74 @@ ammo-quiz:
 
 material-planner:
   enabled: true
+
+# SFU 生存調試棒（防刷物安全建築微調工具）
+debug-stick:
+  enabled: true
+  guide-tier: -95
+  cooldown-ms: 120
+
+# 栓繩優化（可拴村民與更多生物、隨玩家傳送、防拉斷保護）
+leash-enhancement:
+  enabled: true
+  allow-villagers: true
+  allow-hostile-mobs: false
+  teleport-with-player: true
+  allow-cross-world-teleport: true
+  max-teleport-mobs: 8
+  anti-snap-pull: true
+
+# 農場管理器（單一封閉柵欄自動繁殖、吃附魔超量擊殺、箱子自動輸出）
+farm-manager:
+  enabled: true
+  guide-tier: -94
+  max-per-player: 4
+  max-perimeter: 256
+  max-area: 400
+
+# 村民背包檢視與編輯（類 Tweakeroo，Shift + 右鍵村民開啟 8 格內部背包）
+villager-inventory:
+  enabled: true
+  # 設為 true 時僅允許檢視、禁止拿取或放入物品
+  read-only: false
+
+# 生物特化命名（使用命名牌包含 nd / ned / natk / nbr / silent / nmove 即可觸發）
+special-naming:
+  enabled: true
+  # 限領地標籤（nd / ned / natk / nmove）是否強制要求位於領地內才生效
+  require-claim: true
+  # nbr（移除 Boss 血條）是否僅限凋零怪生效
+  nbr-wither-only: true
+
+# 銅塊氧還（手持原版任一斧頭：蹲下+左鍵一階氧化、蹲下+右鍵一階還原；已上蠟銅塊不可操作）
+copper-oxidation:
+  enabled: true
+  # 每次調整氧化程度是否消耗 1 點斧頭耐久（遵守耐久附魔，剩 1 耐久時自動防爆保護）
+  consume-durability: true
+  cooldown-ms: 120
+
+# 蜂箱資訊（蹲下+右鍵蜂箱／蜂窩顯示內部資訊介面，並於絲綢挖掘掉落物自動附加蜜蜂數與蜂蜜等級 Lore）
+beehive-info:
+  enabled: true
+  silk-touch-lore: true
+  require-land-permission: false
+
+# 自動切換效率最高工具（/bt，挖掘時自動從快捷欄切換至最快工具）
+auto-best-tool:
+  enabled: true
+  default-enabled: false
+  # 自動跳過剩餘 1 耐久的瀕危工具（配合耐久防爆保護）
+  skip-almost-broken: true
+
+# 地獄上層基岩穿透（蹲下+右鍵上基岩頂、蹲下+左鍵回基岩下方安全處）
+nether-roof-pass:
+  enabled: true
+  min-roof-y: 123
+  max-roof-y: 127
+  max-down-search: 32
+  cooldown-ms: 800
+
+# 夜魅控制（/pt toggle 切換個人夜魅生成、/pt info 查看狀態；並與領地 phantom-spawn Flag 連動）
+phantom-control:
+  enabled: true
+  default-spawn-enabled: true

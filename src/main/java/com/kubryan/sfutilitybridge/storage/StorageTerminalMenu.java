@@ -15,6 +15,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 
@@ -71,8 +72,24 @@ public class StorageTerminalMenu extends BaseMenu {
     }
 
     @Override
+    public void open() {
+        if (!networkManager.canAccessLocation(viewer, connectorBlock.getLocation())) {
+            sendConfigMessage(plugin, viewer, "messages.storage-no-land-permission",
+                    "&c你在此領地沒有容器存取權限。");
+            return;
+        }
+        currentNetwork = networkManager.scanNetwork(connectorBlock, viewer);
+        if (currentNetwork == null) {
+            sendConfigMessage(plugin, viewer, "messages.storage-connector-lost",
+                    "&c容器連接方塊已失效或所在區塊未加載，無法開啟終端。");
+            return;
+        }
+        super.open();
+    }
+
+    @Override
     protected void setupItems() {
-        currentNetwork = networkManager.scanNetwork(connectorBlock);
+        currentNetwork = networkManager.scanNetwork(connectorBlock, viewer);
         if (currentNetwork == null) {
             viewer.closeInventory();
             sendConfigMessage(plugin, viewer, "messages.storage-connector-lost",
@@ -168,7 +185,7 @@ public class StorageTerminalMenu extends BaseMenu {
         setControlButton(SLOT_DEPOSIT_BACKPACK, "deposit_backpack", Material.ENDER_CHEST, "&6&l一鍵存入主背包",
                 List.of(
                         "&7將主背包 27 格物品全數存入網路",
-                        "&8（自動保護快捷欄、裝備與無線終端）",
+                        "&8（自動保護快捷欄、裝備、背包、界伏盒與無線終端）",
                         "",
                         "&e▸ 點擊存入全部主背包"
                 ));
@@ -237,6 +254,10 @@ public class StorageTerminalMenu extends BaseMenu {
         }
 
         if (action.startsWith("item:")) {
+            ClickType click = event.getClick();
+            if (click != ClickType.LEFT && click != ClickType.RIGHT && click != ClickType.SHIFT_LEFT) {
+                return;
+            }
             int idx;
             try {
                 idx = Integer.parseInt(action.substring(5));
@@ -249,16 +270,30 @@ public class StorageTerminalMenu extends BaseMenu {
             }
             StorageNetworkManager.AggregatedItem entry = currentItems.get(idx);
             int maxStack = Math.max(1, entry.template().getMaxStackSize());
-            int requested = resolveWithdrawAmount(event.getClick(), maxStack);
+            int requested = resolveWithdrawAmount(click, maxStack);
+            int availableSpace = StorageNetworkManager.computePlayerInventorySpace(viewer, entry.template());
+            if (availableSpace <= 0) {
+                playErrorSound(viewer);
+                sendConfigMessage(plugin, viewer, "messages.storage-inventory-full",
+                        "&c你的背包空間已滿，無法領取更多物品！");
+                return;
+            }
 
-            List<ItemStack> extracted = networkManager.extractItems(currentNetwork, entry.template(), requested);
+            int actualRequest = Math.min(requested, availableSpace);
+            List<ItemStack> extracted = networkManager.extractItems(currentNetwork, entry.template(), actualRequest);
             if (extracted.isEmpty()) {
                 playErrorSound(viewer);
                 refresh();
                 return;
             }
             for (ItemStack stack : extracted) {
-                StorageNetworkManager.giveOrDrop(viewer, stack);
+                HashMap<Integer, ItemStack> overflow = viewer.getInventory().addItem(stack);
+                for (ItemStack leftover : overflow.values()) {
+                    ItemStack notReturned = networkManager.insertItem(currentNetwork, leftover);
+                    if (notReturned != null) {
+                        StorageNetworkManager.giveOrDrop(viewer, notReturned);
+                    }
+                }
             }
             playClickSound(viewer);
             refresh();
@@ -336,6 +371,10 @@ public class StorageTerminalMenu extends BaseMenu {
 
     @Override
     public void handleBottomClick(InventoryClickEvent event) {
+        ClickType click = event.getClick();
+        if (click != ClickType.LEFT && click != ClickType.RIGHT && click != ClickType.SHIFT_LEFT) {
+            return;
+        }
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || clicked.getType().isAir() || clicked.getAmount() <= 0) {
             return;
@@ -345,7 +384,7 @@ public class StorageTerminalMenu extends BaseMenu {
         }
 
         int slot = event.getSlot();
-        if (event.getClick() == ClickType.RIGHT && clicked.getAmount() > 1) {
+        if (click == ClickType.RIGHT && clicked.getAmount() > 1) {
             ItemStack one = clicked.clone();
             one.setAmount(1);
             ItemStack leftover = networkManager.insertItem(currentNetwork, one);
@@ -397,7 +436,7 @@ public class StorageTerminalMenu extends BaseMenu {
                     "&c你已失去此領地的容器存取權限，終端已自動關閉。");
             return false;
         }
-        currentNetwork = networkManager.scanNetwork(connectorBlock);
+        currentNetwork = networkManager.scanNetwork(connectorBlock, viewer);
         if (currentNetwork == null) {
             viewer.closeInventory();
             sendConfigMessage(plugin, viewer, "messages.storage-connector-lost",

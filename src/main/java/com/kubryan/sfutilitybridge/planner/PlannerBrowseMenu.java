@@ -78,7 +78,7 @@ public class PlannerBrowseMenu extends BaseMenu {
     ) {
         new PlannerBrowseMenu(
                 plugin, viewer, ViewType.CATEGORY_ITEMS,
-                "&8&l分類 &7| &f" + category.displayName(),
+                "&8&l分類 &7| &f" + category.resolveDisplayNameFor(viewer),
                 category.key(), itemPage, List.of(), category.items(), List.of(),
                 () -> openCategories(plugin, viewer, categoryPage)
         ).open();
@@ -152,11 +152,12 @@ public class PlannerBrowseMenu extends BaseMenu {
     }
 
     private void renderCategoryIcon(int slot, int index, MaterialPlannerManager.CategoryEntry cat) {
-        ItemStack icon = cat.icon().clone();
+        ItemStack icon = cat.resolveIconFor(viewer);
         icon.setAmount(1);
+        String catName = cat.resolveDisplayNameFor(viewer);
         ItemMeta meta = icon.getItemMeta();
         if (meta != null) {
-            meta.displayName(colorizeItemText("&a&l" + cat.displayName()));
+            meta.displayName(colorizeItemText("&a&l" + catName));
             meta.lore(List.of(
                     colorizeItemText("&7包含物品數：&f" + cat.items().size() + " &7項"),
                     Component.empty(),

@@ -202,6 +202,7 @@ public class MainMenu extends BaseMenu {
         registerRightClickHarvestButton(26);
         registerTrashFilterButton(28);
         registerDurabilityGuardButton(30);
+        registerAutoBestToolButton(31);
         registerHeadEquipGuardButton(32);
         registerLandButton(34);
     }
@@ -212,7 +213,51 @@ public class MainMenu extends BaseMenu {
         registerXpBankButton(23);
         registerMultiblockBatchButton(25);
         registerTutorialButton(30);
+        registerQuickBackpackButton(31);
         registerMaterialPlannerButton(32);
+    }
+
+    private void registerAutoBestToolButton(int slot) {
+        var mgr = plugin.getAutoBestToolManager();
+        if (mgr == null || !mgr.isFeatureEnabled()) {
+            return;
+        }
+        boolean enabled = mgr.isEnabledFor(viewer);
+        registerButton(
+                null,
+                "auto-best-tool",
+                slot,
+                Material.NETHERITE_PICKAXE,
+                (enabled ? "&a&l" : "&c&l") + "自動切換最佳工具 &7[" + (enabled ? "&a已開啟" : "&c已關閉") + "&7]",
+                List.of(
+                        "&7挖掘方塊時，自動從快捷欄切換至效率最高的工具",
+                        "&8（同速絲綢／時運不亂換，自動避開 1 耐久瀕危工具）",
+                        "",
+                        "&7目前狀態：" + (enabled ? "&a✔ 已開啟" : "&c✘ 已關閉"),
+                        "&e▸ 點擊切換個人開關（也可輸入 /bt）"
+                )
+        );
+    }
+
+    private void registerQuickBackpackButton(int slot) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+            return;
+        }
+        int bpCount = com.kubryan.sfutilitybridge.backpack.BackpackQuickService.findBackpacks(viewer).size();
+        registerButton(
+                null,
+                "quick-backpack",
+                slot,
+                Material.BUNDLE,
+                "&e&l快速開啟黏液背包",
+                List.of(
+                        "&7免將黏液科技背包移至快捷欄即可隨時開啟",
+                        "&7（1 個背包時直接開啟；多個背包時開啟選擇介面）",
+                        "",
+                        "&7物品欄偵測到：&a" + bpCount + " &7個黏液背包",
+                        "&e▸ 點擊快速開啟（也可輸入 /sfbridge bp）"
+                )
+        );
     }
 
     private void registerMaterialPlannerButton(int slot) {
@@ -1371,6 +1416,7 @@ public class MainMenu extends BaseMenu {
             case "tree-chop" -> handleTreeChopToggle(player);
             case "vein-miner" -> handleVeinMinerToggle(player);
             case "auto-restock" -> handleAutoRestockToggle(player);
+            case "auto-best-tool" -> handleAutoBestToolToggle(player);
             case "home-tp-anim" -> handleHomeTpAnimToggle(player);
             case "right-click-harvest" -> handleRightClickHarvestClick(player, event.isRightClick());
             case "xp-bank" -> handleXpBankClick(player, event.isRightClick(), event.isShiftClick());
@@ -1398,6 +1444,10 @@ public class MainMenu extends BaseMenu {
                     return;
                 }
                 new com.kubryan.sfutilitybridge.planner.PlannerHomeMenu(plugin, player).open();
+            }
+            case "quick-backpack" -> {
+                playClickSound(player);
+                com.kubryan.sfutilitybridge.backpack.BackpackQuickService.quickOpen(plugin, player);
             }
             case "auto-restart-status" -> handleAutoRestartStatusClick(player);
             case "resource-pack" -> handleResourcePackClick(player, event.isRightClick());
@@ -1541,6 +1591,21 @@ public class MainMenu extends BaseMenu {
                 nowEnabled ? "messages.vein-miner-enabled" : "messages.vein-miner-disabled",
                 nowEnabled ? "&a已開啟礦脈連鎖挖礦。" : "&e已關閉礦脈連鎖挖礦。"
         );
+        reopenCurrentTab(player);
+    }
+
+    private void handleAutoBestToolToggle(Player player) {
+        var mgr = plugin.getAutoBestToolManager();
+        if (mgr == null || !mgr.isFeatureEnabled()) {
+            playErrorSound(player);
+            sendConfigMessage(plugin, player, "messages.auto-best-tool-disabled", "&c自動切換效率最高工具功能目前已停用。");
+            return;
+        }
+        boolean next = mgr.toggle(player);
+        playToggleSound(player, next);
+        sendConfigMessage(plugin, player,
+                next ? "messages.auto-best-tool-enabled" : "messages.auto-best-tool-off",
+                next ? "&a已開啟「自動切換效率最高工具」！（可隨時輸入 /bt 切換）" : "&e已關閉「自動切換效率最高工具」。");
         reopenCurrentTab(player);
     }
 
