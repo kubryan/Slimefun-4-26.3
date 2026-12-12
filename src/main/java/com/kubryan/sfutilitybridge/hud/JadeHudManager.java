@@ -3,6 +3,8 @@ package com.kubryan.sfutilitybridge.hud;
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import io.github.thebusybiscuit.slimefun4.core.multiblocks.MultiBlock;
+import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -18,6 +20,7 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.block.Beehive;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.BrewingStand;
 import org.bukkit.block.Container;
@@ -63,8 +66,13 @@ import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.RayTraceResult;
 import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.Objects;
@@ -90,6 +98,8 @@ public class JadeHudManager implements Listener {
     private Method blockStorageCheckMethod;
     private Method blockStorageCheckIdMethod;
     private boolean sfReflectionInitialized = false;
+    private int cachedMultiBlockCount = -1;
+    private Map<Material, List<MultiBlock>> multiBlocksByMaterial = Map.of();
 
     public JadeHudManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
@@ -344,6 +354,10 @@ public class JadeHudManager implements Listener {
                 if (sfBlock != null) {
                     return buildSlimefunBlockSnapshot(player, hitBlock, sfBlock);
                 }
+            }
+            SlimefunItem multiBlockItem = resolveMultiBlock(hitBlock);
+            if (multiBlockItem != null) {
+                return buildMultiBlockSnapshot(player, hitBlock, multiBlockItem);
             }
             return buildBlockSnapshot(player, hitBlock);
         }
@@ -704,6 +718,180 @@ public class JadeHudManager implements Listener {
         }
 
         return new HudSnapshot(title, barProgress, barColor);
+    }
+
+    private HudSnapshot buildMultiBlockSnapshot(Player player, Block block, SlimefunItem sfItem) {
+        Component title = SECTION_SERIALIZER.deserialize(sfItem.getItemName())
+                .append(BaseMenu.colorizeItemText(" &8| &d多方塊結構"));
+        float progress = 1.0f;
+        BossBar.Color color = BossBar.Color.PURPLE;
+
+        if (block.getState(false) instanceof Container container) {
+            Inventory inv = container.getInventory();
+            int totalSlots = inv.getSize();
+            int usedSlots = 0;
+            for (int i = 0; i < totalSlots; i++) {
+                ItemStack item = inv.getItem(i);
+                if (item != null && !item.getType().isAir()) {
+                    usedSlots++;
+                }
+            }
+            progress = totalSlots > 0 ? (float) usedSlots / totalSlots : 1.0f;
+            title = title.append(BaseMenu.colorizeItemText(" &8| &7容量: &e" + usedSlots + "&7/" + totalSlots + " 格"));
+        }
+
+        if (plugin.getConfig().getBoolean("hud.show-mining-progress", true)) {
+            Float miningProgress = resolveMiningProgress(player, block);
+            if (miningProgress != null) {
+                progress = miningProgress;
+                int percent = Math.min(100, Math.round(miningProgress * 100f));
+                title = title.append(BaseMenu.colorizeItemText(" &8| &6⛏ 挖掘: &f" + percent + "%"));
+                color = miningProgress >= 0.8f ? BossBar.Color.GREEN : BossBar.Color.YELLOW;
+            }
+        }
+
+        return new HudSnapshot(title, progress, color);
+    }
+
+    private SlimefunItem resolveMultiBlock(Block hitBlock) {
+        if (hitBlock == null || !Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+            return null;
+        }
+        ensureMultiBlockIndex();
+        List<MultiBlock> candidates = multiBlocksByMaterial.get(hitBlock.getType());
+        if (candidates == null || candidates.isEmpty()) {
+            return null;
+        }
+
+        SlimefunItem bestItem = null;
+        int bestScore = -1;
+
+        for (MultiBlock mb : candidates) {
+            SlimefunItem sfItem = mb.getSlimefunItem();
+            if (sfItem == null || sfItem.isDisabledIn(hitBlock.getWorld())) {
+                continue;
+            }
+            Material[] structure = mb.getStructure();
+            if (structure == null || structure.length != 9) {
+                continue;
+            }
+            int nonNullCount = 0;
+            for (Material m : structure) {
+                if (m != null) {
+                    nonNullCount++;
+                }
+            }
+            int triggerIndex = resolveTriggerIndex(mb.getTriggerBlock());
+            int matchedSlot = matchMultiBlockAt(hitBlock, structure, mb.isSymmetric());
+            if (matchedSlot >= 0) {
+                int score = nonNullCount * 10 + (matchedSlot == triggerIndex ? 1 : 0);
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestItem = sfItem;
+                }
+            }
+        }
+        return bestItem;
+    }
+
+    private void ensureMultiBlockIndex() {
+        List<MultiBlock> all = Slimefun.getRegistry().getMultiBlocks();
+        if (all == null) {
+            return;
+        }
+        if (all.size() == cachedMultiBlockCount) {
+            return;
+        }
+        Map<Material, List<MultiBlock>> index = new EnumMap<>(Material.class);
+        Set<Tag<Material>> supportedTags = MultiBlock.getSupportedTags();
+
+        for (MultiBlock mb : all) {
+            if (mb == null || mb.getStructure() == null || mb.getStructure().length != 9) {
+                continue;
+            }
+            Set<Material> matchedMaterials = EnumSet.noneOf(Material.class);
+            for (Material expected : mb.getStructure()) {
+                if (expected == null) {
+                    continue;
+                }
+                matchedMaterials.add(expected);
+                for (Tag<Material> tag : supportedTags) {
+                    if (tag.isTagged(expected)) {
+                        matchedMaterials.addAll(tag.getValues());
+                    }
+                }
+            }
+            for (Material mat : matchedMaterials) {
+                index.computeIfAbsent(mat, ignored -> new ArrayList<>()).add(mb);
+            }
+        }
+        this.multiBlocksByMaterial = index;
+        this.cachedMultiBlockCount = all.size();
+    }
+
+    private static int resolveTriggerIndex(BlockFace triggerFace) {
+        if (triggerFace == BlockFace.UP) {
+            return 1;
+        }
+        if (triggerFace == BlockFace.DOWN) {
+            return 7;
+        }
+        return 4;
+    }
+
+    private static int matchMultiBlockAt(Block hitBlock, Material[] structure, boolean symmetric) {
+        Material hitType = hitBlock.getType();
+        int[][] directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+        for (int k = 0; k < 9; k++) {
+            Material expectedAtHit = structure[k];
+            if (expectedAtHit == null || !matchesMultiBlockMaterial(expectedAtHit, hitType)) {
+                continue;
+            }
+            int dyHit = 1 - (k / 3);
+            int dhHit = (k % 3) - 1;
+
+            int dirLimit = (symmetric && dhHit == 0) ? 2 : 4;
+            int[][] activeDirs = (dirLimit == 2) ? new int[][]{{1, 0}, {0, 1}} : directions;
+
+            for (int[] dir : activeDirs) {
+                int dx = dir[0];
+                int dz = dir[1];
+                Block center = hitBlock.getRelative(-dhHit * dx, -dyHit, -dhHit * dz);
+                if (matchesFullStructure(center, structure, dx, dz)) {
+                    return k;
+                }
+            }
+        }
+        return -1;
+    }
+
+    private static boolean matchesFullStructure(Block center, Material[] structure, int dx, int dz) {
+        for (int i = 0; i < 9; i++) {
+            Material expected = structure[i];
+            if (expected == null) {
+                continue;
+            }
+            int dy = 1 - (i / 3);
+            int dh = (i % 3) - 1;
+            Block actual = center.getRelative(dh * dx, dy, dh * dz);
+            if (!matchesMultiBlockMaterial(expected, actual.getType())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean matchesMultiBlockMaterial(Material expected, Material actual) {
+        if (expected == actual) {
+            return true;
+        }
+        for (Tag<Material> tag : MultiBlock.getSupportedTags()) {
+            if (tag.isTagged(expected) && tag.isTagged(actual)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private SlimefunItem resolveSlimefunItem(Location location) {

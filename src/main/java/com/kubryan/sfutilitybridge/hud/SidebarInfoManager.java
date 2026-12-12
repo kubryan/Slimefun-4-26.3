@@ -7,6 +7,7 @@ import io.papermc.paper.scoreboard.numbers.NumberFormat;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
+import org.bukkit.WeatherType;
 import org.bukkit.World;
 import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
@@ -504,7 +505,7 @@ public class SidebarInfoManager implements Listener {
                     }
                     yield "&7資源：&6" + resolveSlimefunGeoHint(cachedBiomeId);
                 }
-                case TIME_WEATHER -> "&7時間：&f" + formatTimeWeather(world);
+                case TIME_WEATHER -> "&7時間：&f" + formatTimeWeather(player, world, loc);
                 case LIGHT_LEVEL -> "&7光照：" + formatLightLevel(loc);
                 case ONLINE_PLAYERS -> "&7在線：&b" + countVisibleOnlinePlayers(player) + " &8/ &7" + Bukkit.getMaxPlayers();
                 case EXPERIENCE_LEVEL -> "&7等級：" + formatExperienceLevel(player);
@@ -576,7 +577,7 @@ public class SidebarInfoManager implements Listener {
         return biome.getKey().getKey().toLowerCase(Locale.ROOT);
     }
 
-    private static String formatTimeWeather(World world) {
+    private static String formatTimeWeather(Player player, World world, Location loc) {
         if (world == null || world.getEnvironment() != World.Environment.NORMAL) {
             return "&8無晝夜循環";
         }
@@ -585,15 +586,49 @@ public class SidebarInfoManager implements Listener {
         int minutes = (int) ((adjusted % 1000L) * 60L / 1000L);
         String timeStr = String.format(Locale.ROOT, "%02d:%02d", hours, minutes);
 
-        String weather;
-        if (world.isThundering()) {
-            weather = "&c雷雨";
-        } else if (world.hasStorm()) {
-            weather = "&b雨天";
-        } else {
-            weather = "&e晴天";
-        }
+        String weather = resolveWeatherDisplay(player, world, loc);
         return "&f" + timeStr + " &8(" + weather + "&8)";
+    }
+
+    private static String resolveWeatherDisplay(Player player, World world, Location loc) {
+        WeatherType playerWeather = player != null ? player.getPlayerWeather() : null;
+        boolean storming;
+        boolean thundering;
+
+        if (playerWeather == WeatherType.CLEAR) {
+            return "&e晴天";
+        } else if (playerWeather == WeatherType.DOWNFALL) {
+            storming = true;
+            thundering = world.hasStorm() && world.isThundering();
+        } else {
+            // Minecraft 中只有同時 hasStorm() 且 isThundering() 才是真正雷雨；
+            // 僅檢查 isThundering() 在放晴後可能因殘留旗標誤判為雷雨。
+            storming = world.hasStorm();
+            thundering = storming && world.isThundering();
+        }
+
+        if (!storming) {
+            return "&e晴天";
+        }
+
+        if (loc != null) {
+            int bx = loc.getBlockX();
+            int by = loc.getBlockY();
+            int bz = loc.getBlockZ();
+            double temp = world.getTemperature(bx, by, bz);
+            double humidity = world.getHumidity(bx, by, bz);
+
+            // 乾燥生態域（沙漠、惡地、莽原等）不會降雨
+            if (humidity <= 0.0 && temp >= 1.0) {
+                return thundering ? "&c雷暴" : "&7陰天";
+            }
+            // 低溫生態域／高海拔會降雪而非降雨
+            if (temp < 0.15) {
+                return thundering ? "&c暴風雪" : "&f下雪";
+            }
+        }
+
+        return thundering ? "&c雷雨" : "&b雨天";
     }
 
     private static String formatLightLevel(Location loc) {

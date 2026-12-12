@@ -497,6 +497,8 @@ public class HomeTeleportAnimationManager implements Listener {
         }
 
         // 畫面完全遮蔽後，切換鏡頭與玩家至 Home 上方（同世界與跨世界皆走同一路徑）
+        // 目的地區塊已載入完成，重新計算安全高空點，確保地下室或礦洞目標也從地表上空俯衝降落
+        session.setDestinationApexY(computeSafeApexY(dest));
         detachAndRemoveCamera(player, session);
 
         double destSwitchY = Math.min(
@@ -858,10 +860,24 @@ public class HomeTeleportAnimationManager implements Listener {
         }
         double worldHardCap = world.getMaxHeight() - FADE_DRIFT_HEIGHT - 2.0;
         double ceiling = worldHardCap;
+        double referenceY = base.getY();
+
         if (world.getEnvironment() == World.Environment.NETHER && base.getY() < 124.0) {
             ceiling = Math.min(ceiling, 122.0 - FADE_DRIFT_HEIGHT);
+        } else {
+            // 非地獄維度：若玩家位於礦洞、地下室或室內，以地表最高方塊為基準升空，
+            // 確保鏡頭必定穿透洞頂升至開闊天空，而非停留在地下岩層中。
+            int bx = base.getBlockX();
+            int bz = base.getBlockZ();
+            if (world.isChunkLoaded(bx >> 4, bz >> 4)) {
+                int highestBlockY = world.getHighestBlockYAt(bx, bz);
+                if (highestBlockY + 1.0 > referenceY) {
+                    referenceY = highestBlockY + 1.0;
+                }
+            }
         }
-        double desired = base.getY() + ascentHeight;
+
+        double desired = referenceY + ascentHeight;
         double minEyeCeiling = Math.min(worldHardCap, base.getY() + EYE_HEIGHT_OFFSET + 2.0);
         return Math.max(minEyeCeiling, Math.min(desired, ceiling));
     }

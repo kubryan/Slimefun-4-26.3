@@ -24,12 +24,16 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -38,6 +42,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -55,7 +61,9 @@ public final class FoodTooltipManager implements Listener {
 
     private final SFUtilityBridge plugin;
     private final Map<String, FoodValue> foodValues = new ConcurrentHashMap<>();
+    private final Set<UUID> pendingPlayerSync = ConcurrentHashMap.newKeySet();
 
+    private BukkitTask periodicSyncTask;
     private boolean enabled;
     private String loreFormat;
 
@@ -67,11 +75,40 @@ public final class FoodTooltipManager implements Listener {
     public void start() {
         // 延後 20 ticks 掃描，確保 ExoticGarden 等所有 Slimefun 擴充都已完成物品註冊
         Bukkit.getScheduler().runTaskLater(plugin, this::scanSlimefunFoods, 20L);
+        startPeriodicSync();
     }
 
     public void reload() {
         loadConfig();
         scanSlimefunFoods();
+        startPeriodicSync();
+    }
+
+    public void shutdown() {
+        if (periodicSyncTask != null) {
+            periodicSyncTask.cancel();
+            periodicSyncTask = null;
+        }
+        pendingPlayerSync.clear();
+    }
+
+    private void startPeriodicSync() {
+        if (periodicSyncTask != null) {
+            periodicSyncTask.cancel();
+            periodicSyncTask = null;
+        }
+        if (!enabled) {
+            return;
+        }
+        // 每 2 秒輕量檢查在線玩家背包，涵蓋 /sf give、Slimefun 機器產出與其他插件發放的食物
+        periodicSyncTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (!enabled || foodValues.isEmpty()) {
+                return;
+            }
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                normalizeInventory(player.getInventory());
+            }
+        }, 40L, 40L);
     }
 
     public boolean isFeatureEnabled() {
@@ -135,6 +172,11 @@ public final class FoodTooltipManager implements Listener {
 
         plugin.getLogger().info("已載入 " + foodValues.size() + " 項 Slimefun 食物飽食度標示（自動偵測 "
                 + autoDetected + " 項，自訂覆寫 " + customCount + " 項）。");
+
+        // 掃描完成後立即為已在線的玩家補齊背包內的食物 Lore
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            normalizeInventory(player.getInventory());
+        }
     }
 
     private FoodValue detectFoodValue(SlimefunItem sfItem) {
@@ -305,20 +347,42 @@ public final class FoodTooltipManager implements Listener {
         return String.format(Locale.ROOT, "%.1f", rounded);
     }
 
-    private void normalizeInventory(Inventory inv) {
+    private boolean normalizeInventory(Inventory inv) {
         if (!enabled || foodValues.isEmpty() || inv == null) {
-            return;
+            return false;
         }
         if (inv.getHolder() instanceof BaseMenu) {
-            return;
+            return false;
         }
+        boolean changed = false;
         int size = inv.getSize();
         for (int i = 0; i < size; i++) {
             ItemStack stack = inv.getItem(i);
-            if (stack != null && !stack.getType().isAir()) {
-                applyTooltip(stack);
+            if (stack != null && !stack.getType().isAir() && applyTooltip(stack)) {
+                inv.setItem(i, stack);
+                changed = true;
             }
         }
+        if (changed && inv instanceof PlayerInventory playerInv && playerInv.getHolder() instanceof Player player) {
+            player.updateInventory();
+        }
+        return changed;
+    }
+
+    private void schedulePlayerSync(Player player) {
+        if (!enabled || player == null || !player.isOnline()) {
+            return;
+        }
+        UUID uuid = player.getUniqueId();
+        if (!pendingPlayerSync.add(uuid)) {
+            return;
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            pendingPlayerSync.remove(uuid);
+            if (player.isOnline()) {
+                normalizeInventory(player.getInventory());
+            }
+        });
     }
 
     // =========================================================================
@@ -340,13 +404,14 @@ public final class FoodTooltipManager implements Listener {
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onPickup(EntityPickupItemEvent event) {
-        if (!enabled || !(event.getEntity() instanceof Player)) {
+        if (!enabled || !(event.getEntity() instanceof Player player)) {
             return;
         }
         ItemStack stack = event.getItem().getItemStack();
         if (applyTooltip(stack)) {
             event.getItem().setItemStack(stack);
         }
+        schedulePlayerSync(player);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -362,16 +427,24 @@ public final class FoodTooltipManager implements Listener {
         normalizeInventory(player.getInventory());
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.MONITOR)
     public void onInventoryClick(InventoryClickEvent event) {
-        if (!enabled) {
+        if (!enabled || !(event.getWhoClicked() instanceof Player player)) {
             return;
         }
         if (event.getView().getTopInventory().getHolder() instanceof BaseMenu) {
             return;
         }
-        applyTooltip(event.getCurrentItem());
-        applyTooltip(event.getCursor());
+        // 不設 ignoreCancelled=true：Slimefun 指南作弊模式與多數機器 GUI 會取消點擊事件並直接 addItem 至玩家背包
+        schedulePlayerSync(player);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onInventoryClose(InventoryCloseEvent event) {
+        if (!enabled || !(event.getPlayer() instanceof Player player)) {
+            return;
+        }
+        schedulePlayerSync(player);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -379,14 +452,39 @@ public final class FoodTooltipManager implements Listener {
         if (!enabled) {
             return;
         }
-        applyTooltip(event.getPlayer().getInventory().getItem(event.getNewSlot()));
+        Player player = event.getPlayer();
+        int slot = event.getNewSlot();
+        ItemStack stack = player.getInventory().getItem(slot);
+        if (applyTooltip(stack)) {
+            player.getInventory().setItem(slot, stack);
+            player.updateInventory();
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onSwapHandItems(PlayerSwapHandItemsEvent event) {
+        if (!enabled) {
+            return;
+        }
+        ItemStack main = event.getMainHandItem();
+        if (applyTooltip(main)) {
+            event.setMainHandItem(main);
+        }
+        ItemStack off = event.getOffHandItem();
+        if (applyTooltip(off)) {
+            event.setOffHandItem(off);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCraft(CraftItemEvent event) {
-        if (!enabled) {
+        if (!enabled || !(event.getWhoClicked() instanceof Player player)) {
             return;
         }
-        applyTooltip(event.getCurrentItem());
+        ItemStack current = event.getCurrentItem();
+        if (applyTooltip(current)) {
+            event.setCurrentItem(current);
+        }
+        schedulePlayerSync(player);
     }
 }

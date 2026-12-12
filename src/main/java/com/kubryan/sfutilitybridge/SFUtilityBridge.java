@@ -248,6 +248,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         if (autoRestartManager != null) {
             autoRestartManager.shutdown();
         }
+        if (foodTooltipManager != null) {
+            foodTooltipManager.shutdown();
+        }
         if (discordBridgeManager != null) {
             discordBridgeManager.shutdown();
         }

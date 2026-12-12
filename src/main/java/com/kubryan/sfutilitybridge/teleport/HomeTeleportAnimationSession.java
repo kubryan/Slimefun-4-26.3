@@ -131,7 +131,7 @@ public final class HomeTeleportAnimationSession {
     private final Location originLocation;
     private final Location destinationLocation;
     private final boolean bedrockPlayer;
-    private final double destinationApexY;
+    private double destinationApexY;
     private final CompletableFuture<ServiceResult> resultFuture;
     private final Runnable onArrivalRecorder;
     private final CompletableFuture<Chunk> destinationChunkFuture;
@@ -256,6 +256,7 @@ public final class HomeTeleportAnimationSession {
 
     public boolean hasSwitchedToDestination() { return switchedToDestination; }
     public void markSwitchedToDestination() { this.switchedToDestination = true; }
+    public void setDestinationApexY(double destinationApexY) { this.destinationApexY = destinationApexY; }
 
     public boolean isFinished() { return finished; }
     public void markFinished() { this.finished = true; }
