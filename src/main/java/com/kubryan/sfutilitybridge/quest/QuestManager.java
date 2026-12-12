@@ -2,25 +2,41 @@ package com.kubryan.sfutilitybridge.quest;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.filter.TrashFilterManager;
+import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.input.InputValidator;
+import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
 import io.github.thebusybiscuit.slimefun4.api.events.MultiBlockInteractEvent;
+import io.github.thebusybiscuit.slimefun4.api.events.ResearchUnlockEvent;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.player.PlayerProfile;
 import io.github.thebusybiscuit.slimefun4.api.researches.Research;
 import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuide;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.Tag;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.io.IOException;
@@ -42,6 +58,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class QuestManager implements Listener {
 
+    private static final long TRACKER_INTERVAL_TICKS = 60L; // 每 3 秒巡檢一次探索與背包進度
+    private static final int AUTO_SAVE_EVERY_TICKS = 20;    // 每 20 次巡檢（約 60 秒）若資料有變更則存檔
+
     private final SFUtilityBridge plugin;
     private final File questsFile;
     private final File progressFile;
@@ -52,6 +71,9 @@ public class QuestManager implements Listener {
     private final Map<UUID, PlayerQuestProgress> progressByPlayer = new ConcurrentHashMap<>();
 
     private boolean featureEnabled;
+    private volatile boolean dirty = false;
+    private BukkitTask trackerTask;
+    private int trackerCycles = 0;
 
     public QuestManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
@@ -60,20 +82,59 @@ public class QuestManager implements Listener {
         reload();
     }
 
+    public void start() {
+        stopTracker();
+        if (!featureEnabled) {
+            return;
+        }
+        this.trackerTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (!featureEnabled) {
+                return;
+            }
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                recordPlayerExploration(player, player.getLocation());
+                scanInventoryForSfItems(player);
+                notifyNewlyReadyQuests(player);
+            }
+            trackerCycles++;
+            if (dirty && trackerCycles >= AUTO_SAVE_EVERY_TICKS) {
+                trackerCycles = 0;
+                savePlayerProgress();
+            }
+        }, 40L, TRACKER_INTERVAL_TICKS);
+    }
+
     public void reload() {
         this.featureEnabled = plugin.getConfig().getBoolean("quests.enabled", true);
         ensureQuestsFileExists();
         loadQuestsDefinition();
         loadPlayerProgress();
+        if (featureEnabled) {
+            start();
+        } else {
+            stopTracker();
+        }
     }
 
     public void shutdown() {
+        stopTracker();
         savePlayerProgress();
+    }
+
+    private void stopTracker() {
+        if (trackerTask != null) {
+            trackerTask.cancel();
+            trackerTask = null;
+        }
     }
 
     public boolean isFeatureEnabled() {
         return featureEnabled;
     }
+
+    // =========================================================================
+    // 任務觸發偵測監聽（多方塊、機器放置／互動、物品取得、研究與進出服）
+    // =========================================================================
 
     /**
      * 監聽玩家在世界中實際使用黏液科技多方塊機器（例如增強型工作台、堆肥機等）。
@@ -89,11 +150,189 @@ public class QuestManager implements Listener {
         if (player == null || sfItem == null) {
             return;
         }
+        recordMultiblockUsed(player, sfItem.getId());
+    }
 
-        String id = sfItem.getId().toUpperCase(Locale.ROOT);
+    /**
+     * 補強多方塊與已放置 Slimefun 機器互動偵測：
+     * 1) 即使發射器為空或 Slimefun 取消事件而未觸發 MultiBlockInteractEvent，右鍵增強型工作台／堆肥機也能正常計入。
+     * 2) 右鍵世界中已放置的 Slimefun 機器（如太陽能發電機、電動磨粉機、Networks 控制器）也會記錄持有過該機器。
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerInteract(PlayerInteractEvent event) {
+        if (!featureEnabled || event.getAction() != Action.RIGHT_CLICK_BLOCK) {
+            return;
+        }
+        Block clicked = event.getClickedBlock();
+        Player player = event.getPlayer();
+        if (clicked == null || player == null) {
+            return;
+        }
+
+        // 檢查增強型工作台（工作台在發射器上方，點其中任一格皆可辨識）
+        Material type = clicked.getType();
+        if (type == Material.CRAFTING_TABLE && clicked.getRelative(BlockFace.DOWN).getType() == Material.DISPENSER) {
+            recordMultiblockUsed(player, "ENHANCED_CRAFTING_TABLE");
+        } else if (type == Material.DISPENSER && clicked.getRelative(BlockFace.UP).getType() == Material.CRAFTING_TABLE) {
+            recordMultiblockUsed(player, "ENHANCED_CRAFTING_TABLE");
+        } else if ((type == Material.CAULDRON || type == Material.WATER_CAULDRON)
+                && (Tag.SLABS.isTagged(clicked.getRelative(BlockFace.UP).getType())
+                || Tag.TRAPDOORS.isTagged(clicked.getRelative(BlockFace.UP).getType()))) {
+            recordMultiblockUsed(player, "COMPOSTER");
+        }
+
+        // 檢查是否右鍵已放置於世界的 Slimefun 機器方塊
+        try {
+            SlimefunItem placedSf = BlockStorage.check(clicked);
+            if (placedSf != null) {
+                recordSfItemObtained(player, placedSf.getId());
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockPlace(BlockPlaceEvent event) {
+        if (!featureEnabled) {
+            return;
+        }
+        recordSfItemFromStack(event.getPlayer(), event.getItemInHand());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPickup(EntityPickupItemEvent event) {
+        if (!featureEnabled || !(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        recordSfItemFromStack(player, event.getItem().getItemStack());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCraft(CraftItemEvent event) {
+        if (!featureEnabled || !(event.getWhoClicked() instanceof Player player)) {
+            return;
+        }
+        recordSfItemFromStack(player, event.getCurrentItem());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!featureEnabled || !(event.getWhoClicked() instanceof Player player)) {
+            return;
+        }
+        if (event.getView().getTopInventory().getHolder() instanceof BaseMenu) {
+            return;
+        }
+        recordSfItemFromStack(player, event.getCurrentItem());
+        recordSfItemFromStack(player, event.getCursor());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onResearchUnlock(ResearchUnlockEvent event) {
+        if (!featureEnabled || event.getPlayer() == null) {
+            return;
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (event.getPlayer().isOnline()) {
+                notifyNewlyReadyQuests(event.getPlayer());
+            }
+        });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        if (!featureEnabled) {
+            return;
+        }
+        Player player = event.getPlayer();
+        // 預先載入 Slimefun PlayerProfile，避免研究型任務檢查時尚未載入快取
+        PlayerProfile.request(player);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (player.isOnline()) {
+                scanInventoryForSfItems(player);
+                recordPlayerExploration(player, player.getLocation());
+            }
+        }, 20L);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        if (dirty) {
+            savePlayerProgress();
+        }
+    }
+
+    private void recordMultiblockUsed(Player player, String rawId) {
+        if (player == null || rawId == null || rawId.isBlank()) {
+            return;
+        }
+        String id = rawId.trim().toUpperCase(Locale.ROOT);
         PlayerQuestProgress progress = getOrCreateProgress(player.getUniqueId());
         if (progress.usedMultiblocks.add(id)) {
+            dirty = true;
             savePlayerProgress();
+            notifyNewlyReadyQuests(player);
+        }
+    }
+
+    private void recordSfItemFromStack(Player player, ItemStack stack) {
+        if (player == null || stack == null || stack.getType().isAir() || !stack.hasItemMeta()) {
+            return;
+        }
+        SlimefunItem sf = SlimefunItem.getByItem(stack);
+        if (sf != null) {
+            recordSfItemObtained(player, sf.getId());
+        }
+    }
+
+    private void recordSfItemObtained(Player player, String rawId) {
+        if (player == null || rawId == null || rawId.isBlank()) {
+            return;
+        }
+        String id = rawId.trim().toUpperCase(Locale.ROOT);
+        PlayerQuestProgress progress = getOrCreateProgress(player.getUniqueId());
+        if (progress.obtainedSfItems.add(id)) {
+            dirty = true;
+            notifyNewlyReadyQuests(player);
+        }
+    }
+
+    private void scanInventoryForSfItems(Player player) {
+        if (player == null || !player.isOnline()) {
+            return;
+        }
+        PlayerQuestProgress progress = getOrCreateProgress(player.getUniqueId());
+        for (ItemStack stack : player.getInventory().getContents()) {
+            if (stack == null || stack.getType().isAir() || !stack.hasItemMeta()) {
+                continue;
+            }
+            SlimefunItem sf = SlimefunItem.getByItem(stack);
+            if (sf != null && progress.obtainedSfItems.add(sf.getId().toUpperCase(Locale.ROOT))) {
+                dirty = true;
+            }
+        }
+    }
+
+    /**
+     * 檢查玩家是否有新達成（尚未提示過且可領取）的任務，立即給予聊天提示與音效回饋。
+     */
+    private void notifyNewlyReadyQuests(Player player) {
+        if (!featureEnabled || player == null || !player.isOnline()) {
+            return;
+        }
+        PlayerQuestProgress progress = getOrCreateProgress(player.getUniqueId());
+        for (QuestDefinition quest : questsById.values()) {
+            if (progress.claimedQuests.contains(quest.id()) || progress.notifiedReadyQuests.contains(quest.id())) {
+                continue;
+            }
+            if (getQuestStatus(player, quest) == QuestStatus.READY_TO_CLAIM) {
+                progress.notifiedReadyQuests.add(quest.id());
+                player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.75f, 1.35f);
+                player.sendMessage(ChatColor.translateAlternateColorCodes(
+                        '&',
+                        "&8[&6SFBridge&8] &a&l✦ 任務條件達成：&f" + quest.name() + " &7（開啟主選單「開荒任務書」即可領取獎勵！）"
+                ));
+            }
         }
     }
 
@@ -397,6 +636,8 @@ public class QuestManager implements Listener {
 
         PlayerQuestProgress progress = getOrCreateProgress(player.getUniqueId());
         progress.claimedQuests.add(quest.id());
+        progress.notifiedReadyQuests.remove(quest.id());
+        dirty = true;
         savePlayerProgress();
 
         if (quest.xp() > 0) {
@@ -424,6 +665,7 @@ public class QuestManager implements Listener {
                     "&6&l✦ 解鎖新章節：&f" + nextChapter.name()
             ));
         }
+        notifyNewlyReadyQuests(player);
         return true;
     }
 
@@ -450,6 +692,12 @@ public class QuestManager implements Listener {
         }
         PlayerQuestProgress progress = getOrCreateProgress(uuid);
         progress.stats.merge(statKey, delta, Integer::sum);
+        dirty = true;
+
+        Player online = Bukkit.getPlayer(uuid);
+        if (online != null && online.isOnline()) {
+            notifyNewlyReadyQuests(online);
+        }
     }
 
     public void recordPlayerExploration(Player player, Location loc) {
@@ -458,17 +706,23 @@ public class QuestManager implements Listener {
         }
         PlayerQuestProgress progress = getOrCreateProgress(player.getUniqueId());
         String biomeKey = loc.getBlock().getBiome().getKey().getKey().toLowerCase(Locale.ROOT);
-        progress.visitedBiomes.add(biomeKey);
+        if (progress.visitedBiomes.add(biomeKey)) {
+            dirty = true;
+        }
 
         if (biomeKey.contains("desert") || biomeKey.contains("ocean") || biomeKey.contains("badlands")) {
-            progress.stats.put("high_oil_biome", 1);
+            if (progress.stats.putIfAbsent("high_oil_biome", 1) == null) {
+                dirty = true;
+            }
         }
 
         if (loc.getBlockY() < 0) {
             ItemStack mainHand = player.getInventory().getItemInMainHand();
             Material mat = mainHand.getType();
             if (mat == Material.IRON_PICKAXE || mat == Material.DIAMOND_PICKAXE || mat == Material.NETHERITE_PICKAXE) {
-                progress.stats.put("deep_cave_miner", 1);
+                if (progress.stats.putIfAbsent("deep_cave_miner", 1) == null) {
+                    dirty = true;
+                }
             }
         }
     }
@@ -495,6 +749,12 @@ public class QuestManager implements Listener {
                     TrashFilterManager tfm = plugin.getTrashFilterManager();
                     yield tfm != null ? tfm.getEntries(player).size() : 0;
                 }
+                case "waypoint_created" -> {
+                    int recorded = progress.stats.getOrDefault(key, 0);
+                    WaypointManager wm = plugin.getWaypointManager();
+                    int existing = (wm != null) ? wm.getWaypoints(player.getUniqueId()).size() : 0;
+                    yield Math.max(recorded, existing);
+                }
                 default -> progress.stats.getOrDefault(key, 0);
             };
             if (current >= target) {
@@ -502,11 +762,15 @@ public class QuestManager implements Listener {
             }
         }
 
-        // 3. 檢查背包持有 Slimefun 物品
+        // 3. 檢查歷史持有／放置紀錄或目前背包內的 Slimefun 物品
         if (!quest.sfItems().isEmpty()) {
             Set<String> targetIds = new HashSet<>();
             for (String raw : quest.sfItems()) {
-                targetIds.add(raw.trim().toUpperCase(Locale.ROOT));
+                String normalized = raw.trim().toUpperCase(Locale.ROOT);
+                if (progress.obtainedSfItems.contains(normalized)) {
+                    return true;
+                }
+                targetIds.add(normalized);
             }
             for (ItemStack stack : player.getInventory().getContents()) {
                 if (stack == null || stack.getType().isAir()) {
@@ -514,6 +778,8 @@ public class QuestManager implements Listener {
                 }
                 SlimefunItem sf = SlimefunItem.getByItem(stack);
                 if (sf != null && targetIds.contains(sf.getId().toUpperCase(Locale.ROOT))) {
+                    progress.obtainedSfItems.add(sf.getId().toUpperCase(Locale.ROOT));
+                    dirty = true;
                     return true;
                 }
             }
@@ -600,8 +866,21 @@ public class QuestManager implements Listener {
                 }
                 PlayerQuestProgress p = new PlayerQuestProgress();
                 p.claimedQuests.addAll(sec.getStringList("claimed"));
-                p.visitedBiomes.addAll(sec.getStringList("biomes"));
-                p.usedMultiblocks.addAll(sec.getStringList("multiblocks"));
+                for (String biome : sec.getStringList("biomes")) {
+                    if (biome != null && !biome.isBlank()) {
+                        p.visitedBiomes.add(biome.trim().toLowerCase(Locale.ROOT));
+                    }
+                }
+                for (String mb : sec.getStringList("multiblocks")) {
+                    if (mb != null && !mb.isBlank()) {
+                        p.usedMultiblocks.add(mb.trim().toUpperCase(Locale.ROOT));
+                    }
+                }
+                for (String sf : sec.getStringList("sf-items")) {
+                    if (sf != null && !sf.isBlank()) {
+                        p.obtainedSfItems.add(sf.trim().toUpperCase(Locale.ROOT));
+                    }
+                }
                 ConfigurationSection statsSec = sec.getConfigurationSection("stats");
                 if (statsSec != null) {
                     for (String k : statsSec.getKeys(false)) {
@@ -612,6 +891,7 @@ public class QuestManager implements Listener {
             } catch (IllegalArgumentException ignored) {
             }
         }
+        dirty = false;
     }
 
     public void savePlayerProgress() {
@@ -622,6 +902,7 @@ public class QuestManager implements Listener {
             cfg.set(base + "claimed", new ArrayList<>(p.claimedQuests));
             cfg.set(base + "biomes", new ArrayList<>(p.visitedBiomes));
             cfg.set(base + "multiblocks", new ArrayList<>(p.usedMultiblocks));
+            cfg.set(base + "sf-items", new ArrayList<>(p.obtainedSfItems));
             for (Map.Entry<String, Integer> st : p.stats.entrySet()) {
                 cfg.set(base + "stats." + st.getKey(), st.getValue());
             }
@@ -631,6 +912,7 @@ public class QuestManager implements Listener {
                 plugin.getDataFolder().mkdirs();
             }
             cfg.save(progressFile);
+            dirty = false;
         } catch (IOException e) {
             plugin.getLogger().warning("儲存 quest-progress.yml 失敗: " + e.getMessage());
         }
@@ -689,6 +971,8 @@ public class QuestManager implements Listener {
         final Set<String> claimedQuests = ConcurrentHashMap.newKeySet();
         final Set<String> visitedBiomes = ConcurrentHashMap.newKeySet();
         final Set<String> usedMultiblocks = ConcurrentHashMap.newKeySet();
+        final Set<String> obtainedSfItems = ConcurrentHashMap.newKeySet();
+        final Set<String> notifiedReadyQuests = ConcurrentHashMap.newKeySet();
         final Map<String, Integer> stats = new ConcurrentHashMap<>();
     }
 }

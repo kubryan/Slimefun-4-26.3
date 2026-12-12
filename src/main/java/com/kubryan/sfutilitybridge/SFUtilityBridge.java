@@ -30,6 +30,7 @@ import com.kubryan.sfutilitybridge.network.WirelessRemoteListener;
 import com.kubryan.sfutilitybridge.config.ConfigManager;
 import com.kubryan.sfutilitybridge.database.DatabaseManager;
 import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
+import com.kubryan.sfutilitybridge.food.FoodTooltipManager;
 import com.kubryan.sfutilitybridge.system.AutoRestartManager;
 import com.kubryan.sfutilitybridge.quest.QuestManager;
 import com.kubryan.sfutilitybridge.research.ResearchSyncManager;
@@ -97,6 +98,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     private DatabaseManager databaseManager;
     private DiscordBridgeManager discordBridgeManager;
     private AutoRestartManager autoRestartManager;
+    private FoodTooltipManager foodTooltipManager;
     private HomeTeleportAnimationManager homeTeleportAnimationManager;
     private ClaimManager claimManager;
     private BoundaryDisplayManager boundaryDisplayManager;
@@ -112,6 +114,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.databaseManager = new DatabaseManager(this);
         this.discordBridgeManager = new DiscordBridgeManager(this);
         this.autoRestartManager = new AutoRestartManager(this);
+        this.foodTooltipManager = new FoodTooltipManager(this);
 
         this.serviceManager = new ServiceManager(this);
         this.chatInputManager = new ChatInputManager(this);
@@ -159,6 +162,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
             pm.registerEvents(new MultiblockBatchListener(this), this);
             pm.registerEvents(this.questManager, this);
             pm.registerEvents(this.discordBridgeManager.getEventNotifier().createSlimefunListener(), this);
+            pm.registerEvents(this.foodTooltipManager, this);
         }
         pm.registerEvents(this.discordBridgeManager.getChatListener(), this);
         pm.registerEvents(this.discordBridgeManager.getEventNotifier(), this);
@@ -186,6 +190,8 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.claimManager.start();
         this.discordBridgeManager.start();
         this.autoRestartManager.start();
+        this.foodTooltipManager.start();
+        this.questManager.start();
     }
 
     @Override
@@ -275,6 +281,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         }
         if (autoRestartManager != null) {
             autoRestartManager.reload();
+        }
+        if (foodTooltipManager != null) {
+            foodTooltipManager.reload();
         }
         if (chatInputManager != null) {
             chatInputManager.clearAll();
@@ -447,6 +456,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public DatabaseManager getDatabaseManager() { return databaseManager; }
     public DiscordBridgeManager getDiscordBridgeManager() { return discordBridgeManager; }
     public AutoRestartManager getAutoRestartManager() { return autoRestartManager; }
+    public FoodTooltipManager getFoodTooltipManager() { return foodTooltipManager; }
     public HomeTeleportAnimationManager getHomeTeleportAnimationManager() { return homeTeleportAnimationManager; }
     public ClaimManager getClaimManager() { return claimManager; }
     public BoundaryDisplayManager getBoundaryDisplayManager() { return boundaryDisplayManager; }

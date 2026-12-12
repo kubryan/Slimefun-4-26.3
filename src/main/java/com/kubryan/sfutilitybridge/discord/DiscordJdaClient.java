@@ -11,6 +11,7 @@ import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
+import net.dv8tion.jda.api.exceptions.InsufficientPermissionException;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.CommandData;
@@ -24,7 +25,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 
@@ -48,6 +51,7 @@ final class DiscordJdaClient {
     private final DiscordBridgeManager manager;
     private final DiscordSlashCommandHandler slashHandler;
     private final IncomingMessageHandler incomingHandler;
+    private final Map<String, Long> permWarnCooldownMs = new ConcurrentHashMap<>();
 
     private volatile JDA jda;
     private volatile boolean ready = false;
@@ -111,13 +115,21 @@ final class DiscordJdaClient {
         if (channel == null || content == null || content.isBlank()) {
             return;
         }
+        if (!channel.canTalk()) {
+            warnMissingChannelPermission(channel, "MESSAGE_SEND");
+            return;
+        }
         String safe = content.length() > 1900 ? content.substring(0, 1900) : content;
-        channel.sendMessage(safe)
-                .setAllowedMentions(Collections.emptyList())
-                .queue(
-                        null,
-                        err -> plugin.getLogger().warning("發送 Discord 訊息失敗: " + err.getMessage())
-                );
+        try {
+            channel.sendMessage(safe)
+                    .setAllowedMentions(Collections.emptyList())
+                    .queue(
+                            null,
+                            err -> plugin.getLogger().warning("發送 Discord 訊息失敗: " + err.getMessage())
+                    );
+        } catch (InsufficientPermissionException ex) {
+            warnMissingChannelPermission(channel, ex.getPermission().name());
+        }
     }
 
     void sendEmbed(String channelId, String title, String description, Color color, String thumbnailUrl) {
@@ -125,13 +137,21 @@ final class DiscordJdaClient {
         if (channel == null) {
             return;
         }
+        if (!channel.canTalk()) {
+            warnMissingChannelPermission(channel, "MESSAGE_SEND");
+            return;
+        }
         EmbedBuilder embed = buildEmbed(title, description, color, thumbnailUrl);
-        channel.sendMessageEmbeds(embed.build())
-                .setAllowedMentions(Collections.emptyList())
-                .queue(
-                        null,
-                        err -> plugin.getLogger().warning("發送 Discord Embed 失敗: " + err.getMessage())
-                );
+        try {
+            channel.sendMessageEmbeds(embed.build())
+                    .setAllowedMentions(Collections.emptyList())
+                    .queue(
+                            null,
+                            err -> plugin.getLogger().warning("發送 Discord Embed 失敗: " + err.getMessage())
+                    );
+        } catch (InsufficientPermissionException ex) {
+            warnMissingChannelPermission(channel, ex.getPermission().name());
+        }
     }
 
     /**
@@ -139,7 +159,7 @@ final class DiscordJdaClient {
      */
     void sendEmbedBlocking(String channelId, String title, String description, Color color, long timeoutMillis) {
         TextChannel channel = resolveTextChannel(channelId);
-        if (channel == null) {
+        if (channel == null || !channel.canTalk()) {
             return;
         }
         EmbedBuilder embed = buildEmbed(title, description, color, null);
@@ -149,8 +169,20 @@ final class DiscordJdaClient {
                     .submit()
                     .get(timeoutMillis, TimeUnit.MILLISECONDS);
         } catch (Exception ignored) {
-            // 關服逾時不阻塞主執行緒關閉
+            // 關服逾時或權限不足時不阻塞主執行緒關閉
         }
+    }
+
+    private void warnMissingChannelPermission(TextChannel channel, String permissionName) {
+        long now = System.currentTimeMillis();
+        String key = channel.getId() + ":" + permissionName;
+        Long last = permWarnCooldownMs.get(key);
+        if (last != null && (now - last) < 60_000L) {
+            return;
+        }
+        permWarnCooldownMs.put(key, now);
+        plugin.getLogger().warning("Discord Bot 在頻道 #" + channel.getName() + " (" + channel.getId()
+                + ") 缺少權限 " + permissionName + "，請至該頻道的「編輯頻道 -> 權限」為 Bot 開啟「檢視頻道、傳送訊息、嵌入連結」。");
     }
 
     void shutdown() {

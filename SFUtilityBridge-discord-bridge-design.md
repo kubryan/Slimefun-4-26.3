@@ -1,6 +1,6 @@
 # SFUtilityBridge Discord ↔ Minecraft 雙向連通設計文件
 
-> 狀態：已完成實作（待伺服器實機與 Discord Bot 連線驗收，2026-12-12）  
+> 狀態：已完成實作（含 Java／基岩版雙端選單入口、頻道權限防呆與定時重啟系統通知整合，2026-12-12）  
 > 日期：2026-12-12  
 > 專案：SFUtilityBridge（Paper 26.3 / Java 25，Slimefun4 addon）
 
@@ -48,7 +48,8 @@ src/main/java/com/kubryan/sfutilitybridge/discord/
   - `reloadPlugin()`：呼叫 `discordBridgeManager.reload()`（先安全關閉舊 JDA 連線，再依新 `discord.yml` 重連）。
   - `onDisable()`：先發送關服通知（限時等待最多 2 秒避免卡關服），再呼叫 `discordBridgeManager.shutdown()` 釋放 JDA 與排程／HTTP 資源。
 - **`MainCommand.java`**：新增 `/sfbridge discord [link|unlink|status]` 子指令（沿用既有 `sfutilitybridge.use` 權限，不新增權限節點）供 Java／基岩版玩家在遊戲內產生配對碼、查看狀態或解除綁定。
-- **`BedrockFormManager.java`（階段 4）**：於「帳號與跨平台」分類下提供基岩版原生表單入口（產生 6 位數綁定碼／查看綁定狀態／解除綁定），維持 Java 與基岩版行為等價。
+- **`MainMenu.java` & `BedrockFormManager.java`**：於 Java 版主選單與基岩版原生表單的「帳號與跨平台」分類皆固定顯示「Discord 帳號綁定」按鈕（未啟用時亦顯示狀態提示），支援一鍵產生 6 位數配對碼、查看狀態與解除綁定。
+- **權限防呆與系統通知**：`DiscordJdaClient` 於發送訊息／Embed 前檢查 `channel.canTalk()` 並捕捉 `InsufficientPermissionException`（每 60 秒限流輸出中文設定提示，不中斷 Bukkit 事件）；另提供 `DiscordBridgeManager#sendSystemNotice(...)` 供 `AutoRestartManager` 發送定時重啟倒數通知。
 
 ## 4. 資料庫結構設計（沿用 `com.kubryan.sfutilitybridge.database`）
 

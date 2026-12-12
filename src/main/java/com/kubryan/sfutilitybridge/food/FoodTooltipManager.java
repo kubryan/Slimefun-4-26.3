@@ -1,0 +1,392 @@
+package com.kubryan.sfutilitybridge.food;
+
+import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import io.github.thebusybiscuit.slimefun4.api.items.ItemSetting;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import io.github.thebusybiscuit.slimefun4.implementation.items.food.DietCookie;
+import io.github.thebusybiscuit.slimefun4.implementation.items.food.FortuneCookie;
+import io.github.thebusybiscuit.slimefun4.implementation.items.food.Juice;
+import io.github.thebusybiscuit.slimefun4.implementation.items.food.MeatJerky;
+import io.github.thebusybiscuit.slimefun4.implementation.items.food.MonsterJerky;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.FoodProperties;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Slimefun 與其擴充（如 ExoticGarden）食物飽食度／飽和度純 Lore 標示管理器。
+ * 不修改原版食物，也不寫入 DataComponentTypes.FOOD，確保所有 Java 版（免裝模組）與基岩版玩家皆可見，
+ * 並於撿起、開箱、點擊與進服時自動正規化，讓新舊同款食物維持正常堆疊。
+ */
+public final class FoodTooltipManager implements Listener {
+
+    private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
+    private static final String DETECT_MARKER = "飽食度：";
+
+    public record FoodValue(int nutrition, float saturation) {
+    }
+
+    private final SFUtilityBridge plugin;
+    private final Map<String, FoodValue> foodValues = new ConcurrentHashMap<>();
+
+    private boolean enabled;
+    private String loreFormat;
+
+    public FoodTooltipManager(SFUtilityBridge plugin) {
+        this.plugin = Objects.requireNonNull(plugin, "plugin");
+        loadConfig();
+    }
+
+    public void start() {
+        // 延後 20 ticks 掃描，確保 ExoticGarden 等所有 Slimefun 擴充都已完成物品註冊
+        Bukkit.getScheduler().runTaskLater(plugin, this::scanSlimefunFoods, 20L);
+    }
+
+    public void reload() {
+        loadConfig();
+        scanSlimefunFoods();
+    }
+
+    public boolean isFeatureEnabled() {
+        return enabled;
+    }
+
+    public int getRegisteredFoodCount() {
+        return foodValues.size();
+    }
+
+    private void loadConfig() {
+        var cfg = plugin.getConfig();
+        this.enabled = cfg.getBoolean("food-tooltip.enabled", true);
+        String fmt = cfg.getString(
+                "food-tooltip.lore-format",
+                "&6飽食度：&e+%nutrition% &7(%drumsticks% 雞腿) &8| &6飽和度：&e+%saturation%"
+        );
+        this.loreFormat = (fmt == null || fmt.isBlank())
+                ? "&6飽食度：&e+%nutrition% &7(%drumsticks% 雞腿) &8| &6飽和度：&e+%saturation%"
+                : fmt;
+    }
+
+    public void scanSlimefunFoods() {
+        foodValues.clear();
+        if (!enabled) {
+            return;
+        }
+        if (!Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+            return;
+        }
+
+        int autoDetected = 0;
+        for (SlimefunItem sfItem : Slimefun.getRegistry().getAllSlimefunItems()) {
+            if (sfItem == null) {
+                continue;
+            }
+            FoodValue detected = detectFoodValue(sfItem);
+            if (detected != null) {
+                foodValues.put(sfItem.getId(), detected);
+                autoDetected++;
+            }
+        }
+
+        // 套用 config.yml 自訂覆寫或手動補充的食物數值
+        ConfigurationSection customSection = plugin.getConfig().getConfigurationSection("food-tooltip.custom-values");
+        int customCount = 0;
+        if (customSection != null) {
+            for (String sfId : customSection.getKeys(false)) {
+                ConfigurationSection entry = customSection.getConfigurationSection(sfId);
+                if (entry == null) {
+                    continue;
+                }
+                int nutrition = Math.max(0, entry.getInt("nutrition", 0));
+                float saturation = (float) Math.max(0.0, entry.getDouble("saturation", nutrition * 0.6));
+                if (nutrition > 0 || saturation > 0.0f) {
+                    foodValues.put(sfId.trim().toUpperCase(Locale.ROOT), new FoodValue(nutrition, saturation));
+                    customCount++;
+                }
+            }
+        }
+
+        plugin.getLogger().info("已載入 " + foodValues.size() + " 項 Slimefun 食物飽食度標示（自動偵測 "
+                + autoDetected + " 項，自訂覆寫 " + customCount + " 項）。");
+    }
+
+    private FoodValue detectFoodValue(SlimefunItem sfItem) {
+        // 1. ExoticGarden CustomFood 與其他支援 getFoodValue() 的擴充食物
+        FoodValue reflected = tryDetectByReflection(sfItem);
+        if (reflected != null) {
+            return reflected;
+        }
+
+        // 2. Slimefun4 本體食物類別
+        if (sfItem instanceof MeatJerky) {
+            FoodValue base = readVanillaFood(sfItem.getItem().getType());
+            int nutrition = (base != null) ? base.nutrition() : 6;
+            float baseSat = (base != null) ? base.saturation() : 6.0f;
+            float extraSat = readIntSetting(sfItem, "saturation", 6);
+            return new FoodValue(nutrition, baseSat + extraSat);
+        }
+        if (sfItem instanceof MonsterJerky) {
+            return new FoodValue(4, 2.8f);
+        }
+        if (sfItem instanceof Juice) {
+            return new FoodValue(4, 4.0f);
+        }
+        if (sfItem instanceof DietCookie || sfItem instanceof FortuneCookie) {
+            return new FoodValue(2, 0.4f);
+        }
+
+        return null;
+    }
+
+    private FoodValue tryDetectByReflection(SlimefunItem sfItem) {
+        Class<?> clazz = sfItem.getClass();
+        Integer foodValue = invokeIntMethod(clazz, sfItem, "getFoodValue");
+        if (foodValue == null) {
+            foodValue = invokeIntMethod(clazz, sfItem, "getHunger");
+        }
+        if (foodValue == null) {
+            foodValue = invokeIntMethod(clazz, sfItem, "getFoodLevel");
+        }
+        if (foodValue == null || foodValue <= 0) {
+            return null;
+        }
+
+        Float saturation = invokeFloatMethod(clazz, sfItem, "getSaturation");
+        float sat = (saturation != null && saturation >= 0.0f)
+                ? saturation
+                : Math.round(foodValue * 0.6f * 10.0f) / 10.0f;
+        return new FoodValue(foodValue, sat);
+    }
+
+    private static Integer invokeIntMethod(Class<?> clazz, Object target, String methodName) {
+        try {
+            Method m = clazz.getMethod(methodName);
+            if (m.getParameterCount() != 0) {
+                return null;
+            }
+            Object result = m.invoke(target);
+            if (result instanceof Number num) {
+                return num.intValue();
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static Float invokeFloatMethod(Class<?> clazz, Object target, String methodName) {
+        try {
+            Method m = clazz.getMethod(methodName);
+            if (m.getParameterCount() != 0) {
+                return null;
+            }
+            Object result = m.invoke(target);
+            if (result instanceof Number num) {
+                return num.floatValue();
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static int readIntSetting(SlimefunItem sfItem, String key, int fallback) {
+        try {
+            Optional<ItemSetting<Integer>> setting = sfItem.getItemSetting(key, Integer.class);
+            if (setting.isPresent() && setting.get().getValue() != null) {
+                return setting.get().getValue();
+            }
+        } catch (Throwable ignored) {
+        }
+        return fallback;
+    }
+
+    private static FoodValue readVanillaFood(Material material) {
+        if (material == null || !material.isItem()) {
+            return null;
+        }
+        FoodProperties props = material.getDefaultData(DataComponentTypes.FOOD);
+        if (props == null) {
+            return null;
+        }
+        return new FoodValue(props.nutrition(), props.saturation());
+    }
+
+    /**
+     * 若目標物品屬於已辨識的 Slimefun 食物，為其補上或更新飽食度 Lore（不影響原版物品）。
+     */
+    public boolean applyTooltip(ItemStack item) {
+        if (!enabled || foodValues.isEmpty() || item == null || item.getType().isAir() || !item.hasItemMeta()) {
+            return false;
+        }
+        SlimefunItem sfItem = SlimefunItem.getByItem(item);
+        if (sfItem == null) {
+            return false;
+        }
+        FoodValue value = foodValues.get(sfItem.getId());
+        if (value == null) {
+            return false;
+        }
+
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return false;
+        }
+
+        Component desiredLine = buildLoreLine(value);
+        String desiredPlain = PLAIN.serialize(desiredLine);
+
+        List<Component> currentLore = meta.lore();
+        List<Component> updatedLore = (currentLore != null) ? new ArrayList<>(currentLore) : new ArrayList<>();
+
+        int existingIndex = -1;
+        for (int i = 0; i < updatedLore.size(); i++) {
+            String plain = PLAIN.serialize(updatedLore.get(i));
+            if (plain.contains(DETECT_MARKER)) {
+                if (plain.equals(desiredPlain)) {
+                    return false; // 已經是最新標示，無需重複寫入
+                }
+                existingIndex = i;
+                break;
+            }
+        }
+
+        if (existingIndex >= 0) {
+            updatedLore.set(existingIndex, desiredLine);
+        } else {
+            updatedLore.add(desiredLine);
+        }
+
+        meta.lore(updatedLore);
+        item.setItemMeta(meta);
+        return true;
+    }
+
+    private Component buildLoreLine(FoodValue value) {
+        String drumsticks = formatDecimal(value.nutrition() / 2.0);
+        String saturation = formatDecimal(value.saturation());
+        String formatted = loreFormat
+                .replace("%nutrition%", String.valueOf(value.nutrition()))
+                .replace("%drumsticks%", drumsticks)
+                .replace("%saturation%", saturation);
+        return BaseMenu.colorizeItemText(formatted);
+    }
+
+    private static String formatDecimal(double value) {
+        double rounded = Math.round(value * 10.0) / 10.0;
+        if (Math.abs(rounded - Math.rint(rounded)) < 0.001) {
+            return String.valueOf((long) Math.rint(rounded));
+        }
+        return String.format(Locale.ROOT, "%.1f", rounded);
+    }
+
+    private void normalizeInventory(Inventory inv) {
+        if (!enabled || foodValues.isEmpty() || inv == null) {
+            return;
+        }
+        if (inv.getHolder() instanceof BaseMenu) {
+            return;
+        }
+        int size = inv.getSize();
+        for (int i = 0; i < size; i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack != null && !stack.getType().isAir()) {
+                applyTooltip(stack);
+            }
+        }
+    }
+
+    // =========================================================================
+    // 事件監聽：自動補齊並保持新舊食物可正常堆疊
+    // =========================================================================
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        if (!enabled) {
+            return;
+        }
+        Player player = event.getPlayer();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (player.isOnline()) {
+                normalizeInventory(player.getInventory());
+            }
+        }, 2L);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onPickup(EntityPickupItemEvent event) {
+        if (!enabled || !(event.getEntity() instanceof Player)) {
+            return;
+        }
+        ItemStack stack = event.getItem().getItemStack();
+        if (applyTooltip(stack)) {
+            event.getItem().setItemStack(stack);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onInventoryOpen(InventoryOpenEvent event) {
+        if (!enabled || !(event.getPlayer() instanceof Player player)) {
+            return;
+        }
+        Inventory top = event.getView().getTopInventory();
+        if (top.getHolder() instanceof BaseMenu) {
+            return;
+        }
+        normalizeInventory(top);
+        normalizeInventory(player.getInventory());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!enabled) {
+            return;
+        }
+        if (event.getView().getTopInventory().getHolder() instanceof BaseMenu) {
+            return;
+        }
+        applyTooltip(event.getCurrentItem());
+        applyTooltip(event.getCursor());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onItemHeld(PlayerItemHeldEvent event) {
+        if (!enabled) {
+            return;
+        }
+        applyTooltip(event.getPlayer().getInventory().getItem(event.getNewSlot()));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCraft(CraftItemEvent event) {
+        if (!enabled) {
+            return;
+        }
+        applyTooltip(event.getCurrentItem());
+    }
+}

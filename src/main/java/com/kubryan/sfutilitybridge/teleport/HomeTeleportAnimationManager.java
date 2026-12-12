@@ -5,6 +5,7 @@ import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.command.MainCommand;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.input.InputValidator;
+import com.kubryan.sfutilitybridge.service.BackService;
 import com.kubryan.sfutilitybridge.service.HomeService;
 import com.kubryan.sfutilitybridge.service.ServiceResult;
 import net.kyori.adventure.text.Component;
@@ -240,7 +241,7 @@ public class HomeTeleportAnimationManager implements Listener {
             return CompletableFuture.completedFuture(ServiceResult.fail(
                     "messages.home-invalid-world",
                     "&c目標 &f%home% &c所在的世界目前無法前往。",
-                    Map.of("%home%", targetDisplayName, safeKind.targetPlaceholder(), targetDisplayName)
+                    buildTargetPlaceholders(safeKind, targetDisplayName)
             ));
         }
 
@@ -620,8 +621,19 @@ public class HomeTeleportAnimationManager implements Listener {
         session.completeFuture(ServiceResult.ok(
                 kind.arrivedKey(),
                 kind.arrivedDefault(),
-                Map.of(kind.targetPlaceholder(), session.homeDisplayName(), "%home%", session.homeDisplayName())
+                buildTargetPlaceholders(kind, session.homeDisplayName())
         ));
+    }
+
+    private static Map<String, String> buildTargetPlaceholders(
+            HomeTeleportAnimationSession.TeleportKind kind,
+            String displayName
+    ) {
+        String key = kind.targetPlaceholder();
+        if ("%home%".equals(key)) {
+            return Map.of("%home%", displayName);
+        }
+        return Map.of(key, displayName, "%home%", displayName);
     }
 
     private void cancelSession(Player player, HomeTeleportAnimationSession session, String msgKey, String defaultMsg) {
@@ -1167,10 +1179,20 @@ public class HomeTeleportAnimationManager implements Listener {
             return;
         }
 
-        // 2. 非動畫期間：若啟用 /home 指令動畫且玩家個人開關開啟，將 /home 導向無縫傳送流程
+        // 2. 非動畫期間：若啟用指令動畫且玩家個人開關開啟，將 /home 與 /back 導向無縫傳送流程
         if (!applyToHomeCommand || !isAnimationEnabledFor(player)) {
             return;
         }
+
+        if (isBackTeleportCommandLabel(parts[0]) && parts.length == 1) {
+            BackService backService = plugin.getServiceManager().getBackService();
+            if (backService != null && backService.isEnabled()) {
+                event.setCancelled(true);
+                executeCommandServiceTeleport(player, "back", () -> backService.teleportBack(player));
+            }
+            return;
+        }
+
         if (!isHomeTeleportCommandLabel(parts[0])) {
             return;
         }
@@ -1190,7 +1212,8 @@ public class HomeTeleportAnimationManager implements Listener {
                 return;
             }
             event.setCancelled(true);
-            executeCommandHomeTeleport(player, homeService, entries.get(0).name());
+            String singleHome = entries.get(0).name();
+            executeCommandServiceTeleport(player, "home-teleport", () -> homeService.teleportHome(player, singleHome));
             return;
         }
 
@@ -1207,7 +1230,7 @@ public class HomeTeleportAnimationManager implements Listener {
         }
 
         event.setCancelled(true);
-        executeCommandHomeTeleport(player, homeService, targetHome);
+        executeCommandServiceTeleport(player, "home-teleport", () -> homeService.teleportHome(player, targetHome));
     }
 
     private static String stripNamespace(String rawLabel) {
@@ -1228,8 +1251,25 @@ public class HomeTeleportAnimationManager implements Listener {
         return lower.equals("home") || lower.equals("ehome");
     }
 
-    private void executeCommandHomeTeleport(Player player, HomeService homeService, String homeName) {
-        long remaining = plugin.getCooldownManager().getRemainingSeconds(player, "home-teleport");
+    private static boolean isBackTeleportCommandLabel(String rawLabel) {
+        String lower = rawLabel.toLowerCase(Locale.ROOT);
+        int colon = lower.indexOf(':');
+        if (colon >= 0) {
+            String ns = lower.substring(0, colon);
+            if (!ns.equals("essentials")) {
+                return false;
+            }
+            lower = lower.substring(colon + 1);
+        }
+        return lower.equals("back") || lower.equals("eback") || lower.equals("return") || lower.equals("ereturn");
+    }
+
+    private void executeCommandServiceTeleport(
+            Player player,
+            String cooldownKey,
+            java.util.function.Supplier<CompletableFuture<ServiceResult>> actionSupplier
+    ) {
+        long remaining = plugin.getCooldownManager().getRemainingSeconds(player, cooldownKey);
         if (remaining > 0L) {
             playGuiFeedbackSound(player, false);
             BaseMenu.sendConfigMessage(
@@ -1249,10 +1289,10 @@ public class HomeTeleportAnimationManager implements Listener {
 
         CompletableFuture<ServiceResult> future;
         try {
-            future = homeService.teleportHome(player, homeName);
+            future = actionSupplier.get();
         } catch (Throwable ex) {
             commandPendingActions.remove(uuid);
-            plugin.getLogger().log(Level.SEVERE, "透過 /home 啟動家園傳送動畫時發生非預期錯誤", ex);
+            plugin.getLogger().log(Level.SEVERE, "透過指令啟動無縫傳送動畫時發生非預期錯誤", ex);
             return;
         }
 
@@ -1263,7 +1303,7 @@ public class HomeTeleportAnimationManager implements Listener {
                         return;
                     }
                     if (throwable != null) {
-                        plugin.getLogger().log(Level.SEVERE, "執行 /home 家園傳送動畫時發生非預期錯誤", throwable);
+                        plugin.getLogger().log(Level.SEVERE, "執行指令無縫傳送動畫時發生非預期錯誤", throwable);
                         playGuiFeedbackSound(player, false);
                         BaseMenu.sendConfigMessage(
                                 plugin,
@@ -1278,7 +1318,7 @@ public class HomeTeleportAnimationManager implements Listener {
                     }
                     boolean ok = result.status() == ServiceResult.Status.SUCCESS;
                     if (ok) {
-                        plugin.getCooldownManager().applyCooldown(player, "home-teleport");
+                        plugin.getCooldownManager().applyCooldown(player, cooldownKey);
                     }
                     playGuiFeedbackSound(player, ok);
                     BaseMenu.sendResult(plugin, player, result);

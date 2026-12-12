@@ -1,14 +1,20 @@
 package com.kubryan.sfutilitybridge.provider.essentials;
 
+import com.earth2me.essentials.User;
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.service.RtpService;
 import com.kubryan.sfutilitybridge.service.ServiceResult;
+import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
+import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationSession;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
 import org.bukkit.block.Block;
@@ -21,6 +27,7 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
+import java.time.Duration;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +36,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.logging.Level;
 
 public class EssentialsRtpService extends EssentialsServiceSupport implements RtpService {
 
@@ -96,6 +104,14 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
             }
 
             UUID uuid = player.getUniqueId();
+            HomeTeleportAnimationManager animCheck = plugin.getHomeTeleportAnimationManager();
+            if (animCheck != null && animCheck.isAnimating(player)) {
+                resultFuture.complete(ServiceResult.fail(
+                        "messages.home-teleport-in-progress",
+                        "&e你目前正在進行傳送，請稍候。"
+                ));
+                return;
+            }
             if (!searchingPlayers.add(uuid)) {
                 resultFuture.complete(ServiceResult.fail(
                         "messages.rtp-already-searching",
@@ -139,6 +155,17 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
             int centerX = player.getLocation().getBlockX();
             int centerZ = player.getLocation().getBlockZ();
 
+            // 立即關閉選單並給予搜尋中提示，避免非同步載入區塊期間玩家以為沒有觸發
+            player.closeInventory();
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    player,
+                    "messages.rtp-requested",
+                    "&a正在搜尋安全的隨機傳送地點，請稍候..."
+            );
+            player.sendActionBar(BaseMenu.colorizeItemText("&b✦ 正在搜尋安全的隨機傳送地點..."));
+            player.playSound(player.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 0.45f, 1.3f);
+
             attemptFindSafeLocation(
                     player, world, centerX, centerZ,
                     safeMinRadius, Math.max(safeMinRadius + 1, maxRadius),
@@ -177,6 +204,12 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
                     "&c暫時找不到安全的隨機傳送地點，請稍後再試（未扣除任何費用與次數）。"
             ));
             return;
+        }
+
+        if (attempt > 1) {
+            player.sendActionBar(BaseMenu.colorizeItemText(
+                    "&b✦ 正在掃描安全落點（第 &e" + attempt + "&b/&e" + maxAttempts + " &b次嘗試）..."
+            ));
         }
 
         double angle = ThreadLocalRandom.current().nextDouble(0.0, Math.PI * 2.0);
@@ -251,6 +284,40 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
             }
         }
 
+        String xStr = String.valueOf(targetLocation.getBlockX());
+        String yStr = String.valueOf(targetLocation.getBlockY());
+        String zStr = String.valueOf(targetLocation.getBlockZ());
+
+        HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
+        if (animManager != null && animManager.isAnimationEnabledFor(player)) {
+            Location origin = player.getLocation().clone();
+            String coordLabel = xStr + ", " + yStr + ", " + zStr;
+            animManager.startTeleport(
+                    player,
+                    HomeTeleportAnimationSession.TeleportKind.RTP,
+                    coordLabel,
+                    targetLocation,
+                    () -> recordRtpBackLocation(player, origin)
+            ).whenComplete((animResult, ex) ->
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (ex != null || animResult == null || animResult.status() != ServiceResult.Status.SUCCESS) {
+                            // 等待期間取消或動畫中止時，完整退還免費次數或原版鑽石
+                            if (useFree) {
+                                player.getPersistentDataContainer().set(freeRtpUsedKey, PersistentDataType.INTEGER, usedFree);
+                            } else if (diamondCost > 0) {
+                                refundVanillaDiamonds(player, diamondCost);
+                            }
+                            resultFuture.complete((animResult != null)
+                                    ? animResult
+                                    : ServiceResult.fail("messages.rtp-failed", "&c隨機傳送失敗或被取消，已退還費用與次數。"));
+                            return;
+                        }
+                        completeRtpSuccess(resultFuture, useFree, maxFreeUses, usedFree, diamondCost, xStr, yStr, zStr);
+                    })
+            );
+            return;
+        }
+
         player.teleportAsync(targetLocation, PlayerTeleportEvent.TeleportCause.COMMAND).whenComplete((success, ex) ->
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     if (ex != null || !Boolean.TRUE.equals(success)) {
@@ -267,37 +334,71 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
                         return;
                     }
 
-                    String xStr = String.valueOf(targetLocation.getBlockX());
-                    String yStr = String.valueOf(targetLocation.getBlockY());
-                    String zStr = String.valueOf(targetLocation.getBlockZ());
+                    player.showTitle(Title.title(
+                            BaseMenu.colorizeItemText("&a&l隨機傳送完成"),
+                            BaseMenu.colorizeItemText("&7已抵達安全座標 &f(" + xStr + ", " + yStr + ", " + zStr + ")"),
+                            Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(1600), Duration.ofMillis(400))
+                    ));
+                    player.playSound(player.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 0.6f, 1.15f);
 
-                    if (useFree) {
-                        int remainingFree = Math.max(0, maxFreeUses - (usedFree + 1));
-                        resultFuture.complete(ServiceResult.ok(
-                                "messages.rtp-requested-free",
-                                "&a已隨機傳送至 &f(%x%, %y%, %z%) &7（免費次數剩餘 &e%remaining%&7/&e%max% &7次）",
-                                Map.of(
-                                        "%x%", xStr,
-                                        "%y%", yStr,
-                                        "%z%", zStr,
-                                        "%remaining%", String.valueOf(remainingFree),
-                                        "%max%", String.valueOf(maxFreeUses)
-                                )
-                        ));
-                    } else {
-                        resultFuture.complete(ServiceResult.ok(
-                                "messages.rtp-requested-paid",
-                                "&a已消耗 &b%cost% 顆原版鑽石&a，隨機傳送至 &f(%x%, %y%, %z%)",
-                                Map.of(
-                                        "%cost%", String.valueOf(diamondCost),
-                                        "%x%", xStr,
-                                        "%y%", yStr,
-                                        "%z%", zStr
-                                )
-                        ));
-                    }
+                    completeRtpSuccess(resultFuture, useFree, maxFreeUses, usedFree, diamondCost, xStr, yStr, zStr);
                 })
         );
+    }
+
+    private void completeRtpSuccess(
+            CompletableFuture<ServiceResult> resultFuture,
+            boolean useFree,
+            int maxFreeUses,
+            int usedFreeBefore,
+            int diamondCost,
+            String xStr,
+            String yStr,
+            String zStr
+    ) {
+        if (useFree) {
+            int remainingFree = Math.max(0, maxFreeUses - (usedFreeBefore + 1));
+            resultFuture.complete(ServiceResult.ok(
+                    "messages.rtp-requested-free",
+                    "&a已隨機傳送至 &f(%x%, %y%, %z%) &7（免費次數剩餘 &e%remaining%&7/&e%max% &7次）",
+                    Map.of(
+                            "%x%", xStr,
+                            "%y%", yStr,
+                            "%z%", zStr,
+                            "%remaining%", String.valueOf(remainingFree),
+                            "%max%", String.valueOf(maxFreeUses)
+                    )
+            ));
+        } else {
+            resultFuture.complete(ServiceResult.ok(
+                    "messages.rtp-requested-paid",
+                    "&a已消耗 &b%cost% 顆原版鑽石&a，隨機傳送至 &f(%x%, %y%, %z%)",
+                    Map.of(
+                            "%cost%", String.valueOf(diamondCost),
+                            "%x%", xStr,
+                            "%y%", yStr,
+                            "%z%", zStr
+                    )
+            ));
+        }
+    }
+
+    private void recordRtpBackLocation(Player player, Location origin) {
+        if (player == null || origin == null || origin.getWorld() == null) {
+            return;
+        }
+        try {
+            User user = ess.getUser(player);
+            if (user != null) {
+                if (user.isAuthorized("essentials.back.onteleport")) {
+                    user.setLastLocation(origin);
+                }
+                user.setLastTeleportTimestamp(System.currentTimeMillis());
+                user.enableInvulnerabilityAfterTeleport();
+            }
+        } catch (Exception ex) {
+            plugin.getLogger().log(Level.WARNING, "同步 Essentials 隨機傳送抵達狀態時發生錯誤", ex);
+        }
     }
 
     private boolean isAllowedWorld(World world) {

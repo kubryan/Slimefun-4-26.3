@@ -23,7 +23,7 @@ GitHub `main` 目前落後伺服器部署版本：部署版已有 Scoreboard（�
    - 支援所有可辨識的 Slimefun 作物（ExoticGarden 優先）；只收單格；補種從本次掉落扣一顆；任何物品可收穫但骨粉與催熟物品除外；只有鋤頭幸運生效；掉落全掉地上。
 4. Scoreboard 模組化（已完成第一版） — `SFUtilityBridge-scoreboard-design.md`
    - 玩家逐項開關模組；現有模組預設開啟，新增模組預設關閉；點擊「未知地圖」開啟設定；不超過 15 行上限；領地模組待領地完成後加入。
-5. 領地系統 — `SFUtilityBridge-land-design.md`
+5. 領地系統（已完成第一階段核心保護與 GUI 翻新） — `SFUtilityBridge-land-design.md`
    - 自行開發（不整合現成領地插件）、不要飛行；兩點選區、全高度；面積由有效遊玩時間成長（初始 400、每小時 +50、上限 10,000）；選區支援菜單與專用圈地工具；完整 Flags（整個領地與指定玩家）；預留子領地架構；設定另用專用 YAML；每人最多 5 塊、最小 5×5；預設所有世界可圈地；粒子顯示邊界。
    - 這是最大的一項，分階段實作與驗收；預設 Flags 等未定事項先確認再寫。
 6. 多方塊結構基底 — `SFUtilityBridge-multiblock-base-design.md`
@@ -40,7 +40,7 @@ GitHub `main` 目前落後伺服器部署版本：部署版已有 Scoreboard（�
 11. 遊戲內 Slimefun 新手教學 — `SFUtilityBridge-tutorial-design.md`
     - 不要求玩家打開瀏覽器；Java 用 Dialog、基岩版用原生表單；內容融合 Wiki 教學，範圍為 Slimefun 本體加已安裝擴充；新手主線加擴充專章；記錄已讀章節並可繼續上次進度；由 SFU 主選單進入，第一次進服提示開啟。內容量大，依設計文件分階段製作，不要一次寫完全部章節。
 
-12. Home 無縫傳送鏡頭動畫（已完成） — `SFUtilityBridge-home-teleport-animation-design.md`
+12. Home 無縫傳送鏡頭動畫（已完成，並擴充至 Warp / Land / RTP / Back） — `SFUtilityBridge-home-teleport-animation-design.md`
     - 不改現有 Home 選單；Java 版箱子 GUI 與基岩版 Floodgate 表單維持原操作。玩家選好 Home 後先等待 3 秒，聊天欄顯示「[SFBridge] 歸航協議啟動，正在與 %home% 錨點建立聯繫…… 3／2／1」，完成後顯示「聯繫成功，航道已開啟。」再開始鏡頭升空，同世界與跨世界都在最高點淡出，切換到 Home 上方後淡入，再俯衝降落；中段不做連續高空橫移。特效定案為科技錨點風：等待粒子環旋轉收縮並逐秒增亮／提示音、聯繫成功光柱、升空速度線與漸強風聲、最高點光環與深藍黑色淡出、Home 落點粒子環及抵達擴散；特效只給傳送中的玩家，基岩版降低粒子密度。先同步部署版並做鏡頭與特效原型，確認高度、時間、淡出與特效強度後再正式接入；必須正確銜接 Essentials 權限、冷卻、暖機與 Back，並完整恢復取消或失敗時的玩家狀態。
 
 13. 靈魂出竅 — `SFUtilityBridge-soul-projection-design.md`
@@ -55,3 +55,11 @@ GitHub `main` 目前落後伺服器部署版本：部署版已有 Scoreboard（�
 ## 星期五建議目標
 
 不以一次完成全部功能為目標。先完成階段 0 與階段 1，視同步結果推進階段 2 或 3；領地與多方塊基底保留完整時段分階段實作。每一項完成編譯與基本驗收後，才進入下一項。
+
+## 2026-12-12 延伸完成項目
+
+- **資料庫基底**（`database/` + `database.yml`）：支援 SQLite / MySQL / MariaDB、HikariCP、`AbstractRepository` 與模組化遷移。
+- **Discord 雙向連通**（`SFUtilityBridge-discord-bridge-design.md`）：JDA 6.7.0 + Webhook 雙向聊天、事件通知、斜線指令與資料庫帳號綁定（Java／基岩選單同步顯示）。
+- **伺服器 4 小時定時自動重啟**（`AutoRestartManager`）：開服計時、重啟前多通道提醒、Discord 通知與 `/sfbridge restart`。
+- **Slimefun 食物飽食度純 Lore 標示**（`FoodTooltipManager`）：支援 ExoticGarden 與 Slimefun4 本體食物，自動正規化維持堆疊。
+- **開荒任務書偵測修復**（`QuestManager`）：補齊歷史持有／放置紀錄、獨立探索巡檢、多方塊補強與達成即時提示。

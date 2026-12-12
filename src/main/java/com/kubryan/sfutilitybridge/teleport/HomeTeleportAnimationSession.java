@@ -49,6 +49,28 @@ public final class HomeTeleportAnimationSession {
                 "&a已抵達領地：&f%land%",
                 "&8[ &b領地躍遷中 &8]",
                 "&8[ &b領地躍遷完成 &8]"
+        ),
+        RTP(
+                "%coords%",
+                "messages.rtp-teleport-protocol-countdown",
+                "&b荒野躍遷協議啟動&7，&f正在校準未知座標 &e(%coords%) &f安全落點&7…… &e%seconds%",
+                "messages.rtp-teleport-protocol-linked",
+                "&a座標校準完成，隨機躍遷通道已開啟。",
+                "messages.rtp-teleport-arrived",
+                "&a已降落至隨機安全座標：&f(%coords%)",
+                "&8[ &b荒野躍遷中 &8]",
+                "&8[ &b荒野躍遷完成 &8]"
+        ),
+        BACK(
+                "%world%",
+                "messages.back-teleport-protocol-countdown",
+                "&b時空回溯協議啟動&7，&f正在定位先前座標（%world%）&7…… &e%seconds%",
+                "messages.back-teleport-protocol-linked",
+                "&a時空座標鎖定完成，回溯通道已開啟。",
+                "messages.back-teleport-arrived",
+                "&a已成功返回先前的座標位置（&f%world%&a）。",
+                "&8[ &b時空回溯中 &8]",
+                "&8[ &b時空回溯完成 &8]"
         );
 
         private final String targetPlaceholder;

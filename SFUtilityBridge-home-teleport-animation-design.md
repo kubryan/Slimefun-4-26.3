@@ -1,7 +1,7 @@
 # SFUtilityBridge Home 無縫傳送鏡頭動畫設計文件
 
-> 狀態：已完成實作（待伺服器實機驗收，2026-12-12）  
-> 日期：2026-12-11  
+> 狀態：已完成實作（已擴充支援 Home / Warp / Land / RTP / Back，2026-12-12）  
+> 日期：2026-12-11（更新：2026-12-12）  
 > 專案：SFUtilityBridge（Paper 26.3 / Java 25，Slimefun4 addon）  
 > 實作順序：階段 12（已完成）
 
@@ -52,8 +52,11 @@
 - **3 秒等待期間取消規則**：移動超過 `0.6` 格、受到傷害、死亡、睡覺或乘坐載具時取消傳送，不扣冷卻與費用。
 - **科技錨點特效與密度**：青藍色 `DUST` + `ELECTRIC_SPARK` / `END_ROD` / `SOUL_FIRE_FLAME` 與電子提示音／風聲／信標落地音；Java 密度 `1.0`、基岩版密度 `0.5`，預設僅傳送中的玩家可見。
 - **玩家個人開關與管理員全服開關**：管理員可於 `config.yml`（`home-teleport-animation.enabled`）全服停用；玩家可於 Java 家園選單（Slot 52）、基岩版家園表單與 `/sfbridge homeanim` 自行切換個人開關（關閉時退回直接傳送）。
-- **觸發範圍**：同時套用於 SFU 家園選單／基岩版表單與玩家輸入 `/home`（含 `/ehome`、`/essentials:home`）指令（可由 `apply-to-home-command` 控制；管理員 `/home player:home` 與原版 `/home bed` 交還 Essentials 處理）。
-- **基岩版鏡頭呈現**：採用等效旁觀視角平滑升降（`bedrock-use-direct-spectator: true`）搭配 `0.5` 倍粒子密度，全程免右鍵或 Shift 操作；Java 版採用 `ItemDisplay`（`setTeleportDuration(2)`）原生平滑插值鏡頭。
+- **觸發範圍（2026-12-12 擴充定案）**：
+  - 同時套用於 **Home（家園選單／表單／`/home` 指令）**、**Warp（公開地標）**、**Land（傳送至領地）**、**RTP（隨機傳送，含取消自動退費／退次數）** 與 **Back（返回上個位置／`/back` 指令）**。
+  - 五種類型（`TeleportKind`：`HOME` / `WARP` / `LAND` / `RTP` / `BACK`）各自擁有獨立的倒數協議文案、鎖定完成訊息、過場副標題與抵達訊息（皆可於 `messages.yml` 自訂，互不照抄）。
+  - 管理員 `/home player:home` 與原版 `/home bed` 維持交還 Essentials 處理。
+- **基岩版與 Java 版鏡頭呈現**：基岩版採用等效旁觀視角平滑升降（`bedrock-use-direct-spectator: true`）搭配 `0.5` 倍粒子密度，全程免右鍵或 Shift 操作；Java 版採用 Paper 26.3 `ItemDisplay`（`setViewRange(2.0f)`、`setTeleportDuration(2)` 搭配 1 tick 補發 `setSpectatorTarget`）達成平滑插值與穩定附著。
 
 ## 4. 現有程式檢查
 

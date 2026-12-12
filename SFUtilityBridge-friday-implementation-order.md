@@ -67,7 +67,7 @@
 - 顯示內容不超過 15 行上限。
 - 領地模組等領地完成後再加入。
 
-## 階段 5：領地系統
+## 階段 5：領地系統（已完成第一階段核心保護與 Java／基岩版 GUI 翻新）
 
 設計文件：`SFUtilityBridge-land-design.md`
 
@@ -162,7 +162,7 @@
 - 新手主線加擴充專章，內容融合 Wiki 教學，範圍含本體與已安裝擴充。
 - 記錄已讀章節並可繼續上次進度；主選單入口，第一次進服提示開啟。
 
-## 階段 12：Home 無縫傳送鏡頭動畫（已完成）
+## 階段 12：Home 無縫傳送鏡頭動畫（已完成，並擴充支援 Warp / Land / RTP / Back）
 
 設計文件：`SFUtilityBridge-home-teleport-animation-design.md`
 
@@ -196,3 +196,12 @@
 ## 星期五建議目標
 
 星期五不以一次完成全部功能為目標。建議先完成階段 0、階段 1，並視同步結果推進階段 2 或階段 3；領地與多方塊基底保留完整時段分階段實作。
+
+## 2026-12-12 新增完成項目（延伸功能與修復）
+
+- **資料庫基底（已完成）**：`com.kubryan.sfutilitybridge.database`（獨立 `database.yml`、`plugin.yml libraries:` 載入 HikariCP + SQLite / MySQL / MariaDB、`AbstractRepository`、`MigrationRunner`）。
+- **Discord ↔ Minecraft 雙向連通（已完成）**：`SFUtilityBridge-discord-bridge-design.md`（`discord.yml`、JDA 6.7.0、Webhook 頭像、雙向聊天、事件通知、斜線指令、資料庫帳號綁定、Java／基岩版雙端選單入口）。
+- **伺服器定時自動重啟（已完成）**：`AutoRestartManager`（開服完成後預設 4 小時計時、重啟前分鐘／秒數提醒、Title／ActionBar／音效／Discord 通知、自動存檔與 `/sfbridge restart` 管理指令）。
+- **Slimefun 食物飽食度純 Lore 標示（已完成）**：`FoodTooltipManager`（自動掃描 ExoticGarden 與 Slimefun4 本體食物並補上繁中飽食度／飽和度 Lore，不更動原版食物且自動正規化堆疊）。
+- **開荒任務書偵測修復（已完成）**：`QuestManager` 補齊歷史持有／放置 Slimefun 物品紀錄、多方塊補強、獨立 3 秒探索巡檢、路徑點即時比對、定期存檔與達成即時提示。
+- **主選單頭顱個人化（已完成）**：`MainMenu` 的「玩家資訊」按鈕自動套用開啟選單玩家的真實頭顱外觀。

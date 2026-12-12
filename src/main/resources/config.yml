@@ -267,3 +267,13 @@ auto-restart:
   # Paper/Spigot 預設使用 "restart"（需於 spigot.yml 設定 restart-script）；
   # 若使用 Docker／面板自動重啟迴圈，可改為 "stop"
   restart-command: "restart"
+
+food-tooltip:
+  enabled: true
+  lore-format: "&6飽食度：&e+%nutrition% &7(%drumsticks% 雞腿) &8| &6飽和度：&e+%saturation%"
+  # 選填：手動補充或覆寫特定 Slimefun ID 的飽食度與飽和度，例如：
+  # custom-values:
+  #   PEACH:
+  #     nutrition: 4
+  #     saturation: 2.4
+  custom-values: {}
