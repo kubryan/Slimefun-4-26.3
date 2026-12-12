@@ -145,6 +145,11 @@ public class TreeChopManager implements Listener {
         if (!isAxe(axe)) {
             return;
         }
+        // 排除 Slimefun 原生伐木專用工具（如伐木斧），避免與 Slimefun 內建 BlockBreakHandler 雙重觸發
+        SlimefunItem heldSf = SlimefunItem.getByItem(axe);
+        if (heldSf != null && "LUMBER_AXE".equalsIgnoreCase(heldSf.getId())) {
+            return;
+        }
 
         TreeScanResult scan = scanTree(player, startBlock);
         if (scan.logs().size() <= 1 || scan.naturalLeavesCount() < minNaturalLeaves) {
@@ -375,8 +380,8 @@ public class TreeChopManager implements Listener {
             return true;
         }
         SlimefunItem sfItem = SlimefunItem.getByItem(item);
-        if (sfItem instanceof Rechargeable) {
-            return true;
+        if (sfItem instanceof Rechargeable rechargeable) {
+            return rechargeable.removeItemCharge(item, rawDamage * 0.5f);
         }
 
         int maxDurability = damageable.hasMaxDamage()
@@ -415,6 +420,13 @@ public class TreeChopManager implements Listener {
         }
 
         int nextDamage = Math.min(maxDurability, damageable.getDamage() + actualDamage);
+        if (!guardActive && nextDamage >= maxDurability) {
+            ItemStack brokenClone = item.clone();
+            player.getInventory().setItemInMainHand(null);
+            player.playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 0.8f, 1.0f);
+            Bukkit.getPluginManager().callEvent(new org.bukkit.event.player.PlayerItemBreakEvent(player, brokenClone));
+            return false;
+        }
         damageable.setDamage(nextDamage);
         item.setItemMeta(damageable);
         return !guardActive || (maxDurability - nextDamage) >= 1;

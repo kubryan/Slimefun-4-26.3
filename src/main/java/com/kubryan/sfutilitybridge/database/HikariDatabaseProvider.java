@@ -104,7 +104,15 @@ final class HikariDatabaseProvider implements DatabaseProvider {
         }
 
         for (Map.Entry<String, String> entry : config.properties().entrySet()) {
-            hikari.addDataSourceProperty(entry.getKey(), entry.getValue());
+            String key = entry.getKey();
+            String value = entry.getValue();
+            // MySQL Connector/J 的 characterEncoding 要求標準 Java 字元集名稱（UTF-8 會自動對應 MySQL utf8mb4）
+            if ("characterEncoding".equalsIgnoreCase(key) && value != null
+                    && value.trim().equalsIgnoreCase("utf8mb4")) {
+                value = "UTF-8";
+                plugin.getLogger().info("偵測到 database.yml 的 characterEncoding=utf8mb4，已自動修正為 JDBC 標準值 UTF-8。");
+            }
+            hikari.addDataSourceProperty(key, value);
         }
 
         return hikari;

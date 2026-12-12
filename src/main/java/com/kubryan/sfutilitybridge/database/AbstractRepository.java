@@ -109,6 +109,13 @@ public abstract class AbstractRepository {
         return db.transactionVoidAsync(work);
     }
 
+    /**
+     * 依本 Repository 的 {@code moduleId} 序列化非同步交易，避免多執行緒全表更新產生死鎖或亂序覆蓋。
+     */
+    protected final CompletableFuture<Void> serializedTransactionVoidAsync(SqlConsumer<Connection> work) {
+        return db.serializedTransactionVoidAsync(moduleId, work);
+    }
+
     protected final <T> CompletableFuture<T> completeOnMainThread(CompletableFuture<T> future) {
         return db.completeOnMainThread(future);
     }

@@ -134,12 +134,21 @@ public final class DiscordChatListener implements Listener {
                 manager.getLinkManager().getCachedByDiscordId(authorId);
 
         String template = linked.isPresent() ? cfg.dcToMcLinkedFormat() : cfg.dcToMcFormat();
-        String prefixWithMessage = template
-                .replace("%user%", safeUser)
-                .replace("%mc_name%", linked.map(DiscordLinkRepository.DiscordLinkRecord::mcName).orElse(safeUser))
-                .replace("%message%", content);
+        String mcName = linked.map(DiscordLinkRepository.DiscordLinkRecord::mcName).orElse(safeUser);
 
-        Component broadcastComponent = BaseMenu.colorizeItemText(prefixWithMessage.trim());
+        // 分離前綴樣式與使用者純文字內容，杜絕 Discord 成員輸入 &c&l 等色碼偽造遊戲內系統訊息
+        Component broadcastComponent;
+        int msgIdx = template.indexOf("%message%");
+        if (msgIdx >= 0) {
+            String beforeMsg = template.substring(0, msgIdx);
+            String afterMsg = template.substring(msgIdx + "%message%".length());
+            broadcastComponent = renderTemplateWithLiteralUsers(beforeMsg, safeUser, mcName)
+                    .append(Component.text(content, net.kyori.adventure.text.format.NamedTextColor.WHITE))
+                    .append(renderTemplateWithLiteralUsers(afterMsg, safeUser, mcName));
+        } else {
+            broadcastComponent = renderTemplateWithLiteralUsers(template, safeUser, mcName)
+                    .append(Component.text(content, net.kyori.adventure.text.format.NamedTextColor.WHITE));
+        }
         if (showMedia) {
             for (DiscordMediaItem item : allMedia) {
                 broadcastComponent = broadcastComponent
@@ -200,5 +209,35 @@ public final class DiscordChatListener implements Listener {
             badge = badge.clickEvent(ClickEvent.openUrl(url));
         }
         return badge;
+    }
+
+    private Component renderTemplateWithLiteralUsers(String segment, String safeUser, String mcName) {
+        if (segment == null || segment.isEmpty()) {
+            return Component.empty();
+        }
+        Component result = Component.empty();
+        int idx = 0;
+        while (idx < segment.length()) {
+            int userPos = segment.indexOf("%user%", idx);
+            int mcPos = segment.indexOf("%mc_name%", idx);
+            int nextPos;
+            boolean isUser;
+            if (userPos >= 0 && (mcPos < 0 || userPos <= mcPos)) {
+                nextPos = userPos;
+                isUser = true;
+            } else if (mcPos >= 0) {
+                nextPos = mcPos;
+                isUser = false;
+            } else {
+                result = result.append(BaseMenu.colorizeItemText(segment.substring(idx)));
+                break;
+            }
+            if (nextPos > idx) {
+                result = result.append(BaseMenu.colorizeItemText(segment.substring(idx, nextPos)));
+            }
+            result = result.append(Component.text(isUser ? safeUser : mcName, NamedTextColor.WHITE));
+            idx = nextPos + (isUser ? "%user%".length() : "%mc_name%".length());
+        }
+        return result;
     }
 }

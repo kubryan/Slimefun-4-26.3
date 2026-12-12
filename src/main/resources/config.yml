@@ -46,6 +46,8 @@ slimefun:
     enabled: true
     tier: -100
     material: RECOVERY_COMPASS
+    # Paper 26.3 自訂附加材質包 3D 模型（留空則使用原版 material 外觀）
+    item-model: "sfutilitybridge:bridge_terminal"
     name: "&b&l實用橋接終端"
     lore:
       - "&7整合家園、傳送、地標與玩家資訊的隨身終端"
@@ -275,6 +277,8 @@ auto-restart:
 
 food-tooltip:
   enabled: true
+  # 套用 SFUtilityBridge 附加材質包後可改為 true，以 AppleSkin 風格像素雞腿與金色飽和度小圖示顯示
+  use-resourcepack-icons: true
   lore-format: "&6飽食度：&e+%nutrition% &7(%drumsticks% 雞腿) &8| &6飽和度：&e+%saturation%"
   # 選填：手動補充或覆寫特定 Slimefun ID 的飽食度與飽和度，例如：
   # custom-values:
@@ -293,9 +297,8 @@ ammo-quiz:
   min-online-players: 1
   # 每位玩家每題最多可作答次數（預設 1 次，防止亂刷 A/B/C/D）
   max-attempts-per-player: 1
-  # 輕量獎勵（不影響黏液科技進度）：答對給予經驗點數與可選少量 Vault 金幣（設 0 關閉）
+  # 輕量獎勵（不影響黏液科技進度）：答對給予經驗點數（設 0 關閉）
   reward-exp: 35
-  reward-money: 50.0
 
 soul-projection:
   enabled: true
@@ -303,3 +306,15 @@ soul-projection:
   max-distance: 64.0
   sounds: true
   particles: true
+
+# Paper 26.3 原生多材質包疊加設定（會自動疊加在 server.properties 的黏液科技材質包之上，互不衝突）
+resource-pack:
+  enabled: true
+  # 固定獨立 UUID（不可與 server.properties 的 resource-pack-id 相同）
+  pack-id: "7f3c9a10-4b2e-4d8a-9c5f-1e2a3b4c5d6e"
+  # 執行 resourcepack/build-pack.bat 打包並上傳至 GitHub Releases 後，將下載網址與 SHA-1 貼在此處
+  url: "https://github.com/kubryan/Slimefun-4-26.3/releases/download/pack-v2/SFUtilityBridge-Pack.zip"
+  sha1: "5dd1bcdb34a8581df8a5de6e75079f4f6d6f373a"
+  required: false
+  delay-ticks: 20
+  prompt: "&b[SFUtilityBridge] &f套用伺服器專屬附加材質包（與黏液科技材質包自動疊加），享受專屬像素圖示與貼圖！"

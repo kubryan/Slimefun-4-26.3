@@ -99,6 +99,9 @@ public final class SelectionManager implements Listener {
         if (player == null || !player.isOnline()) {
             return ServiceResult.fail("messages.internal-error", "&c玩家已離線。");
         }
+        if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+            return ServiceResult.fail("messages.soul-action-blocked", "&e靈魂出竅期間無法設定領地選點，請先回魂！");
+        }
         Block feet = player.getLocation().getBlock();
         return selectPoint(player, feet.getWorld(), feet.getX(), feet.getZ());
     }
@@ -165,6 +168,7 @@ public final class SelectionManager implements Listener {
                 lore.add(LEGACY.deserialize(line).decoration(TextDecoration.ITALIC, false));
             }
             meta.lore(lore);
+            meta.setUnbreakable(true);
             meta.getPersistentDataContainer().set(toolKey, PersistentDataType.BYTE, (byte) 1);
             item.setItemMeta(meta);
         }
@@ -204,7 +208,7 @@ public final class SelectionManager implements Listener {
     // 事件監聽
     // =========================================================================
 
-    @EventHandler(priority = EventPriority.HIGH)
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onInteract(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) {
             return;
@@ -221,9 +225,21 @@ public final class SelectionManager implements Listener {
             return;
         }
 
-        // 取消原本方塊互動，避免誤開容器或翻土
+        // 在 LOWEST 階段立刻取消原本方塊互動，避免後續領地／Slimefun／收割／防爆監聽器雙重觸發
         event.setCancelled(true);
         Player player = event.getPlayer();
+        if (plugin.getHomeTeleportAnimationManager() != null
+                && plugin.getHomeTeleportAnimationManager().isAnimating(player)) {
+            return;
+        }
+        if (plugin.getSoulProjectionManager() != null
+                && plugin.getSoulProjectionManager().isProjecting(player)) {
+            return;
+        }
+        if (plugin.getLinkedInventoryManager() != null
+                && plugin.getLinkedInventoryManager().getSessionByTarget(player.getUniqueId()) != null) {
+            return;
+        }
         ServiceResult result = selectPoint(player, clicked.getWorld(), clicked.getX(), clicked.getZ());
         BaseMenu.sendResult(plugin, player, result);
     }

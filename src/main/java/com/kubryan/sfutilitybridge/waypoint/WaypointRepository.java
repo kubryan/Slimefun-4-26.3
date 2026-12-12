@@ -143,7 +143,7 @@ public final class WaypointRepository extends AbstractRepository {
         for (Map.Entry<UUID, List<WaypointManager.Waypoint>> entry : snapshot.entrySet()) {
             copy.put(entry.getKey(), new ArrayList<>(entry.getValue()));
         }
-        transactionVoidAsync(conn -> {
+        serializedTransactionVoidAsync(conn -> {
             String deleteSql = "DELETE FROM " + table(TABLE_BASE);
             String insertSql = "INSERT INTO " + table(TABLE_BASE)
                     + " (player_uuid, waypoint_id, name, world_name, x, y, z, biome_display, icon) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";

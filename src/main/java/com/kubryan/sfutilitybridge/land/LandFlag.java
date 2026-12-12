@@ -36,8 +36,10 @@ public enum LandFlag {
             "丟棄物品", "允許在領地內主動丟出物品到地面"),
     ANIMAL_DAMAGE("animal-damage", Category.PLAYER, false, Material.IRON_SWORD,
             "傷害動物與生物", "允許攻擊領地內的友好動物與馴養生物"),
+    EXPAND("expand", Category.PLAYER, false, Material.PISTON,
+            "協助擴充領地", "允許好友消耗自己的領地額度協助擴充此領地"),
     ADMIN("admin", Category.PLAYER, false, Material.NETHER_STAR,
-            "領地管理員權限", "允許協助管理此領地的 Flags 與改名（不可刪除）"),
+            "領地管理員權限", "允許協助管理此領地的 Flags、擴充與改名（不可刪除）"),
 
     // 領地環境
     PVP("pvp", Category.ENVIRONMENT, false, Material.DIAMOND_SWORD,

@@ -60,6 +60,13 @@ public class ResearchSyncManager implements Listener {
     }
 
     public void shutdown() {
+        for (BukkitTask task : pendingCodeInputs.values()) {
+            if (task != null) {
+                task.cancel();
+            }
+        }
+        pendingCodeInputs.clear();
+        activeCodes.clear();
         saveLinksSync();
     }
 
@@ -493,7 +500,7 @@ public class ResearchSyncManager implements Listener {
         );
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onAsyncChat(AsyncChatEvent event) {
         Player player = event.getPlayer();
         BukkitTask timeoutTask = pendingCodeInputs.remove(player.getUniqueId());

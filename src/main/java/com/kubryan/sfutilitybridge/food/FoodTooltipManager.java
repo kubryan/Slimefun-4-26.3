@@ -12,7 +12,10 @@ import io.github.thebusybiscuit.slimefun4.implementation.items.food.MeatJerky;
 import io.github.thebusybiscuit.slimefun4.implementation.items.food.MonsterJerky;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.FoodProperties;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -55,6 +58,11 @@ public final class FoodTooltipManager implements Listener {
 
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private static final String DETECT_MARKER = "飽食度：";
+    private static final Key ICON_FONT = Key.key("sfutilitybridge", "icons");
+    private static final String GLYPH_HUNGER_FULL = "\uE001";
+    private static final String GLYPH_HUNGER_HALF = "\uE002";
+    private static final String GLYPH_SAT_FULL = "\uE003";
+    private static final String GLYPH_SAT_HALF = "\uE004";
 
     public record FoodValue(int nutrition, float saturation) {
     }
@@ -65,6 +73,7 @@ public final class FoodTooltipManager implements Listener {
 
     private BukkitTask periodicSyncTask;
     private boolean enabled;
+    private boolean useResourcePackIcons;
     private String loreFormat;
 
     public FoodTooltipManager(SFUtilityBridge plugin) {
@@ -122,6 +131,7 @@ public final class FoodTooltipManager implements Listener {
     private void loadConfig() {
         var cfg = plugin.getConfig();
         this.enabled = cfg.getBoolean("food-tooltip.enabled", true);
+        this.useResourcePackIcons = cfg.getBoolean("food-tooltip.use-resourcepack-icons", false);
         String fmt = cfg.getString(
                 "food-tooltip.lore-format",
                 "&6飽食度：&e+%nutrition% &7(%drumsticks% 雞腿) &8| &6飽和度：&e+%saturation%"
@@ -309,10 +319,12 @@ public final class FoodTooltipManager implements Listener {
         int existingIndex = -1;
         for (int i = 0; i < updatedLore.size(); i++) {
             String plain = PLAIN.serialize(updatedLore.get(i));
-            if (plain.contains(DETECT_MARKER)) {
-                if (plain.equals(desiredPlain)) {
-                    return false; // 已經是最新標示，無需重複寫入
-                }
+            if (plain.equals(desiredPlain)) {
+                return false; // 已經是最新標示，無需重複寫入（即使管理員自訂 lore-format 不含預設字樣）
+            }
+            if (plain.contains(DETECT_MARKER)
+                    || plain.contains(GLYPH_HUNGER_FULL)
+                    || plain.contains(GLYPH_HUNGER_HALF)) {
                 existingIndex = i;
                 break;
             }
@@ -330,6 +342,45 @@ public final class FoodTooltipManager implements Listener {
     }
 
     private Component buildLoreLine(FoodValue value) {
+        if (useResourcePackIcons) {
+            StringBuilder hungerBar = new StringBuilder();
+            int nutritionUnits = value.nutrition() > 0 ? Math.max(1, value.nutrition()) : 0;
+            int fullDrumsticks = nutritionUnits / 2;
+            boolean halfDrumstick = (nutritionUnits % 2) == 1;
+            int cappedFull = Math.min(10, fullDrumsticks);
+            for (int i = 0; i < cappedFull; i++) {
+                hungerBar.append(GLYPH_HUNGER_FULL);
+            }
+            if (halfDrumstick && cappedFull < 10) {
+                hungerBar.append(GLYPH_HUNGER_HALF);
+            }
+
+            // 飽和度 > 0（例如 0.4）至少顯示半顆金色圖示，避免四捨五入變成 0 顆空白
+            int satHalfUnits = value.saturation() > 0.0f
+                    ? Math.max(1, (int) Math.round(value.saturation()))
+                    : 0;
+            int fullSat = Math.min(10, satHalfUnits / 2);
+            boolean halfSat = (satHalfUnits % 2) == 1;
+            StringBuilder satBar = new StringBuilder();
+            for (int i = 0; i < fullSat; i++) {
+                satBar.append(GLYPH_SAT_FULL);
+            }
+            if (halfSat && fullSat < 10) {
+                satBar.append(GLYPH_SAT_HALF);
+            }
+
+            Component line = BaseMenu.colorizeItemText("&6飽食度：")
+                    .append(Component.text(hungerBar.toString(), NamedTextColor.WHITE)
+                            .font(ICON_FONT)
+                            .decoration(TextDecoration.ITALIC, false))
+                    .append(BaseMenu.colorizeItemText(" &e+" + value.nutrition() + " &8| &6飽和度："))
+                    .append(Component.text(satBar.toString(), NamedTextColor.WHITE)
+                            .font(ICON_FONT)
+                            .decoration(TextDecoration.ITALIC, false))
+                    .append(BaseMenu.colorizeItemText(" &e+" + formatDecimal(value.saturation())));
+            return line;
+        }
+
         String drumsticks = formatDecimal(value.nutrition() / 2.0);
         String saturation = formatDecimal(value.saturation());
         String formatted = loreFormat
@@ -419,11 +470,40 @@ public final class FoodTooltipManager implements Listener {
         if (!enabled || !(event.getPlayer() instanceof Player player)) {
             return;
         }
-        Inventory top = event.getView().getTopInventory();
-        if (top.getHolder() instanceof BaseMenu) {
+        // 旁觀者或靈魂出竅只讀開箱時，絕不修改任何容器內容
+        if (player.getGameMode() == org.bukkit.GameMode.SPECTATOR
+                || (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player))) {
             return;
         }
-        normalizeInventory(top);
+        Inventory top = event.getView().getTopInventory();
+        // 僅正規化真正的原版方塊容器（避免污染 Slimefun 指南／機器 BlockMenu、Networks 過濾格與自訂終端）
+        org.bukkit.inventory.InventoryHolder holder = top.getHolder();
+        if (holder instanceof org.bukkit.block.Container container) {
+            boolean allowed = true;
+            if (plugin.getClaimManager() != null && plugin.getClaimManager().settings().isEnabled()) {
+                var claim = plugin.getClaimManager().getClaimAt(container.getLocation());
+                if (claim != null) {
+                    allowed = plugin.getClaimManager().flagResolver().isAllowed(
+                            player, claim, com.kubryan.sfutilitybridge.land.LandFlag.CONTAINER);
+                }
+            }
+            if (allowed) {
+                normalizeInventory(top);
+            }
+        } else if (holder instanceof org.bukkit.block.DoubleChest doubleChest) {
+            boolean allowed = true;
+            if (plugin.getClaimManager() != null && plugin.getClaimManager().settings().isEnabled()
+                    && doubleChest.getLocation() != null) {
+                var claim = plugin.getClaimManager().getClaimAt(doubleChest.getLocation());
+                if (claim != null) {
+                    allowed = plugin.getClaimManager().flagResolver().isAllowed(
+                            player, claim, com.kubryan.sfutilitybridge.land.LandFlag.CONTAINER);
+                }
+            }
+            if (allowed) {
+                normalizeInventory(top);
+            }
+        }
         normalizeInventory(player.getInventory());
     }
 
@@ -461,7 +541,7 @@ public final class FoodTooltipManager implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onSwapHandItems(PlayerSwapHandItemsEvent event) {
         if (!enabled) {
             return;
@@ -476,7 +556,7 @@ public final class FoodTooltipManager implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onCraft(CraftItemEvent event) {
         if (!enabled || !(event.getWhoClicked() instanceof Player player)) {
             return;

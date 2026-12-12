@@ -372,7 +372,8 @@ public class TeleportMenu extends BaseMenu {
             TpaRequestManager tpaManager
     ) {
         executeServiceAction(player, future, true);
-        if (tpaManager != null) {
+        // 覆寫模式下 EssentialsTeleportService 內部已移除對應請求，僅於非覆寫模式補移避免雙重消耗下一筆請求
+        if (tpaManager != null && !tpaManager.isOverrideEssentialsCommands()) {
             future.thenAccept(result -> {
                 if (result != null && result.status() == ServiceResult.Status.SUCCESS) {
                     Bukkit.getScheduler().runTask(plugin, () -> tpaManager.consumeLatest(player.getUniqueId()));

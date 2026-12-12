@@ -4,6 +4,7 @@ import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.command.MainCommand;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.gui.MainMenu;
+import com.kubryan.sfutilitybridge.input.InputValidator;
 import io.github.thebusybiscuit.slimefun4.api.items.groups.FlexItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.player.PlayerProfile;
 import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuideMode;
@@ -11,7 +12,10 @@ import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Locale;
 
 public class BridgeGuideGroup extends FlexItemGroup {
 
@@ -20,6 +24,35 @@ public class BridgeGuideGroup extends FlexItemGroup {
     public BridgeGuideGroup(SFUtilityBridge plugin, NamespacedKey key, ItemStack item, int tier) {
         super(key, item, tier);
         this.plugin = plugin;
+    }
+
+    @Override
+    public @NotNull ItemStack getItem(@NotNull Player player) {
+        ItemStack display = super.getItem(player).clone();
+        ItemMeta meta = display.getItemMeta();
+        if (meta == null) {
+            return display;
+        }
+        boolean bedrock = InputValidator.isBedrockPlayer(player);
+        var packManager = plugin.getResourcePackManager();
+        boolean packUnavailable = packManager != null
+                && packManager.isFeatureEnabled()
+                && packManager.isConfigured()
+                && !packManager.hasLoadedPack(player);
+        String rawModel = plugin.getConfig().getString(
+                "slimefun.guide-group.item-model",
+                "sfutilitybridge:bridge_terminal"
+        );
+        if (bedrock || packUnavailable || rawModel == null || rawModel.isBlank()) {
+            // 明確清除基底圖示寫死的 item_model，避免基岩版或拒載附加材質包玩家看到紫黑缺失貼圖
+            meta.setItemModel(null);
+            display.setItemMeta(meta);
+            return display;
+        }
+        NamespacedKey modelKey = NamespacedKey.fromString(rawModel.trim().toLowerCase(Locale.ROOT));
+        meta.setItemModel(modelKey);
+        display.setItemMeta(meta);
+        return display;
     }
 
     @Override

@@ -2,6 +2,7 @@ package com.kubryan.sfutilitybridge.land;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.database.AbstractRepository;
+import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -17,6 +18,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 
 /**
@@ -36,6 +38,7 @@ public final class ClaimRepository {
     private final File claimsFile;
     private final ClaimDbRepository dbRepository;
     private volatile boolean degradedMode = false;
+    private volatile boolean databaseModeUsed = false;
 
     public ClaimRepository(SFUtilityBridge plugin) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
@@ -54,6 +57,7 @@ public final class ClaimRepository {
 
     public LoadedData load() {
         if (dbRepository != null && dbRepository.isReady()) {
+            databaseModeUsed = true;
             LoadedData fromDb = dbRepository.loadAllSync();
             if (fromDb.profiles().isEmpty() && fromDb.claims().isEmpty() && claimsFile.exists()) {
                 LoadedData fromYaml = loadFromYaml();
@@ -177,11 +181,48 @@ public final class ClaimRepository {
                     }
                 }
 
+                ConfigurationSection contribSection = cs.getConfigurationSection("contributions");
+                if (contribSection != null) {
+                    for (String contribKey : contribSection.getKeys(false)) {
+                        UUID contribUuid = parseUuid(contribKey);
+                        long amount = contribSection.getLong(contribKey, 0L);
+                        if (contribUuid != null && amount > 0L) {
+                            claim.loadContributionRaw(contribUuid, amount);
+                        }
+                    }
+                }
+
                 claims.put(claimId, claim);
             }
         }
 
         return new LoadedData(profiles, claims, false);
+    }
+
+    /**
+     * 非同步序列化存檔：資料庫模式走 DatabaseManager 專屬模組序列化佇列（關服可完整排水且不分裂寫入 YAML）；
+     * 純 YAML 模式則交由 Bukkit 非同步執行緒受鎖寫入暫存檔並原子替換。
+     */
+    public CompletableFuture<Boolean> saveAsync(Collection<PlayerLandProfile> profiles, Collection<Claim> claims) {
+        if (degradedMode) {
+            plugin.getLogger().warning("claims.yml 目前處於損壞降級模式，已略過存檔以避免覆寫原始資料。");
+            return CompletableFuture.completedFuture(false);
+        }
+        if (dbRepository != null && dbRepository.isReady()) {
+            databaseModeUsed = true;
+            return dbRepository.saveAllAsync(profiles, claims);
+        }
+        if (databaseModeUsed) {
+            plugin.getLogger().warning("領地資料庫暫時不可用，已略過非同步存檔（避免誤寫出分裂的 claims.yml）。");
+            return CompletableFuture.completedFuture(false);
+        }
+        CompletableFuture<Boolean> future = new CompletableFuture<>();
+        if (!plugin.isEnabled()) {
+            future.complete(save(profiles, claims));
+            return future;
+        }
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> future.complete(save(profiles, claims)));
+        return future;
     }
 
     /**
@@ -194,12 +235,17 @@ public final class ClaimRepository {
             return false;
         }
         if (dbRepository != null && dbRepository.isReady()) {
+            databaseModeUsed = true;
             try {
                 return dbRepository.saveAllSync(profiles, claims);
             } catch (RuntimeException ex) {
                 plugin.getLogger().log(Level.SEVERE, "寫入領地資料庫失敗", ex);
                 return false;
             }
+        }
+        if (databaseModeUsed) {
+            plugin.getLogger().warning("領地資料庫目前不可用，已略過同步寫入 claims.yml 以避免資料分裂。");
+            return false;
         }
 
         YamlConfiguration yaml = new YamlConfiguration();
@@ -240,6 +286,12 @@ public final class ClaimRepository {
                     if (flagEntry.getValue() != FlagState.INHERIT) {
                         yaml.set(pBase + "." + flagEntry.getKey().key(), flagEntry.getValue().name());
                     }
+                }
+            }
+
+            for (Map.Entry<UUID, Long> contrib : claim.getContributionsView().entrySet()) {
+                if (contrib.getValue() > 0L) {
+                    yaml.set(base + ".contributions." + contrib.getKey(), contrib.getValue());
                 }
             }
         }

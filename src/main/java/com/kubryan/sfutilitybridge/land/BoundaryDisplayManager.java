@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.land;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.input.InputValidator;
 import org.bukkit.Bukkit;
 import org.bukkit.Particle;
 import org.bukkit.World;
@@ -49,11 +50,11 @@ public final class BoundaryDisplayManager {
         UUID uuid = player.getUniqueId();
         clear(uuid);
 
-        int intervalTicks = Math.max(2, Math.min(settings.boundaryUpdateIntervalTicks(), 10));
+        boolean bedrock = InputValidator.isBedrockPlayer(player);
+        int intervalTicks = Math.max(2, settings.boundaryUpdateIntervalTicks());
         int totalTicks = Math.max(40, settings.boundaryDurationSeconds() * 20);
         Particle particle = resolveSafeParticle(settings.boundaryParticle());
-        // 確保採樣間距不超過 0.5 格，避免邊界線過於稀疏
-        double spacing = Math.max(0.25, Math.min(settings.boundarySpacing(), 0.5));
+        double spacing = Math.max(0.5, settings.boundarySpacing());
 
         double xStart = Math.min(minX, maxX);
         double xEnd = Math.max(minX, maxX) + 1.0;
@@ -61,6 +62,20 @@ public final class BoundaryDisplayManager {
         double zEnd = Math.max(minZ, maxZ) + 1.0;
         boolean isSingleBlock = (minX == maxX) && (minZ == maxZ);
 
+        // 依周長動態控制粒子預算，避免大領地（如 100×100）單次刷新噴出數千封包造成客戶端卡頓
+        double perimeter = 2.0 * ((xEnd - xStart) + (zEnd - zStart));
+        if (bedrock) {
+            intervalTicks = Math.max(intervalTicks, 15);
+            spacing = Math.max(spacing, 2.0);
+            if (perimeter > 160.0) {
+                spacing = Math.max(spacing, perimeter / 80.0);
+            }
+        } else if (perimeter > 200.0) {
+            spacing = Math.max(spacing, perimeter / 180.0);
+        }
+
+        final int effectiveInterval = intervalTicks;
+        final double effectiveSpacing = spacing;
         final int[] elapsed = {0};
         BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             Player current = Bukkit.getPlayer(uuid);
@@ -74,9 +89,9 @@ public final class BoundaryDisplayManager {
                 return;
             }
 
-            renderPerimeter(current, particle, spacing, xStart, xEnd, zStart, zEnd, isSingleBlock);
-            elapsed[0] += intervalTicks;
-        }, 0L, intervalTicks);
+            renderPerimeter(current, particle, effectiveSpacing, xStart, xEnd, zStart, zEnd, isSingleBlock, bedrock);
+            elapsed[0] += effectiveInterval;
+        }, 0L, effectiveInterval);
 
         activeTasks.put(uuid, task);
     }
@@ -114,43 +129,48 @@ public final class BoundaryDisplayManager {
             double xEnd,
             double zStart,
             double zEnd,
-            boolean isSingleBlock
+            boolean isSingleBlock,
+            boolean bedrock
     ) {
         double px = player.getLocation().getX();
         double py = player.getLocation().getY();
         double pz = player.getLocation().getZ();
         double baseY = Math.floor(py) + 0.2;
 
-        // 多層水平邊界線（克服地形高低差遮擋）
-        double[] heightOffsets = isSingleBlock
-                ? new double[]{0.0, 1.0, 2.0, 3.0}
-                : new double[]{-0.5, 0.5, 1.5, 2.5, 3.5};
+        // 基岩版精簡為 2 層水平線，Java 版依單點／區塊顯示 3～4 層
+        double[] heightOffsets = bedrock
+                ? new double[]{0.5, 2.5}
+                : (isSingleBlock
+                        ? new double[]{0.0, 1.0, 2.0, 3.0}
+                        : new double[]{0.0, 1.5, 3.0});
+        boolean force = !bedrock;
 
         for (double x = xStart; x <= xEnd + 0.001; x += spacing) {
             double cx = Math.min(x, xEnd);
             for (double dy : heightOffsets) {
-                spawnIfNear(player, particle, cx, baseY + dy, zStart, px, pz, 1);
-                spawnIfNear(player, particle, cx, baseY + dy, zEnd, px, pz, 1);
+                spawnIfNear(player, particle, cx, baseY + dy, zStart, px, pz, 1, force);
+                spawnIfNear(player, particle, cx, baseY + dy, zEnd, px, pz, 1, force);
             }
         }
         for (double z = zStart; z <= zEnd + 0.001; z += spacing) {
             double cz = Math.min(z, zEnd);
             for (double dy : heightOffsets) {
-                spawnIfNear(player, particle, xStart, baseY + dy, cz, px, pz, 1);
-                spawnIfNear(player, particle, xEnd, baseY + dy, cz, px, pz, 1);
+                spawnIfNear(player, particle, xStart, baseY + dy, cz, px, pz, 1, force);
+                spawnIfNear(player, particle, xEnd, baseY + dy, cz, px, pz, 1, force);
             }
         }
 
-        // 四個角落繪製高密度垂直光柱提示（上下延伸，方便遠距離辨識）
+        // 四個角落繪製垂直光柱提示
         double[][] corners = {
                 {xStart, zStart}, {xStart, zEnd},
                 {xEnd, zStart}, {xEnd, zEnd}
         };
-        int minDy = isSingleBlock ? -1 : -2;
-        int maxDy = isSingleBlock ? 8 : 6;
+        int minDy = isSingleBlock ? -1 : -1;
+        int maxDy = bedrock ? 4 : (isSingleBlock ? 8 : 6);
+        double cornerStep = bedrock ? 1.0 : 0.5;
         for (double[] corner : corners) {
-            for (double dy = minDy; dy <= maxDy; dy += 0.5) {
-                spawnIfNear(player, particle, corner[0], baseY + dy, corner[1], px, pz, 2);
+            for (double dy = minDy; dy <= maxDy; dy += cornerStep) {
+                spawnIfNear(player, particle, corner[0], baseY + dy, corner[1], px, pz, bedrock ? 1 : 2, force);
             }
         }
     }
@@ -163,13 +183,13 @@ public final class BoundaryDisplayManager {
             double z,
             double px,
             double pz,
-            int count
+            int count,
+            boolean force
     ) {
         double dx = x - px;
         double dz = z - pz;
         if ((dx * dx + dz * dz) <= MAX_RENDER_DISTANCE_SQ) {
-            // force = true 確保即使玩家粒子設定調低或距離較遠時仍強制顯示
-            player.spawnParticle(particle, x, y, z, count, 0.0, 0.0, 0.0, 0.0, null, true);
+            player.spawnParticle(particle, x, y, z, count, 0.0, 0.0, 0.0, 0.0, null, force);
         }
     }
 }

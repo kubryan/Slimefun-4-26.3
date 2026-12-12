@@ -143,8 +143,8 @@ final class DiscordJdaClient {
             warnMissingChannelPermission(channel, "MESSAGE_SEND");
             return;
         }
-        EmbedBuilder embed = buildEmbed(title, description, color, thumbnailUrl);
         try {
+            EmbedBuilder embed = buildEmbed(title, description, color, thumbnailUrl);
             channel.sendMessageEmbeds(embed.build())
                     .setAllowedMentions(Collections.emptyList())
                     .queue(
@@ -153,6 +153,8 @@ final class DiscordJdaClient {
                     );
         } catch (InsufficientPermissionException ex) {
             warnMissingChannelPermission(channel, ex.getPermission().name());
+        } catch (IllegalArgumentException ex) {
+            plugin.getLogger().warning("建立或發送 Discord Embed 參數無效: " + ex.getMessage());
         }
     }
 
@@ -215,18 +217,25 @@ final class DiscordJdaClient {
 
     private EmbedBuilder buildEmbed(String title, String description, Color color, String thumbnailUrl) {
         EmbedBuilder eb = new EmbedBuilder();
-        if (title != null && !title.isBlank()) {
-            eb.setTitle(title);
+        String safeTitle = (title != null && title.length() > 256) ? title.substring(0, 253) + "..." : title;
+        String safeDesc = (description != null && description.length() > 4096) ? description.substring(0, 4093) + "..." : description;
+        if (safeTitle != null && !safeTitle.isBlank()) {
+            eb.setTitle(safeTitle);
         }
-        if (description != null && !description.isBlank()) {
-            eb.setDescription(description);
+        if (safeDesc != null && !safeDesc.isBlank()) {
+            eb.setDescription(safeDesc);
         }
         if (color != null) {
             eb.setColor(color);
         }
         if (thumbnailUrl != null && !thumbnailUrl.isBlank()) {
-            eb.setAuthor(title, null, thumbnailUrl);
-            eb.setTitle(null);
+            String safeUrl = thumbnailUrl.trim().replace(" ", "%20");
+            try {
+                eb.setAuthor(safeTitle, null, safeUrl);
+                eb.setTitle(null);
+            } catch (IllegalArgumentException ignored) {
+                // 無效頭像 URL 時保留原本標題而不中斷事件
+            }
         }
         eb.setTimestamp(Instant.now());
         return eb;
@@ -259,7 +268,12 @@ final class DiscordJdaClient {
 
         String guildId = config.guildId();
         if (guildId != null && !guildId.isBlank()) {
-            Guild guild = current.getGuildById(guildId);
+            Guild guild = null;
+            try {
+                guild = current.getGuildById(guildId.trim());
+            } catch (NumberFormatException ex) {
+                plugin.getLogger().warning("discord.yml 的 bot.guild-id 不是有效的純數字伺服器 ID（" + guildId + "），將改以全域方式註冊斜線指令。");
+            }
             if (guild != null) {
                 guild.updateCommands().addCommands(commands).queue(
                         ok -> plugin.getLogger().info("已於指定 Discord 伺服器註冊 " + commands.size() + " 個斜線指令。"),

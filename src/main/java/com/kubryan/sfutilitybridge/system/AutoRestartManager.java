@@ -3,6 +3,7 @@ package com.kubryan.sfutilitybridge.system;
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import com.kubryan.sfutilitybridge.listener.GUIListener;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
@@ -80,7 +81,7 @@ public final class AutoRestartManager {
 
     public void reload() {
         loadConfig();
-        if (!started) {
+        if (!started || restarting) {
             return;
         }
         if (!enabled) {
@@ -88,8 +89,11 @@ public final class AutoRestartManager {
             plugin.getLogger().info("伺服器定時重啟功能已透過設定停用。");
             return;
         }
-        this.cancelledByAdmin = false;
-        this.restarting = false;
+        // 保留管理員手動執行 /sfbridge restart cancel 的暫停狀態，避免 reload 意外強制重啟
+        if (cancelledByAdmin) {
+            stopTicker();
+            return;
+        }
         rescheduleFromStart();
     }
 
@@ -199,14 +203,18 @@ public final class AutoRestartManager {
             }
         }
 
-        // 檢查秒數提醒點
+        // 檢查秒數提醒點：因 warningSeconds 為降冪排列（如 30, 10, 5, 4, 3, 2, 1），
+        // 需找出「不小於 remainingSec 的最小提醒門檻」，避免命中 30 後提前 break 導致 10/5/4/3/2/1 全失效
+        int matchedSec = -1;
         for (int sec : warningSeconds) {
             if (remainingSec <= sec) {
-                if (announcedSeconds.add((long) sec)) {
-                    broadcastSecondWarning(sec);
-                }
+                matchedSec = sec;
+            } else {
                 break;
             }
+        }
+        if (matchedSec > 0 && (matchedSec - remainingSec) <= 2L && announcedSeconds.add((long) matchedSec)) {
+            broadcastSecondWarning(matchedSec);
         }
     }
 
@@ -299,6 +307,28 @@ public final class AutoRestartManager {
                         DISCORD_RESTART_COLOR
                 );
             }
+        }
+
+        // 先還原所有處於無縫傳送動畫或靈魂出竅的玩家狀態並關閉介面，
+        // 確保後續 savePlayers() 寫入的是正常的生存模式與真身位置
+        try {
+            if (plugin.getHomeTeleportAnimationManager() != null) {
+                plugin.getHomeTeleportAnimationManager().shutdown();
+            }
+        } catch (Throwable ex) {
+            plugin.getLogger().warning("[AutoRestart] 還原傳送動畫狀態時發生例外: " + ex.getMessage());
+        }
+        try {
+            if (plugin.getSoulProjectionManager() != null) {
+                plugin.getSoulProjectionManager().shutdown();
+            }
+        } catch (Throwable ex) {
+            plugin.getLogger().warning("[AutoRestart] 還原靈魂出竅狀態時發生例外: " + ex.getMessage());
+        }
+        try {
+            GUIListener.closeAllMenus();
+        } catch (Throwable ex) {
+            plugin.getLogger().warning("[AutoRestart] 關閉選單介面時發生例外: " + ex.getMessage());
         }
 
         if (saveBeforeRestart) {
@@ -402,6 +432,18 @@ public final class AutoRestartManager {
         this.restarting = false;
         this.enabled = true;
         announcedSeconds.clear();
+        // 預先標記所有 >= clamped 的提醒點，避免下個 tick 誤報大於目前剩餘秒數的提醒
+        for (int sec : warningSeconds) {
+            if (sec >= clamped) {
+                announcedSeconds.add((long) sec);
+            }
+        }
+        for (int min : warningMinutes) {
+            long thresholdSec = min * 60L;
+            if (thresholdSec >= clamped) {
+                announcedSeconds.add(thresholdSec);
+            }
+        }
         startTicker();
 
         broadcastConfigMessage(

@@ -84,7 +84,7 @@ quests:
     conditions:
       sf-items:
         - "SMALL_BACKPACK"
-        - "BACKPACK"
+        - "MEDIUM_BACKPACK"
         - "LARGE_BACKPACK"
         - "WOVEN_BACKPACK"
         - "GILDED_BACKPACK"
@@ -104,9 +104,9 @@ quests:
       - "&7製作 GEO 資源掃描器並開採出第一桶石油"
     conditions:
       sf-items:
-        - "GEO_SCANNER"
+        - "GPS_GEO_SCANNER"
         - "PORTABLE_GEO_SCANNER"
-        - "OIL_BUCKET"
+        - "BUCKET_OF_OIL"
     xp: 200
     rewards:
       - "BUCKET:4"
@@ -173,13 +173,14 @@ quests:
     name: "&6[主線 VIII] &f隨身雲端終端"
     icon: "CONDUIT"
     lore:
-      - "&7製作「無線網路收發器」與「網路遠程訪問器」"
+      - "&7製作任意階級的「網路遠程訪問器」"
       - "&7完成綁定並體驗隨時隨地存取全網路物資"
     conditions:
       sf-items:
-        - "SFUB_WIRELESS_TRANSCEIVER"
         - "NTW_REMOTE"
-        - "NTW_REMOTE_ADVANCED"
+        - "NTW_REMOTE_EMPOWERED"
+        - "NTW_REMOTE_PRISTINE"
+        - "NTW_REMOTE_ULTIMATE"
     xp: 450
     rewards:
       - "DIAMOND:2"
@@ -333,6 +334,8 @@ quests:
       - "&7搭建並使用「堆肥機」或收集基礎農作物"
       - "&7為前期農場與基礎材料做好準備"
     conditions:
+      sf-items:
+        - "COMPOSTER"
       multiblocks:
         - "COMPOSTER"
       vanilla-items:

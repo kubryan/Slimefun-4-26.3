@@ -133,7 +133,7 @@ public final class AccountLinkRepository extends AbstractRepository {
         Map<UUID, UUID> linksCopy = new HashMap<>(links);
         Map<UUID, String> namesCopy = new HashMap<>(names);
         long now = System.currentTimeMillis();
-        transactionVoidAsync(conn -> {
+        serializedTransactionVoidAsync(conn -> {
             String deleteSql = "DELETE FROM " + table(TABLE_BASE);
             String upsertSql = dialect().upsertSql(
                     table(TABLE_BASE),

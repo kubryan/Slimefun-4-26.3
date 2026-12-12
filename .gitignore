@@ -1,6 +1,7 @@
 ### Gradle / Build ###
 .gradle/
 build/
+resourcepack/dist/
 .kotlin/
 *.jar
 !gradle/wrapper/gradle-wrapper.jar

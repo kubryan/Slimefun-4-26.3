@@ -230,12 +230,15 @@ public class LinkedInventoryMenu implements InventoryHolder {
                 return;
             }
 
-            // 其餘合法操作於下一 Tick 立即將介面同步至目標背包／快照
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                if (!session.isAborted() && manager.getSessionByViewer(viewer.getUniqueId()) == session) {
-                    manager.syncFromGui(session);
-                }
-            });
+            // 僅於異動上方（目標背包）欄位時標記待同步，並於下一 Tick 立即寫回目標背包／快照
+            if (clickedTop) {
+                session.setPendingSync(true);
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (!session.isAborted() && manager.getSessionByViewer(viewer.getUniqueId()) == session) {
+                        manager.syncFromGui(session);
+                    }
+                });
+            }
         }
 
         @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -276,6 +279,7 @@ public class LinkedInventoryMenu implements InventoryHolder {
             }
 
             if (touchesTopEditable) {
+                session.setPendingSync(true);
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     if (!session.isAborted() && manager.getSessionByViewer(viewer.getUniqueId()) == session) {
                         manager.syncFromGui(session);

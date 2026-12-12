@@ -66,6 +66,10 @@ public final class SoulProjectionSession {
         return false;
     }
 
+    public boolean isBoundaryWarnActive(long nowMillis, long holdMillis) {
+        return lastBoundaryWarnMillis > 0L && (nowMillis - lastBoundaryWarnMillis) < holdMillis;
+    }
+
     public boolean isEnding() { return ending; }
     public void markEnding() { this.ending = true; }
 }

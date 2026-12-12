@@ -135,14 +135,33 @@ public class AutoRestockManager implements Listener {
 
             for (int slot = 9; slot < 36; slot++) {
                 ItemStack candidate = inv.getItem(slot);
-                if (candidate != null && toolSuffix.equals(resolveToolCategory(candidate.getType()))) {
-                    ItemStack replacement = candidate.clone();
-                    inv.setItem(slot, null);
-                    inv.setItemInMainHand(replacement);
-                    player.playSound(player.getLocation(), Sound.ITEM_ARMOR_EQUIP_IRON, 0.5f, 1.3f);
-                    player.sendActionBar(Component.text("🔄 已自動從背包補上同類備用工具", NamedTextColor.GREEN));
-                    break;
+                if (candidate == null || !toolSuffix.equals(resolveToolCategory(candidate.getType()))) {
+                    continue;
                 }
+                // 排除領地圈選工具、Slimefun 特殊工具，以及只剩 1 耐久的受保護工具
+                if (plugin.getSelectionManager() != null && plugin.getSelectionManager().isSelectionTool(candidate)) {
+                    continue;
+                }
+                if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")
+                        && io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem.getByItem(candidate) != null) {
+                    continue;
+                }
+                if (plugin.getDurabilityGuardManager() != null
+                        && plugin.getDurabilityGuardManager().isFeatureEnabled()
+                        && plugin.getDurabilityGuardManager().isGuardEnabledFor(player)
+                        && candidate.getItemMeta() instanceof org.bukkit.inventory.meta.Damageable dmg
+                        && !dmg.isUnbreakable()) {
+                    int maxDur = dmg.hasMaxDamage() ? dmg.getMaxDamage() : candidate.getType().getMaxDurability();
+                    if (maxDur > 0 && (maxDur - dmg.getDamage()) <= 1) {
+                        continue;
+                    }
+                }
+                ItemStack replacement = candidate.clone();
+                inv.setItem(slot, null);
+                inv.setItemInMainHand(replacement);
+                player.playSound(player.getLocation(), Sound.ITEM_ARMOR_EQUIP_IRON, 0.5f, 1.3f);
+                player.sendActionBar(Component.text("🔄 已自動從背包補上同類備用工具", NamedTextColor.GREEN));
+                break;
             }
         });
     }

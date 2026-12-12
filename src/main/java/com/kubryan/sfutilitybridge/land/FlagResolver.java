@@ -1,5 +1,6 @@
 package com.kubryan.sfutilitybridge.land;
 
+import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,6 +44,29 @@ public final class FlagResolver {
     }
 
     /**
+     * 判定指定離線／線上玩家在領地內是否允許執行某個 Flag 行為（供 Slimefun ProtectionModule 使用）。
+     */
+    public boolean isAllowed(@Nullable OfflinePlayer offlinePlayer, @Nullable Claim claim, LandFlag flag) {
+        Objects.requireNonNull(flag, "flag");
+        if (claim == null) {
+            return true;
+        }
+        if (offlinePlayer instanceof Player online) {
+            return isAllowed(online, claim, flag);
+        }
+        if (offlinePlayer != null && offlinePlayer.getUniqueId() != null) {
+            if (offlinePlayer.isOp()) {
+                return true;
+            }
+            if (claim.owner().equals(offlinePlayer.getUniqueId())) {
+                return true;
+            }
+            return resolveForPlayerUuid(offlinePlayer.getUniqueId(), claim, flag);
+        }
+        return resolveEnvironmentFlag(claim, flag);
+    }
+
+    /**
      * 判定非玩家環境事件（爆炸、火焰、怪物生成等）在領地內是否允許。
      */
     public boolean resolveEnvironmentFlag(@Nullable Claim claim, LandFlag flag) {
@@ -76,6 +100,21 @@ public final class FlagResolver {
             return true;
         }
         return resolveForPlayerUuid(player.getUniqueId(), claim, LandFlag.ADMIN);
+    }
+
+    /**
+     * 判定玩家是否可使用個人額度協助擴充該領地：擁有者、管理員繞過、或持有 EXPAND / ADMIN Flag。
+     */
+    public boolean canExpandClaim(Player player, Claim claim) {
+        if (player == null || claim == null) {
+            return false;
+        }
+        if (isAdminBypass(player) || claim.owner().equals(player.getUniqueId())) {
+            return true;
+        }
+        UUID uuid = player.getUniqueId();
+        return resolveForPlayerUuid(uuid, claim, LandFlag.EXPAND)
+                || resolveForPlayerUuid(uuid, claim, LandFlag.ADMIN);
     }
 
     public boolean isAdminBypass(@Nullable Player player) {

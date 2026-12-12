@@ -338,7 +338,12 @@ public final class FastLeafDecayManager {
             return;
         }
 
-        if (sfItem != null) {
+        // 事件返回後重新確認方塊與 BlockStorage 狀態（避免 ExoticGarden 已在事件中處理後又重複掉落樹苗）
+        if (!Tag.LEAVES.isTagged(block.getType())) {
+            return;
+        }
+        SlimefunItem postEventSf = getSlimefunBlock(block);
+        if (postEventSf != null) {
             if (config.playBreakEffect()) {
                 world.playEffect(block.getLocation(), Effect.STEP_SOUND, block.getType());
             }
@@ -347,10 +352,14 @@ public final class FastLeafDecayManager {
 
             if (slimefunSaplingDropChance > 0.0
                     && ThreadLocalRandom.current().nextDouble() < slimefunSaplingDropChance) {
-                ItemStack saplingDrop = sfItem.getItem().clone();
+                ItemStack saplingDrop = postEventSf.getItem().clone();
                 saplingDrop.setAmount(1);
                 world.dropItemNaturally(block.getLocation().add(0.5, 0.5, 0.5), saplingDrop);
             }
+            return;
+        }
+        if (sfItem != null) {
+            // 事件前有 Slimefun 資料但事件後已被其他外掛（如 ExoticGarden）清除，直接結束不再二次掉落
             return;
         }
 

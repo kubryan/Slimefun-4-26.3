@@ -56,6 +56,12 @@ public class WaypointManager implements Listener {
         this.featureEnabled = plugin.getConfig().getBoolean("waypoints.enabled", true);
         this.maxWaypointsPerPlayer = Math.clamp(plugin.getConfig().getInt("waypoints.max-per-player", 8), 1, 21);
         load();
+        if (!featureEnabled) {
+            stopTask();
+            activeTrackingId.clear();
+        } else if (plugin.isEnabled() && compassTask == null) {
+            start();
+        }
     }
 
     public void start() {
@@ -111,6 +117,9 @@ public class WaypointManager implements Listener {
 
     public Waypoint createWaypointAtCurrentLocation(Player player, String customName) {
         if (!featureEnabled || player == null) {
+            return null;
+        }
+        if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
             return null;
         }
         UUID uuid = player.getUniqueId();
@@ -179,6 +188,13 @@ public class WaypointManager implements Listener {
                 activeTrackingId.remove(entry.getKey());
                 continue;
             }
+            // 靈魂出竅、無縫傳送動畫或伺服器最後 60 秒重啟倒數期間暫停導航 ActionBar，避免覆蓋高優先提示
+            if ((plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player))
+                    || (plugin.getHomeTeleportAnimationManager() != null && plugin.getHomeTeleportAnimationManager().isAnimating(player))
+                    || (plugin.getAutoRestartManager() != null && plugin.getAutoRestartManager().isScheduled()
+                        && plugin.getAutoRestartManager().getRemainingSeconds() <= 60L)) {
+                continue;
+            }
             Waypoint target = findWaypoint(entry.getKey(), entry.getValue());
             if (target == null) {
                 activeTrackingId.remove(entry.getKey());
@@ -187,7 +203,7 @@ public class WaypointManager implements Listener {
 
             Location loc = player.getLocation();
             if (loc.getWorld() == null || !loc.getWorld().getName().equals(target.worldName())) {
-                String worldDisplay = plugin.getConfig().getString("worlds." + target.worldName(), target.worldName());
+                String worldDisplay = plugin.getConfig().getString("world-aliases." + target.worldName(), target.worldName());
                 player.sendActionBar(
                         Component.text("🧭 路徑點「" + target.name() + "」位於其他世界：", NamedTextColor.GRAY)
                                 .append(Component.text(worldDisplay, NamedTextColor.YELLOW))

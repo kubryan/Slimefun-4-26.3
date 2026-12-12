@@ -330,11 +330,38 @@ public class EssentialsTeleportService extends EssentialsServiceSupport implemen
 
                 Player traveler = req.teleportHere() ? receiver : requester;
                 Player anchor = req.teleportHere() ? requester : receiver;
+
+                // 檢查雙方是否處於無縫傳送動畫（避免被拉至 Y+80 高空摔死）
+                var animManager = plugin.getHomeTeleportAnimationManager();
+                if (animManager != null) {
+                    if (animManager.isAnimating(anchor)) {
+                        return ServiceResult.fail("messages.tpa-target-animating", "&e目標玩家目前正在高空傳送中，請稍候再接受請求。");
+                    }
+                    if (animManager.isAnimating(traveler)) {
+                        return ServiceResult.fail("messages.home-teleport-in-progress", "&e傳送方目前正在傳送中，請稍候再操作。");
+                    }
+                }
+
+                // 若任一方處於靈魂出竅，先強制回魂至真身（防止把人拉進穿牆密室或將靈魂座標寫入 /back）
+                var soulManager = plugin.getSoulProjectionManager();
+                if (soulManager != null) {
+                    soulManager.forceReturnBeforeTeleport(anchor);
+                    soulManager.forceReturnBeforeTeleport(traveler);
+                }
+
                 Location destination = anchor.getLocation().clone();
 
-                // 寫入 EssentialsX /back 紀錄，讓玩家傳送後仍可使用 /back
+                // 檢查跨世界傳送權限
                 User travelerUser = ess.getUser(traveler);
-                if (travelerUser != null) {
+                if (destination.getWorld() != null
+                        && !traveler.getWorld().equals(destination.getWorld())
+                        && ess.getSettings().isWorldTeleportPermissions()
+                        && (travelerUser == null || !travelerUser.isAuthorized("essentials.worlds." + destination.getWorld().getName()))) {
+                    return ServiceResult.noPermission();
+                }
+
+                // 寫入 EssentialsX /back 紀錄（僅當具備權限時）
+                if (travelerUser != null && traveler.hasPermission("essentials.back.onteleport")) {
                     travelerUser.setLastLocation(traveler.getLocation().clone());
                 }
 

@@ -91,12 +91,16 @@ public final class DiscordLinkManager {
                 plugin.getLogger().log(Level.WARNING, "載入 Discord 帳號綁定快取失敗", err);
                 return;
             }
-            byMcUuid.clear();
-            byDiscordId.clear();
+            java.util.Set<UUID> loadedMc = new java.util.HashSet<>(rows.size());
+            java.util.Set<String> loadedDc = new java.util.HashSet<>(rows.size());
             for (DiscordLinkRepository.DiscordLinkRecord row : rows) {
+                loadedMc.add(row.mcUuid());
+                loadedDc.add(row.discordId());
                 byMcUuid.put(row.mcUuid(), row);
                 byDiscordId.put(row.discordId(), row);
             }
+            byMcUuid.keySet().removeIf(id -> !loadedMc.contains(id));
+            byDiscordId.keySet().removeIf(id -> !loadedDc.contains(id));
         });
     }
 
@@ -261,8 +265,11 @@ public final class DiscordLinkManager {
                 existing.linkedAt()
         );
         repository.upsertLink(updated).thenRun(() -> {
-            byMcUuid.put(updated.mcUuid(), updated);
-            byDiscordId.put(updated.discordId(), updated);
+            // 僅當期間未被解除綁定且仍指向同一個 discordId 時才更新快取
+            byMcUuid.computeIfPresent(updated.mcUuid(), (k, cur) ->
+                    cur.discordId().equals(updated.discordId()) ? updated : cur);
+            byDiscordId.computeIfPresent(updated.discordId(), (k, cur) ->
+                    cur.mcUuid().equals(updated.mcUuid()) ? updated : cur);
         });
     }
 

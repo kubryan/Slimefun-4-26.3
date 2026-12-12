@@ -386,6 +386,9 @@ public class TpaRequestManager implements Listener {
                             BaseMenu.sendConfigMessage(plugin, player, "messages.tpa-usage", "&e用法：&f/tpa <玩家名稱>");
                             return;
                         }
+                        if (!checkAndApplyTpaSendCooldown(player)) {
+                            return;
+                        }
                         handleServiceFeedback(player, teleportService.sendTpa(player, parts[1]));
                         return;
                     }
@@ -393,6 +396,9 @@ public class TpaRequestManager implements Listener {
                         event.setCancelled(true);
                         if (parts.length < 2) {
                             BaseMenu.sendConfigMessage(plugin, player, "messages.tpahere-usage", "&e用法：&f/tpahere <玩家名稱>");
+                            return;
+                        }
+                        if (!checkAndApplyTpaSendCooldown(player)) {
                             return;
                         }
                         handleServiceFeedback(player, teleportService.sendTpaHere(player, parts[1]));
@@ -462,6 +468,26 @@ public class TpaRequestManager implements Listener {
                 );
             }
         }));
+    }
+
+    private boolean checkAndApplyTpaSendCooldown(Player player) {
+        var cooldownManager = plugin.getCooldownManager();
+        if (cooldownManager == null) {
+            return true;
+        }
+        long remaining = cooldownManager.getRemainingSeconds(player, "tpa-send");
+        if (remaining > 0L) {
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    player,
+                    "messages.cooldown-active",
+                    "&c請稍候 &e%seconds% &c秒後再使用此功能。",
+                    text -> text.replace("%seconds%", String.valueOf(remaining))
+            );
+            return false;
+        }
+        cooldownManager.applyCooldown(player, "tpa-send");
+        return true;
     }
 
     @EventHandler

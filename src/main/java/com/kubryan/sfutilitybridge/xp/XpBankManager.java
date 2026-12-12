@@ -12,7 +12,9 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 
 public class XpBankManager {
@@ -21,6 +23,7 @@ public class XpBankManager {
     private final File storageFile;
     private final XpBankRepository repository;
     private final Map<UUID, Integer> balances = new ConcurrentHashMap<>();
+    private final Map<UUID, CompletableFuture<Void>> pendingWrites = new ConcurrentHashMap<>();
     private static final int MAX_SAFE_LEVEL = 21863;
 
     public XpBankManager(SFUtilityBridge plugin) {
@@ -36,6 +39,14 @@ public class XpBankManager {
     }
 
     public void shutdown() {
+        if (!pendingWrites.isEmpty()) {
+            CompletableFuture<?>[] inFlight = pendingWrites.values().toArray(new CompletableFuture[0]);
+            try {
+                CompletableFuture.allOf(inFlight).get(3, TimeUnit.SECONDS);
+            } catch (Exception ignored) {
+            }
+            pendingWrites.clear();
+        }
         saveBalancesSync();
     }
 
@@ -88,7 +99,7 @@ public class XpBankManager {
         setTotalExperience(player, currentXp - actualDeposit);
         int newBalance = currentBalance + actualDeposit;
         balances.put(player.getUniqueId(), newBalance);
-        saveBalances();
+        savePlayerBalance(player.getUniqueId());
 
         playSound(player, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.25f);
         BaseMenu.sendConfigMessage(
@@ -145,7 +156,7 @@ public class XpBankManager {
         setTotalExperience(player, currentXp - actualDeposit);
         int newBalance = currentBalance + actualDeposit;
         balances.put(player.getUniqueId(), newBalance);
-        saveBalances();
+        savePlayerBalance(player.getUniqueId());
 
         playSound(player, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.25f);
         BaseMenu.sendConfigMessage(
@@ -195,7 +206,7 @@ public class XpBankManager {
         int actualWithdraw = Math.min(currentBalance, maxCanAdd);
         int newBalance = currentBalance - actualWithdraw;
         balances.put(player.getUniqueId(), newBalance);
-        saveBalances();
+        savePlayerBalance(player.getUniqueId());
         setTotalExperience(player, currentXp + actualWithdraw);
 
         playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1.2f);
@@ -254,7 +265,7 @@ public class XpBankManager {
 
         int newBalance = currentBalance - actualWithdraw;
         balances.put(player.getUniqueId(), newBalance);
-        saveBalances();
+        savePlayerBalance(player.getUniqueId());
         setTotalExperience(player, currentXp + actualWithdraw);
 
         playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1.2f);
@@ -385,10 +396,35 @@ public class XpBankManager {
         }
     }
 
+    private void savePlayerBalance(UUID uuid) {
+        if (repository != null && repository.isReady()) {
+            CompletableFuture<Void> chained = pendingWrites.compute(uuid, (key, prev) -> {
+                CompletableFuture<Void> base = (prev != null)
+                        ? prev.exceptionally(ex -> null)
+                        : CompletableFuture.completedFuture(null);
+                return base.thenCompose(ignored -> repository.upsertBalanceAsync(uuid, getBalance(uuid)))
+                        .thenAccept(rows -> {
+                        })
+                        .exceptionally(ex -> {
+                            plugin.getLogger().log(Level.WARNING, "非同步儲存經驗銀行餘額失敗 (" + uuid + ")", ex);
+                            return null;
+                        });
+            });
+            if (chained != null) {
+                chained.whenComplete((v, err) -> pendingWrites.remove(uuid, chained));
+            }
+            return;
+        }
+        saveBalancesToYaml();
+    }
+
     private void saveBalances() {
         if (repository != null && repository.isReady()) {
             Map<UUID, Integer> snapshot = Map.copyOf(balances);
-            plugin.getDatabaseManager().runAsync(conn -> repository.saveAllSync(snapshot));
+            repository.saveAllAsync(snapshot).exceptionally(ex -> {
+                plugin.getLogger().log(Level.WARNING, "非同步整批儲存經驗銀行餘額失敗", ex);
+                return null;
+            });
             return;
         }
         saveBalancesToYaml();
@@ -396,7 +432,11 @@ public class XpBankManager {
 
     private void saveBalancesSync() {
         if (repository != null && repository.isReady()) {
-            repository.saveAllSync(balances);
+            try {
+                repository.saveAllSync(balances);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().log(Level.SEVERE, "同步儲存經驗銀行餘額至資料庫失敗", ex);
+            }
             return;
         }
         saveBalancesToYaml();

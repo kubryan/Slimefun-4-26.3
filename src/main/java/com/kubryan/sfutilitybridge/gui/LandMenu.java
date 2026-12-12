@@ -72,6 +72,7 @@ public class LandMenu extends BaseMenu {
         Claim standingClaim = cm.getClaimAt(viewer.getLocation());
         if (standingClaim != null) {
             boolean canManage = cm.flagResolver().canManageClaim(viewer, standingClaim);
+            boolean canExpand = cm.flagResolver().canExpandClaim(viewer, standingClaim);
             String ownerName = resolvePlayerName(standingClaim.owner());
             List<String> standLore = new ArrayList<>();
             standLore.add("&7領地名稱：&a&l" + standingClaim.name());
@@ -81,6 +82,9 @@ public class LandMenu extends BaseMenu {
             standLore.add("");
             if (canManage) {
                 standLore.add("&e▸ 左鍵點擊：&7直接進入此領地管理");
+                standLore.add("&b▸ 右鍵點擊：&7顯示此領地粒子邊界");
+            } else if (canExpand) {
+                standLore.add("&a▸ 左鍵點擊：&7使用個人額度協助擴充此領地");
                 standLore.add("&b▸ 右鍵點擊：&7顯示此領地粒子邊界");
             } else {
                 standLore.add("&b▸ 點擊：&7顯示此領地粒子邊界");
@@ -110,21 +114,25 @@ public class LandMenu extends BaseMenu {
         long minutes = totalMinutes % 60L;
         int usagePct = (maxArea > 0L) ? (int) Math.min(100L, Math.round((usedArea * 100.0) / maxArea)) : 0;
         String progressBar = buildProgressBar(usagePct);
+        long contributedToOthers = cm.getContributedAreaToOthers(uuid);
+        List<String> quotaLore = new ArrayList<>();
+        quotaLore.add("&7面積使用率：" + progressBar + " &e" + usagePct + "%");
+        quotaLore.add("&7可領總面積：&e" + maxArea + " &7格 &8(上限 " + cm.settings().maxArea() + ")");
+        quotaLore.add("&7已使用面積：&6" + usedArea + " &7格");
+        if (contributedToOthers > 0L) {
+            quotaLore.add("&7其中贊助好友領地：&d" + contributedToOthers + " &7格");
+        }
+        quotaLore.add("&7剩餘可用額度：&a" + remainArea + " &7格");
+        quotaLore.add("&7領地數量：&b" + claims.size() + " &7/ &e" + cm.settings().maxClaimsPerPlayer() + " &7塊");
+        quotaLore.add("");
+        quotaLore.add("&7有效遊玩時間：&f" + hours + " 小時 " + minutes + " 分鐘");
+        quotaLore.add("&8（每小時有效遊玩自動增加 +" + cm.settings().areaPerHour() + " 格）");
         placePlayerHead(
                 4,
                 "info",
                 viewer,
                 "&a&l" + viewer.getName() + " 的領地額度",
-                List.of(
-                        "&7面積使用率：" + progressBar + " &e" + usagePct + "%",
-                        "&7可領總面積：&e" + maxArea + " &7格 &8(上限 " + cm.settings().maxArea() + ")",
-                        "&7已使用面積：&6" + usedArea + " &7格",
-                        "&7剩餘可用額度：&a" + remainArea + " &7格",
-                        "&7領地數量：&b" + claims.size() + " &7/ &e" + cm.settings().maxClaimsPerPlayer() + " &7塊",
-                        "",
-                        "&7有效遊玩時間：&f" + hours + " 小時 " + minutes + " 分鐘",
-                        "&8（每小時有效遊玩自動增加 +" + cm.settings().areaPerHour() + " 格）"
-                )
+                quotaLore
         );
 
         // Slot 6: 快速教學與說明
@@ -278,7 +286,8 @@ public class LandMenu extends BaseMenu {
                     return;
                 }
                 boolean canManage = cm.flagResolver().canManageClaim(player, claim);
-                if (!canManage || event.isRightClick()) {
+                boolean canExpand = cm.flagResolver().canExpandClaim(player, claim);
+                if ((!canManage && !canExpand) || event.isRightClick()) {
                     if (plugin.getBoundaryDisplayManager() != null) {
                         plugin.getBoundaryDisplayManager().showClaim(player, claim);
                     }
@@ -286,9 +295,12 @@ public class LandMenu extends BaseMenu {
                     sendConfigMessage(plugin, player, "messages.land-boundary-shown",
                             "&a已顯示領地 &f" + claim.name() + " &a的粒子邊界。");
                     player.closeInventory();
-                } else {
+                } else if (canManage) {
                     playClickSound(player);
                     new LandDetailMenu(plugin, player, claimId).open();
+                } else {
+                    playClickSound(player);
+                    new LandDetailMenu(plugin, player, claimId, LandDetailMenu.ViewMode.EXPAND, null, null).open();
                 }
             } catch (IllegalArgumentException ignored) {
             }

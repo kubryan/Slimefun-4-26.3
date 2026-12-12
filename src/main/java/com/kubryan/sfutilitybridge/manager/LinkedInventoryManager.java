@@ -9,6 +9,7 @@ import io.github.thebusybiscuit.slimefun4.utils.SlimefunUtils;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
@@ -16,6 +17,7 @@ import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.Sound;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -71,6 +73,7 @@ public class LinkedInventoryManager implements Listener {
         private boolean onlineMode;
         private boolean aborted;
         private boolean modifiedOffline;
+        private boolean pendingSync;
 
         public EditSession(UUID viewerUuid, UUID targetUuid, String targetName, LinkedInventoryMenu menu, boolean onlineMode) {
             this.viewerUuid = viewerUuid;
@@ -90,6 +93,8 @@ public class LinkedInventoryManager implements Listener {
         public void setAborted(boolean aborted) { this.aborted = aborted; }
         public boolean isModifiedOffline() { return modifiedOffline; }
         public void setModifiedOffline(boolean modifiedOffline) { this.modifiedOffline = modifiedOffline; }
+        public boolean isPendingSync() { return pendingSync; }
+        public void setPendingSync(boolean pendingSync) { this.pendingSync = pendingSync; }
     }
 
     public LinkedInventoryManager(SFUtilityBridge plugin, ResearchSyncManager researchSyncManager) {
@@ -129,6 +134,10 @@ public class LinkedInventoryManager implements Listener {
     public boolean openPartnerInventory(Player viewer) {
         if (!isFeatureEnabled()) {
             BaseMenu.sendConfigMessage(plugin, viewer, "messages.feature-not-enabled", "&e此功能目前已停用。");
+            return false;
+        }
+        if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(viewer)) {
+            BaseMenu.sendConfigMessage(plugin, viewer, "messages.soul-action-blocked", "&e靈魂出竅期間無法存取跨帳號背包，請先回魂！");
             return false;
         }
 
@@ -185,11 +194,16 @@ public class LinkedInventoryManager implements Listener {
                 sendMsg(viewer, "&c目前僅允許存取在線的綁定帳號背包。");
                 return false;
             }
-            contents = loadOfflineSnapshot(targetUuid);
-            if (contents == null) {
+            YamlConfiguration offlineCfg = loadOfflineSnapshotConfig(targetUuid);
+            if (offlineCfg == null) {
                 sendMsg(viewer, "&e尚未建立 &f" + targetName + " &e的離線背包快取，請對方至少上線一次即可啟用離線存取。");
                 return false;
             }
+            if (offlineCfg.getBoolean("dead", false)) {
+                sendMsg(viewer, "&c" + targetName + " &c上次離線時處於死亡狀態，請待對方上線並重生後再存取其背包。");
+                return false;
+            }
+            contents = readSlotsFromConfig(offlineCfg);
             onlineMode = false;
         }
 
@@ -224,6 +238,7 @@ public class LinkedInventoryManager implements Listener {
         if (session == null || session.isAborted()) {
             return;
         }
+        session.setPendingSync(false);
         ItemStack[] updated = session.getMenu().extractPlayerContents();
 
         if (session.isOnlineMode()) {
@@ -231,14 +246,14 @@ public class LinkedInventoryManager implements Listener {
             if (target != null && target.isOnline() && !target.isDead()) {
                 applyPlayerContents(target.getInventory(), updated);
                 target.updateInventory();
-            } else {
+            } else if (target == null || !target.isDead()) {
                 session.setOnlineMode(false);
                 session.setModifiedOffline(true);
-                saveOfflineSnapshot(session.getTargetUuid(), updated, true);
+                saveOfflineSnapshot(session.getTargetUuid(), updated, true, false);
             }
         } else {
             session.setModifiedOffline(true);
-            saveOfflineSnapshot(session.getTargetUuid(), updated, true);
+            saveOfflineSnapshot(session.getTargetUuid(), updated, true, false);
         }
     }
 
@@ -328,6 +343,15 @@ public class LinkedInventoryManager implements Listener {
         if (event.getPlayer() instanceof Player player && isTargetLocked(player)) {
             event.setCancelled(true);
             sendLockedHint(player);
+        }
+    }
+
+    /**
+     * 供 /sfbridge reload 於重建資料庫連線前呼叫：僅保存並關閉進行中的跨帳號背包會話。
+     */
+    public void closeAllSessionsForReload() {
+        for (EditSession session : new ArrayList<>(sessionsByTarget.values())) {
+            closeSessionCleanly(session, "&e插件已重新載入，已自動保存並關閉跨帳號背包。");
         }
     }
 
@@ -427,9 +451,22 @@ public class LinkedInventoryManager implements Listener {
         // 若離線者正被對象存取背包：先寫回最後狀態，再無縫切換為離線模式
         EditSession asTarget = sessionsByTarget.get(uuid);
         if (asTarget != null && !asTarget.isAborted()) {
+            if (player.isDead()) {
+                // 死亡時應已由 onPlayerDeathReconcile 結束會話；此處作為防禦保底，避免覆寫死後空快照
+                asTarget.setAborted(true);
+                sessionsByTarget.remove(uuid, asTarget);
+                sessionsByViewer.remove(asTarget.getViewerUuid(), asTarget);
+                Player viewer = Bukkit.getPlayer(asTarget.getViewerUuid());
+                if (viewer != null && viewer.isOnline()
+                        && viewer.getOpenInventory().getTopInventory().equals(asTarget.getMenu().getInventory())) {
+                    returnCursorToViewer(viewer);
+                    viewer.closeInventory();
+                }
+                return;
+            }
             ItemStack[] latest = asTarget.getMenu().extractPlayerContents();
             applyPlayerContents(player.getInventory(), latest);
-            saveOfflineSnapshot(uuid, latest, false);
+            saveOfflineSnapshot(uuid, latest, false, false);
 
             asTarget.setOnlineMode(false);
             asTarget.setModifiedOffline(false);
@@ -442,33 +479,127 @@ public class LinkedInventoryManager implements Listener {
             return;
         }
 
-        // 一般登出：更新離線快照
+        // 一般登出：若已死亡則保留 onPlayerDeathSnapshot 寫入的 dead=true 快照，防止死亡斷線複製
         if (!player.isDead()) {
-            saveOfflineSnapshot(uuid, extractPlayerContents(player.getInventory()), false);
+            saveOfflineSnapshot(uuid, extractPlayerContents(player.getInventory()), false, false);
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerRespawn(PlayerRespawnEvent event) {
+        Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
+        // 延後 1 tick 以確保 Slimefun 靈魂綁定等重生還原邏輯完成後再刷新快照
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!player.isOnline() || player.isDead()) {
+                return;
+            }
+            YamlConfiguration offlineCfg = loadOfflineSnapshotConfig(uuid);
+            if (offlineCfg != null && offlineCfg.getBoolean("dirty", false) && !offlineCfg.getBoolean("dead", false)) {
+                ItemStack[] snapshot = readSlotsFromConfig(offlineCfg);
+                applyPlayerContents(player.getInventory(), snapshot);
+                player.updateInventory();
+                saveOfflineSnapshot(uuid, snapshot, false, false);
+                sendMsg(player, "&a[背包同步] &7你離線期間綁定帳號曾存取你的背包，已自動同步最新物品。");
+                return;
+            }
+            saveOfflineSnapshot(uuid, extractPlayerContents(player.getInventory()), false, false);
+        });
     }
 
     // =========================================================================
     // 死亡防 Dupe 與線上目標鎖定保護
     // =========================================================================
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onTargetDeath(PlayerDeathEvent event) {
-        UUID deadUuid = event.getEntity().getUniqueId();
-        EditSession session = sessionsByTarget.remove(deadUuid);
-        if (session == null) {
-            return;
+    /**
+     * 在 LOWEST 階段於其他外掛讀取 drops 前完成同 Tick 編輯對帳，徹底消除 1-Tick 複製與吞物競態。
+     */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onPlayerDeathReconcile(PlayerDeathEvent event) {
+        Player deadPlayer = event.getEntity();
+        UUID deadUuid = deadPlayer.getUniqueId();
+
+        // 情況 A：目標玩家在被編輯期間死亡
+        EditSession asTarget = sessionsByTarget.remove(deadUuid);
+        if (asTarget != null) {
+            sessionsByViewer.remove(asTarget.getViewerUuid(), asTarget);
+            boolean needReconcile = asTarget.isOnlineMode() && !asTarget.isAborted() && asTarget.isPendingSync();
+            asTarget.setPendingSync(false);
+            asTarget.setAborted(true);
+
+            if (needReconcile) {
+                ItemStack[] latestFromGui = asTarget.getMenu().extractPlayerContents();
+                applyPlayerContents(deadPlayer.getInventory(), latestFromGui);
+                if (!event.getKeepInventory()) {
+                    rebuildDeathDrops(event, latestFromGui);
+                }
+            }
+
+            Player viewer = Bukkit.getPlayer(asTarget.getViewerUuid());
+            if (viewer != null && viewer.isOnline()) {
+                returnCursorToViewer(viewer);
+                sendMsg(viewer, "&c[背包同步] &f" + asTarget.getTargetName() + " &c已死亡，已立即同步並中止存取以防止物品異常。");
+                if (viewer.getOpenInventory().getTopInventory().equals(asTarget.getMenu().getInventory())) {
+                    viewer.closeInventory();
+                }
+            }
         }
 
-        session.setAborted(true);
-        sessionsByViewer.remove(session.getViewerUuid(), session);
+        // 情況 B：操作者本身在開啟他人背包期間死亡
+        EditSession asViewer = sessionsByViewer.remove(deadUuid);
+        if (asViewer != null) {
+            sessionsByTarget.remove(asViewer.getTargetUuid(), asViewer);
+            if (!asViewer.isAborted()) {
+                syncFromGui(asViewer);
+                asViewer.setAborted(true);
 
-        Player viewer = Bukkit.getPlayer(session.getViewerUuid());
-        if (viewer != null && viewer.isOnline()) {
-            sendMsg(viewer, "&c[背包同步] &f" + session.getTargetName() + " &c已死亡，已立即中止存取以防止物品異常。");
-            if (viewer.getOpenInventory().getTopInventory().equals(session.getMenu().getInventory())) {
-                viewer.closeInventory();
+                ItemStack cursor = deadPlayer.getItemOnCursor();
+                if (cursor != null && !cursor.getType().isAir()) {
+                    deadPlayer.setItemOnCursor(null);
+                    if (event.getKeepInventory()) {
+                        Map<Integer, ItemStack> overflow = deadPlayer.getInventory().addItem(cursor);
+                        for (ItemStack drop : overflow.values()) {
+                            deadPlayer.getWorld().dropItemNaturally(deadPlayer.getLocation(), drop);
+                        }
+                    } else if (!cursor.containsEnchantment(Enchantment.VANISHING_CURSE)) {
+                        event.getDrops().add(cursor);
+                    }
+                }
             }
+            if (deadPlayer.getOpenInventory().getTopInventory().equals(asViewer.getMenu().getInventory())) {
+                deadPlayer.closeInventory();
+            }
+            Player target = Bukkit.getPlayer(asViewer.getTargetUuid());
+            if (target != null && target.isOnline()) {
+                sendActionBar(target, "&a[背包同步] &f" + deadPlayer.getName() + " &7已結束存取你的背包");
+            }
+        }
+    }
+
+    /**
+     * 在 MONITOR 階段確認玩家確實死亡後，立即刷新離線快照並標記 dead=true，
+     * 徹底杜絕「死亡畫面直接斷線 → 綁定帳號領取舊快照」的 100% 刷物漏洞。
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlayerDeathSnapshot(PlayerDeathEvent event) {
+        Player deadPlayer = event.getEntity();
+        UUID deadUuid = deadPlayer.getUniqueId();
+        ItemStack[] postDeathSnapshot = event.getKeepInventory()
+                ? extractPlayerContents(deadPlayer.getInventory())
+                : new ItemStack[TOTAL_PLAYER_SLOTS];
+        saveOfflineSnapshot(deadUuid, postDeathSnapshot, false, true);
+    }
+
+    private void rebuildDeathDrops(PlayerDeathEvent event, ItemStack[] contents) {
+        event.getDrops().clear();
+        for (ItemStack item : contents) {
+            if (item == null || item.getType().isAir()) {
+                continue;
+            }
+            if (item.containsEnchantment(Enchantment.VANISHING_CURSE)) {
+                continue;
+            }
+            event.getDrops().add(item.clone());
         }
     }
 
@@ -640,11 +771,16 @@ public class LinkedInventoryManager implements Listener {
     }
 
     private synchronized void saveOfflineSnapshot(UUID uuid, ItemStack[] items, boolean dirty) {
+        saveOfflineSnapshot(uuid, items, dirty, false);
+    }
+
+    private synchronized void saveOfflineSnapshot(UUID uuid, ItemStack[] items, boolean dirty, boolean dead) {
         long now = System.currentTimeMillis();
         YamlConfiguration config = new YamlConfiguration();
         config.set("uuid", uuid.toString());
         config.set("updated-at", now);
         config.set("dirty", dirty);
+        config.set("dead", dead);
         for (int i = 0; i < TOTAL_PLAYER_SLOTS; i++) {
             config.set("slots." + i, cloneOrNull(items[i]));
         }

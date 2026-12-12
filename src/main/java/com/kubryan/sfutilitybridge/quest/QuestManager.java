@@ -113,6 +113,10 @@ public class QuestManager implements Listener {
     }
 
     public void reload() {
+        // 重載前先將記憶體中尚未落盤的進度同步寫出，避免最多 60 秒內的探索／統計進度遺失
+        if (!progressByPlayer.isEmpty() && dirty) {
+            savePlayerProgressSync();
+        }
         this.featureEnabled = plugin.getConfig().getBoolean("quests.enabled", true);
         ensureQuestsFileExists();
         loadQuestsDefinition();
@@ -175,6 +179,14 @@ public class QuestManager implements Listener {
         Player player = event.getPlayer();
         if (clicked == null || player == null) {
             return;
+        }
+        // 防止無權限訪客右鍵他人領地內的機器蹭過任務
+        if (plugin.getClaimManager() != null && plugin.getClaimManager().settings().isEnabled()) {
+            var claim = plugin.getClaimManager().getClaimAt(clicked.getLocation());
+            if (claim != null && !plugin.getClaimManager().flagResolver().isAllowed(
+                    player, claim, com.kubryan.sfutilitybridge.land.LandFlag.SF_MACHINE_USE)) {
+                return;
+            }
         }
 
         // 檢查增強型工作台（工作台在發射器上方，點其中任一格皆可辨識）

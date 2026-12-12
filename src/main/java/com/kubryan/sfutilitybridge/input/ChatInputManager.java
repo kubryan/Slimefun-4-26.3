@@ -84,7 +84,7 @@ public class ChatInputManager implements Listener {
         sessions.put(uuid, new InputSession(onInput, onCancelOrTimeout, timeoutTask));
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onAsyncChat(AsyncChatEvent event) {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();

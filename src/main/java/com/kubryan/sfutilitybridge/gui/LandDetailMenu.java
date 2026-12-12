@@ -30,6 +30,7 @@ public class LandDetailMenu extends BaseMenu {
 
     public enum ViewMode {
         OVERVIEW,
+        EXPAND,
         CLAIM_FLAGS,
         PLAYER_SELECT,
         PLAYER_FLAGS
@@ -82,6 +83,7 @@ public class LandDetailMenu extends BaseMenu {
 
         switch (mode) {
             case OVERVIEW -> setupOverview(claim);
+            case EXPAND -> setupExpandView(cm, claim);
             case CLAIM_FLAGS -> setupFlagsView(cm, claim, null);
             case PLAYER_SELECT -> setupPlayerSelectView(claim);
             case PLAYER_FLAGS -> setupFlagsView(cm, claim, targetPlayerUuid);
@@ -99,24 +101,28 @@ public class LandDetailMenu extends BaseMenu {
         int friendCount = claim.getPlayerFlagsView().size();
         int claimFlagOverrides = claim.getClaimFlagsView().size();
 
+        long totalContributed = claim.totalContributedArea();
+        List<String> overviewLore = new ArrayList<>();
+        overviewLore.add("&7擁有者：&f" + resolvePlayerName(claim.owner()));
+        overviewLore.add("&7世界：&f" + worldDisplay);
+        overviewLore.add("&7範圍：&fX(" + claim.minX() + "~" + claim.maxX() + ") Z(" + claim.minZ() + "~" + claim.maxZ() + ")");
+        overviewLore.add("&7中心座標：&e(" + centerX + ", " + centerZ + ")");
+        overviewLore.add("&7面積：&e" + claim.area() + " &7格 (" + claim.width() + "×" + claim.depth() + ")");
+        if (totalContributed > 0L) {
+            overviewLore.add("&7好友贊助擴充：&d+" + totalContributed + " &7格");
+        }
+        overviewLore.add("&7自訂權限：&b" + friendCount + " &7位好友 &8| &e" + claimFlagOverrides + " &7項領地 Flag");
         placeIcon(
                 4,
                 "info",
                 Material.BEACON,
                 "&a&l" + claim.name(),
-                List.of(
-                        "&7擁有者：&f" + resolvePlayerName(claim.owner()),
-                        "&7世界：&f" + worldDisplay,
-                        "&7範圍：&fX(" + claim.minX() + "~" + claim.maxX() + ") Z(" + claim.minZ() + "~" + claim.maxZ() + ")",
-                        "&7中心座標：&e(" + centerX + ", " + centerZ + ")",
-                        "&7面積：&e" + claim.area() + " &7格 (" + claim.width() + "×" + claim.depth() + ")",
-                        "&7自訂權限：&b" + friendCount + " &7位好友 &8| &e" + claimFlagOverrides + " &7項領地 Flag"
-                ),
+                overviewLore,
                 true
         );
 
         placeIcon(
-                20,
+                19,
                 "show-boundary",
                 Material.END_ROD,
                 "&b&l顯示粒子邊界",
@@ -125,7 +131,7 @@ public class LandDetailMenu extends BaseMenu {
         );
 
         placeIcon(
-                22,
+                21,
                 "teleport",
                 Material.ENDER_PEARL,
                 "&d&l傳送至領地",
@@ -133,8 +139,23 @@ public class LandDetailMenu extends BaseMenu {
                 false
         );
 
+        ClaimManager.ExpandDirection facing = ClaimManager.ExpandDirection.fromPlayerFacing(viewer);
         placeIcon(
-                24,
+                23,
+                "open-expand",
+                Material.PISTON,
+                "&a&l擴充／縮減領地",
+                List.of(
+                        "&7仿 Residence 方式依面朝方向快速擴充",
+                        "&7目前面向：&e" + facing.displayName(),
+                        "&7亦可使用指令：&f/land expand <格數>",
+                        "&e▸ 點擊開啟領地擴充面板"
+                ),
+                false
+        );
+
+        placeIcon(
+                25,
                 "rename-claim",
                 Material.NAME_TAG,
                 "&6&l重新命名領地",
@@ -180,6 +201,50 @@ public class LandDetailMenu extends BaseMenu {
         );
 
         placeIcon(49, "back-land", Material.ARROW, "&7&l返回領地清單", List.of(), false);
+    }
+
+    private void setupExpandView(ClaimManager cm, Claim claim) {
+        placeSeparatorRow(-1);
+        ClaimManager.ExpandDirection facing = ClaimManager.ExpandDirection.fromPlayerFacing(viewer);
+        long myRemaining = cm.getRemainingArea(viewer.getUniqueId());
+        boolean isFriend = !viewer.getUniqueId().equals(claim.owner());
+        long myContrib = claim.getContribution(viewer.getUniqueId());
+
+        List<String> infoLore = new ArrayList<>();
+        infoLore.add("&7目前尺寸：&e" + claim.width() + "×" + claim.depth() + " &7(" + claim.area() + " 格)");
+        infoLore.add("&7你的剩餘額度：&b" + myRemaining + " &7格" + (isFriend ? " &d（擴充時扣除你的額度）" : ""));
+        if (isFriend) {
+            infoLore.add("&7你已贊助此領地：&d" + myContrib + " &7格");
+        }
+        infoLore.add("&7目前面朝方向：&e" + facing.displayName());
+        infoLore.add("&8（轉身面向想擴充的方向即可快速擴充）");
+
+        placeIcon(
+                4,
+                "info",
+                Material.COMPASS,
+                "&a&l擴充領地 &7| &f" + claim.name(),
+                infoLore,
+                true
+        );
+
+        placeIcon(20, "expand:facing:1", Material.LIME_STAINED_GLASS_PANE, "&a&l面向方向 +1 格",
+                List.of("&7往 &e" + facing.displayName() + " &7擴充 1 格", "&e▸ 點擊立即擴充"), false);
+        placeIcon(21, "expand:facing:5", Material.LIME_CONCRETE, "&a&l面向方向 +5 格",
+                List.of("&7往 &e" + facing.displayName() + " &7擴充 5 格", "&e▸ 點擊立即擴充"), false);
+        placeIcon(22, "expand:facing:10", Material.EMERALD_BLOCK, "&2&l面向方向 +10 格",
+                List.of("&7往 &e" + facing.displayName() + " &7擴充 10 格", "&e▸ 點擊立即擴充"), false);
+        placeIcon(23, "expand:facing:20", Material.DIAMOND_BLOCK, "&b&l面向方向 +20 格",
+                List.of("&7往 &e" + facing.displayName() + " &7擴充 20 格", "&e▸ 點擊立即擴充"), false);
+        placeIcon(24, "expand:all:5", Material.GOLD_BLOCK, "&6&l四面各擴充 +5 格",
+                List.of("&7向東、西、南、北四個方向各擴充 5 格", "&e▸ 點擊立即擴充"), false);
+
+        placeIcon(30, "expand-custom", Material.WRITABLE_BOOK, "&e&l自訂格數擴充（面向方向）",
+                List.of("&7在聊天室輸入要往 &e" + facing.displayName() + " &7擴充的格數", "&7也可直接使用 &f/land expand <格數>"), false);
+        placeIcon(32, "contract:facing:5", Material.RED_CONCRETE, "&c&l面向方向縮減 -5 格",
+                List.of("&7從 &e" + facing.displayName() + " &7縮減 5 格並歸還額度", "&e▸ 點擊縮減"), false);
+
+        placeIcon(49, "back-overview", Material.ARROW, "&7&l返回領地總覽", List.of(), false);
     }
 
     private void setupFlagsView(ClaimManager cm, Claim claim, @Nullable UUID targetUuid) {
@@ -563,6 +628,43 @@ public class LandDetailMenu extends BaseMenu {
                 player.closeInventory();
                 player.teleportAsync(target);
             }
+            case "open-expand" -> {
+                playClickSound(player);
+                new LandDetailMenu(plugin, player, claimId, ViewMode.EXPAND, null, null).open();
+            }
+            case "expand-custom" -> {
+                if (!cm.flagResolver().canExpandClaim(player, claim)) {
+                    playErrorSound(player);
+                    sendResult(plugin, player, ServiceResult.noPermission());
+                    return;
+                }
+                playClickSound(player);
+                ClaimManager.ExpandDirection facing = ClaimManager.ExpandDirection.fromPlayerFacing(player);
+                plugin.getChatInputManager().requestInput(
+                        player,
+                        "messages.land-expand-prompt",
+                        "&e請在聊天室輸入要往 &f" + facing.displayName() + " &e擴充的格數（1～500，輸入 &fcancel &e取消）：",
+                        input -> {
+                            int amount;
+                            try {
+                                amount = Integer.parseInt(input.trim());
+                            } catch (NumberFormatException ex) {
+                                playErrorSound(player);
+                                sendConfigMessage(plugin, player, "messages.land-expand-invalid-amount", "&c請輸入有效的正整數格數（1～500）。");
+                                return;
+                            }
+                            ServiceResult res = cm.expandClaim(player, claimId, facing, amount);
+                            if (res.status() == ServiceResult.Status.SUCCESS) {
+                                playSuccessSound(player);
+                            } else {
+                                playErrorSound(player);
+                            }
+                            sendResult(plugin, player, res);
+                            new LandDetailMenu(plugin, player, claimId, ViewMode.EXPAND, null, null).open();
+                        },
+                        () -> new LandDetailMenu(plugin, player, claimId, ViewMode.EXPAND, null, null).open()
+                );
+            }
             case "rename-claim" -> {
                 if (!cm.flagResolver().canManageClaim(player, claim)) {
                     playErrorSound(player);
@@ -597,6 +699,26 @@ public class LandDetailMenu extends BaseMenu {
                 new LandMenu(plugin, player).open();
             }
             default -> {
+                if (action.startsWith("expand:") || action.startsWith("contract:")) {
+                    boolean expand = action.startsWith("expand:");
+                    String[] parts = action.split(":");
+                    if (parts.length == 3) {
+                        ClaimManager.ExpandDirection dir = "all".equalsIgnoreCase(parts[1])
+                                ? ClaimManager.ExpandDirection.ALL
+                                : ClaimManager.ExpandDirection.fromPlayerFacing(player);
+                        int amount = Integer.parseInt(parts[2]);
+                        ServiceResult res = expand
+                                ? cm.expandClaim(player, claimId, dir, amount)
+                                : cm.contractClaim(player, claimId, dir, amount);
+                        if (res.status() == ServiceResult.Status.SUCCESS) {
+                            playSuccessSound(player);
+                        } else {
+                            playErrorSound(player);
+                        }
+                        sendResult(plugin, player, res);
+                        new LandDetailMenu(plugin, player, claimId, ViewMode.EXPAND, null, null).open();
+                    }
+                }
             }
         }
     }

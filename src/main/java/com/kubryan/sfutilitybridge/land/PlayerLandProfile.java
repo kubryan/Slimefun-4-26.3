@@ -59,4 +59,16 @@ public final class PlayerLandProfile {
         this.nextClaimNumber++;
         return allocated;
     }
+
+    /**
+     * 建立獨立深拷貝快照，供非同步存檔執行緒安全讀取。
+     */
+    public PlayerLandProfile snapshotCopy() {
+        return new PlayerLandProfile(
+                this.playerUuid,
+                this.activePlaytimeSeconds,
+                this.importedVanillaPlaytime,
+                this.nextClaimNumber
+        );
+    }
 }

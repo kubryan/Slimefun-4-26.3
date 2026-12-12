@@ -469,7 +469,7 @@ public class JadeHudManager implements Listener {
             } else if (animals.canBreed()) {
                 sb.append(" §8| §a❤ 可繁殖");
             }
-        } else if (entity instanceof Ageable ageable && ageable.getAge() < 0) {
+        } else if (entity instanceof org.bukkit.entity.Ageable ageable && ageable.getAge() < 0) {
             int growSeconds = Math.max(1, Math.abs(ageable.getAge()) / 20);
             sb.append(" §8| §e🍼 幼年成長: §f").append(formatDurationSeconds(growSeconds));
         }

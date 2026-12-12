@@ -120,7 +120,7 @@ public final class ResearchLinkRepository extends AbstractRepository {
             return;
         }
         Map<UUID, ResearchSyncManager.LinkedAccount> copy = new HashMap<>(links);
-        transactionVoidAsync(conn -> {
+        serializedTransactionVoidAsync(conn -> {
             String deleteSql = "DELETE FROM " + table(TABLE_BASE);
             String upsertSql = dialect().upsertSql(
                     table(TABLE_BASE),

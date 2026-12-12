@@ -686,7 +686,7 @@ public class ResearchMenu extends BaseMenu {
             this.plugin = plugin;
         }
 
-        @EventHandler(priority = EventPriority.LOWEST)
+        @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
         public void onAsyncChat(AsyncChatEvent event) {
             Player player = event.getPlayer();
             PendingSearch pending = PENDING_SEARCHES.remove(player.getUniqueId());

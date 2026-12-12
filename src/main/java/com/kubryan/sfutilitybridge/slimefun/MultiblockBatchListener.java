@@ -1,11 +1,17 @@
 package com.kubryan.sfutilitybridge.slimefun;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.land.Claim;
+import com.kubryan.sfutilitybridge.land.ClaimManager;
+import com.kubryan.sfutilitybridge.land.LandFlag;
 import io.github.thebusybiscuit.slimefun4.api.events.MultiBlockInteractEvent;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.core.multiblocks.MultiBlockMachine;
+import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import io.github.thebusybiscuit.slimefun4.libraries.dough.protection.Interaction;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.Dispenser;
@@ -14,6 +20,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 
 import java.util.Arrays;
 import java.util.Objects;
@@ -29,20 +36,47 @@ public class MultiblockBatchListener implements Listener {
     };
 
     private final SFUtilityBridge plugin;
+    private final NamespacedKey playerToggleKey;
     private final Set<UUID> activeBatchPlayers = ConcurrentHashMap.newKeySet();
 
     public MultiblockBatchListener(SFUtilityBridge plugin) {
         this.plugin = plugin;
+        this.playerToggleKey = new NamespacedKey(plugin, "multiblock_batch_enabled");
+    }
+
+    public boolean isFeatureEnabled() {
+        return plugin.getConfig().getBoolean("multiblock-batch.enabled", true);
+    }
+
+    public int getMaxOperations() {
+        return Math.clamp(plugin.getConfig().getInt("multiblock-batch.max-operations", 16), 2, 64);
+    }
+
+    public boolean isBatchEnabledFor(Player player) {
+        if (!isFeatureEnabled() || player == null) {
+            return false;
+        }
+        Byte val = player.getPersistentDataContainer().get(playerToggleKey, PersistentDataType.BYTE);
+        return val == null || val == (byte) 1;
+    }
+
+    public boolean toggleBatch(Player player) {
+        if (player == null) {
+            return false;
+        }
+        boolean next = !isBatchEnabledFor(player);
+        player.getPersistentDataContainer().set(playerToggleKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
+        return next;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onMultiBlockInteract(MultiBlockInteractEvent event) {
-        if (!plugin.getConfig().getBoolean("multiblock-batch.enabled", true)) {
+        if (!isFeatureEnabled()) {
             return;
         }
 
         Player player = event.getPlayer();
-        if (!player.isSneaking() || activeBatchPlayers.contains(player.getUniqueId())) {
+        if (!isBatchEnabledFor(player) || !player.isSneaking() || activeBatchPlayers.contains(player.getUniqueId())) {
             return;
         }
 
@@ -59,6 +93,19 @@ public class MultiblockBatchListener implements Listener {
         }
 
         Block clicked = event.getClickedBlock();
+        // 領地與 Slimefun 保護檢查：防止訪客透過多方塊批次合成消耗他人領地內發射器物品
+        ClaimManager claimManager = plugin.getClaimManager();
+        if (claimManager != null && claimManager.settings().isEnabled()) {
+            Claim claim = claimManager.getClaimAt(clicked.getLocation());
+            if (claim != null && !claimManager.flagResolver().isAllowed(player, claim, LandFlag.SF_MACHINE_USE)) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+        if (!Slimefun.getProtectionManager().hasPermission(player, clicked, Interaction.INTERACT_BLOCK)) {
+            event.setCancelled(true);
+            return;
+        }
         event.setCancelled(true);
 
         int maxBatch = Math.clamp(plugin.getConfig().getInt("multiblock-batch.max-operations", 16), 2, 64);

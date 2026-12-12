@@ -1,0 +1,32 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "sfutilitybridge:font/hunger_full.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": ["\uE001"]
+    },
+    {
+      "type": "bitmap",
+      "file": "sfutilitybridge:font/hunger_half.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": ["\uE002"]
+    },
+    {
+      "type": "bitmap",
+      "file": "sfutilitybridge:font/saturation_full.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": ["\uE003"]
+    },
+    {
+      "type": "bitmap",
+      "file": "sfutilitybridge:font/saturation_half.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": ["\uE004"]
+    }
+  ]
+}

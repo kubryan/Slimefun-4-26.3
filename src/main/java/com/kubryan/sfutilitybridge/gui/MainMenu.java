@@ -8,6 +8,7 @@ import com.kubryan.sfutilitybridge.discord.DiscordLinkRepository;
 import com.kubryan.sfutilitybridge.durability.DurabilityGuardManager;
 import com.kubryan.sfutilitybridge.durability.HeadEquipGuardManager;
 import com.kubryan.sfutilitybridge.filter.TrashFilterManager;
+import com.kubryan.sfutilitybridge.harvest.RightClickHarvestManager;
 import com.kubryan.sfutilitybridge.hud.JadeHudManager;
 import com.kubryan.sfutilitybridge.hud.SidebarInfoManager;
 import com.kubryan.sfutilitybridge.input.InputValidator;
@@ -16,15 +17,20 @@ import com.kubryan.sfutilitybridge.manager.LinkedInventoryManager;
 import com.kubryan.sfutilitybridge.mining.VeinMinerManager;
 import com.kubryan.sfutilitybridge.quest.QuestManager;
 import com.kubryan.sfutilitybridge.research.ResearchSyncManager;
+import com.kubryan.sfutilitybridge.resourcepack.ResourcePackManager;
 import com.kubryan.sfutilitybridge.restock.AutoRestockManager;
 import com.kubryan.sfutilitybridge.service.HomeService;
 import com.kubryan.sfutilitybridge.service.RtpService;
 import com.kubryan.sfutilitybridge.service.ServiceManager;
 import com.kubryan.sfutilitybridge.service.WarpService;
+import com.kubryan.sfutilitybridge.slimefun.MultiblockBatchListener;
 import com.kubryan.sfutilitybridge.sort.AutoSortManager;
 import com.kubryan.sfutilitybridge.soul.SoulProjectionManager;
+import com.kubryan.sfutilitybridge.system.AutoRestartManager;
+import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
 import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
+import com.kubryan.sfutilitybridge.xp.XpBankManager;
 import io.github.thebusybiscuit.slimefun4.api.player.PlayerProfile;
 import io.github.thebusybiscuit.slimefun4.api.researches.Research;
 import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuide;
@@ -37,6 +43,7 @@ import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -52,11 +59,11 @@ import java.util.concurrent.ConcurrentHashMap;
 public class MainMenu extends BaseMenu {
 
     public enum Category {
-        TELEPORT(2, Material.ENDER_PEARL, "&b&l傳送與導航", "家園、TPA、公開地標、返回、RTP 與路徑點"),
-        SURVIVAL(3, Material.IRON_PICKAXE, "&a&l生存與背包", "連鎖砍樹、連鎖挖礦、自動補貨、整理、雜物與防護"),
-        SLIMEFUN(4, Material.SLIME_BALL, "&d&l黏液科技與網路", "指南書、科技研究助手與 AE2 網路便捷終端"),
-        EXPLORATION(5, Material.FILLED_MAP, "&3&l探索與資訊", "開荒任務書、探索計分板、準心 HUD 與玩家資訊"),
-        ACCOUNT(6, Material.ENDER_EYE, "&5&l帳號與跨平台", "跨平台研究同步、跨帳號背包與 Discord 雙向綁定");
+        TELEPORT(2, Material.ENDER_PEARL, "&b&l傳送與導航", "家園、TPA、公開地標、返回、RTP、路徑點與動畫"),
+        SURVIVAL(3, Material.IRON_PICKAXE, "&a&l生存與背包", "砍樹、挖礦、補貨、收割、整理、雜物、防護與領地"),
+        SLIMEFUN(4, Material.SLIME_BALL, "&d&l黏液科技", "指南書、研究助手、經驗銀行與多方塊批次合成"),
+        EXPLORATION(5, Material.FILLED_MAP, "&3&l探索與資訊", "任務書、計分板、準心 HUD、玩家資訊、靈魂與重啟"),
+        ACCOUNT(6, Material.ENDER_EYE, "&5&l帳號與跨平台", "研究同步、跨帳號背包、Discord 綁定與附加材質包");
 
         private final int tabSlot;
         private final Material icon;
@@ -104,6 +111,9 @@ public class MainMenu extends BaseMenu {
 
     @Override
     public void open() {
+        if (plugin.getBedrockFormManager() != null && plugin.getBedrockFormManager().openMainForm(viewer)) {
+            return;
+        }
         super.open();
     }
 
@@ -175,19 +185,21 @@ public class MainMenu extends BaseMenu {
     }
 
     private void setupTeleportTab(ServiceManager services) {
-        registerHomeButton(20, services);
-        registerTeleportButton(22, services);
-        registerWarpButton(24, services);
-        registerBackButton(29, services);
-        registerRtpButton(31);
-        registerWaypointsButton(33);
+        registerHomeButton(19, services);
+        registerTeleportButton(21, services);
+        registerWarpButton(23, services);
+        registerBackButton(25, services);
+        registerRtpButton(29);
+        registerWaypointsButton(31);
+        registerHomeTpAnimButton(33);
     }
 
     private void setupSurvivalTab() {
-        registerTreeChopButton(19);
-        registerVeinMinerButton(21);
-        registerAutoRestockButton(23);
-        registerAutoSortButton(25);
+        registerTreeChopButton(18);
+        registerVeinMinerButton(20);
+        registerAutoRestockButton(22);
+        registerAutoSortButton(24);
+        registerRightClickHarvestButton(26);
         registerTrashFilterButton(28);
         registerDurabilityGuardButton(30);
         registerHeadEquipGuardButton(32);
@@ -195,9 +207,10 @@ public class MainMenu extends BaseMenu {
     }
 
     private void setupSlimefunTab() {
-        registerSlimefunGuideButton(20);
-        registerResearchButton(22);
-        registerAeNetworkButton(24);
+        registerSlimefunGuideButton(19);
+        registerResearchButton(21);
+        registerXpBankButton(23);
+        registerMultiblockBatchButton(25);
     }
 
     private void setupExplorationTab(ServiceManager services) {
@@ -205,13 +218,15 @@ public class MainMenu extends BaseMenu {
         registerSidebarInfoButton(21);
         registerHudToggleButton(23);
         registerPlayerInfoButton(25, services);
-        registerSoulProjectionButton(31, false);
+        registerSoulProjectionButton(30, false);
+        registerAutoRestartStatusButton(32);
     }
 
     private void setupAccountTab() {
-        registerResearchSyncButton(20);
-        registerLinkedInventoryButton(22);
-        registerDiscordLinkButton(24);
+        registerResearchSyncButton(19);
+        registerLinkedInventoryButton(21);
+        registerDiscordLinkButton(23);
+        registerResourcePackButton(25);
     }
 
     private void setupBottomShortcuts(ServiceManager services) {
@@ -749,21 +764,6 @@ public class MainMenu extends BaseMenu {
         registerButton(null, "research", slot, Material.ENCHANTED_BOOK, "&d&l科技研究助手", lore);
     }
 
-    private void registerAeNetworkButton(int slot) {
-        boolean available = Bukkit.getPluginManager().isPluginEnabled("Networks")
-                && plugin.getNetworkTerminalMenu() != null;
-        registerButton(
-                null,
-                "ae-network",
-                slot,
-                available ? Material.AMETHYST_CLUSTER : Material.GRAY_DYE,
-                "&b&l網路便捷終端 &7[AE2]",
-                available
-                        ? List.of("&7以 Networks 為基礎的便捷操作入口", "&7支援物品查詢與一鍵補料至玩家背包", "", "&e▸ 點擊開啟網路便捷終端")
-                        : List.of("&7以 Networks 為基礎的便捷操作入口", "&c（伺服器尚未啟用 Networks）")
-        );
-    }
-
     private void registerQuestsButton(int slot) {
         QuestManager qm = plugin.getQuestManager();
         if (qm == null || !qm.isFeatureEnabled()) {
@@ -845,20 +845,33 @@ public class MainMenu extends BaseMenu {
     }
 
     private void registerPlayerInfoButton(int slot, ServiceManager services) {
-        List<String> loreLines;
-        if (!services.getPlayerInfoService().isEnabled()) {
-            loreLines = List.of("&7檢視權限組、稱號與個人狀態", "&c（功能尚未啟用）");
-        } else {
-            String worldDisplay = formatWorldDisplay(plugin, viewer.getWorld().getName(), true);
-            int ping = Math.max(0, viewer.getPing());
-            loreLines = List.of(
-                    "&7檢視權限組、稱號與個人狀態",
-                    "",
-                    "&7目前世界：&b" + worldDisplay,
-                    "&7連線延遲：&a" + ping + "ms",
-                    "&e▸ 點擊查看完整個人資訊"
-            );
+        String worldDisplay = formatWorldDisplay(plugin, viewer.getWorld().getName(), true);
+        int ping = Math.max(0, viewer.getPing());
+        String pingColor = ping < 60 ? "&a" : (ping < 150 ? "&e" : "&c");
+        PlayerInfoMenu.IdentityInfo idInfo = PlayerInfoMenu.resolveIdentity(viewer);
+        long playMin = PlayerInfoMenu.safeStatistic(viewer, org.bukkit.Statistic.PLAY_ONE_MINUTE) / (20L * 60L);
+        String playTime = (playMin / 60L) + "h " + (playMin % 60L) + "m";
+
+        List<String> loreLines = new ArrayList<>();
+        loreLines.add("&7檢視完整個人檔案、生存、探索與綁定狀態");
+        loreLines.add("");
+        loreLines.add("&7身份：&e" + idInfo.group() + " &8| &b" + (InputValidator.isBedrockPlayer(viewer) ? "基岩版" : "Java 版"));
+        loreLines.add("&7位置：&b" + worldDisplay + " &8| &7延遲：" + pingColor + ping + "ms");
+        loreLines.add("&7等級：&aLv." + viewer.getLevel());
+        if (plugin.getXpBankManager() != null && plugin.getXpBankManager().isFeatureEnabled()) {
+            loreLines.add("&7經驗銀行：&e" + String.format(java.util.Locale.ROOT, "%,d", plugin.getXpBankManager().getBalance(viewer.getUniqueId())) + " 點");
         }
+        if (plugin.getClaimManager() != null && plugin.getClaimManager().settings().isEnabled()) {
+            long used = plugin.getClaimManager().getUsedArea(viewer.getUniqueId());
+            long max = plugin.getClaimManager().getMaxAllowedArea(viewer.getUniqueId());
+            loreLines.add("&7領地額度：&a" + used + " &7/ &f" + max + " 格");
+        }
+        if (plugin.getQuestManager() != null && plugin.getQuestManager().isFeatureEnabled()) {
+            loreLines.add("&7開荒任務：&e" + plugin.getQuestManager().getClaimedCount(viewer.getUniqueId()) + " &7/ &f" + plugin.getQuestManager().getTotalQuestCount());
+        }
+        loreLines.add("&7遊玩時長：&f" + playTime);
+        loreLines.add("");
+        loreLines.add("&e▸ 點擊開啟完整個人資訊儀表板");
 
         ItemStack head = new ItemStack(Material.PLAYER_HEAD);
         if (head.getItemMeta() instanceof SkullMeta meta) {
@@ -1004,6 +1017,201 @@ public class MainMenu extends BaseMenu {
         }
     }
 
+    private void registerHomeTpAnimButton(int slot) {
+        HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
+        if (animManager == null || !animManager.isFeatureEnabled()) {
+            registerButton(null, "home-tp-anim", slot, Material.GRAY_DYE, "&b&l無縫傳送動畫",
+                    List.of("&7升空轉場俯衝鏡頭動畫（家園／地標／返回／RTP／領地）", "&c（此功能目前已停用）"));
+            return;
+        }
+        boolean enabled = animManager.isAnimationEnabledFor(viewer);
+        placeCustomIcon(
+                slot,
+                "home-tp-anim",
+                enabled ? Material.SPYGLASS : Material.GRAY_DYE,
+                "&b&l無縫傳送動畫 &7[" + (enabled ? "&a已開啟" : "&c已關閉") + "&7]",
+                List.of(
+                        "&7控制家園、公開地標、返回、RTP 與領地傳送時",
+                        "&7是否播放高空俯衝無縫轉場鏡頭動畫",
+                        "",
+                        "&7目前狀態：" + (enabled ? "&a✔ 開啟（自動播放無縫轉場）" : "&c✘ 關閉（改採一般即時傳送）"),
+                        "&e▸ 點擊切換個人開關"
+                ),
+                enabled
+        );
+    }
+
+    private void registerRightClickHarvestButton(int slot) {
+        RightClickHarvestManager harvestManager = plugin.getRightClickHarvestManager();
+        if (harvestManager == null || !harvestManager.isFeatureEnabled()) {
+            registerButton(null, "right-click-harvest", slot, Material.GRAY_DYE, "&a&l右鍵收割農作物",
+                    List.of("&7對成熟作物按右鍵直接收割並自動補種", "&c（此功能目前已停用）"));
+            return;
+        }
+        boolean enabled = harvestManager.isHarvestEnabledFor(viewer);
+        boolean skipSeeds = harvestManager.isSkipSeedsEnabledFor(viewer);
+        placeCustomIcon(
+                slot,
+                "right-click-harvest",
+                enabled ? Material.GOLDEN_HOE : Material.GRAY_DYE,
+                "&a&l右鍵收割農作物 &7[" + (enabled ? "&a已開啟" : "&c已關閉") + "&7]",
+                List.of(
+                        "&7對成熟原版與黏液科技作物按右鍵",
+                        "&7即可一鍵收割並自動補種（持有骨粉時不干擾催熟）",
+                        "",
+                        "&7右鍵收割：" + (enabled ? "&a✔ 已開啟" : "&c✘ 已關閉"),
+                        "&7收穫不掉種子：" + (skipSeeds ? "&a✔ 已開啟 &8(過濾多餘種子)" : "&7✘ 已關閉 &8(正常掉落)"),
+                        "",
+                        "&e▸ 左鍵：&7切換右鍵收割開關",
+                        "&b▸ 右鍵：&7切換「收穫不掉種子」"
+                ),
+                enabled
+        );
+    }
+
+    private void registerXpBankButton(int slot) {
+        XpBankManager xpBank = plugin.getXpBankManager();
+        if (xpBank == null || !xpBank.isFeatureEnabled()) {
+            registerButton(null, "xp-bank", slot, Material.GRAY_DYE, "&e&l隨身經驗銀行",
+                    List.of("&7安全存取個人經驗值，死亡不遺失", "&c（此功能目前已停用）"));
+            return;
+        }
+        int balance = xpBank.getBalance(viewer.getUniqueId());
+        int maxStorage = xpBank.getMaxStorage();
+        int playerTotalXp = xpBank.getTotalExperience(viewer);
+        placeCustomIcon(
+                slot,
+                "xp-bank",
+                Material.EXPERIENCE_BOTTLE,
+                "&e&l隨身經驗銀行",
+                List.of(
+                        "&7將多餘經驗安全存入銀行，研究解鎖或附魔隨時提領",
+                        "",
+                        "&7存摺餘額：&e" + String.format(java.util.Locale.ROOT, "%,d", balance)
+                                + " &7/ &f" + String.format(java.util.Locale.ROOT, "%,d", maxStorage) + " &7點",
+                        "&7身上等級：&aLv." + viewer.getLevel() + " &8(" + String.format(java.util.Locale.ROOT, "%,d", playerTotalXp) + " 點)",
+                        "",
+                        "&e▸ 左鍵：&7存入 &a10 級 &8｜ &eShift+左鍵：&7存入全部",
+                        "&b▸ 右鍵：&7提領 &a10 級 &8｜ &bShift+右鍵：&7提領全部"
+                ),
+                balance > 0
+        );
+    }
+
+    private void registerMultiblockBatchButton(int slot) {
+        MultiblockBatchListener batchListener = plugin.getMultiblockBatchListener();
+        if (batchListener == null || !batchListener.isFeatureEnabled()) {
+            registerButton(null, "multiblock-batch", slot, Material.GRAY_DYE, "&6&l多方塊批次合成",
+                    List.of("&7蹲下右鍵黏液科技多方塊機器一次批次執行", "&c（此功能目前已停用）"));
+            return;
+        }
+        boolean enabled = batchListener.isBatchEnabledFor(viewer);
+        int maxOps = batchListener.getMaxOperations();
+        placeCustomIcon(
+                slot,
+                "multiblock-batch",
+                enabled ? Material.CRAFTING_TABLE : Material.GRAY_DYE,
+                "&6&l多方塊批次合成 &7[" + (enabled ? "&a已開啟" : "&c已關閉") + "&7]",
+                List.of(
+                        "&7潛行（Shift）右鍵黏液科技多方塊機器",
+                        "&7單次自動連續合成最多 &e" + maxOps + " &7次（手持原版方塊時不觸發）",
+                        "",
+                        "&7目前狀態：" + (enabled ? "&a✔ 已開啟" : "&c✘ 已關閉"),
+                        "&e▸ 點擊切換個人開關"
+                ),
+                enabled
+        );
+    }
+
+    private void registerAutoRestartStatusButton(int slot) {
+        AutoRestartManager restartManager = plugin.getAutoRestartManager();
+        if (restartManager == null || !restartManager.isFeatureEnabled()) {
+            registerButton(null, "auto-restart-status", slot, Material.CLOCK, "&6&l伺服器排程重啟",
+                    List.of("&7定時自動重啟維持伺服器流暢度", "&c（目前未啟用定時重啟）"));
+            return;
+        }
+        boolean scheduled = restartManager.isScheduled();
+        String uptime = AutoRestartManager.formatDuration(restartManager.getUptimeSeconds());
+        String remain = scheduled
+                ? "&e" + AutoRestartManager.formatDuration(restartManager.getRemainingSeconds())
+                : "&7已暫停／未排程";
+        placeCustomIcon(
+                slot,
+                "auto-restart-status",
+                Material.CLOCK,
+                "&6&l伺服器排程重啟",
+                List.of(
+                        "&7定時重啟以釋放記憶體並保持伺服器流暢",
+                        "",
+                        "&7已連續運行：&f" + uptime,
+                        "&7排程週期：&b每 " + restartManager.getIntervalMinutes() + " 分鐘",
+                        "&7距離下次重啟：" + remain,
+                        "",
+                        "&e▸ 點擊重新整理並輸出詳細倒數至聊天欄"
+                ),
+                scheduled && restartManager.getRemainingSeconds() <= 600L
+        );
+    }
+
+    private void registerResourcePackButton(int slot) {
+        ResourcePackManager packManager = plugin.getResourcePackManager();
+        boolean bedrock = InputValidator.isBedrockPlayer(viewer);
+        if (packManager == null || !packManager.isFeatureEnabled() || !packManager.isConfigured()) {
+            registerButton(null, "resource-pack", slot, Material.GRAY_DYE, "&d&l附加材質包管理",
+                    List.of("&7疊加於黏液科技主材質包之上的專屬像素圖示與模型", "&c（此功能目前尚未啟用或未設定 URL）"));
+            return;
+        }
+        if (bedrock) {
+            placeCustomIcon(
+                    slot,
+                    "resource-pack",
+                    Material.PAINTING,
+                    "&d&l附加材質包管理 &7[基岩版]",
+                    List.of(
+                            "&7基岩版材質包由 Geyser 自動發送，",
+                            "&7無需手動套用 Java 版附加材質包。"
+                    ),
+                    false
+            );
+            return;
+        }
+        PlayerResourcePackStatusEvent.Status status = packManager.getStatus(viewer.getUniqueId());
+        boolean loaded = packManager.hasLoadedPack(viewer);
+        String statusText = formatPackStatus(status);
+        placeCustomIcon(
+                slot,
+                "resource-pack",
+                loaded ? Material.PAINTING : Material.ITEM_FRAME,
+                "&d&l附加材質包管理 &7[" + (loaded ? "&a已套用" : "&e未套用") + "&7]",
+                List.of(
+                        "&7疊加在黏液科技材質包之上的專屬 3D 終端與食物飽食度圖示",
+                        "&7不會覆蓋原本的黏液科技材質包",
+                        "",
+                        "&7目前狀態：" + statusText,
+                        "",
+                        "&e▸ 左鍵：&7推送／重新套用附加材質包",
+                        "&c▸ 右鍵：&7卸載附加材質包（保留黏液主材質包）"
+                ),
+                loaded
+        );
+    }
+
+    public static String formatPackStatus(PlayerResourcePackStatusEvent.Status status) {
+        if (status == null) {
+            return "&7尚未套用／未知";
+        }
+        return switch (status) {
+            case SUCCESSFULLY_LOADED -> "&a✔ 已成功載入";
+            case ACCEPTED -> "&e下載中（已接受）";
+            case DOWNLOADED -> "&e套用中（已下載）";
+            case DECLINED -> "&c✘ 已拒絕套用";
+            case FAILED_DOWNLOAD -> "&c✘ 下載失敗";
+            case FAILED_RELOAD -> "&c✘ 重新載入失敗";
+            case INVALID_URL -> "&c✘ 網址無效";
+            case DISCARDED -> "&7已略過";
+        };
+    }
+
     // =========================================================================
     // 點擊事件處理
     // =========================================================================
@@ -1046,7 +1254,10 @@ public class MainMenu extends BaseMenu {
             }
             case "back" -> executeServiceAction(player, "back", () -> services.getBackService().teleportBack(player), true);
             case "rtp" -> executeServiceAction(player, "rtp", () -> services.getRtpService().randomTeleport(player), true);
-            case "player-info" -> executeServiceAction(player, services.getPlayerInfoService().showPlayerInfo(player), false);
+            case "player-info" -> {
+                playClickSound(player);
+                openSubMenu(player, () -> new PlayerInfoMenu(plugin, player).open());
+            }
             case "quick-sort-now" -> {
                 if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
                     playErrorSound(player);
@@ -1105,6 +1316,12 @@ public class MainMenu extends BaseMenu {
             case "tree-chop" -> handleTreeChopToggle(player);
             case "vein-miner" -> handleVeinMinerToggle(player);
             case "auto-restock" -> handleAutoRestockToggle(player);
+            case "home-tp-anim" -> handleHomeTpAnimToggle(player);
+            case "right-click-harvest" -> handleRightClickHarvestClick(player, event.isRightClick());
+            case "xp-bank" -> handleXpBankClick(player, event.isRightClick(), event.isShiftClick());
+            case "multiblock-batch" -> handleMultiblockBatchToggle(player);
+            case "auto-restart-status" -> handleAutoRestartStatusClick(player);
+            case "resource-pack" -> handleResourcePackClick(player, event.isRightClick());
             case "research" -> {
                 if (!plugin.getConfig().getBoolean("research.enabled", true)) {
                     playErrorSound(player);
@@ -1133,23 +1350,6 @@ public class MainMenu extends BaseMenu {
                 handleLinkedInventoryClick(player, event.isRightClick());
             }
             case "discord-link" -> handleDiscordLinkClick(player, event.isRightClick());
-            case "ae-network" -> {
-                if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
-                    playErrorSound(player);
-                    sendConfigMessage(plugin, player, "messages.soul-action-blocked", "&e靈魂出竅期間無法操作背包或機器，請先回魂！");
-                    return;
-                }
-                if (!Bukkit.getPluginManager().isPluginEnabled("Networks") || plugin.getNetworkTerminalMenu() == null) {
-                    playErrorSound(player);
-                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
-                    return;
-                }
-                playClickSound(player);
-                if (InputValidator.isBedrockPlayer(player)) {
-                    player.closeInventory();
-                }
-                plugin.getNetworkTerminalMenu().open(player);
-            }
             case "land" -> {
                 if (plugin.getClaimManager() == null || !plugin.getClaimManager().settings().isEnabled()) {
                     playErrorSound(player);
@@ -1339,6 +1539,161 @@ public class MainMenu extends BaseMenu {
                         : "&e已關閉防誤戴頭飾保護。"
         );
         reopenCurrentTab(player);
+    }
+
+    private void handleHomeTpAnimToggle(Player player) {
+        HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
+        if (animManager == null || !animManager.isFeatureEnabled()) {
+            playErrorSound(player);
+            sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
+            return;
+        }
+        boolean nowEnabled = animManager.toggleAnimationFor(player);
+        playToggleSound(player, nowEnabled);
+        sendConfigMessage(
+                plugin,
+                player,
+                nowEnabled ? "messages.home-anim-enabled" : "messages.home-anim-disabled",
+                nowEnabled
+                        ? "&a已開啟無縫傳送鏡頭動畫。"
+                        : "&e已關閉無縫傳送鏡頭動畫（將改用一般傳送）。"
+        );
+        reopenCurrentTab(player);
+    }
+
+    private void handleRightClickHarvestClick(Player player, boolean rightClick) {
+        RightClickHarvestManager harvestManager = plugin.getRightClickHarvestManager();
+        if (harvestManager == null || !harvestManager.isFeatureEnabled()) {
+            playErrorSound(player);
+            sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
+            return;
+        }
+        if (rightClick) {
+            boolean nowSkip = harvestManager.toggleSkipSeeds(player);
+            playToggleSound(player, nowSkip);
+            sendConfigMessage(
+                    plugin,
+                    player,
+                    nowSkip ? "messages.right-click-harvest-skip-seeds-enabled" : "messages.right-click-harvest-skip-seeds-disabled",
+                    nowSkip
+                            ? "&a已開啟「收穫不掉種子」（右鍵收割時將自動過濾多餘種子）。"
+                            : "&e已關閉「收穫不掉種子」（右鍵收割將恢復正常掉落種子）。"
+            );
+            reopenCurrentTab(player);
+            return;
+        }
+        boolean nowEnabled = harvestManager.toggleHarvest(player);
+        playToggleSound(player, nowEnabled);
+        sendConfigMessage(
+                plugin,
+                player,
+                nowEnabled ? "messages.right-click-harvest-enabled" : "messages.right-click-harvest-disabled",
+                nowEnabled
+                        ? "&a已開啟農作物右鍵收割與自動補種。"
+                        : "&e已關閉農作物右鍵收割。"
+        );
+        reopenCurrentTab(player);
+    }
+
+    private void handleXpBankClick(Player player, boolean rightClick, boolean shiftClick) {
+        if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+            playErrorSound(player);
+            sendConfigMessage(plugin, player, "messages.soul-action-blocked", "&e靈魂出竅期間無法操作經驗銀行，請先回魂！");
+            return;
+        }
+        XpBankManager xpBank = plugin.getXpBankManager();
+        if (xpBank == null || !xpBank.isFeatureEnabled()) {
+            playErrorSound(player);
+            sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
+            return;
+        }
+        if (rightClick) {
+            if (shiftClick) {
+                xpBank.withdrawAll(player);
+            } else {
+                xpBank.withdrawLevels(player, 10);
+            }
+        } else {
+            if (shiftClick) {
+                xpBank.depositAll(player);
+            } else {
+                xpBank.depositLevels(player, 10);
+            }
+        }
+        reopenCurrentTab(player);
+    }
+
+    private void handleMultiblockBatchToggle(Player player) {
+        MultiblockBatchListener batchListener = plugin.getMultiblockBatchListener();
+        if (batchListener == null || !batchListener.isFeatureEnabled()) {
+            playErrorSound(player);
+            sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
+            return;
+        }
+        boolean nowEnabled = batchListener.toggleBatch(player);
+        playToggleSound(player, nowEnabled);
+        sendConfigMessage(
+                plugin,
+                player,
+                nowEnabled ? "messages.multiblock-batch-enabled" : "messages.multiblock-batch-disabled",
+                nowEnabled
+                        ? "&a已開啟黏液科技多方塊蹲下右鍵批次合成。"
+                        : "&e已關閉黏液科技多方塊批次合成。"
+        );
+        reopenCurrentTab(player);
+    }
+
+    private void handleAutoRestartStatusClick(Player player) {
+        AutoRestartManager restartManager = plugin.getAutoRestartManager();
+        if (restartManager == null || !restartManager.isFeatureEnabled()) {
+            playErrorSound(player);
+            sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
+            return;
+        }
+        playClickSound(player);
+        String uptime = AutoRestartManager.formatDuration(restartManager.getUptimeSeconds());
+        if (restartManager.isScheduled()) {
+            String remain = AutoRestartManager.formatDuration(restartManager.getRemainingSeconds());
+            player.sendMessage(colorizeItemText("&6&l[定時重啟] &7已運行 &f" + uptime + " &8｜ &7距離下次重啟尚餘 &e" + remain));
+        } else {
+            player.sendMessage(colorizeItemText("&6&l[定時重啟] &7已運行 &f" + uptime + " &8｜ &7目前無進行中的自動重啟排程。"));
+        }
+        reopenCurrentTab(player);
+    }
+
+    private void handleResourcePackClick(Player player, boolean rightClick) {
+        ResourcePackManager packManager = plugin.getResourcePackManager();
+        if (packManager == null || !packManager.isFeatureEnabled() || !packManager.isConfigured()) {
+            playErrorSound(player);
+            sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e附加材質包功能目前尚未啟用或未設定下載網址。");
+            return;
+        }
+        if (InputValidator.isBedrockPlayer(player)) {
+            playClickSound(player);
+            player.sendMessage(colorizeItemText("&d[材質包] &7基岩版材質包由 Geyser 自動發送，無需手動套用 Java 版附加材質包。"));
+            return;
+        }
+        if (rightClick) {
+            boolean ok = packManager.removePack(player);
+            if (ok) {
+                playSuccessSound(player);
+                player.sendMessage(colorizeItemText("&a[材質包] 已卸載附加材質包（保留黏液科技主材質包）。"));
+            } else {
+                playErrorSound(player);
+                player.sendMessage(colorizeItemText("&c[材質包] 卸載附加材質包失敗，請稍後再試。"));
+            }
+            reopenCurrentTab(player);
+        } else {
+            boolean ok = packManager.sendPack(player);
+            if (ok) {
+                playSuccessSound(player);
+                player.closeInventory();
+                player.sendMessage(colorizeItemText("&a[材質包] 已重新推送附加材質包，請在客戶端確認套用。"));
+            } else {
+                playErrorSound(player);
+                player.sendMessage(colorizeItemText("&c[材質包] 推送附加材質包失敗，請聯繫管理員確認設定。"));
+            }
+        }
     }
 
     private void handleResearchSyncClick(Player player, boolean rightClick) {

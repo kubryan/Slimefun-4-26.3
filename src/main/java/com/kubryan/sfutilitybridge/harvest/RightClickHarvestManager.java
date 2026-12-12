@@ -9,6 +9,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.Tag;
 import org.bukkit.World;
@@ -24,6 +25,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -47,6 +49,8 @@ public class RightClickHarvestManager implements Listener {
     );
 
     private final SFUtilityBridge plugin;
+    private final NamespacedKey playerToggleKey;
+    private final NamespacedKey skipSeedsKey;
     private final VanillaCropAdapter vanillaAdapter = new VanillaCropAdapter();
     private final SlimefunCropAdapter slimefunAdapter = new SlimefunCropAdapter();
     private final List<CropAdapter> adapters = new ArrayList<>();
@@ -61,6 +65,8 @@ public class RightClickHarvestManager implements Listener {
 
     public RightClickHarvestManager(SFUtilityBridge plugin) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
+        this.playerToggleKey = new NamespacedKey(plugin, "right_click_harvest_enabled");
+        this.skipSeedsKey = new NamespacedKey(plugin, "right_click_harvest_skip_seeds");
         this.adapters.add(slimefunAdapter);
         this.adapters.add(vanillaAdapter);
         reload();
@@ -100,6 +106,43 @@ public class RightClickHarvestManager implements Listener {
         return featureEnabled;
     }
 
+    public boolean isHarvestEnabledFor(Player player) {
+        if (!featureEnabled || player == null) {
+            return false;
+        }
+        Byte val = player.getPersistentDataContainer().get(playerToggleKey, PersistentDataType.BYTE);
+        return val == null || val == (byte) 1;
+    }
+
+    public boolean toggleHarvest(Player player) {
+        if (player == null) {
+            return false;
+        }
+        boolean next = !isHarvestEnabledFor(player);
+        player.getPersistentDataContainer().set(playerToggleKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
+        return next;
+    }
+
+    /**
+     * 玩家個人設定：收穫時是否過濾掉多餘的種子掉落（預設關閉）。
+     */
+    public boolean isSkipSeedsEnabledFor(Player player) {
+        if (player == null) {
+            return false;
+        }
+        Byte val = player.getPersistentDataContainer().get(skipSeedsKey, PersistentDataType.BYTE);
+        return val != null && val == (byte) 1;
+    }
+
+    public boolean toggleSkipSeeds(Player player) {
+        if (player == null) {
+            return false;
+        }
+        boolean next = !isSkipSeedsEnabledFor(player);
+        player.getPersistentDataContainer().set(skipSeedsKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
+        return next;
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlayerInteract(PlayerInteractEvent event) {
         if (!featureEnabled || event.getAction() != Action.RIGHT_CLICK_BLOCK) {
@@ -111,6 +154,9 @@ public class RightClickHarvestManager implements Listener {
         }
 
         Player player = event.getPlayer();
+        if (!isHarvestEnabledFor(player)) {
+            return;
+        }
         GameMode mode = player.getGameMode();
         if (mode == GameMode.ADVENTURE || mode == GameMode.SPECTATOR) {
             return;
@@ -173,13 +219,18 @@ public class RightClickHarvestManager implements Listener {
         event.setUseInteractedBlock(Event.Result.DENY);
         event.setUseItemInHand(Event.Result.DENY);
 
-        // 生成剩餘掉落於地面（不直接進背包）
+        // 生成剩餘掉落於地面（不直接進背包）；若玩家開啟「收穫不掉種子」則過濾純種子掉落
+        boolean skipSeeds = isSkipSeedsEnabledFor(player);
         World world = block.getWorld();
         Location dropLocation = block.getLocation().add(0.5, 0.5, 0.5);
         for (ItemStack drop : drops) {
-            if (drop != null && !drop.getType().isAir() && drop.getAmount() > 0) {
-                world.dropItemNaturally(dropLocation, drop);
+            if (drop == null || drop.getType().isAir() || drop.getAmount() <= 0) {
+                continue;
             }
+            if (skipSeeds && isSeedDrop(drop, sfEnabled)) {
+                continue;
+            }
+            world.dropItemNaturally(dropLocation, drop);
         }
 
         if (holdingHoe && consumeHoeDurability) {
@@ -189,6 +240,23 @@ public class RightClickHarvestManager implements Listener {
         if (playHarvestSound) {
             world.playSound(dropLocation, Sound.ITEM_CROP_PLANT, 0.75f, 1.15f);
         }
+    }
+
+    private static boolean isSeedDrop(ItemStack drop, boolean sfEnabled) {
+        if (sfEnabled) {
+            SlimefunItem sfItem = SlimefunItem.getByItem(drop);
+            if (sfItem != null) {
+                String id = sfItem.getId().toUpperCase(Locale.ROOT);
+                return id.endsWith("_SEED") || id.endsWith("_SEEDS");
+            }
+        }
+        Material mat = drop.getType();
+        return mat == Material.WHEAT_SEEDS
+                || mat == Material.BEETROOT_SEEDS
+                || mat == Material.MELON_SEEDS
+                || mat == Material.PUMPKIN_SEEDS
+                || mat == Material.TORCHFLOWER_SEEDS
+                || mat == Material.PITCHER_POD;
     }
 
     private boolean isFertilizerItem(@Nullable ItemStack item) {
@@ -229,9 +297,16 @@ public class RightClickHarvestManager implements Listener {
         return false;
     }
 
-    private static void damageHoeOnePoint(Player player, ItemStack hoe) {
+    private void damageHoeOnePoint(Player player, ItemStack hoe) {
         if (player.getGameMode() == GameMode.CREATIVE) {
             return;
+        }
+        // Slimefun 電動工具不扣原版耐久
+        if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+            SlimefunItem sfItem = SlimefunItem.getByItem(hoe);
+            if (sfItem instanceof io.github.thebusybiscuit.slimefun4.core.attributes.Rechargeable) {
+                return;
+            }
         }
         ItemMeta meta = hoe.getItemMeta();
         if (!(meta instanceof Damageable damageable) || meta.isUnbreakable()) {
@@ -243,10 +318,28 @@ public class RightClickHarvestManager implements Listener {
         if (maxDurability <= 0) {
             return;
         }
+        int remaining = maxDurability - damageable.getDamage();
+        boolean guardActive = plugin.getDurabilityGuardManager() != null
+                && plugin.getDurabilityGuardManager().isFeatureEnabled()
+                && plugin.getDurabilityGuardManager().isGuardEnabledFor(player);
+        if (guardActive && remaining <= 1) {
+            return;
+        }
+        int unbreaking = hoe.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.UNBREAKING);
+        if (unbreaking > 0 && java.util.concurrent.ThreadLocalRandom.current().nextInt(unbreaking + 1) > 0) {
+            return;
+        }
         int nextDamage = damageable.getDamage() + 1;
         if (nextDamage >= maxDurability) {
+            if (guardActive) {
+                damageable.setDamage(Math.max(0, maxDurability - 1));
+                hoe.setItemMeta(damageable);
+                return;
+            }
+            ItemStack brokenClone = hoe.clone();
             player.getInventory().setItemInMainHand(null);
             player.playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 0.8f, 1.0f);
+            Bukkit.getPluginManager().callEvent(new org.bukkit.event.player.PlayerItemBreakEvent(player, brokenClone));
         } else {
             damageable.setDamage(nextDamage);
             hoe.setItemMeta(damageable);

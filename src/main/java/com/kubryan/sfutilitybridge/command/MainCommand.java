@@ -77,6 +77,11 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args.length > 0 && args[0].equalsIgnoreCase("pack")) {
+            handlePackSubcommand(sender, args);
+            return true;
+        }
+
         if (!(sender instanceof Player player)) {
             BaseMenu.sendConfigMessage(
                     plugin,
@@ -390,6 +395,51 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    private void handlePackSubcommand(CommandSender sender, String[] args) {
+        var packManager = plugin.getResourcePackManager();
+        if (packManager == null) {
+            BaseMenu.sendConfigMessage(plugin, sender, "messages.feature-not-enabled", "&e此功能目前已停用。");
+            return;
+        }
+        String action = (args.length >= 2) ? args[1].toLowerCase(Locale.ROOT) : "status";
+        switch (action) {
+            case "send", "apply" -> {
+                if (!(sender instanceof Player player)) {
+                    BaseMenu.sendConfigMessage(plugin, sender, "messages.player-only", "&c此指令僅限遊戲內玩家執行。");
+                    return;
+                }
+                if (!packManager.isFeatureEnabled() || !packManager.isConfigured()) {
+                    player.sendMessage(BaseMenu.colorizeItemText(
+                            "&e[附加材質包] 尚未於 config.yml 設定 resource-pack.url，請先上傳材質包並填妥網址。"
+                    ));
+                    return;
+                }
+                if (packManager.sendPack(player)) {
+                    player.sendMessage(BaseMenu.colorizeItemText("&a[附加材質包] 已重新推送 SFUtilityBridge 附加材質包（會自動與黏液科技材質包疊加）。"));
+                } else {
+                    player.sendMessage(BaseMenu.colorizeItemText("&7[附加材質包] 基岩版玩家由 Geyser packs 載入，無須使用 Java 端推送。"));
+                }
+            }
+            case "remove", "off" -> {
+                if (!(sender instanceof Player player)) {
+                    BaseMenu.sendConfigMessage(plugin, sender, "messages.player-only", "&c此指令僅限遊戲內玩家執行。");
+                    return;
+                }
+                if (packManager.removePack(player)) {
+                    player.sendMessage(BaseMenu.colorizeItemText("&e[附加材質包] 已卸載 SFUtilityBridge 附加材質包（黏液科技主材質包維持不變）。"));
+                }
+            }
+            default -> {
+                String state = (packManager.isFeatureEnabled() && packManager.isConfigured()) ? "&a已就緒" : "&e未設定 URL";
+                sender.sendMessage(BaseMenu.colorizeItemText(
+                        "&b[附加材質包] &7狀態：" + state
+                                + " &8| &7Pack ID：&f" + packManager.getPackId()
+                                + " &8| &7指令：&f/sfbridge pack send &8/ &fremove"
+                ));
+            }
+        }
+    }
+
     @Override
     public @NotNull List<String> onTabComplete(
             @NotNull CommandSender sender,
@@ -427,10 +477,27 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             if ("soul".startsWith(prefix)) {
                 suggestions.add("soul");
             }
+            if ("pack".startsWith(prefix)) {
+                suggestions.add("pack");
+            }
             if (sender.hasPermission(PERMISSION_ADMIN) && "reload".startsWith(prefix)) {
                 suggestions.add("reload");
             }
             return suggestions;
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("pack")) {
+            String prefix = args[1].toLowerCase(Locale.ROOT);
+            List<String> sub = new ArrayList<>(3);
+            if ("status".startsWith(prefix)) {
+                sub.add("status");
+            }
+            if ("send".startsWith(prefix)) {
+                sub.add("send");
+            }
+            if ("remove".startsWith(prefix)) {
+                sub.add("remove");
+            }
+            return sub;
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("quiz")) {
             String prefix = args[1].toLowerCase(Locale.ROOT);

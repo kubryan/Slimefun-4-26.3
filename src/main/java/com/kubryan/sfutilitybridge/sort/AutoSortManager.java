@@ -330,6 +330,19 @@ public class AutoSortManager implements Listener {
         if (!featureEnabled || !(event.getWhoClicked() instanceof Player player)) {
             return;
         }
+        // 靈魂出竅、跨帳號背包鎖定或開啟本插件虛擬選單期間禁止 Shift+右鍵整理
+        if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+            return;
+        }
+        if (plugin.getLinkedInventoryManager() != null
+                && plugin.getLinkedInventoryManager().getSessionByTarget(player.getUniqueId()) != null) {
+            return;
+        }
+        org.bukkit.inventory.InventoryHolder topHolder = event.getView().getTopInventory().getHolder();
+        if (topHolder instanceof com.kubryan.sfutilitybridge.gui.BaseMenu
+                || topHolder instanceof com.kubryan.sfutilitybridge.gui.LinkedInventoryMenu) {
+            return;
+        }
         if (event.getClick() != ClickType.SHIFT_RIGHT) {
             return;
         }

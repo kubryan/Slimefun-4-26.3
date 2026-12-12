@@ -160,6 +160,9 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
             }
 
             player.closeInventory();
+            if (plugin.getSoulProjectionManager() != null) {
+                plugin.getSoulProjectionManager().forceReturnBeforeTeleport(player);
+            }
             HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
             if (animManager != null && animManager.isAnimationEnabledFor(player)) {
                 Location origin = player.getLocation().clone();
@@ -366,6 +369,9 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
     @Override
     public CompletableFuture<ServiceResult> createWarp(Player player, String warpName) {
         return supplyOnMainThread(() -> {
+            if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+                return ServiceResult.fail("messages.soul-action-blocked", "&e靈魂出竅期間無法建立公開地標，請先回魂！");
+            }
             if (!canCreateWarp(player)) {
                 return ServiceResult.noPermission();
             }

@@ -128,6 +128,9 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
     @Override
     public CompletableFuture<ServiceResult> setHome(Player player, String homeName) {
         return supplyOnMainThread(() -> {
+            if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+                return ServiceResult.fail("messages.soul-action-blocked", "&e靈魂出竅期間無法設定家園，請先回魂！");
+            }
             if (!player.hasPermission("essentials.sethome")) {
                 return ServiceResult.noPermission();
             }
@@ -170,6 +173,9 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
     @Override
     public CompletableFuture<ServiceResult> renameHome(Player player, String oldName, String newName) {
         return supplyOnMainThread(() -> {
+            if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+                return ServiceResult.fail("messages.soul-action-blocked", "&e靈魂出竅期間無法設定家園，請先回魂！");
+            }
             if (!player.hasPermission("essentials.sethome")) {
                 return ServiceResult.noPermission();
             }
@@ -391,6 +397,9 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
                     ));
                 }
 
+                if (plugin.getSoulProjectionManager() != null) {
+                    plugin.getSoulProjectionManager().forceReturnBeforeTeleport(player);
+                }
                 Location origin = player.getLocation().clone();
                 return animManager.startHomeTeleport(
                         player,
@@ -400,6 +409,9 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
                 );
             }
 
+            if (plugin.getSoulProjectionManager() != null) {
+                plugin.getSoulProjectionManager().forceReturnBeforeTeleport(player);
+            }
             return CompletableFuture.completedFuture(executePlayerCommand(
                     player,
                     "essentials:home " + matchedKey,

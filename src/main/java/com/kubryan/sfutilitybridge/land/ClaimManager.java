@@ -5,7 +5,9 @@ import com.kubryan.sfutilitybridge.service.ServiceResult;
 import org.bukkit.Bukkit;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.Nullable;
@@ -21,6 +23,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
 /**
@@ -48,6 +51,7 @@ public final class ClaimManager {
     private final Map<String, Map<Long, List<Claim>>> chunkIndex = new HashMap<>();
 
     private volatile boolean dirty = false;
+    private final AtomicLong dirtyVersion = new AtomicLong(0L);
     private BukkitTask autoSaveTask;
 
     public ClaimManager(SFUtilityBridge plugin) {
@@ -121,10 +125,31 @@ public final class ClaimManager {
     }
 
     public long getUsedArea(UUID playerUuid) {
+        if (playerUuid == null) {
+            return 0L;
+        }
         long total = 0L;
-        for (Claim claim : getPlayerClaims(playerUuid)) {
-            if (!claim.isSubClaim()) {
-                total += claim.area();
+        for (Claim claim : claimsById.values()) {
+            if (claim.isSubClaim()) {
+                continue;
+            }
+            if (claim.owner().equals(playerUuid)) {
+                total += claim.ownerUsedArea();
+            } else {
+                total += claim.getContribution(playerUuid);
+            }
+        }
+        return total;
+    }
+
+    public long getContributedAreaToOthers(UUID playerUuid) {
+        if (playerUuid == null) {
+            return 0L;
+        }
+        long total = 0L;
+        for (Claim claim : claimsById.values()) {
+            if (!claim.isSubClaim() && !claim.owner().equals(playerUuid)) {
+                total += claim.getContribution(playerUuid);
             }
         }
         return total;
@@ -190,6 +215,10 @@ public final class ClaimManager {
     }
 
     public boolean hasOverlap(String worldName, int minX, int maxX, int minZ, int maxZ) {
+        return hasOverlapExcluding(null, worldName, minX, maxX, minZ, maxZ);
+    }
+
+    public boolean hasOverlapExcluding(@Nullable UUID excludeClaimId, String worldName, int minX, int maxX, int minZ, int maxZ) {
         Map<Long, List<Claim>> worldMap = chunkIndex.get(worldName.toLowerCase(Locale.ROOT));
         if (worldMap == null || worldMap.isEmpty()) {
             return false;
@@ -207,6 +236,9 @@ public final class ClaimManager {
                     continue;
                 }
                 for (Claim existing : bucket) {
+                    if (excludeClaimId != null && excludeClaimId.equals(existing.id())) {
+                        continue;
+                    }
                     if (checked.add(existing.id()) && existing.overlaps(worldName, minX, maxX, minZ, maxZ)) {
                         return true;
                     }
@@ -380,6 +412,229 @@ public final class ClaimManager {
         );
     }
 
+    /**
+     * 類 Residence 風格領地擴充／縮減方向定義。
+     */
+    public enum ExpandDirection {
+        NORTH("北 (-Z)"),
+        SOUTH("南 (+Z)"),
+        WEST("西 (-X)"),
+        EAST("東 (+X)"),
+        ALL("四面全方向");
+
+        private final String displayName;
+
+        ExpandDirection(String displayName) {
+            this.displayName = displayName;
+        }
+
+        public String displayName() {
+            return displayName;
+        }
+
+        public static ExpandDirection fromPlayerFacing(Player player) {
+            float yaw = ((player.getLocation().getYaw() % 360.0f) + 360.0f) % 360.0f;
+            if (yaw >= 315.0f || yaw < 45.0f) {
+                return SOUTH;
+            }
+            if (yaw >= 45.0f && yaw < 135.0f) {
+                return WEST;
+            }
+            if (yaw >= 135.0f && yaw < 225.0f) {
+                return NORTH;
+            }
+            return EAST;
+        }
+
+        public static @Nullable ExpandDirection parse(String raw) {
+            if (raw == null || raw.isBlank()) {
+                return null;
+            }
+            return switch (raw.trim().toLowerCase(Locale.ROOT)) {
+                case "n", "north", "北" -> NORTH;
+                case "s", "south", "南" -> SOUTH;
+                case "w", "west", "西" -> WEST;
+                case "e", "east", "東" -> EAST;
+                case "a", "all", "around", "全", "全方向", "四面" -> ALL;
+                default -> null;
+            };
+        }
+    }
+
+    /**
+     * Residence 風格：往指定方向（或面朝方向）擴充領地指定格數。
+     */
+    public ServiceResult expandClaim(Player actor, UUID claimId, ExpandDirection direction, int amount) {
+        return resizeClaim(actor, claimId, direction, amount, true);
+    }
+
+    /**
+     * Residence 風格：從指定方向（或面朝方向）縮減領地指定格數並歸還額度。
+     */
+    public ServiceResult contractClaim(Player actor, UUID claimId, ExpandDirection direction, int amount) {
+        return resizeClaim(actor, claimId, direction, amount, false);
+    }
+
+    private ServiceResult resizeClaim(Player actor, UUID claimId, ExpandDirection direction, int amount, boolean expand) {
+        Claim claim = claimsById.get(claimId);
+        if (claim == null) {
+            return ServiceResult.fail("messages.land-not-found", "&c找不到指定的領地。");
+        }
+        boolean isOwnerOrAdmin = flagResolver.isAdminBypass(actor)
+                || claim.owner().equals(actor.getUniqueId())
+                || flagResolver.canManageClaim(actor, claim);
+        if (expand) {
+            if (!flagResolver.canExpandClaim(actor, claim)) {
+                return ServiceResult.fail(
+                        "messages.land-expand-no-permission",
+                        "&c你沒有權限擴充領地 &f%name%&c（需由領地主授予「協助擴充領地」或「領地管理員」權限）。",
+                        Map.of("%name%", claim.name())
+                );
+            }
+        } else {
+            boolean canShrinkOwnContribution = flagResolver.canExpandClaim(actor, claim)
+                    && claim.getContribution(actor.getUniqueId()) > 0L;
+            if (!isOwnerOrAdmin && !canShrinkOwnContribution) {
+                return ServiceResult.noPermission();
+            }
+        }
+        if (!settings.isEnabled()) {
+            return ServiceResult.fail("messages.land-disabled", "&c領地系統目前已停用。");
+        }
+        if (repository.isDegradedMode()) {
+            return ServiceResult.fail("messages.land-degraded", "&c領地資料處於保護降級模式，暫時無法修改領地範圍。");
+        }
+        if (direction == null) {
+            return ServiceResult.fail("messages.land-expand-invalid-dir", "&c無效的方向，請輸入 north / south / east / west / all（或面向該方向省略方向參數）。");
+        }
+        if (amount <= 0 || amount > 500) {
+            return ServiceResult.fail("messages.land-expand-invalid-amount", "&c格數必須為 1 ～ 500 之間的正整數。");
+        }
+
+        int newMinX = claim.minX();
+        int newMaxX = claim.maxX();
+        int newMinZ = claim.minZ();
+        int newMaxZ = claim.maxZ();
+        int delta = expand ? amount : -amount;
+
+        switch (direction) {
+            case NORTH -> newMinZ -= delta;
+            case SOUTH -> newMaxZ += delta;
+            case WEST -> newMinX -= delta;
+            case EAST -> newMaxX += delta;
+            case ALL -> {
+                newMinX -= delta;
+                newMaxX += delta;
+                newMinZ -= delta;
+                newMaxZ += delta;
+            }
+        }
+
+        if (newMinX > newMaxX || newMinZ > newMaxZ) {
+            return ServiceResult.fail("messages.land-too-small", "&c縮減後的領地尺寸過小。");
+        }
+
+        int newWidth = newMaxX - newMinX + 1;
+        int newDepth = newMaxZ - newMinZ + 1;
+        if (newWidth < settings.minWidth() || newDepth < settings.minDepth()) {
+            return ServiceResult.fail(
+                    "messages.land-too-small",
+                    "&c領地尺寸過小（變更後 %width%×%depth%，最小需 %minWidth%×%minDepth%）。",
+                    Map.of(
+                            "%width%", String.valueOf(newWidth),
+                            "%depth%", String.valueOf(newDepth),
+                            "%minWidth%", String.valueOf(settings.minWidth()),
+                            "%minDepth%", String.valueOf(settings.minDepth())
+                    )
+            );
+        }
+
+        long oldArea = claim.area();
+        long newArea = (long) newWidth * (long) newDepth;
+        long deltaArea = newArea - oldArea;
+        UUID actorUuid = actor.getUniqueId();
+        boolean payingAsFriend = !actorUuid.equals(claim.owner());
+
+        if (deltaArea > 0) {
+            // 仿 Residence：由執行擴充的操作者本人（領地主或受信任好友）扣除自己的領地額度
+            long remaining = getRemainingArea(actorUuid);
+            if (deltaArea > remaining) {
+                return ServiceResult.fail(
+                        "messages.land-insufficient-area",
+                        "&c你的剩餘領地面積不足（擴充需額外 %need% 格，你目前剩餘 %remaining% 格）。",
+                        Map.of(
+                                "%need%", String.valueOf(deltaArea),
+                                "%remaining%", String.valueOf(remaining)
+                        )
+                );
+            }
+            if (hasOverlapExcluding(claim.id(), claim.worldName(), newMinX, newMaxX, newMinZ, newMaxZ)) {
+                return ServiceResult.fail(
+                        "messages.land-overlap",
+                        "&c擴充後的範圍與其他既有領地重疊，請調整方向或格數後重試。"
+                );
+            }
+        } else if (deltaArea < 0 && !isOwnerOrAdmin) {
+            long contributed = claim.getContribution(actorUuid);
+            if (Math.abs(deltaArea) > contributed) {
+                return ServiceResult.fail(
+                        "messages.land-contract-exceeds-contribution",
+                        "&c你最多僅能縮減自己曾贊助的額度（目前贊助 %contributed% 格，本次欲縮減 %want% 格）。",
+                        Map.of(
+                                "%contributed%", String.valueOf(contributed),
+                                "%want%", String.valueOf(Math.abs(deltaArea))
+                        )
+                );
+            }
+        }
+
+        // 先從空間索引移除舊邊界，更新座標與贊助額度後重新寫入索引
+        unregisterClaim(claim);
+        claim.setBounds(newMinX, newMaxX, newMinZ, newMaxZ);
+        if (deltaArea > 0 && payingAsFriend) {
+            claim.addContribution(actorUuid, deltaArea);
+        } else if (deltaArea < 0) {
+            claim.reconcileContributionsAfterShrink(actorUuid, Math.abs(deltaArea));
+        }
+        registerClaim(claim);
+        markDirty();
+        saveAsync();
+
+        if (plugin.getBoundaryDisplayManager() != null && actor != null && actor.isOnline()) {
+            plugin.getBoundaryDisplayManager().showClaim(actor, claim);
+        }
+
+        if (expand) {
+            String payerNote = payingAsFriend ? "扣除你的個人額度 +" : "消耗 +";
+            return ServiceResult.ok(
+                    "messages.land-expanded",
+                    "&a已將領地 &f%name% &a往 &e%dir% &a擴充 &e%amount% &a格！&7（新尺寸 %width%×%depth%，共 %area% 格，" + payerNote + "%delta% 格）",
+                    Map.of(
+                            "%name%", claim.name(),
+                            "%dir%", direction.displayName(),
+                            "%amount%", String.valueOf(amount),
+                            "%width%", String.valueOf(newWidth),
+                            "%depth%", String.valueOf(newDepth),
+                            "%area%", String.valueOf(newArea),
+                            "%delta%", String.valueOf(deltaArea)
+                    )
+            );
+        }
+        return ServiceResult.ok(
+                "messages.land-contracted",
+                "&a已將領地 &f%name% &a從 &e%dir% &a縮減 &e%amount% &a格！&7（新尺寸 %width%×%depth%，共 %area% 格，歸還 %refund% 格）",
+                Map.of(
+                        "%name%", claim.name(),
+                        "%dir%", direction.displayName(),
+                        "%amount%", String.valueOf(amount),
+                        "%width%", String.valueOf(newWidth),
+                        "%depth%", String.valueOf(newDepth),
+                        "%area%", String.valueOf(newArea),
+                        "%refund%", String.valueOf(Math.abs(deltaArea))
+                )
+        );
+    }
+
     public @Nullable Location resolveTeleportLocation(Claim claim) {
         if (claim == null) {
             return null;
@@ -393,11 +648,92 @@ public final class ClaimManager {
         }
         int centerX = (claim.minX() + claim.maxX()) / 2;
         int centerZ = (claim.minZ() + claim.maxZ()) / 2;
-        int y = world.getHighestBlockYAt(centerX, centerZ, HeightMap.MOTION_BLOCKING_NO_LEAVES);
-        return new Location(world, centerX + 0.5, y + 1.0, centerZ + 0.5);
+
+        Location centerSafe = findSafeColumnLocation(world, centerX, centerZ);
+        if (centerSafe != null) {
+            return centerSafe;
+        }
+
+        // 中心點不安全（虛空／岩漿／地獄基岩頂）時，在領地範圍內螺旋搜尋安全落點
+        for (int r = 2; r <= 8; r += 2) {
+            for (int dx = -r; dx <= r; dx += 2) {
+                for (int dz = -r; dz <= r; dz += 2) {
+                    if (Math.abs(dx) != r && Math.abs(dz) != r) {
+                        continue;
+                    }
+                    int tx = centerX + dx;
+                    int tz = centerZ + dz;
+                    if (tx < claim.minX() || tx > claim.maxX() || tz < claim.minZ() || tz > claim.maxZ()) {
+                        continue;
+                    }
+                    Location candidate = findSafeColumnLocation(world, tx, tz);
+                    if (candidate != null) {
+                        return candidate;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static @Nullable Location findSafeColumnLocation(World world, int x, int z) {
+        int minY = world.getMinHeight();
+        int maxY = world.getMaxHeight();
+        if (world.getEnvironment() == World.Environment.NETHER) {
+            int scanTop = Math.min(120, maxY - 3);
+            for (int y = scanTop; y >= minY + 1; y--) {
+                if (isSafeLandingSpot(world, x, y, z)) {
+                    return new Location(world, x + 0.5, y + 1.0, z + 0.5);
+                }
+            }
+            return null;
+        }
+
+        int highestY = world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        if (highestY < minY) {
+            return null;
+        }
+        if (isSafeLandingSpot(world, x, highestY, z)) {
+            return new Location(world, x + 0.5, highestY + 1.0, z + 0.5);
+        }
+        return null;
+    }
+
+    private static boolean isSafeLandingSpot(World world, int x, int groundY, int z) {
+        if (groundY < world.getMinHeight() || groundY + 2 >= world.getMaxHeight()) {
+            return false;
+        }
+        Block ground = world.getBlockAt(x, groundY, z);
+        Material groundType = ground.getType();
+        if (!groundType.isSolid() || isHazardousGround(groundType)) {
+            return false;
+        }
+        Block feet = world.getBlockAt(x, groundY + 1, z);
+        Block head = world.getBlockAt(x, groundY + 2, z);
+        return isPassableSafe(feet) && isPassableSafe(head);
+    }
+
+    private static boolean isPassableSafe(Block block) {
+        Material type = block.getType();
+        return block.isPassable() && !block.isLiquid() && !isHazardousGround(type);
+    }
+
+    private static boolean isHazardousGround(Material mat) {
+        return mat == Material.LAVA
+                || mat == Material.WATER
+                || mat == Material.FIRE
+                || mat == Material.SOUL_FIRE
+                || mat == Material.MAGMA_BLOCK
+                || mat == Material.CACTUS
+                || mat == Material.CAMPFIRE
+                || mat == Material.SOUL_CAMPFIRE
+                || mat == Material.SWEET_BERRY_BUSH
+                || mat == Material.POWDER_SNOW
+                || mat == Material.WITHER_ROSE;
     }
 
     public void markDirty() {
+        dirtyVersion.incrementAndGet();
         this.dirty = true;
     }
 
@@ -405,18 +741,41 @@ public final class ClaimManager {
         if (repository.isDegradedMode()) {
             return;
         }
-        List<PlayerLandProfile> profileSnapshot = new ArrayList<>(profiles.values());
-        List<Claim> claimSnapshot = new ArrayList<>(claimsById.values());
-        this.dirty = false;
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> repository.save(profileSnapshot, claimSnapshot));
+        long snapshotVersion = dirtyVersion.get();
+        List<PlayerLandProfile> profileSnapshot = snapshotProfiles();
+        List<Claim> claimSnapshot = snapshotClaims();
+        repository.saveAsync(profileSnapshot, claimSnapshot).whenComplete((ok, err) -> {
+            if (Boolean.TRUE.equals(ok) && err == null && dirtyVersion.get() == snapshotVersion) {
+                this.dirty = false;
+            }
+        });
     }
 
     public void saveSync() {
         if (repository.isDegradedMode()) {
             return;
         }
-        repository.save(new ArrayList<>(profiles.values()), new ArrayList<>(claimsById.values()));
-        this.dirty = false;
+        long snapshotVersion = dirtyVersion.get();
+        boolean ok = repository.save(snapshotProfiles(), snapshotClaims());
+        if (ok && dirtyVersion.get() == snapshotVersion) {
+            this.dirty = false;
+        }
+    }
+
+    private List<PlayerLandProfile> snapshotProfiles() {
+        List<PlayerLandProfile> list = new ArrayList<>(profiles.size());
+        for (PlayerLandProfile profile : profiles.values()) {
+            list.add(profile.snapshotCopy());
+        }
+        return list;
+    }
+
+    private List<Claim> snapshotClaims() {
+        List<Claim> list = new ArrayList<>(claimsById.size());
+        for (Claim claim : claimsById.values()) {
+            list.add(claim.snapshotCopy());
+        }
+        return list;
     }
 
     // =========================================================================

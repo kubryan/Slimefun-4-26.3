@@ -10,12 +10,15 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -37,6 +40,7 @@ public final class DatabaseManager {
     private final SFUtilityBridge plugin;
     private final MigrationRunner migrationRunner;
     private final List<DatabaseMigration> registeredMigrations = new CopyOnWriteArrayList<>();
+    private final Map<String, CompletableFuture<Void>> moduleWriteQueues = new ConcurrentHashMap<>();
 
     private volatile DatabaseConfig config;
     private volatile DatabaseProvider provider;
@@ -54,6 +58,28 @@ public final class DatabaseManager {
     public synchronized void reload() {
         shutdownResources();
         initializeInternal();
+    }
+
+    /**
+     * 關服第一階段呼叫：先停止接收新的非同步寫入並等待佇列中的舊任務全數執行完畢，
+     * 同時保持底層連線池開啟，讓各模組隨後可於主執行緒安全執行最終同步落盤，避免舊快照回蓋新資料。
+     */
+    public synchronized void drainAsyncTasks() {
+        ExecutorService exec = this.executor;
+        this.executor = null;
+        if (exec != null) {
+            exec.shutdown();
+            try {
+                if (!exec.awaitTermination(SHUTDOWN_AWAIT_SECONDS, TimeUnit.SECONDS)) {
+                    plugin.getLogger().warning("資料庫非同步工作於 " + SHUTDOWN_AWAIT_SECONDS + " 秒內尚未全部結束，強制中止殘留任務。");
+                    exec.shutdownNow();
+                }
+            } catch (InterruptedException e) {
+                exec.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
+        }
+        moduleWriteQueues.clear();
     }
 
     /**
@@ -103,20 +129,7 @@ public final class DatabaseManager {
     }
 
     private void shutdownResources() {
-        ExecutorService exec = this.executor;
-        this.executor = null;
-        if (exec != null) {
-            exec.shutdown();
-            try {
-                if (!exec.awaitTermination(SHUTDOWN_AWAIT_SECONDS, TimeUnit.SECONDS)) {
-                    plugin.getLogger().warning("資料庫非同步工作於 " + SHUTDOWN_AWAIT_SECONDS + " 秒內尚未全部結束，強制中止殘留任務。");
-                    exec.shutdownNow();
-                }
-            } catch (InterruptedException e) {
-                exec.shutdownNow();
-                Thread.currentThread().interrupt();
-            }
-        }
+        drainAsyncTasks();
 
         DatabaseProvider prov = this.provider;
         this.provider = null;
@@ -140,6 +153,11 @@ public final class DatabaseManager {
     // =========================================================================
 
     public boolean isAvailable() {
+        DatabaseProvider prov = this.provider;
+        return prov != null && prov.isAvailable();
+    }
+
+    public boolean isAsyncAvailable() {
         DatabaseProvider prov = this.provider;
         ExecutorService exec = this.executor;
         return prov != null && prov.isAvailable() && exec != null && !exec.isShutdown();
@@ -267,10 +285,14 @@ public final class DatabaseManager {
     public <T> CompletableFuture<T> supplyAsync(SqlFunction<Connection, T> work) {
         Objects.requireNonNull(work, "work");
         ExecutorService exec = this.executor;
-        if (!isAvailable() || exec == null) {
+        if (!isAvailable() || exec == null || exec.isShutdown()) {
             return CompletableFuture.failedFuture(new DatabaseException("資料庫目前不可用。"));
         }
-        return CompletableFuture.supplyAsync(() -> withConnection(work), exec);
+        try {
+            return CompletableFuture.supplyAsync(() -> withConnection(work), exec);
+        } catch (RejectedExecutionException ex) {
+            return CompletableFuture.failedFuture(new DatabaseException("資料庫執行緒池已關閉，無法排程非同步查詢。", ex));
+        }
     }
 
     public CompletableFuture<Void> runAsync(SqlConsumer<Connection> work) {
@@ -284,10 +306,14 @@ public final class DatabaseManager {
     public <T> CompletableFuture<T> transactionAsync(SqlFunction<Connection, T> work) {
         Objects.requireNonNull(work, "work");
         ExecutorService exec = this.executor;
-        if (!isAvailable() || exec == null) {
+        if (!isAvailable() || exec == null || exec.isShutdown()) {
             return CompletableFuture.failedFuture(new DatabaseException("資料庫目前不可用。"));
         }
-        return CompletableFuture.supplyAsync(() -> inTransaction(work), exec);
+        try {
+            return CompletableFuture.supplyAsync(() -> inTransaction(work), exec);
+        } catch (RejectedExecutionException ex) {
+            return CompletableFuture.failedFuture(new DatabaseException("資料庫執行緒池已關閉，無法排程非同步交易。", ex));
+        }
     }
 
     public CompletableFuture<Void> transactionVoidAsync(SqlConsumer<Connection> work) {
@@ -296,6 +322,33 @@ public final class DatabaseManager {
             work.accept(conn);
             return null;
         });
+    }
+
+    /**
+     * 依模組鍵序列化排程非同步交易：確保同一模組（尤其是全表 DELETE + INSERT 的批次存檔）
+     * 在 MySQL / MariaDB 多執行緒環境下絕不併發互鎖或亂序覆蓋，並自動紀錄失敗日誌。
+     */
+    public CompletableFuture<Void> serializedTransactionVoidAsync(String moduleKey, SqlConsumer<Connection> work) {
+        Objects.requireNonNull(moduleKey, "moduleKey");
+        Objects.requireNonNull(work, "work");
+        if (!isAsyncAvailable()) {
+            return CompletableFuture.failedFuture(new DatabaseException("資料庫非同步執行緒目前不可用 [" + moduleKey + "]。"));
+        }
+        CompletableFuture<Void> chained = moduleWriteQueues.compute(moduleKey, (key, prev) -> {
+            CompletableFuture<Void> base = (prev != null)
+                    ? prev.exceptionally(ex -> null)
+                    : CompletableFuture.completedFuture(null);
+            return base.thenCompose(ignored -> transactionVoidAsync(work))
+                    .whenComplete((v, err) -> {
+                        if (err != null) {
+                            plugin.getLogger().log(Level.WARNING, "非同步資料庫交易失敗 [" + moduleKey + "]", err);
+                        }
+                    });
+        });
+        if (chained != null) {
+            chained.whenComplete((v, err) -> moduleWriteQueues.remove(moduleKey, chained));
+        }
+        return (chained != null) ? chained : CompletableFuture.completedFuture(null);
     }
 
     // =========================================================================
@@ -378,10 +431,14 @@ public final class DatabaseManager {
     public CompletableFuture<Boolean> pingAsync() {
         ExecutorService exec = this.executor;
         DatabaseProvider prov = this.provider;
-        if (!isAvailable() || exec == null || prov == null) {
+        if (!isAvailable() || exec == null || exec.isShutdown() || prov == null) {
             return CompletableFuture.completedFuture(false);
         }
-        return CompletableFuture.supplyAsync(prov::ping, exec);
+        try {
+            return CompletableFuture.supplyAsync(prov::ping, exec);
+        } catch (RejectedExecutionException ex) {
+            return CompletableFuture.completedFuture(false);
+        }
     }
 
     /**

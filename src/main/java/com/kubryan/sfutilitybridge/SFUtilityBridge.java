@@ -16,17 +16,16 @@ import com.kubryan.sfutilitybridge.hud.JadeHudManager;
 import com.kubryan.sfutilitybridge.hud.SidebarInfoManager;
 import com.kubryan.sfutilitybridge.input.ChatInputManager;
 import com.kubryan.sfutilitybridge.land.BoundaryDisplayManager;
+import com.kubryan.sfutilitybridge.land.Claim;
 import com.kubryan.sfutilitybridge.land.ClaimManager;
+import com.kubryan.sfutilitybridge.land.LandFlag;
 import com.kubryan.sfutilitybridge.land.LandProtectionListener;
 import com.kubryan.sfutilitybridge.land.SelectionManager;
+import com.kubryan.sfutilitybridge.land.SlimefunLandProtectionModule;
 import com.kubryan.sfutilitybridge.listener.GUIListener;
 import com.kubryan.sfutilitybridge.manager.AccountLinkManager;
 import com.kubryan.sfutilitybridge.manager.LinkedInventoryManager;
 import com.kubryan.sfutilitybridge.mining.VeinMinerManager;
-import com.kubryan.sfutilitybridge.network.NetworkBindingManager;
-import com.kubryan.sfutilitybridge.network.NetworkTerminalMenu;
-import com.kubryan.sfutilitybridge.network.NetworkTransferService;
-import com.kubryan.sfutilitybridge.network.WirelessRemoteListener;
 import com.kubryan.sfutilitybridge.config.ConfigManager;
 import com.kubryan.sfutilitybridge.database.DatabaseManager;
 import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
@@ -52,9 +51,11 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import com.kubryan.sfutilitybridge.listener.MenuShortcutListener;
 import org.jetbrains.annotations.Nullable;
+import com.kubryan.sfutilitybridge.command.LandCommand;
 import com.kubryan.sfutilitybridge.command.SoulCommand;
 import com.kubryan.sfutilitybridge.leafdecay.FastLeafDecayManager;
 import com.kubryan.sfutilitybridge.quiz.AmmoQuizManager;
+import com.kubryan.sfutilitybridge.resourcepack.ResourcePackManager;
 import com.kubryan.sfutilitybridge.sort.AutoSortManager;
 import com.kubryan.sfutilitybridge.soul.SoulProjectionManager;
 
@@ -91,9 +92,6 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     private HeadEquipGuardManager headEquipGuardManager;
     private AccountLinkManager accountLinkManager;
     private LinkedInventoryManager linkedInventoryManager;
-    private NetworkBindingManager networkBindingManager;
-    private NetworkTransferService networkTransferService;
-    private NetworkTerminalMenu networkTerminalMenu;
     private FastLeafDecayManager fastLeafDecayManager;
     private AutoSortManager autoSortManager;
     private RightClickHarvestManager rightClickHarvestManager;
@@ -104,11 +102,13 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     private FoodTooltipManager foodTooltipManager;
     private AmmoQuizManager ammoQuizManager;
     private SoulProjectionManager soulProjectionManager;
+    private ResourcePackManager resourcePackManager;
     private HomeTeleportAnimationManager homeTeleportAnimationManager;
     private ClaimManager claimManager;
     private BoundaryDisplayManager boundaryDisplayManager;
     private SelectionManager selectionManager;
     private LandProtectionListener landProtectionListener;
+    private MultiblockBatchListener multiblockBatchListener;
 
     @Override
     public void onEnable() {
@@ -149,33 +149,50 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.boundaryDisplayManager = new BoundaryDisplayManager(this, this.claimManager.settings());
         this.selectionManager = new SelectionManager(this, this.claimManager, this.boundaryDisplayManager);
         this.landProtectionListener = new LandProtectionListener(this, this.claimManager, this.selectionManager);
+
+        // 掛載領地保護至右鍵收割（避免訪客右鍵偷菜）
+        this.rightClickHarvestManager.setRegionHarvestChecker((player, block) -> {
+            if (!this.claimManager.settings().isEnabled()) {
+                return true;
+            }
+            Claim claim = this.claimManager.getClaimAt(block.getLocation());
+            return claim == null || this.claimManager.flagResolver().isAllowed(player, claim, LandFlag.DESTROY);
+        });
         this.ammoQuizManager = new AmmoQuizManager(this);
         this.soulProjectionManager = new SoulProjectionManager(this);
+        this.resourcePackManager = new ResourcePackManager(this);
 
         if (getCommand("sfu") != null) {
             getCommand("sfu").setExecutor(new MenuCommand(this));
         }
 
-        this.networkBindingManager = new NetworkBindingManager(this);
-        this.networkTransferService = new NetworkTransferService(this, networkBindingManager);
-        this.networkTerminalMenu = new NetworkTerminalMenu(this, networkBindingManager, networkTransferService);
-
         PluginManager pm = getServer().getPluginManager();
-        if (pm.isPluginEnabled("Networks")) {
-            pm.registerEvents(networkTerminalMenu, this);
-            pm.registerEvents(new WirelessRemoteListener(this, networkBindingManager, networkTerminalMenu), this);
-        }
         if (pm.isPluginEnabled("Slimefun")) {
-            pm.registerEvents(new MultiblockBatchListener(this), this);
+            this.multiblockBatchListener = new MultiblockBatchListener(this);
+            pm.registerEvents(this.multiblockBatchListener, this);
             pm.registerEvents(this.questManager, this);
             pm.registerEvents(this.discordBridgeManager.getEventNotifier().createSlimefunListener(), this);
+            pm.registerEvents(this.landProtectionListener.createSlimefunListener(), this);
             pm.registerEvents(this.foodTooltipManager, this);
+            try {
+                io.github.thebusybiscuit.slimefun4.implementation.Slimefun.getProtectionManager().registerModule(
+                        pm,
+                        getName(),
+                        p -> new SlimefunLandProtectionModule(this, this.claimManager)
+                );
+                getLogger().info("已向 Slimefun4 註冊 SFUtilityBridge 領地保護模組（SlimefunLandProtectionModule）。");
+            } catch (Throwable ex) {
+                getLogger().warning("向 Slimefun4 註冊領地保護模組失敗: " + ex.getMessage());
+            }
         }
         pm.registerEvents(this.discordBridgeManager.getChatListener(), this);
         pm.registerEvents(this.discordBridgeManager.getEventNotifier(), this);
         pm.registerEvents(this.ammoQuizManager, this);
         pm.registerEvents(this.soulProjectionManager, this);
+        pm.registerEvents(this.resourcePackManager, this);
         pm.registerEvents(this.sidebarInfoManager, this);
+        // 耐久防爆保護必須早於連鎖砍樹與連鎖挖礦註冊，確保同優先級下優先攔截 1 耐久工具
+        pm.registerEvents(this.durabilityGuardManager, this);
         pm.registerEvents(this.treeChopManager, this);
         pm.registerEvents(this.veinMinerManager, this);
         pm.registerEvents(this.autoRestockManager, this);
@@ -206,94 +223,109 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
 
     @Override
     public void onDisable() {
+        // 階段 1：優先還原玩家飛行／靈魂狀態並關閉介面
         if (homeTeleportAnimationManager != null) {
-            homeTeleportAnimationManager.shutdown();
+            runShutdownSafely("HomeTeleportAnimationManager", homeTeleportAnimationManager::shutdown);
         }
         if (soulProjectionManager != null) {
-            soulProjectionManager.shutdown();
+            runShutdownSafely("SoulProjectionManager", soulProjectionManager::shutdown);
         }
+        runShutdownSafely("GUIListener.closeAllMenus", GUIListener::closeAllMenus);
+
+        // 階段 2：先停止並排空既有的非同步資料庫寫入佇列（保持連線池開啟），
+        // 防止舊的非同步快照晚於後續主執行緒同步落盤才執行而回蓋最新資料
+        if (databaseManager != null) {
+            runShutdownSafely("DatabaseManager.drainAsyncTasks", databaseManager::drainAsyncTasks);
+        }
+
+        // 階段 3：逐一安全關閉與同步落盤所有模組（單一模組例外不會中斷後續模組與連線池關閉）
         if (linkedInventoryManager != null) {
-            linkedInventoryManager.shutdown();
+            runShutdownSafely("LinkedInventoryManager", linkedInventoryManager::shutdown);
         }
-        GUIListener.closeAllMenus();
         if (jadeHudManager != null) {
-            jadeHudManager.shutdown();
+            runShutdownSafely("JadeHudManager", jadeHudManager::shutdown);
         }
         if (sidebarInfoManager != null) {
-            sidebarInfoManager.shutdown();
+            runShutdownSafely("SidebarInfoManager", sidebarInfoManager::shutdown);
         }
         if (fastLeafDecayManager != null) {
-            fastLeafDecayManager.shutdown();
+            runShutdownSafely("FastLeafDecayManager", fastLeafDecayManager::shutdown);
         }
         if (treeChopManager != null) {
-            treeChopManager.shutdown();
+            runShutdownSafely("TreeChopManager", treeChopManager::shutdown);
         }
         if (veinMinerManager != null) {
-            veinMinerManager.shutdown();
+            runShutdownSafely("VeinMinerManager", veinMinerManager::shutdown);
         }
         if (waypointManager != null) {
-            waypointManager.shutdown();
+            runShutdownSafely("WaypointManager", waypointManager::shutdown);
         }
         if (questManager != null) {
-            questManager.shutdown();
+            runShutdownSafely("QuestManager", questManager::shutdown);
         }
         if (durabilityGuardManager != null) {
-            durabilityGuardManager.shutdown();
+            runShutdownSafely("DurabilityGuardManager", durabilityGuardManager::shutdown);
         }
         if (tpaRequestManager != null) {
-            tpaRequestManager.shutdown();
+            runShutdownSafely("TpaRequestManager", tpaRequestManager::shutdown);
         }
         if (chatInputManager != null) {
-            chatInputManager.shutdown();
+            runShutdownSafely("ChatInputManager", chatInputManager::shutdown);
         }
         if (cooldownManager != null) {
-            cooldownManager.clearAll();
+            runShutdownSafely("CooldownManager", cooldownManager::clearAll);
         }
         if (accountLinkManager != null) {
-            accountLinkManager.saveSync();
+            runShutdownSafely("AccountLinkManager", accountLinkManager::saveSync);
         }
         if (researchSyncManager != null) {
-            researchSyncManager.shutdown();
+            runShutdownSafely("ResearchSyncManager", researchSyncManager::shutdown);
         }
         if (xpBankManager != null) {
-            xpBankManager.shutdown();
-        }
-        if (networkBindingManager != null) {
-            networkBindingManager.saveSync();
-        }
-        if (networkTransferService != null) {
-            networkTransferService.clearAll();
+            runShutdownSafely("XpBankManager", xpBankManager::shutdown);
         }
         if (autoRestartManager != null) {
-            autoRestartManager.shutdown();
+            runShutdownSafely("AutoRestartManager", autoRestartManager::shutdown);
         }
         if (foodTooltipManager != null) {
-            foodTooltipManager.shutdown();
+            runShutdownSafely("FoodTooltipManager", foodTooltipManager::shutdown);
         }
         if (ammoQuizManager != null) {
-            ammoQuizManager.shutdown();
+            runShutdownSafely("AmmoQuizManager", ammoQuizManager::shutdown);
         }
         if (discordBridgeManager != null) {
-            discordBridgeManager.shutdown();
+            runShutdownSafely("DiscordBridgeManager", discordBridgeManager::shutdown);
         }
         if (selectionManager != null) {
-            selectionManager.shutdown();
+            runShutdownSafely("SelectionManager", selectionManager::shutdown);
         }
         if (boundaryDisplayManager != null) {
-            boundaryDisplayManager.shutdown();
+            runShutdownSafely("BoundaryDisplayManager", boundaryDisplayManager::shutdown);
         }
         if (claimManager != null) {
-            claimManager.shutdown();
+            runShutdownSafely("ClaimManager", claimManager::shutdown);
         }
-        // 所有模組皆已完成最後同步落盤後，才關閉資料庫連線池與背景執行緒
+
+        // 階段 4：所有模組皆已完成最終同步落盤後，關閉資料庫連線池
         if (databaseManager != null) {
-            databaseManager.shutdown();
+            runShutdownSafely("DatabaseManager", databaseManager::shutdown);
         }
         instance = null;
     }
 
+    private void runShutdownSafely(String moduleName, Runnable task) {
+        try {
+            task.run();
+        } catch (Throwable ex) {
+            getLogger().log(java.util.logging.Level.SEVERE, "停用模組 " + moduleName + " 時發生例外（將繼續關閉其餘模組）", ex);
+        }
+    }
+
     public void reloadPlugin() {
         GUIListener.closeAllMenus();
+        if (linkedInventoryManager != null) {
+            linkedInventoryManager.closeAllSessionsForReload();
+        }
         reloadConfig();
         mergeDefaultConfig();
         if (configManager != null) {
@@ -316,6 +348,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         }
         if (soulProjectionManager != null) {
             soulProjectionManager.reload();
+        }
+        if (resourcePackManager != null) {
+            resourcePackManager.reload();
         }
         if (chatInputManager != null) {
             chatInputManager.clearAll();
@@ -367,9 +402,6 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         }
         if (bedrockFormManager != null) {
             bedrockFormManager.reload();
-        }
-        if (linkedInventoryManager != null) {
-            linkedInventoryManager.shutdown();
         }
         if (accountLinkManager != null) {
             accountLinkManager.save();
@@ -423,7 +455,6 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         pluginManager.registerEvents(this.chatInputManager, this);
         pluginManager.registerEvents(this.jadeHudManager, this);
         pluginManager.registerEvents(this.trashFilterManager, this);
-        pluginManager.registerEvents(this.durabilityGuardManager, this);
         pluginManager.registerEvents(this.tpaRequestManager, this);
         pluginManager.registerEvents(new MenuShortcutListener(this), this);
         pluginManager.registerEvents(this.claimManager.playtimeManager(), this);
@@ -462,6 +493,14 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         } else {
             getLogger().warning("找不到指令 'soul'，請確認 plugin.yml 是否已正確註冊。");
         }
+        PluginCommand landCommand = getCommand("land");
+        if (landCommand != null) {
+            LandCommand landCmd = new LandCommand(this);
+            landCommand.setExecutor(landCmd);
+            landCommand.setTabCompleter(landCmd);
+        } else {
+            getLogger().warning("找不到指令 'land'，請確認 plugin.yml 是否已正確註冊。");
+        }
     }
 
     public static SFUtilityBridge getInstance() { return instance; }
@@ -486,9 +525,6 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public HeadEquipGuardManager getHeadEquipGuardManager() { return headEquipGuardManager; }
     public AccountLinkManager getAccountLinkManager() { return accountLinkManager; }
     public LinkedInventoryManager getLinkedInventoryManager() { return linkedInventoryManager; }
-    public NetworkBindingManager getNetworkBindingManager() { return networkBindingManager; }
-    public NetworkTransferService getNetworkTransferService() { return networkTransferService; }
-    public NetworkTerminalMenu getNetworkTerminalMenu() { return networkTerminalMenu; }
     public FastLeafDecayManager getFastLeafDecayManager() { return fastLeafDecayManager; }
     public AutoSortManager getAutoSortManager() { return autoSortManager; }
     public RightClickHarvestManager getRightClickHarvestManager() { return rightClickHarvestManager; }
@@ -499,10 +535,12 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public FoodTooltipManager getFoodTooltipManager() { return foodTooltipManager; }
     public AmmoQuizManager getAmmoQuizManager() { return ammoQuizManager; }
     public SoulProjectionManager getSoulProjectionManager() { return soulProjectionManager; }
+    public ResourcePackManager getResourcePackManager() { return resourcePackManager; }
     public HomeTeleportAnimationManager getHomeTeleportAnimationManager() { return homeTeleportAnimationManager; }
     public ClaimManager getClaimManager() { return claimManager; }
     public BoundaryDisplayManager getBoundaryDisplayManager() { return boundaryDisplayManager; }
     public SelectionManager getSelectionManager() { return selectionManager; }
+    public MultiblockBatchListener getMultiblockBatchListener() { return multiblockBatchListener; }
 
 
 

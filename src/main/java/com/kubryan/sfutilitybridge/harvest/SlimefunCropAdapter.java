@@ -122,9 +122,9 @@ public final class SlimefunCropAdapter implements CropAdapter {
             }
         }
 
-        // 優先讀取 SlimefunItem 定義的掉落表
+        // 優先讀取 SlimefunItem 定義的掉落表；若僅回傳 1 個方塊本體（大多數 SlimefunItem 預設值）則改交由原版表或略過，避免扣種歸零或幸運刷本體
         Collection<ItemStack> sfDrops = sfItem.getDrops();
-        if (sfDrops != null && !sfDrops.isEmpty()) {
+        if (sfDrops != null && !sfDrops.isEmpty() && !isSingleSelfBlockDrop(sfItem, sfDrops)) {
             int fortune = effectiveTool != null
                     ? effectiveTool.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.FORTUNE)
                     : 0;
@@ -207,7 +207,7 @@ public final class SlimefunCropAdapter implements CropAdapter {
             }
         }
         Collection<ItemStack> sfDrops = sfItem.getDrops();
-        if (sfDrops != null) {
+        if (sfDrops != null && !isSingleSelfBlockDrop(sfItem, sfDrops)) {
             for (ItemStack drop : sfDrops) {
                 if (drop != null && !drop.getType().isAir()) {
                     return true;
@@ -215,6 +215,18 @@ public final class SlimefunCropAdapter implements CropAdapter {
             }
         }
         return false;
+    }
+
+    private static boolean isSingleSelfBlockDrop(SlimefunItem sfItem, Collection<ItemStack> drops) {
+        if (drops == null || drops.size() != 1) {
+            return false;
+        }
+        ItemStack only = drops.iterator().next();
+        if (only == null || only.getType().isAir() || only.getAmount() != 1) {
+            return false;
+        }
+        SlimefunItem dropSf = SlimefunItem.getByItem(only);
+        return dropSf != null && dropSf.getId().equalsIgnoreCase(sfItem.getId());
     }
 
     private static List<String> buildSeedCandidateIds(String cropId) {

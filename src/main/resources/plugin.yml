@@ -22,7 +22,7 @@ libraries:
 commands:
   sfbridge:
     description: 開啟 SFUtilityBridge 主選單或重載設定
-    usage: /sfbridge [reload|hud|guard|research|trash|homeanim|discord|restart|quiz|soul]
+    usage: /sfbridge [reload|hud|guard|research|trash|homeanim|discord|restart|quiz|soul|pack]
   linv:
     description: 雙向綁定帳號跨線上／離線背包
     usage: /linv [open|code|bind|unbind|status]
@@ -37,6 +37,10 @@ commands:
     usage: /soul [玩家名稱]
     aliases: [ soulout, freecam ]
     permission: sfutilitybridge.soul
+  land:
+    description: 領地管理與 Residence 風格領地擴充／縮減
+    usage: /land [expand|contract|info] [方向] [格數]
+    aliases: [ res, claim ]
 
 permissions:
   sfutilitybridge.use:

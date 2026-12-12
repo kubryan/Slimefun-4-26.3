@@ -15,7 +15,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
-import java.lang.reflect.Method;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -52,14 +51,13 @@ public final class AmmoQuizManager implements Listener {
     private final SFUtilityBridge plugin;
     private final List<QuizQuestion> questionBank = new ArrayList<>();
     private final Deque<QuizQuestion> shuffledDeck = new ArrayDeque<>();
-    private final Set<UUID> attemptedThisRound = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Integer> attemptsThisRound = new ConcurrentHashMap<>();
 
     private boolean enabled;
     private int intervalMinutes;
     private int answerTimeoutSeconds;
     private int minOnlinePlayers;
     private int rewardExp;
-    private double rewardMoney;
     private int maxAttemptsPerPlayer;
 
     private BukkitTask scheduleTask;
@@ -82,7 +80,6 @@ public final class AmmoQuizManager implements Listener {
         this.answerTimeoutSeconds = Math.max(10, cfg.getInt("ammo-quiz.answer-timeout-seconds", 45));
         this.minOnlinePlayers = Math.max(1, cfg.getInt("ammo-quiz.min-online-players", 1));
         this.rewardExp = Math.max(0, cfg.getInt("ammo-quiz.reward-exp", 35));
-        this.rewardMoney = Math.max(0.0, cfg.getDouble("ammo-quiz.reward-money", 50.0));
         this.maxAttemptsPerPlayer = Math.max(1, cfg.getInt("ammo-quiz.max-attempts-per-player", 1));
 
         loadQuestionBank();
@@ -200,7 +197,7 @@ public final class AmmoQuizManager implements Listener {
 
         activeQuestion = next;
         activeStartMillis = System.currentTimeMillis();
-        attemptedThisRound.clear();
+        attemptsThisRound.clear();
 
         broadcastQuestion(next);
 
@@ -210,7 +207,7 @@ public final class AmmoQuizManager implements Listener {
                 return;
             }
             activeQuestion = null;
-            attemptedThisRound.clear();
+            attemptsThisRound.clear();
             timeoutTask = null;
 
             String answerText = expired.options().getOrDefault(expired.answer(), "");
@@ -233,7 +230,7 @@ public final class AmmoQuizManager implements Listener {
         }
         QuizQuestion prev = activeQuestion;
         activeQuestion = null;
-        attemptedThisRound.clear();
+        attemptsThisRound.clear();
         if (announce && prev != null) {
             broadcast("&6[彈藥快問快答] &e管理員已結束本回合題目。");
         }
@@ -296,10 +293,12 @@ public final class AmmoQuizManager implements Listener {
             return;
         }
 
-        if (maxAttemptsPerPlayer <= 1 && !attemptedThisRound.add(player.getUniqueId())) {
-            player.sendMessage(BaseMenu.colorizeItemText("&6[彈藥快問快答] &e本題你已經作答過了，請等下一題！"));
+        int usedAttempts = attemptsThisRound.getOrDefault(player.getUniqueId(), 0);
+        if (usedAttempts >= maxAttemptsPerPlayer) {
+            player.sendMessage(BaseMenu.colorizeItemText("&6[彈藥快問快答] &e本題你的作答次數已達上限，請等下一題！"));
             return;
         }
+        attemptsThisRound.put(player.getUniqueId(), usedAttempts + 1);
 
         if (live.answer().equals(choice)) {
             // 搶答成功！立即鎖定並結束本回合
@@ -308,7 +307,7 @@ public final class AmmoQuizManager implements Listener {
                 timeoutTask = null;
             }
             activeQuestion = null;
-            attemptedThisRound.clear();
+            attemptsThisRound.clear();
 
             double elapsedSec = Math.max(0.1, (System.currentTimeMillis() - activeStartMillis) / 1000.0);
             String rewardSummary = grantLightReward(player);
@@ -341,37 +340,11 @@ public final class AmmoQuizManager implements Listener {
     }
 
     private String grantLightReward(Player player) {
-        List<String> parts = new ArrayList<>(2);
         if (rewardExp > 0) {
             player.giveExp(rewardExp);
-            parts.add("+" + rewardExp + " 經驗值");
+            return "+" + rewardExp + " 經驗值";
         }
-        if (rewardMoney > 0.0 && tryDepositVaultMoney(player, rewardMoney)) {
-            String moneyStr = (Math.abs(rewardMoney - Math.rint(rewardMoney)) < 0.001)
-                    ? String.valueOf((long) Math.rint(rewardMoney))
-                    : String.format(Locale.ROOT, "%.1f", rewardMoney);
-            parts.add("+$" + moneyStr);
-        }
-        return String.join("、", parts);
-    }
-
-    private boolean tryDepositVaultMoney(Player player, double amount) {
-        if (!Bukkit.getPluginManager().isPluginEnabled("Vault")) {
-            return false;
-        }
-        try {
-            Class<?> econClass = Class.forName("net.milkbowl.vault.economy.Economy");
-            var rsp = Bukkit.getServicesManager().getRegistration(econClass);
-            if (rsp == null || rsp.getProvider() == null) {
-                return false;
-            }
-            Object economy = rsp.getProvider();
-            Method deposit = econClass.getMethod("depositPlayer", org.bukkit.OfflinePlayer.class, double.class);
-            deposit.invoke(economy, player, amount);
-            return true;
-        } catch (Throwable ignored) {
-            return false;
-        }
+        return "";
     }
 
     private void broadcast(String legacyMessage) {

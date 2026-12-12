@@ -1,5 +1,6 @@
 package com.kubryan.sfutilitybridge.teleport;
 
+import com.destroystokyo.paper.event.player.PlayerStartSpectatingEntityEvent;
 import com.destroystokyo.paper.event.player.PlayerStopSpectatingEntityEvent;
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.command.MainCommand;
@@ -670,6 +671,11 @@ public class HomeTeleportAnimationManager implements Listener {
 
     private void abortSession(Player player, HomeTeleportAnimationSession session, String msgKey, String defaultMsg) {
         if (session.isFinished()) {
+            return;
+        }
+        // 若已完成高空切換並進入降落階段，直接安全落地並視為抵達，避免既抵達目的地又退費白嫖
+        if (session.hasSwitchedToDestination()) {
+            finishSessionSuccess(player, session);
             return;
         }
         session.markFinished();
@@ -1416,7 +1422,7 @@ public class HomeTeleportAnimationManager implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         commandPendingActions.remove(player.getUniqueId());
@@ -1424,6 +1430,7 @@ public class HomeTeleportAnimationManager implements Listener {
         if (session == null) {
             return;
         }
+        boolean arrivedBySwitch = session.hasSwitchedToDestination();
         if (session.isInFlight()) {
             detachAndRemoveCamera(player, session);
             clearFadeVisuals(player, session);
@@ -1432,6 +1439,27 @@ public class HomeTeleportAnimationManager implements Listener {
                 internalTeleport(player, safeReturn);
             }
             restorePlayerState(player, session);
+        }
+        if (arrivedBySwitch) {
+            // 已切換至目的地後斷線：落地並視為完成抵達，避免繞過冷卻與費用白嫖傳送
+            if (!session.isFinished()) {
+                session.markFinished();
+                sessions.remove(session.playerUuid());
+                if (session.onArrivalRecorder() != null) {
+                    try {
+                        session.onArrivalRecorder().run();
+                    } catch (Exception ex) {
+                        plugin.getLogger().log(Level.WARNING, "斷線落地執行抵達回呼時發生錯誤", ex);
+                    }
+                }
+                HomeTeleportAnimationSession.TeleportKind kind = session.kind();
+                session.completeFuture(ServiceResult.ok(
+                        kind.arrivedKey(),
+                        kind.arrivedDefault(),
+                        buildTargetPlaceholders(kind, session.homeDisplayName())
+                ));
+            }
+            return;
         }
         cleanupDisconnectedSession(session);
     }
@@ -1446,7 +1474,34 @@ public class HomeTeleportAnimationManager implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onStartSpectatingEntity(PlayerStartSpectatingEntityEvent event) {
+        Player player = event.getPlayer();
+        HomeTeleportAnimationSession session = sessions.get(player.getUniqueId());
+        if (session == null || !session.isInFlight()) {
+            return;
+        }
+        ItemDisplay cam = session.cameraEntity();
+        if (cam == null || !event.getNewSpectatorTarget().equals(cam)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onPlayerTeleport(PlayerTeleportEvent event) {
+        Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
+        HomeTeleportAnimationSession session = sessions.get(uuid);
+        if (session == null || internalTeleports.contains(uuid)) {
+            return;
+        }
+        // 動畫旁觀期間禁止透過旁觀者快捷選單瞬移至他人附近
+        if (event.getCause() == PlayerTeleportEvent.TeleportCause.SPECTATE) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onExternalTeleportCommitted(PlayerTeleportEvent event) {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
         HomeTeleportAnimationSession session = sessions.get(uuid);
@@ -1456,7 +1511,7 @@ public class HomeTeleportAnimationManager implements Listener {
         if (event.getCause() == PlayerTeleportEvent.TeleportCause.SPECTATE) {
             return;
         }
-        // 外部插件介入傳送時，立即安全結束動畫並釋放狀態，不與外部傳送衝突
+        // 僅在外部傳送確定未被取消時結束動畫，防止高空提前解鎖無敵摔死
         cancelSession(player, session, "messages.home-teleport-cancelled-external", "&e偵測到外部傳送介入，已中止歸航協議。");
     }
 

@@ -194,8 +194,8 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
             int diamondCost,
             CompletableFuture<ServiceResult> resultFuture
     ) {
-        if (!player.isOnline()) {
-            resultFuture.complete(ServiceResult.fail("messages.internal-error", "&c玩家已離線，操作中止。"));
+        if (!player.isOnline() || player.isDead() || !player.getWorld().equals(world)) {
+            resultFuture.complete(ServiceResult.fail("messages.internal-error", "&c玩家已離線、死亡或切換世界，隨機傳送已中止。"));
             return;
         }
         if (attempt > maxAttempts) {
@@ -256,8 +256,9 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
             int diamondCost,
             CompletableFuture<ServiceResult> resultFuture
     ) {
-        if (!player.isOnline()) {
-            resultFuture.complete(ServiceResult.fail("messages.internal-error", "&c玩家已離線，操作中止。"));
+        if (!player.isOnline() || player.isDead()
+                || (targetLocation.getWorld() != null && !player.getWorld().equals(targetLocation.getWorld()))) {
+            resultFuture.complete(ServiceResult.fail("messages.internal-error", "&c玩家狀態已變更（離線／死亡／切換世界），隨機傳送已中止。"));
             return;
         }
 
@@ -288,6 +289,10 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
         String yStr = String.valueOf(targetLocation.getBlockY());
         String zStr = String.valueOf(targetLocation.getBlockZ());
 
+        if (plugin.getSoulProjectionManager() != null) {
+            plugin.getSoulProjectionManager().forceReturnBeforeTeleport(player);
+        }
+
         HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
         if (animManager != null && animManager.isAnimationEnabledFor(player)) {
             Location origin = player.getLocation().clone();
@@ -298,23 +303,28 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
                     coordLabel,
                     targetLocation,
                     () -> recordRtpBackLocation(player, origin)
-            ).whenComplete((animResult, ex) ->
-                    Bukkit.getScheduler().runTask(plugin, () -> {
-                        if (ex != null || animResult == null || animResult.status() != ServiceResult.Status.SUCCESS) {
-                            // 等待期間取消或動畫中止時，完整退還免費次數或原版鑽石
-                            if (useFree) {
-                                player.getPersistentDataContainer().set(freeRtpUsedKey, PersistentDataType.INTEGER, usedFree);
-                            } else if (diamondCost > 0) {
-                                refundVanillaDiamonds(player, diamondCost);
-                            }
-                            resultFuture.complete((animResult != null)
-                                    ? animResult
-                                    : ServiceResult.fail("messages.rtp-failed", "&c隨機傳送失敗或被取消，已退還費用與次數。"));
-                            return;
+            ).whenComplete((animResult, ex) -> {
+                Runnable handleCompletion = () -> {
+                    if (ex != null || animResult == null || animResult.status() != ServiceResult.Status.SUCCESS) {
+                        // 等待期間取消或斷線／動畫中止時，於主執行緒立即退還免費次數或原版鑽石（確保斷線前即落盤）
+                        if (useFree) {
+                            player.getPersistentDataContainer().set(freeRtpUsedKey, PersistentDataType.INTEGER, usedFree);
+                        } else if (diamondCost > 0) {
+                            refundVanillaDiamonds(player, diamondCost);
                         }
-                        completeRtpSuccess(resultFuture, useFree, maxFreeUses, usedFree, diamondCost, xStr, yStr, zStr);
-                    })
-            );
+                        resultFuture.complete((animResult != null)
+                                ? animResult
+                                : ServiceResult.fail("messages.rtp-failed", "&c隨機傳送失敗或被取消，已退還費用與次數。"));
+                        return;
+                    }
+                    completeRtpSuccess(resultFuture, useFree, maxFreeUses, usedFree, diamondCost, xStr, yStr, zStr);
+                };
+                if (Bukkit.isPrimaryThread()) {
+                    handleCompletion.run();
+                } else {
+                    Bukkit.getScheduler().runTask(plugin, handleCompletion);
+                }
+            });
             return;
         }
 

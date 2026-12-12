@@ -4,6 +4,7 @@ import com.kubryan.sfutilitybridge.database.AbstractRepository;
 import com.kubryan.sfutilitybridge.database.DatabaseManager;
 import com.kubryan.sfutilitybridge.database.DatabaseMigration;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -11,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * 經驗銀行資料存取層（sfub_xp_bank）。
@@ -87,42 +89,54 @@ public final class XpBankRepository extends AbstractRepository {
         if (!isDatabaseAvailable()) {
             return;
         }
-        String deleteSql = "DELETE FROM " + table(TABLE_BASE);
-        String upsertSql = dialect().upsertSql(table(TABLE_BASE), List.of("player_uuid"), List.of("stored_points", "updated_at"));
-        long now = System.currentTimeMillis();
+        Map<UUID, Integer> snapshot = Map.copyOf(balances);
         db.inTransaction(conn -> {
-            try (PreparedStatement del = conn.prepareStatement(deleteSql)) {
-                del.executeUpdate();
-            }
-            if (!balances.isEmpty()) {
-                try (PreparedStatement ps = conn.prepareStatement(upsertSql)) {
-                    for (Map.Entry<UUID, Integer> entry : balances.entrySet()) {
-                        if (entry.getValue() <= 0) {
-                            continue;
-                        }
-                        ps.setString(1, entry.getKey().toString());
-                        ps.setInt(2, entry.getValue());
-                        ps.setLong(3, now);
-                        ps.addBatch();
-                    }
-                    ps.executeBatch();
-                }
-            }
+            writeAllOnConnection(conn, snapshot);
             return null;
         });
     }
 
-    public void upsertBalanceAsync(UUID uuid, int points) {
+    public CompletableFuture<Void> saveAllAsync(Map<UUID, Integer> balances) {
         if (!isDatabaseAvailable()) {
-            return;
+            return CompletableFuture.completedFuture(null);
+        }
+        Map<UUID, Integer> snapshot = Map.copyOf(balances);
+        return transactionVoidAsync(conn -> writeAllOnConnection(conn, snapshot));
+    }
+
+    private void writeAllOnConnection(Connection conn, Map<UUID, Integer> balances) throws SQLException {
+        String deleteSql = "DELETE FROM " + table(TABLE_BASE);
+        String upsertSql = dialect().upsertSql(table(TABLE_BASE), List.of("player_uuid"), List.of("stored_points", "updated_at"));
+        long now = System.currentTimeMillis();
+        try (PreparedStatement del = conn.prepareStatement(deleteSql)) {
+            del.executeUpdate();
+        }
+        if (!balances.isEmpty()) {
+            try (PreparedStatement ps = conn.prepareStatement(upsertSql)) {
+                for (Map.Entry<UUID, Integer> entry : balances.entrySet()) {
+                    if (entry.getValue() <= 0) {
+                        continue;
+                    }
+                    ps.setString(1, entry.getKey().toString());
+                    ps.setInt(2, entry.getValue());
+                    ps.setLong(3, now);
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+            }
+        }
+    }
+
+    public CompletableFuture<Integer> upsertBalanceAsync(UUID uuid, int points) {
+        if (!isDatabaseAvailable()) {
+            return CompletableFuture.completedFuture(0);
         }
         if (points <= 0) {
             String delSql = "DELETE FROM " + table(TABLE_BASE) + " WHERE player_uuid = ?";
-            updateAsync(delSql, ps -> ps.setString(1, uuid.toString()));
-            return;
+            return updateAsync(delSql, ps -> ps.setString(1, uuid.toString()));
         }
         long now = System.currentTimeMillis();
-        upsertAsync(TABLE_BASE, List.of("player_uuid"), List.of("stored_points", "updated_at"), ps -> {
+        return upsertAsync(TABLE_BASE, List.of("player_uuid"), List.of("stored_points", "updated_at"), ps -> {
             ps.setString(1, uuid.toString());
             ps.setInt(2, points);
             ps.setLong(3, now);

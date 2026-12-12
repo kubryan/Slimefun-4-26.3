@@ -174,7 +174,9 @@ final class DiscordSlashCommandHandler {
                 return;
             }
             if (snap == null) {
-                event.getHook().editOriginal("找不到目前在線的玩家 `" + query + "`。").queue();
+                event.getHook().editOriginal("找不到目前在線的玩家 `" + query.replace("`", "") + "`。")
+                        .setAllowedMentions(java.util.Collections.emptyList())
+                        .queue();
                 return;
             }
             EmbedBuilder eb = new EmbedBuilder()

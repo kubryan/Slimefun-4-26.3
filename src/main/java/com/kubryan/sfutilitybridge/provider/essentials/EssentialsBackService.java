@@ -48,6 +48,9 @@ public class EssentialsBackService extends EssentialsServiceSupport implements B
                 return CompletableFuture.completedFuture(ServiceResult.noPermission());
             }
 
+            if (plugin.getSoulProjectionManager() != null) {
+                plugin.getSoulProjectionManager().forceReturnBeforeTeleport(player);
+            }
             HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
             if (animManager != null && animManager.isAnimationEnabledFor(player)) {
                 Location origin = player.getLocation().clone();

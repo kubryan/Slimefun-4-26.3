@@ -126,6 +126,16 @@ public class VeinMinerManager implements Listener {
         if (!isPickaxe(pickaxe) || origin.getDrops(pickaxe, player).isEmpty()) {
             return;
         }
+        // 排除 Slimefun 原生特殊鎬（礦脈鎬／爆炸鎬／熔煉鎬），避免與 Slimefun 內建破壞邏輯衝突
+        SlimefunItem heldSf = SlimefunItem.getByItem(pickaxe);
+        if (heldSf != null) {
+            String sfId = heldSf.getId().toUpperCase(java.util.Locale.ROOT);
+            if (sfId.equals("PICKAXE_OF_VEIN_MINING")
+                    || sfId.equals("EXPLOSIVE_PICKAXE")
+                    || sfId.equals("SMELTERS_PICKAXE")) {
+                return;
+            }
+        }
 
         List<Block> veinBlocks = scanOreVein(player, origin, oreFamily);
         if (veinBlocks.size() <= 1) {
@@ -236,8 +246,8 @@ public class VeinMinerManager implements Listener {
             return true;
         }
         SlimefunItem sfItem = SlimefunItem.getByItem(item);
-        if (sfItem instanceof Rechargeable) {
-            return true;
+        if (sfItem instanceof Rechargeable rechargeable) {
+            return rechargeable.removeItemCharge(item, rawDamage * 0.5f);
         }
 
         int maxDurability = damageable.hasMaxDamage()
@@ -276,6 +286,13 @@ public class VeinMinerManager implements Listener {
         }
 
         int nextDamage = Math.min(maxDurability, damageable.getDamage() + actualDamage);
+        if (!guardActive && nextDamage >= maxDurability) {
+            ItemStack brokenClone = item.clone();
+            player.getInventory().setItemInMainHand(null);
+            player.playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 0.8f, 1.0f);
+            org.bukkit.Bukkit.getPluginManager().callEvent(new org.bukkit.event.player.PlayerItemBreakEvent(player, brokenClone));
+            return false;
+        }
         damageable.setDamage(nextDamage);
         item.setItemMeta(damageable);
         return !guardActive || (maxDurability - nextDamage) >= 1;

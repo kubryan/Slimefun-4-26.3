@@ -113,7 +113,7 @@ public final class QuestProgressRepository extends AbstractRepository {
         }
         Map<UUID, String> copy = new HashMap<>(payloads);
         long now = System.currentTimeMillis();
-        transactionVoidAsync(conn -> {
+        serializedTransactionVoidAsync(conn -> {
             String upsertSql = dialect().upsertSql(
                     table(TABLE_BASE),
                     List.of("player_uuid"),

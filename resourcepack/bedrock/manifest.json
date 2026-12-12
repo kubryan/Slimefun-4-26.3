@@ -1,0 +1,17 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "SFUtilityBridge 附加材質包",
+    "description": "SFUtilityBridge 伺服器專屬附加材質包（Geyser 基岩版專用，與黏液科技材質包相容疊加）",
+    "uuid": "8a4d2f11-9c3e-4b71-a812-3f6e5d4c2b10",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 0]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "9b5e3a22-ad4f-4c82-b923-4a7f6e5d3c21",
+      "version": [1, 0, 0]
+    }
+  ]
+}

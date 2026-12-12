@@ -19,16 +19,18 @@ public final class Claim {
     private String name;
     private final String worldName;
     private final @Nullable UUID worldUuid;
-    private final int minX;
-    private final int maxX;
-    private final int minZ;
-    private final int maxZ;
+    private int minX;
+    private int maxX;
+    private int minZ;
+    private int maxZ;
     private final @Nullable UUID parentClaimId;
     private final long createdAt;
     private long updatedAt;
 
     private final EnumMap<LandFlag, FlagState> claimFlags = new EnumMap<>(LandFlag.class);
     private final Map<UUID, EnumMap<LandFlag, FlagState>> playerFlags = new HashMap<>();
+    /** 記錄非擁有者（信任好友）以個人額度協助擴充此領地的格數，刪除或縮減時自動歸還 */
+    private final Map<UUID, Long> contributedAreas = new HashMap<>();
 
     public Claim(
             UUID id,
@@ -107,6 +109,14 @@ public final class Claim {
         touch();
     }
 
+    public void setBounds(int x1, int x2, int z1, int z2) {
+        this.minX = Math.min(x1, x2);
+        this.maxX = Math.max(x1, x2);
+        this.minZ = Math.min(z1, z2);
+        this.maxZ = Math.max(z1, z2);
+        touch();
+    }
+
     public void touch() {
         this.updatedAt = System.currentTimeMillis();
     }
@@ -162,6 +172,82 @@ public final class Claim {
         return Collections.unmodifiableMap(copy);
     }
 
+    public long getContribution(UUID playerUuid) {
+        if (playerUuid == null) {
+            return 0L;
+        }
+        return Math.max(0L, contributedAreas.getOrDefault(playerUuid, 0L));
+    }
+
+    public long totalContributedArea() {
+        long sum = 0L;
+        for (long val : contributedAreas.values()) {
+            if (val > 0L) {
+                sum += val;
+            }
+        }
+        return sum;
+    }
+
+    public long ownerUsedArea() {
+        return Math.max(0L, area() - totalContributedArea());
+    }
+
+    public void addContribution(UUID contributorUuid, long delta) {
+        if (contributorUuid == null || contributorUuid.equals(owner) || delta <= 0L) {
+            return;
+        }
+        contributedAreas.merge(contributorUuid, delta, Long::sum);
+        touch();
+    }
+
+    /**
+     * 領地縮減時扣回贊助格數（優先歸還操作者本人贊助額度，若總贊助仍超過新面積再依序扣回其餘贊助）。
+     */
+    public void reconcileContributionsAfterShrink(UUID preferredRefundUuid, long shrinkDelta) {
+        long remainingShrink = Math.max(0L, shrinkDelta);
+        if (preferredRefundUuid != null && !preferredRefundUuid.equals(owner) && remainingShrink > 0L) {
+            long current = getContribution(preferredRefundUuid);
+            if (current > 0L) {
+                long deduct = Math.min(current, remainingShrink);
+                long left = current - deduct;
+                if (left <= 0L) {
+                    contributedAreas.remove(preferredRefundUuid);
+                } else {
+                    contributedAreas.put(preferredRefundUuid, left);
+                }
+                remainingShrink -= deduct;
+            }
+        }
+        // 確保所有贊助總和永遠不超過領地實際總面積
+        long excess = totalContributedArea() - area();
+        if (excess > 0L) {
+            var it = contributedAreas.entrySet().iterator();
+            while (it.hasNext() && excess > 0L) {
+                Map.Entry<UUID, Long> entry = it.next();
+                long cur = entry.getValue();
+                long deduct = Math.min(cur, excess);
+                long left = cur - deduct;
+                if (left <= 0L) {
+                    it.remove();
+                } else {
+                    entry.setValue(left);
+                }
+                excess -= deduct;
+            }
+        }
+    }
+
+    public Map<UUID, Long> getContributionsView() {
+        return Collections.unmodifiableMap(contributedAreas);
+    }
+
+    void loadContributionRaw(UUID contributorUuid, long area) {
+        if (contributorUuid != null && !contributorUuid.equals(owner) && area > 0L) {
+            contributedAreas.put(contributorUuid, area);
+        }
+    }
+
     /**
      * 供 Repository 載入資料時使用，不更動 updatedAt。
      */
@@ -175,5 +261,31 @@ public final class Claim {
         if (playerUuid != null && flag != null && state != null && state != FlagState.INHERIT) {
             playerFlags.computeIfAbsent(playerUuid, ignored -> new EnumMap<>(LandFlag.class)).put(flag, state);
         }
+    }
+
+    /**
+     * 建立獨立深拷貝快照，供非同步存檔執行緒安全讀取，避免與主執行緒併發修改內部 Map。
+     */
+    public Claim snapshotCopy() {
+        Claim copy = new Claim(
+                this.id,
+                this.owner,
+                this.name,
+                this.worldName,
+                this.worldUuid,
+                this.minX,
+                this.maxX,
+                this.minZ,
+                this.maxZ,
+                this.parentClaimId,
+                this.createdAt,
+                this.updatedAt
+        );
+        copy.claimFlags.putAll(this.claimFlags);
+        for (Map.Entry<UUID, EnumMap<LandFlag, FlagState>> entry : this.playerFlags.entrySet()) {
+            copy.playerFlags.put(entry.getKey(), new EnumMap<>(entry.getValue()));
+        }
+        copy.contributedAreas.putAll(this.contributedAreas);
+        return copy;
     }
 }

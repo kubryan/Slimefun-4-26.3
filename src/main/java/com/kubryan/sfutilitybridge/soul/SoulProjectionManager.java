@@ -79,7 +79,7 @@ public final class SoulProjectionManager implements Listener {
             new Particle.DustOptions(Color.fromRGB(90, 230, 255), 1.15f);
 
     private static final Set<String> TELEPORT_COMMANDS = Set.of(
-            "home", "ehome", "warp", "ewarp",
+            "home", "ehome", "sethome", "esethome", "warp", "ewarp", "setwarp", "esetwarp", "createwarp",
             "tpa", "etpa", "tpahere", "etpahere", "tpaccept", "etpaccept", "tpyes", "etpyes",
             "back", "eback", "return", "ereturn",
             "rtp", "wild", "tpr", "spawn", "espawn", "tp", "etp"
@@ -474,10 +474,19 @@ public final class SoulProjectionManager implements Listener {
                 continue;
             }
 
+            double minAllowedY = current.getWorld().getMinHeight() + 1.0;
+            if (current.getY() < minAllowedY) {
+                Location safeY = current.clone();
+                safeY.setY(minAllowedY);
+                internalTeleport(player, safeY);
+                player.setVelocity(new Vector(0.0, 0.0, 0.0));
+                current = safeY;
+            }
+
             double distSq = current.distanceSquared(bodyLoc);
             if (distSq > maxDistanceSquared) {
                 clampSoulInsideBoundary(player, session, current, bodyLoc);
-            } else {
+            } else if (!session.isBoundaryWarnActive(System.currentTimeMillis(), BOUNDARY_WARN_COOLDOWN_MS)) {
                 int dist = (int) Math.round(Math.sqrt(distSq));
                 player.sendActionBar(BaseMenu.colorizeItemText(
                         "&b✦ 靈魂出竅中 &8| &7距離真身：&e" + dist + "&7/&f" + (int) Math.round(maxDistance) + " 格 &8| &7輸入 &f/soul &7回魂"
@@ -524,6 +533,14 @@ public final class SoulProjectionManager implements Listener {
         Location bodyLoc = session.bodyLocation();
         if (to.getWorld() == null || bodyLoc.getWorld() == null || !to.getWorld().equals(bodyLoc.getWorld())) {
             returnToBody(player, ReturnReason.TELEPORT);
+            return;
+        }
+        double minAllowedY = to.getWorld().getMinHeight() + 1.0;
+        if (to.getY() < minAllowedY) {
+            Location safeY = to.clone();
+            safeY.setY(minAllowedY);
+            event.setTo(safeY);
+            player.setVelocity(new Vector(0.0, 0.0, 0.0));
             return;
         }
         if (to.distanceSquared(bodyLoc) > maxDistanceSquared) {
@@ -688,12 +705,22 @@ public final class SoulProjectionManager implements Listener {
         if (!isProjecting(player) || internalTeleports.contains(player.getUniqueId())) {
             return;
         }
-        // 禁止透過旁觀者快捷傳送繞過 64 格限制
+        // 禁止透過旁觀者快捷傳送繞過最遠距離限制
         if (event.getCause() == PlayerTeleportEvent.TeleportCause.SPECTATE) {
             event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onExternalTeleportCommitted(PlayerTeleportEvent event) {
+        Player player = event.getPlayer();
+        if (!isProjecting(player) || internalTeleports.contains(player.getUniqueId())) {
             return;
         }
-        // 其他任何外部傳送（Home / Warp / TPA / RTP / 插件傳送）：先強制回魂再放行原傳送
+        if (event.getCause() == PlayerTeleportEvent.TeleportCause.SPECTATE) {
+            return;
+        }
+        // 僅在外部傳送確定未被其他插件取消時，才解除靈魂出竅狀態，防止穿牆落地
         SoulProjectionSession session = sessions.remove(player.getUniqueId());
         if (session != null && !session.isEnding()) {
             session.markEnding();
@@ -706,7 +733,7 @@ public final class SoulProjectionManager implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST)
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onPlayerQuit(PlayerQuitEvent event) {
         if (isProjecting(event.getPlayer())) {
             returnToBody(event.getPlayer(), ReturnReason.QUIT);

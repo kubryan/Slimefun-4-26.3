@@ -8,6 +8,7 @@ import java.awt.Color;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 
 /**
@@ -25,6 +26,7 @@ public final class DiscordBridgeManager {
     private final DiscordChatListener chatListener;
     private final DiscordEventNotifier eventNotifier;
     private final AtomicBoolean startNoticeSent = new AtomicBoolean(false);
+    private final AtomicLong connectGeneration = new AtomicLong(0L);
 
     private volatile DiscordConfig config;
     private volatile Object jdaClientRef;
@@ -48,6 +50,7 @@ public final class DiscordBridgeManager {
     }
 
     private synchronized void reload(boolean initialStartup) {
+        connectGeneration.incrementAndGet();
         stopActivityTask();
         shutdownJdaClient();
 
@@ -68,22 +71,46 @@ public final class DiscordBridgeManager {
         }
 
         plugin.getLogger().info("正在非同步連線至 Discord（" + loaded.describeSafely() + "）...");
+        long generation = connectGeneration.incrementAndGet();
 
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            DiscordJdaClient client = null;
             try {
-                DiscordJdaClient client = new DiscordJdaClient(
+                client = new DiscordJdaClient(
                         plugin,
                         this,
                         chatListener::handleIncomingDiscordMessage
                 );
-                this.jdaClientRef = client;
-                client.connect(loaded, () -> onJdaReady(initialStartup));
+                synchronized (this) {
+                    if (connectGeneration.get() != generation || !plugin.isEnabled()) {
+                        return;
+                    }
+                    this.jdaClientRef = client;
+                }
+                client.connect(loaded, () -> {
+                    if (connectGeneration.get() == generation) {
+                        onJdaReady(initialStartup);
+                    }
+                });
+                // 若連線建立期間已觸發新一輪 reload 或 shutdown，立即釋放這個過期的 JDA 實例避免雙 Bot 共存
+                synchronized (this) {
+                    if (connectGeneration.get() != generation || !plugin.isEnabled()) {
+                        client.shutdown();
+                        if (this.jdaClientRef == client) {
+                            this.jdaClientRef = null;
+                        }
+                    }
+                }
             } catch (LinkageError err) {
-                this.jdaClientRef = null;
+                if (this.jdaClientRef == client) {
+                    this.jdaClientRef = null;
+                }
                 plugin.getLogger().warning("無法載入 JDA 函式庫（" + err.getClass().getSimpleName()
                         + "），請確認伺服器能連線至 Maven Central 下載 plugin.yml libraries，Discord 模組已安全停用。");
             } catch (Exception ex) {
-                this.jdaClientRef = null;
+                if (this.jdaClientRef == client) {
+                    this.jdaClientRef = null;
+                }
                 plugin.getLogger().log(Level.WARNING, "初始化 Discord 模組時發生錯誤，已安全停用", ex);
             }
         });
@@ -102,6 +129,7 @@ public final class DiscordBridgeManager {
     }
 
     public synchronized void shutdown() {
+        connectGeneration.incrementAndGet();
         stopActivityTask();
         if (isConnected()) {
             eventNotifier.notifyServerStopBlocking();

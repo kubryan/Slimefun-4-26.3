@@ -404,6 +404,13 @@ public class TrashFilterManager implements Listener {
 
         SlimefunItem sfItem = SlimefunItem.getByItem(stack);
         if (sfItem != null) {
+            // Slimefun 物品安全保護：靈魂綁定、Slimefun 背包、附魔或帶容器狀態的物品絕不自動銷毀
+            if (io.github.thebusybiscuit.slimefun4.utils.SlimefunUtils.isSoulbound(stack)
+                    || sfItem instanceof io.github.thebusybiscuit.slimefun4.implementation.items.backpacks.SlimefunBackpack
+                    || !stack.getEnchantments().isEmpty()
+                    || (stack.hasItemMeta() && stack.getItemMeta() instanceof org.bukkit.inventory.meta.BlockStateMeta)) {
+                return false;
+            }
             String sfToken = PREFIX_SLIMEFUN + sfItem.getId().toUpperCase(Locale.ROOT);
             return snapshot.tokens().contains(sfToken);
         }
