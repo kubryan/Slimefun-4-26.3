@@ -49,6 +49,10 @@ commands:
     description: 夜魅生成控制與睡眠計數查詢
     usage: /pt [toggle|info]
     aliases: [ phantom ]
+  rct:
+    description: 查詢手持物品的鐵砧懲罰等級
+    usage: /rct
+    aliases: [ repaircost ]
 
 permissions:
   sfutilitybridge.use:

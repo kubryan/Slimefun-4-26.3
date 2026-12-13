@@ -14,6 +14,7 @@ public final class FarmManagerRecord {
 
     public static final int FOOD_SLOT_COUNT = 9;
     public static final int LOOT_SLOT_COUNT = 9;
+    public static final int MAX_STORED_EXP = 100_000;
 
     private final String blockKey;
     private final String worldName;
@@ -27,6 +28,7 @@ public final class FarmManagerRecord {
     private boolean autoBreedEnabled;
     private boolean autoCullEnabled;
     private int maxAdultsPerType;
+    private int storedExp;
 
     private ItemStack weapon;
     private final ItemStack[] foodSlots = new ItemStack[FOOD_SLOT_COUNT];
@@ -80,6 +82,20 @@ public final class FarmManagerRecord {
     public int getMaxAdultsPerType() { return maxAdultsPerType; }
     public void setMaxAdultsPerType(int maxAdultsPerType) { this.maxAdultsPerType = Math.clamp(maxAdultsPerType, 2, 64); }
 
+    public int getStoredExp() { return storedExp; }
+    public void setStoredExp(int storedExp) { this.storedExp = Math.clamp(storedExp, 0, MAX_STORED_EXP); }
+    public int addStoredExp(int delta) {
+        if (delta <= 0) return 0;
+        int before = this.storedExp;
+        this.storedExp = Math.min(MAX_STORED_EXP, this.storedExp + delta);
+        return this.storedExp - before;
+    }
+    public int takeAllStoredExp() {
+        int taken = this.storedExp;
+        this.storedExp = 0;
+        return taken;
+    }
+
     public ItemStack getWeapon() { return weapon; }
     public void setWeapon(ItemStack weapon) { this.weapon = (weapon == null || weapon.getType().isAir()) ? null : weapon; }
 
@@ -96,6 +112,7 @@ public final class FarmManagerRecord {
                 blockKey, worldName, x, y, z, ownerUuid, ownerName,
                 enabled, autoBreedEnabled, autoCullEnabled, maxAdultsPerType
         );
+        copy.storedExp = this.storedExp;
         copy.weapon = (weapon != null) ? weapon.clone() : null;
         for (int i = 0; i < FOOD_SLOT_COUNT; i++) {
             copy.foodSlots[i] = (foodSlots[i] != null) ? foodSlots[i].clone() : null;

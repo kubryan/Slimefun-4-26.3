@@ -38,44 +38,66 @@ public final class FarmManagerRepository extends AbstractRepository {
 
     @Override
     protected List<DatabaseMigration> defineMigrations() {
-        return List.of(new DatabaseMigration() {
-            @Override
-            public String moduleId() { return "farm_manager"; }
+        return List.of(
+                new DatabaseMigration() {
+                    @Override
+                    public String moduleId() { return "farm_manager"; }
 
-            @Override
-            public int version() { return 1; }
+                    @Override
+                    public int version() { return 1; }
 
-            @Override
-            public String description() { return "Create farm_managers table"; }
+                    @Override
+                    public String description() { return "Create farm_managers table"; }
 
-            @Override
-            public void migrate(MigrationContext context) throws SQLException {
-                String tbl = context.table("farm_managers");
-                context.execute(
-                        "CREATE TABLE IF NOT EXISTS " + tbl + " ("
-                                + "block_key VARCHAR(128) PRIMARY KEY, "
-                                + "world_name VARCHAR(64) NOT NULL, "
-                                + "x INT NOT NULL, y INT NOT NULL, z INT NOT NULL, "
-                                + "owner_uuid VARCHAR(36) NOT NULL, "
-                                + "owner_name VARCHAR(32) NOT NULL, "
-                                + "enabled INT NOT NULL, "
-                                + "auto_breed INT NOT NULL, "
-                                + "auto_cull INT NOT NULL, "
-                                + "max_adults INT NOT NULL, "
-                                + "weapon_b64 TEXT, "
-                                + "foods_b64 TEXT, "
-                                + "loots_b64 TEXT"
-                                + ")"
-                );
-            }
-        });
+                    @Override
+                    public void migrate(MigrationContext context) throws SQLException {
+                        String tbl = context.table("farm_managers");
+                        context.execute(
+                                "CREATE TABLE IF NOT EXISTS " + tbl + " ("
+                                        + "block_key VARCHAR(128) PRIMARY KEY, "
+                                        + "world_name VARCHAR(64) NOT NULL, "
+                                        + "x INT NOT NULL, y INT NOT NULL, z INT NOT NULL, "
+                                        + "owner_uuid VARCHAR(36) NOT NULL, "
+                                        + "owner_name VARCHAR(32) NOT NULL, "
+                                        + "enabled INT NOT NULL, "
+                                        + "auto_breed INT NOT NULL, "
+                                        + "auto_cull INT NOT NULL, "
+                                        + "max_adults INT NOT NULL, "
+                                        + "weapon_b64 TEXT, "
+                                        + "foods_b64 TEXT, "
+                                        + "loots_b64 TEXT"
+                                        + ")"
+                        );
+                    }
+                },
+                new DatabaseMigration() {
+                    @Override
+                    public String moduleId() { return "farm_manager"; }
+
+                    @Override
+                    public int version() { return 2; }
+
+                    @Override
+                    public String description() { return "Add stored_exp column to farm_managers"; }
+
+                    @Override
+                    public void migrate(MigrationContext context) throws SQLException {
+                        String tbl = context.table("farm_managers");
+                        try {
+                            context.execute("ALTER TABLE " + tbl + " ADD COLUMN stored_exp INT NOT NULL DEFAULT 0");
+                        } catch (SQLException ignored) {
+                            // 欄位若已存在則略過
+                        }
+                    }
+                }
+        );
     }
 
     public List<FarmManagerRecord> loadAllSync() {
         if (isDatabaseAvailable()) {
             try {
                 String sql = "SELECT block_key, world_name, x, y, z, owner_uuid, owner_name, "
-                        + "enabled, auto_breed, auto_cull, max_adults, weapon_b64, foods_b64, loots_b64 FROM "
+                        + "enabled, auto_breed, auto_cull, max_adults, weapon_b64, foods_b64, loots_b64, stored_exp FROM "
                         + table("farm_managers");
                 return db.withConnection(conn -> {
                     List<FarmManagerRecord> list = new ArrayList<>();
@@ -100,6 +122,7 @@ public final class FarmManagerRepository extends AbstractRepository {
                                 rec.setWeapon(decodeItem(rs.getString("weapon_b64")));
                                 decodeArray(rs.getString("foods_b64"), rec.getFoodSlots());
                                 decodeArray(rs.getString("loots_b64"), rec.getLootSlots());
+                                rec.setStoredExp(rs.getInt("stored_exp"));
                                 list.add(rec);
                             } catch (IllegalArgumentException ignored) {
                             }
@@ -158,8 +181,8 @@ public final class FarmManagerRepository extends AbstractRepository {
             return;
         }
         String insert = "INSERT INTO " + tbl
-                + " (block_key, world_name, x, y, z, owner_uuid, owner_name, enabled, auto_breed, auto_cull, max_adults, weapon_b64, foods_b64, loots_b64) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + " (block_key, world_name, x, y, z, owner_uuid, owner_name, enabled, auto_breed, auto_cull, max_adults, weapon_b64, foods_b64, loots_b64, stored_exp) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = conn.prepareStatement(insert)) {
             for (FarmManagerRecord r : snapshot) {
                 ps.setString(1, r.getBlockKey());
@@ -176,6 +199,7 @@ public final class FarmManagerRepository extends AbstractRepository {
                 ps.setString(12, encodeItem(r.getWeapon()));
                 ps.setString(13, encodeArray(r.getFoodSlots()));
                 ps.setString(14, encodeArray(r.getLootSlots()));
+                ps.setInt(15, r.getStoredExp());
                 ps.addBatch();
             }
             ps.executeBatch();
@@ -213,6 +237,7 @@ public final class FarmManagerRepository extends AbstractRepository {
                 rec.setWeapon(decodeItem(sec.getString("weapon", "")));
                 decodeArray(sec.getString("foods", ""), rec.getFoodSlots());
                 decodeArray(sec.getString("loots", ""), rec.getLootSlots());
+                rec.setStoredExp(sec.getInt("stored-exp", 0));
                 list.add(rec);
             } catch (IllegalArgumentException ignored) {
             }
@@ -238,6 +263,7 @@ public final class FarmManagerRepository extends AbstractRepository {
             yaml.set(p + ".weapon", encodeItem(r.getWeapon()));
             yaml.set(p + ".foods", encodeArray(r.getFoodSlots()));
             yaml.set(p + ".loots", encodeArray(r.getLootSlots()));
+            yaml.set(p + ".stored-exp", r.getStoredExp());
         }
         try {
             yaml.save(fallbackFile);

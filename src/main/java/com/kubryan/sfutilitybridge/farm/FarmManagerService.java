@@ -255,6 +255,10 @@ public final class FarmManagerService implements Listener {
         for (ItemStack s : removed.getLootSlots()) {
             if (s != null && !s.getType().isAir()) block.getWorld().dropItemNaturally(dropLoc, s);
         }
+        if (removed.getStoredExp() > 0) {
+            int dropXp = removed.getStoredExp();
+            block.getWorld().spawn(dropLoc, org.bukkit.entity.ExperienceOrb.class, orb -> orb.setExperience(dropXp));
+        }
         saveNowAsync();
     }
 
@@ -331,6 +335,9 @@ public final class FarmManagerService implements Listener {
                 continue;
             }
 
+            // 吸取圍欄內散落的經驗球（涵蓋動物繁殖與手動擊殺所掉落的經驗）
+            collectExperienceOrbsInPen(world, record.getY(), scan, record);
+
             List<Animals> penAnimals = collectAnimalsInPen(world, record.getY(), scan);
             if (penAnimals.isEmpty()) {
                 continue;
@@ -380,6 +387,48 @@ public final class FarmManagerService implements Listener {
             }
         }
         return result;
+    }
+
+    private void collectExperienceOrbsInPen(World world, int baseY, FenceLoopScanner.ScanResult scan, FarmManagerRecord record) {
+        if (world == null || scan == null || !scan.valid() || scan.interiorTiles().isEmpty()) {
+            return;
+        }
+        if (record.getStoredExp() >= FarmManagerRecord.MAX_STORED_EXP) {
+            return;
+        }
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
+        int minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
+        for (FenceLoopScanner.TileCoord tc : scan.interiorTiles()) {
+            if (tc.x() < minX) minX = tc.x();
+            if (tc.x() > maxX) maxX = tc.x();
+            if (tc.z() < minZ) minZ = tc.z();
+            if (tc.z() > maxZ) maxZ = tc.z();
+        }
+        double cx = (minX + maxX + 1) * 0.5;
+        double cz = (minZ + maxZ + 1) * 0.5;
+        double rx = (maxX - minX + 2) * 0.5;
+        double rz = (maxZ - minZ + 2) * 0.5;
+
+        for (Entity e : world.getNearbyEntities(new Location(world, cx, baseY + 1.0, cz), rx, 3.0, rz)) {
+            if (!(e instanceof org.bukkit.entity.ExperienceOrb orb) || orb.isDead() || !orb.isValid()) {
+                continue;
+            }
+            Location ol = orb.getLocation();
+            if (ol.getY() < baseY - 1.5 || ol.getY() > baseY + 3.5) {
+                continue;
+            }
+            if (!scan.interiorTiles().contains(new FenceLoopScanner.TileCoord(ol.getBlockX(), ol.getBlockZ()))) {
+                continue;
+            }
+            int xp = orb.getExperience();
+            if (xp > 0) {
+                int added = record.addStoredExp(xp);
+                if (added > 0) {
+                    orb.remove();
+                    dirty = true;
+                }
+            }
+        }
     }
 
     private void processAutoBreed(FarmManagerRecord record, List<Animals> penAnimals) {
@@ -478,6 +527,9 @@ public final class FarmManagerService implements Listener {
             for (ItemStack drop : drops) {
                 storeLoot(record, managerBlock, drop);
             }
+            // 原版擊殺動物會掉落 1~3 點經驗，直接收集進農場管理器的經驗儲槽
+            int killXp = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, 4);
+            record.addStoredExp(killXp);
             dirty = true;
         }
     }

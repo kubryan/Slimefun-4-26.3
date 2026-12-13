@@ -54,6 +54,9 @@ import com.kubryan.sfutilitybridge.tool.BestToolCommand;
 import com.kubryan.sfutilitybridge.nether.NetherRoofPassManager;
 import com.kubryan.sfutilitybridge.phantom.PhantomCommand;
 import com.kubryan.sfutilitybridge.phantom.PhantomControlManager;
+import com.kubryan.sfutilitybridge.anvil.AnvilPenaltyManager;
+import com.kubryan.sfutilitybridge.anvil.RepairCostCommand;
+import com.kubryan.sfutilitybridge.enchant.SpecialEnchantManager;
 import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
 import com.kubryan.sfutilitybridge.tpa.EssentialsTpaListener;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
@@ -141,6 +144,8 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     private AutoBestToolManager autoBestToolManager;
     private NetherRoofPassManager netherRoofPassManager;
     private PhantomControlManager phantomControlManager;
+    private AnvilPenaltyManager anvilPenaltyManager;
+    private SpecialEnchantManager specialEnchantManager;
 
     @Override
     public void onEnable() {
@@ -208,6 +213,8 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.autoBestToolManager = new AutoBestToolManager(this);
         this.netherRoofPassManager = new NetherRoofPassManager(this);
         this.phantomControlManager = new PhantomControlManager(this);
+        this.anvilPenaltyManager = new AnvilPenaltyManager(this);
+        this.specialEnchantManager = new SpecialEnchantManager(this);
 
         if (getCommand("sfu") != null) {
             getCommand("sfu").setExecutor(new MenuCommand(this));
@@ -254,6 +261,8 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         pm.registerEvents(this.autoBestToolManager, this);
         pm.registerEvents(this.netherRoofPassManager, this);
         pm.registerEvents(this.phantomControlManager, this);
+        pm.registerEvents(this.anvilPenaltyManager, this);
+        this.specialEnchantManager.registerListeners(pm);
         pm.registerEvents(new LinkedInventoryMenu.MenuListener(this, linkedInventoryManager), this);
 
         registerListeners();
@@ -273,6 +282,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.chunkLoaderManager.start();
         this.farmManagerService.start();
         this.specialNamingManager.start();
+        this.specialEnchantManager.start();
     }
 
     @Override
@@ -307,6 +317,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         }
         if (specialNamingManager != null) {
             runShutdownSafely("SpecialNamingManager", specialNamingManager::shutdown);
+        }
+        if (specialEnchantManager != null) {
+            runShutdownSafely("SpecialEnchantManager", specialEnchantManager::shutdown);
         }
         if (jadeHudManager != null) {
             runShutdownSafely("JadeHudManager", jadeHudManager::shutdown);
@@ -544,6 +557,12 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         if (phantomControlManager != null) {
             phantomControlManager.reload();
         }
+        if (anvilPenaltyManager != null) {
+            anvilPenaltyManager.reload();
+        }
+        if (specialEnchantManager != null) {
+            specialEnchantManager.reload();
+        }
     }
 
     @Override
@@ -660,6 +679,12 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         } else {
             getLogger().warning("找不到指令 'pt'，請確認 plugin.yml 是否已正確註冊。");
         }
+        PluginCommand rctCommand = getCommand("rct");
+        if (rctCommand != null) {
+            rctCommand.setExecutor(new RepairCostCommand(this));
+        } else {
+            getLogger().warning("找不到指令 'rct'，請確認 plugin.yml 是否已正確註冊。");
+        }
     }
 
     public static SFUtilityBridge getInstance() { return instance; }
@@ -715,6 +740,8 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public AutoBestToolManager getAutoBestToolManager() { return autoBestToolManager; }
     public NetherRoofPassManager getNetherRoofPassManager() { return netherRoofPassManager; }
     public PhantomControlManager getPhantomControlManager() { return phantomControlManager; }
+    public AnvilPenaltyManager getAnvilPenaltyManager() { return anvilPenaltyManager; }
+    public SpecialEnchantManager getSpecialEnchantManager() { return specialEnchantManager; }
 
 
 

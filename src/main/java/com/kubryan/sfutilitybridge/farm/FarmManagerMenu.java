@@ -37,6 +37,7 @@ public final class FarmManagerMenu extends BaseMenu {
     private static final int SLOT_PREVIEW = 6;
     private static final int SLOT_COLLECT_ALL = 7;
     private static final int SLOT_WEAPON = 8;
+    private static final int SLOT_COLLECT_EXP = 48;
 
     private final FarmManagerService service;
     private final FarmManagerRecord record;
@@ -190,6 +191,18 @@ public final class FarmManagerMenu extends BaseMenu {
         for (int s = 45; s <= 53; s++) {
             setIcon(s, "noop", Material.GRAY_STAINED_GLASS_PANE, " ", List.of());
         }
+        int storedExp = record.getStoredExp();
+        setIcon(SLOT_COLLECT_EXP, "collect_exp",
+                storedExp > 0 ? Material.EXPERIENCE_BOTTLE : Material.GLASS_BOTTLE,
+                "&a&l經驗儲槽 &7(&e" + storedExp + " 點&7)",
+                List.of(
+                        "&7目前累積經驗：&e&l" + storedExp + " &7/ &f" + FarmManagerRecord.MAX_STORED_EXP + " &7點",
+                        "&7自動收集圍欄內繁殖與擊殺產生的經驗",
+                        "",
+                        storedExp > 0
+                                ? "&e▸ 點擊領取全部經驗 &8（支援修補附魔！）"
+                                : "&8目前尚無累積經驗"
+                ));
         setIcon(49, "close", Material.BARRIER, "&c&l關閉介面", List.of());
     }
 
@@ -308,6 +321,18 @@ public final class FarmManagerMenu extends BaseMenu {
                 if (count > 0) {
                     service.saveNowAsync();
                     playSuccessSound(viewer);
+                } else {
+                    playErrorSound(viewer);
+                }
+                refresh();
+            }
+            case "collect_exp" -> {
+                int xp = record.takeAllStoredExp();
+                if (xp > 0) {
+                    viewer.giveExp(xp, true);
+                    service.saveNowAsync();
+                    viewer.playSound(viewer.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.2f);
+                    viewer.sendActionBar(colorizeItemText("&a已領取農場累積的 &e" + xp + " 點 &a經驗！"));
                 } else {
                     playErrorSound(viewer);
                 }
