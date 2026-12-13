@@ -287,24 +287,17 @@ public final class ConfigManager {
             if (defaultStream == null) {
                 return;
             }
-            YamlConfiguration defaultConfig = YamlConfiguration.loadConfiguration(
-                    new InputStreamReader(defaultStream, StandardCharsets.UTF_8)
-            );
-            int addedCount = 0;
-
-            for (String key : defaultConfig.getKeys(true)) {
-                if (defaultConfig.isConfigurationSection(key)) {
-                    continue;
-                }
-                if (!currentConfig.contains(key)) {
-                    currentConfig.set(key, defaultConfig.get(key));
-                    addedCount++;
-                }
-            }
-
+            String defaultText = new String(defaultStream.readAllBytes(), StandardCharsets.UTF_8);
+            int addedCount = CommentPreservingYamlMerger.mergeMissingKeys(targetFile, defaultText);
             if (addedCount > 0) {
-                saveYaml(currentConfig, targetFile, resourceName);
-                plugin.getLogger().info("已自動補齊 " + addedCount + " 項新版本預設項目至 " + resourceName + "。");
+                // 重新載入已保留註解的新檔，確保記憶體中的設定與硬碟同步
+                YamlConfiguration reloaded = YamlConfiguration.loadConfiguration(targetFile);
+                for (String key : reloaded.getKeys(true)) {
+                    if (!reloaded.isConfigurationSection(key)) {
+                        currentConfig.set(key, reloaded.get(key));
+                    }
+                }
+                plugin.getLogger().info("已自動補齊 " + addedCount + " 項新版本預設項目至 " + resourceName + "（已完整保留既有註解）。");
             }
         } catch (IOException e) {
             plugin.getLogger().warning("自動合併新版 " + resourceName + " 設定時發生錯誤: " + e.getMessage());

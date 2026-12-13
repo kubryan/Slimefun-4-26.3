@@ -195,16 +195,17 @@ public class MainMenu extends BaseMenu {
     }
 
     private void setupSurvivalTab() {
-        registerTreeChopButton(18);
-        registerVeinMinerButton(20);
-        registerAutoRestockButton(22);
-        registerAutoSortButton(24);
-        registerRightClickHarvestButton(26);
-        registerTrashFilterButton(28);
-        registerDurabilityGuardButton(30);
-        registerAutoBestToolButton(31);
-        registerHeadEquipGuardButton(32);
-        registerLandButton(34);
+        // 第 3 排（核心系統，4 格對稱置中）：全部 14 項單一開關統一收整至「個人功能總控面板」
+        registerPreferencesHubButton(19);
+        registerLandButton(21);
+        registerMcMmoButton(23);
+        registerTrashFilterButton(25);
+
+        // 第 4 排（進階子選單與查詢工具，4 格對稱置中）
+        registerAutoSortButton(28);
+        registerRightClickHarvestButton(30);
+        registerAnvilPenaltyButton(32);
+        registerConvenienceGuideButton(34);
     }
 
     private void setupSlimefunTab() {
@@ -212,9 +213,122 @@ public class MainMenu extends BaseMenu {
         registerResearchButton(21);
         registerXpBankButton(23);
         registerMultiblockBatchButton(25);
-        registerTutorialButton(30);
+        registerTutorialButton(29);
         registerQuickBackpackButton(31);
-        registerMaterialPlannerButton(32);
+        registerMaterialPlannerButton(33);
+    }
+
+    private void registerPreferencesHubButton(int slot) {
+        var pm = plugin.getPlayerPreferencesManager();
+        if (pm == null) return;
+        int total = pm.getAvailableKeys().size();
+        registerButton(
+                null,
+                "preferences-hub",
+                slot,
+                Material.COMPARATOR,
+                "&b&l⚙ 個人功能總控面板",
+                List.of(
+                        "&7在單一頁面集中管理本服全部 &e" + total + " &7項個人開關",
+                        "&7（砍樹、挖礦、補貨、最佳工具、防爆、收割、夜魅、HUD 等）",
+                        "&a所有設定自動同步儲存至資料庫！",
+                        "",
+                        "&e▸ 點擊開啟個人功能總控面板"
+                )
+        );
+    }
+
+    private void registerPhantomControlButton(int slot) {
+        var mgr = plugin.getPhantomControlManager();
+        if (mgr == null || !mgr.isFeatureEnabled()) {
+            return;
+        }
+        boolean allowSpawn = mgr.isPhantomSpawnEnabledFor(viewer);
+        double days = mgr.getTimeSinceRestTicks(viewer) / 24000.0;
+        registerButton(
+                null,
+                "phantom-control",
+                slot,
+                Material.PHANTOM_MEMBRANE,
+                (allowSpawn ? "&a&l" : "&e&l") + "夜魅生成控制 &7[" + (allowSpawn ? "&a允許生成" : "&e已禁止") + "&7]",
+                List.of(
+                        "&7控制是否允許夜魅因未睡覺而在你附近生成",
+                        "&7距離上次睡覺：&f" + String.format(java.util.Locale.ROOT, "%.1f", days) + " &7個遊戲日",
+                        "",
+                        "&e▸ 左鍵：切換開關（/pt toggle）",
+                        "&e▸ 右鍵：查看詳細資訊與領地狀態（/pt info）"
+                )
+        );
+    }
+
+    private void registerAnvilPenaltyButton(int slot) {
+        var mgr = plugin.getAnvilPenaltyManager();
+        if (mgr == null || !mgr.isFeatureEnabled()) {
+            return;
+        }
+        ItemStack hand = viewer.getInventory().getItemInMainHand();
+        String handLine;
+        if (hand.getType().isAir()) {
+            handLine = "&8主手目前為空（拿著裝備／附魔書即可查詢）";
+        } else {
+            int cost = com.kubryan.sfutilitybridge.anvil.AnvilPenaltyManager.getItemRepairCost(hand);
+            int works = com.kubryan.sfutilitybridge.anvil.AnvilPenaltyManager.estimateWorkCount(cost);
+            handLine = "&7主手懲罰：&e&l" + cost + " 級 &8（約操作 " + works + " 次）";
+        }
+        registerButton(
+                null,
+                "anvil-penalty",
+                slot,
+                Material.ANVIL,
+                "&6&l鐵砧懲罰查詢 &7[/rct]",
+                List.of(
+                        "&7查詢主手裝備／附魔書的鐵砧懲罰等級",
+                        "&a本服已解除原版 40 級「太貴了！」上限",
+                        "",
+                        handLine,
+                        "&e▸ 點擊在聊天室顯示完整鐵砧懲罰資訊"
+                )
+        );
+    }
+
+    private void registerConvenienceGuideButton(int slot) {
+        registerButton(
+                null,
+                "convenience-guide",
+                slot,
+                Material.BOOK,
+                "&b&l世界便利功能總覽",
+                List.of(
+                        "&7查看本服所有世界互動便利功能與操作方式：",
+                        "&8▪ 生物特化命名 / 銅塊氧還 / 蜂箱資訊",
+                        "&8▪ 地獄基岩穿透 / 村民背包 / 栓繩優化",
+                        "&8▪ 自動化農牧系統 / SFU 特殊附魔卷軸",
+                        "",
+                        "&e▸ 點擊開啟完整操作指南"
+                )
+        );
+    }
+
+    private void registerMcMmoButton(int slot) {
+        var mgr = plugin.getMcMmoBridgeManager();
+        if (mgr == null || !mgr.isAvailable()) {
+            return;
+        }
+        int power = mgr.getPowerLevel(viewer);
+        registerButton(
+                null,
+                "mcmmo-skills",
+                slot,
+                Material.NETHER_STAR,
+                "&6&l⚔ mcMMO 技能總覽",
+                List.of(
+                        "&7目前總戰力：&e" + (power >= 0 ? power : "載入中"),
+                        "&7查看 13 項主要技能等級、戰力排行與個人排名",
+                        "&8（已啟用領地保護與砍樹／挖礦智慧避讓）",
+                        "",
+                        "&e▸ 點擊開啟 mcMMO 技能介面"
+                )
+        );
     }
 
     private void registerAutoBestToolButton(int slot) {
@@ -1417,6 +1531,30 @@ public class MainMenu extends BaseMenu {
             case "vein-miner" -> handleVeinMinerToggle(player);
             case "auto-restock" -> handleAutoRestockToggle(player);
             case "auto-best-tool" -> handleAutoBestToolToggle(player);
+            case "phantom-control" -> handlePhantomControlClick(player, event.isRightClick());
+            case "anvil-penalty" -> {
+                playClickSound(player);
+                player.closeInventory();
+                player.performCommand("rct");
+            }
+            case "convenience-guide" -> {
+                playClickSound(player);
+                openSubMenu(player, () -> new ConvenienceGuideMenu(plugin, player).open());
+            }
+            case "mcmmo-skills" -> {
+                var mgr = plugin.getMcMmoBridgeManager();
+                if (mgr != null && mgr.isAvailable()) {
+                    playClickSound(player);
+                    openSubMenu(player, () -> mgr.openSkillMenu(player));
+                }
+            }
+            case "preferences-hub" -> {
+                var pm = plugin.getPlayerPreferencesManager();
+                if (pm != null) {
+                    playClickSound(player);
+                    openSubMenu(player, () -> new com.kubryan.sfutilitybridge.preferences.PlayerPreferencesMenu(plugin, pm, player).open());
+                }
+            }
             case "home-tp-anim" -> handleHomeTpAnimToggle(player);
             case "right-click-harvest" -> handleRightClickHarvestClick(player, event.isRightClick());
             case "xp-bank" -> handleXpBankClick(player, event.isRightClick(), event.isShiftClick());
@@ -1591,6 +1729,27 @@ public class MainMenu extends BaseMenu {
                 nowEnabled ? "messages.vein-miner-enabled" : "messages.vein-miner-disabled",
                 nowEnabled ? "&a已開啟礦脈連鎖挖礦。" : "&e已關閉礦脈連鎖挖礦。"
         );
+        reopenCurrentTab(player);
+    }
+
+    private void handlePhantomControlClick(Player player, boolean rightClick) {
+        var mgr = plugin.getPhantomControlManager();
+        if (mgr == null || !mgr.isFeatureEnabled()) {
+            playErrorSound(player);
+            sendConfigMessage(plugin, player, "messages.phantom-control-disabled", "&c夜魅控制功能目前已停用。");
+            return;
+        }
+        if (rightClick) {
+            playClickSound(player);
+            player.closeInventory();
+            player.performCommand("pt info");
+            return;
+        }
+        boolean allowSpawn = mgr.togglePhantomSpawn(player);
+        playToggleSound(player, allowSpawn);
+        sendConfigMessage(plugin, player,
+                allowSpawn ? "messages.phantom-spawn-enabled" : "messages.phantom-spawn-disabled",
+                allowSpawn ? "&a已開啟個人夜魅生成。" : "&e已關閉個人夜魅生成，夜魅將不會再因你未睡覺而生成！");
         reopenCurrentTab(player);
     }
 

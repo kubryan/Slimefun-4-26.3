@@ -402,59 +402,35 @@ public class BedrockFormManager {
                 }
             }
             case SURVIVAL -> {
-                TreeChopManager chopManager = plugin.getTreeChopManager();
-                if (chopManager != null && chopManager.isFeatureEnabled()) {
-                    boolean chopOn = chopManager.isChopEnabledFor(player);
-                    buttons.add("§2§l[砍樹] 漸進式連鎖砍樹 §7[" + (chopOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8手持斧頭砍擊樹幹自動整棵砍倒");
+                // 1. 個人功能總控（集中 14 項開關，避免列表過長）
+                var prefsMgr = plugin.getPlayerPreferencesManager();
+                if (prefsMgr != null) {
+                    buttons.add("§b§l[總控] ⚙ 個人功能總控面板 §7(" + prefsMgr.getAvailableKeys().size() + " 項開關)§r\n§8砍樹、挖礦、補貨、最佳工具、防爆、頭飾、夜魅、HUD 一頁全控！");
                     actions.add(() -> {
-                        boolean next = chopManager.toggleChop(player);
-                        playToggleSound(player, next);
-                        BaseMenu.sendConfigMessage(plugin, player,
-                                next ? "messages.tree-chop-enabled" : "messages.tree-chop-disabled",
-                                next ? "&a已開啟漸進式連鎖砍樹。" : "&e已關閉漸進式連鎖砍樹。");
-                        openCategoryForm(player, category);
+                        playClickSound(player);
+                        openPreferencesHubForm(player);
                     });
                 }
 
-                VeinMinerManager veinManager = plugin.getVeinMinerManager();
-                if (veinManager != null && veinManager.isFeatureEnabled()) {
-                    boolean veinOn = veinManager.isVeinMinerEnabledFor(player);
-                    buttons.add("§b§l[挖礦] 礦脈連鎖挖礦 §7[" + (veinOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8潛行持鎬挖礦自動連鎖開採相連礦脈");
+                // 2. 核心系統子選單
+                ClaimManager claimManager = plugin.getClaimManager();
+                if (claimManager != null && claimManager.settings().isEnabled()) {
+                    int landCount = claimManager.getPlayerClaims(player.getUniqueId()).size();
+                    long remainArea = claimManager.getRemainingArea(player.getUniqueId());
+                    buttons.add("§a§l[領地] 領地管理§r\n§8已擁有 " + landCount + " 塊 · 剩餘 " + remainArea + " 格額度");
                     actions.add(() -> {
-                        boolean next = veinManager.toggleVeinMiner(player);
-                        playToggleSound(player, next);
-                        BaseMenu.sendConfigMessage(plugin, player,
-                                next ? "messages.vein-miner-enabled" : "messages.vein-miner-disabled",
-                                next ? "&a已開啟礦脈連鎖挖礦。" : "&e已關閉礦脈連鎖挖礦。");
-                        openCategoryForm(player, category);
+                        playClickSound(player);
+                        openLandForm(player);
                     });
                 }
 
-                AutoRestockManager restockManager = plugin.getAutoRestockManager();
-                if (restockManager != null && restockManager.isFeatureEnabled()) {
-                    boolean restockOn = restockManager.isRestockEnabledFor(player);
-                    buttons.add("§a§l[補貨] 快捷欄自動補貨 §7[" + (restockOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8方塊用盡或工具損壞時自動從背包補充");
+                var mcmmoMgr = plugin.getMcMmoBridgeManager();
+                if (mcmmoMgr != null && mcmmoMgr.isAvailable()) {
+                    int power = mcmmoMgr.getPowerLevel(player);
+                    buttons.add("§6§l[技能] mcMMO 技能總覽 §7(戰力 " + (power >= 0 ? power : "...") + ")§r\n§8查看 13 項技能等級、全服排行與個人排名");
                     actions.add(() -> {
-                        boolean next = restockManager.toggleRestock(player);
-                        playToggleSound(player, next);
-                        BaseMenu.sendConfigMessage(plugin, player,
-                                next ? "messages.auto-restock-enabled" : "messages.auto-restock-disabled",
-                                next ? "&a已開啟快捷欄自動補貨。" : "&e已關閉快捷欄自動補貨。");
-                        openCategoryForm(player, category);
-                    });
-                }
-
-                var bestToolManager = plugin.getAutoBestToolManager();
-                if (bestToolManager != null && bestToolManager.isFeatureEnabled()) {
-                    boolean btOn = bestToolManager.isEnabledFor(player);
-                    buttons.add("§b§l[工具] 自動切換最佳工具 §7[" + (btOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8挖掘方塊時自動從快捷欄切換至最快工具（/bt）");
-                    actions.add(() -> {
-                        boolean next = bestToolManager.toggle(player);
-                        playToggleSound(player, next);
-                        BaseMenu.sendConfigMessage(plugin, player,
-                                next ? "messages.auto-best-tool-enabled" : "messages.auto-best-tool-off",
-                                next ? "&a已開啟「自動切換效率最高工具」。" : "&e已關閉「自動切換效率最高工具」。");
-                        openCategoryForm(player, category);
+                        playClickSound(player);
+                        openMcMmoForm(player);
                     });
                 }
 
@@ -480,56 +456,48 @@ public class BedrockFormManager {
                     });
                 }
 
-                DurabilityGuardManager guardManager = plugin.getDurabilityGuardManager();
-                if (guardManager != null && guardManager.isFeatureEnabled()) {
-                    boolean guardOn = guardManager.isGuardEnabledFor(player);
-                    buttons.add("§e§l[防爆] 耐久防爆保護 §7[" + (guardOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8點擊切換剩餘 1 點耐久自動攔截");
-                    actions.add(() -> {
-                        boolean next = guardManager.toggleGuard(player);
-                        playToggleSound(player, next);
-                        BaseMenu.sendConfigMessage(plugin, player,
-                                next ? "messages.durability-guard-enabled" : "messages.durability-guard-disabled",
-                                next ? "&a已開啟工具耐久防爆保護（剩餘最後 1 點耐久時將自動攔截）。" : "&e已關閉工具耐久防爆保護。");
-                        openCategoryForm(player, category);
-                    });
-                }
-
-                HeadEquipGuardManager headGuard = plugin.getHeadEquipGuardManager();
-                if (headGuard != null && headGuard.isFeatureEnabled()) {
-                    boolean headOn = headGuard.isGuardEnabledFor(player);
-                    buttons.add("§a§l[頭飾] 防誤戴頭飾保護 §7[" + (headOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8整理背包時防止頭顱飛上頭盔格");
-                    actions.add(() -> {
-                        boolean next = headGuard.toggleGuard(player);
-                        playToggleSound(player, next);
-                        BaseMenu.sendConfigMessage(plugin, player,
-                                next ? "messages.head-equip-guard-enabled" : "messages.head-equip-guard-disabled",
-                                next ? "&a已開啟防誤戴頭飾保護（Shift 點擊頭顱將正常整理至背包）。" : "&e已關閉防誤戴頭飾保護。");
-                        openCategoryForm(player, category);
-                    });
-                }
-
-                ClaimManager claimManager = plugin.getClaimManager();
-                if (claimManager != null && claimManager.settings().isEnabled()) {
-                    int landCount = claimManager.getPlayerClaims(player.getUniqueId()).size();
-                    long remainArea = claimManager.getRemainingArea(player.getUniqueId());
-                    buttons.add("§a§l[領地] 領地管理§r\n§8已擁有 " + landCount + " 塊 · 剩餘 " + remainArea + " 格額度");
-                    actions.add(() -> {
-                        playClickSound(player);
-                        openLandForm(player);
-                    });
-                }
-
                 RightClickHarvestManager harvestManager = plugin.getRightClickHarvestManager();
                 if (harvestManager != null && harvestManager.isFeatureEnabled()) {
                     boolean harvestOn = harvestManager.isHarvestEnabledFor(player);
                     boolean skipSeeds = harvestManager.isSkipSeedsEnabledFor(player);
-                    buttons.add("§a§l[收割] 右鍵收割農作物 §7[" + (harvestOn ? "§a開" : "§c關") + "§7]§r\n§8不掉種子："
+                    buttons.add("§a§l[收割] 右鍵收割進階設定 §7[" + (harvestOn ? "§a開" : "§c關") + "§7]§r\n§8不掉種子："
                             + (skipSeeds ? "§a已開啟" : "§7已關閉") + " §8· 點擊調整設定");
                     actions.add(() -> {
                         playClickSound(player);
                         openRightClickHarvestForm(player);
                     });
                 }
+
+                // 3. 快捷工具與操作指南
+                var anvilManager = plugin.getAnvilPenaltyManager();
+                if (anvilManager != null && anvilManager.isFeatureEnabled()) {
+                    buttons.add("§6§l[鐵砧] 鐵砧懲罰查詢 §7[/rct]§r\n§8查詢主手裝備／附魔書懲罰等級（本服已解除 40 級上限）");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        player.performCommand("rct");
+                    });
+                }
+
+                buttons.add("§a§l[副手] 快捷交換主／副手物品 §7[/offhand]§r\n§8手機基岩版免按 F 鍵一鍵交換主副手");
+                actions.add(() -> {
+                    playClickSound(player);
+                    com.kubryan.sfutilitybridge.command.OffhandCommand.swapOffhand(player);
+                });
+
+                var poseMgr = plugin.getPoseManager();
+                if (poseMgr != null && poseMgr.isFeatureEnabled()) {
+                    buttons.add("§d§l[動作] 原地坐下 §7[/sit]§r\n§8原地坐下休息（也可空手右鍵樓梯／半磚／地毯）");
+                    actions.add(() -> {
+                        playClickSound(player);
+                        poseMgr.toggleSitInPlace(player);
+                    });
+                }
+
+                buttons.add("§e§l[指南] 世界便利功能總覽§r\n§8特化命名、銅塊氧還、蜂箱資訊、基岩穿透、村民背包、自動化農牧、特殊附魔");
+                actions.add(() -> {
+                    playClickSound(player);
+                    openConvenienceGuideForm(player);
+                });
             }
             case SLIMEFUN -> {
                 TutorialManager tutorialManager = plugin.getTutorialManager();
@@ -4475,6 +4443,217 @@ public class BedrockFormManager {
                     }
                 },
                 () -> openCategoryForm(player, MainMenu.Category.SLIMEFUN)
+        );
+    }
+
+    public boolean openArmorStandEditorForm(Player player, org.bukkit.entity.ArmorStand stand) {
+        if (stand == null || !stand.isValid() || !isAvailableFor(player) || customToggleMethod == null || customAsToggleMethod == null) {
+            return false;
+        }
+        try {
+            Object builder = customBuilderFactory.invoke(null);
+            customTitleMethod.invoke(builder, "§6§l盔甲座編輯器");
+            customToggleMethod.invoke(builder, "§f顯示雙手（Arms）", stand.hasArms());
+            customToggleMethod.invoke(builder, "§f顯示底部石板（BasePlate）", stand.hasBasePlate());
+            customToggleMethod.invoke(builder, "§f迷你尺寸（Small）", stand.isSmall());
+            customToggleMethod.invoke(builder, "§f重力影響（Gravity）", stand.hasGravity());
+            customToggleMethod.invoke(builder, "§c鎖定裝備防誤拿", com.kubryan.sfutilitybridge.decor.DecorEditorManager.isArmorStandLocked(stand));
+            customToggleMethod.invoke(builder, "§b順時針旋轉 45°", false);
+
+            Consumer<Object> validHandler = response -> {
+                try {
+                    boolean arms = Boolean.TRUE.equals(customAsToggleMethod.invoke(response, 0));
+                    boolean plate = Boolean.TRUE.equals(customAsToggleMethod.invoke(response, 1));
+                    boolean small = Boolean.TRUE.equals(customAsToggleMethod.invoke(response, 2));
+                    boolean gravity = Boolean.TRUE.equals(customAsToggleMethod.invoke(response, 3));
+                    boolean locked = Boolean.TRUE.equals(customAsToggleMethod.invoke(response, 4));
+                    boolean rotate = Boolean.TRUE.equals(customAsToggleMethod.invoke(response, 5));
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (!player.isOnline() || !stand.isValid()) return;
+                        stand.setArms(arms);
+                        stand.setBasePlate(plate);
+                        stand.setSmall(small);
+                        stand.setGravity(gravity);
+                        com.kubryan.sfutilitybridge.decor.DecorEditorManager.setArmorStandLocked(stand, locked);
+                        if (rotate) {
+                            org.bukkit.Location loc = stand.getLocation();
+                            loc.setYaw(loc.getYaw() + 45f);
+                            stand.teleport(loc);
+                        }
+                        playClickSound(player);
+                        player.sendActionBar(BaseMenu.colorizeItemText("&a已更新盔甲座外觀設定！"));
+                    });
+                } catch (Throwable t) {
+                    plugin.getLogger().log(Level.WARNING, "處理盔甲座編輯表單失敗", t);
+                }
+            };
+            customValidHandlerMethod.invoke(builder, validHandler);
+            Object form = customBuildMethod.invoke(builder);
+            sendFormMethod.invoke(floodgateApiInstance, player.getUniqueId(), form);
+            return true;
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "發送盔甲座編輯表單失敗", t);
+            return false;
+        }
+    }
+
+    public boolean openItemFrameEditorForm(Player player, org.bukkit.entity.ItemFrame frame) {
+        if (frame == null || !frame.isValid() || !isAvailableFor(player) || customToggleMethod == null || customAsToggleMethod == null) {
+            return false;
+        }
+        try {
+            Object builder = customBuilderFactory.invoke(null);
+            customTitleMethod.invoke(builder, "§b§l展示框編輯器");
+            customToggleMethod.invoke(builder, "§b隱形展示框（隱藏外框只顯示物品）", !frame.isVisible());
+            customToggleMethod.invoke(builder, "§c鎖定防誤拆與防旋轉", frame.isFixed());
+            customToggleMethod.invoke(builder, "§e將內部物品順時針旋轉 45°", false);
+
+            Consumer<Object> validHandler = response -> {
+                try {
+                    boolean invisible = Boolean.TRUE.equals(customAsToggleMethod.invoke(response, 0));
+                    boolean fixed = Boolean.TRUE.equals(customAsToggleMethod.invoke(response, 1));
+                    boolean rotate = Boolean.TRUE.equals(customAsToggleMethod.invoke(response, 2));
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (!player.isOnline() || !frame.isValid()) return;
+                        frame.setVisible(!invisible);
+                        frame.setFixed(fixed);
+                        if (rotate) {
+                            org.bukkit.Rotation[] rots = org.bukkit.Rotation.values();
+                            frame.setRotation(rots[(frame.getRotation().ordinal() + 1) % rots.length]);
+                        }
+                        playClickSound(player);
+                        player.sendActionBar(BaseMenu.colorizeItemText("&a已更新展示框設定！"));
+                    });
+                } catch (Throwable t) {
+                    plugin.getLogger().log(Level.WARNING, "處理展示框編輯表單失敗", t);
+                }
+            };
+            customValidHandlerMethod.invoke(builder, validHandler);
+            Object form = customBuildMethod.invoke(builder);
+            sendFormMethod.invoke(floodgateApiInstance, player.getUniqueId(), form);
+            return true;
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "發送展示框編輯表單失敗", t);
+            return false;
+        }
+    }
+
+    public boolean openMcMmoForm(Player player) {
+        var mgr = plugin.getMcMmoBridgeManager();
+        if (mgr == null || !mgr.isAvailable() || !isAvailableFor(player)) {
+            return false;
+        }
+        int power = mgr.getPowerLevel(player);
+        StringBuilder sb = new StringBuilder();
+        sb.append("§6§l總戰力 (Power Level)：§e").append(power >= 0 ? power : "載入中").append("\n§7────────────────────\n");
+        String[][] labels = {
+                {"MINING", "採礦"}, {"WOODCUTTING", "伐木"}, {"HERBALISM", "草藥"},
+                {"EXCAVATION", "挖掘"}, {"FISHING", "釣魚"}, {"SWORDS", "劍術"},
+                {"AXES", "斧術"}, {"ARCHERY", "箭術"}, {"UNARMED", "格鬥"},
+                {"ACROBATICS", "特技"}, {"TAMING", "馴獸"}, {"REPAIR", "修理"},
+                {"ALCHEMY", "煉金"}
+        };
+        for (int i = 0; i < labels.length; i++) {
+            int lv = mgr.getSkillLevel(player, labels[i][0]);
+            sb.append("§f").append(labels[i][1]).append("：§eLv.").append(lv);
+            sb.append((i % 2 == 1) ? "\n" : "   §8|   ");
+        }
+        List<String> buttons = List.of(
+                "§b§l完整技能數據 (/mcstats)",
+                "§6§l全服戰力排行 (/mctop)",
+                "§a§l個人排名查詢 (/mcrank)",
+                "§7« 返回生存便利分類"
+        );
+        List<Runnable> actions = List.of(
+                () -> { playClickSound(player); player.performCommand("mcstats"); },
+                () -> { playClickSound(player); player.performCommand("mctop"); },
+                () -> { playClickSound(player); player.performCommand("mcrank"); },
+                () -> { playClickSound(player); openCategoryForm(player, MainMenu.Category.SURVIVAL); }
+        );
+        return sendSimpleForm(player, "§6§l⚔ mcMMO 技能總覽", sb.toString(), buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                null);
+    }
+
+    public boolean openPreferencesHubForm(Player player) {
+        var prefsMgr = plugin.getPlayerPreferencesManager();
+        if (prefsMgr == null || !isAvailableFor(player) || customToggleMethod == null || customAsToggleMethod == null) {
+            return false;
+        }
+        var keys = prefsMgr.getAvailableKeys();
+        if (keys.isEmpty()) {
+            return false;
+        }
+        try {
+            Object builder = customBuilderFactory.invoke(null);
+            customTitleMethod.invoke(builder, "§b§l個人功能總控面板");
+            for (var key : keys) {
+                boolean cur = prefsMgr.get(player, key);
+                customToggleMethod.invoke(builder, "§f" + key.displayName() + " §8(" + key.description() + ")", cur);
+            }
+            Consumer<Object> validHandler = response -> {
+                try {
+                    java.util.Map<com.kubryan.sfutilitybridge.preferences.PreferenceKey, Boolean> updates =
+                            new java.util.EnumMap<>(com.kubryan.sfutilitybridge.preferences.PreferenceKey.class);
+                    for (int i = 0; i < keys.size(); i++) {
+                        boolean val = Boolean.TRUE.equals(customAsToggleMethod.invoke(response, i));
+                        updates.put(keys.get(i), val);
+                    }
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (!player.isOnline()) return;
+                        prefsMgr.applyBatch(player, updates);
+                        playClickSound(player);
+                        player.sendMessage(BaseMenu.colorizeItemText("&a已儲存你的所有個人功能開關設定！"));
+                        openCategoryForm(player, MainMenu.Category.SURVIVAL);
+                    });
+                } catch (Throwable t) {
+                    plugin.getLogger().log(Level.WARNING, "處理個人功能總控表單失敗", t);
+                }
+            };
+            Runnable closedHandler = () -> Bukkit.getScheduler().runTask(plugin, () -> {
+                if (player.isOnline()) {
+                    openCategoryForm(player, MainMenu.Category.SURVIVAL);
+                }
+            });
+            customValidHandlerMethod.invoke(builder, validHandler);
+            customCloseHandlerMethod.invoke(builder, closedHandler);
+            Object form = customBuildMethod.invoke(builder);
+            sendFormMethod.invoke(floodgateApiInstance, player.getUniqueId(), form);
+            return true;
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "發送個人功能總控表單失敗", t);
+            return false;
+        }
+    }
+
+    public boolean openConvenienceGuideForm(Player player) {
+        if (!isAvailableFor(player)) {
+            return false;
+        }
+        String content = String.join("\n\n",
+                "§e§l1. 生物特化命名§r\n§7用命名牌包含 nd（無敵）、ned（不死）、natk（不攻擊）、nmove（不動保留重力水流）、nbr（隱藏凋零血條）、silent（靜音）即可生效（前四項限領地內）。",
+                "§6§l2. 銅塊氧還（原版斧頭）§r\n§7手持原版任一斧頭對未上蠟銅方塊：蹲下+左鍵一階氧化、蹲下+右鍵一階還原（已上蠟受保護）。",
+                "§e§l3. 蜂箱內部資訊§r\n§7空手蹲下+右鍵蜂箱／蜂窩查看蜜蜂數、蜂蜜等級、營火安撫與出口暢通；絲綢挖下自動附 Lore。",
+                "§c§l4. 地獄上層基岩穿透§r\n§7在地獄 Y=123~127 基岩：蹲下+右鍵安全穿透到基岩上方、蹲下+左鍵安全穿透回基岩下方。",
+                "§a§l5. 村民背包檢視與編輯§r\n§7對村民 Shift+右鍵開啟 8 格內部背包（非手持栓繩時）。",
+                "§d§l6. 栓繩優化§r\n§7可拴村民與更多友善生物，傳送時自動跟隨且有防拉斷保護。",
+                "§a§l7. 自動化農牧系統§r\n§7黏液指南「自動化農牧系統」可合成：農場管理器、農田管理器、溫室灑水器、牧場採集機、林業管理器、自動漁網。",
+                "§d§l8. SFU 特殊附魔卷軸§r\n§7黏液指南「SFU 特殊附魔卷軸」魔法工作台合成初階／高階卷軸抽書，支援鐵砧與砂輪。"
+        );
+        return sendSimpleForm(
+                player,
+                "§b§l世界便利功能總覽",
+                content,
+                List.of("§e◀ 返回生存與領地選單"),
+                idx -> {
+                    playClickSound(player);
+                    openCategoryForm(player, MainMenu.Category.SURVIVAL);
+                },
+                () -> openCategoryForm(player, MainMenu.Category.SURVIVAL)
         );
     }
 

@@ -134,6 +134,26 @@ farm-manager:
   max-perimeter: 256
   max-area: 400
 
+# 自動化農牧系統擴充（農田管理器、牧場採集機、林業管理器、溫室灑水器、自動漁網）
+agro-machines:
+  enabled: true
+  max-per-type-per-player: 4
+  # 預設作用半徑（4 = 9×9）
+  radius: 4
+  # 林業管理器向上砍伐最大高度（預設 40 格，支援大型雲杉／大型叢林木）
+  max-tree-height: 40
+  # 溫室灑水器平衡參數（耕地保濕仍即時維持，以下控制生長催熟速率）
+  sprinkler:
+    # 催熟間隔（秒，預設 6 秒觸發一次）
+    interval-seconds: 6
+    # 無骨粉時每次隨機催熟格數（最小～最大，+1 階段）
+    base-min-crops: 1
+    base-max-crops: 2
+    # 消耗 1 個骨粉時每次穩定催熟格數（+1 階段）
+    bonemeal-crops: 4
+    # 同一格作物防多台灑水器重疊催熟冷卻（毫秒，預設 4000 = 4 秒）
+    crop-cooldown-ms: 4000
+
 # 村民背包檢視與編輯（類 Tweakeroo，Shift + 右鍵村民開啟 8 格內部背包）
 villager-inventory:
   enabled: true
@@ -198,3 +218,28 @@ special-enchantments:
   basic-curse-chance: 0.16
   # 高階附魔卷軸抽到負面詛咒的機率（0.03 = 3%，大幅降低）
   advanced-curse-chance: 0.03
+
+# 聊天室物品／背包展示（[item] / [inv] + Discord 屬性摘要同步）
+chat-showcase:
+  enabled: true
+  forward-to-discord: true
+  cooldown-seconds: 10
+  snapshot-ttl-seconds: 120
+
+# 盔甲座與隱形展示框編輯器（蹲下 + 空手右鍵開啟，支援 Java GUI 與基岩版原生表單，受領地權限保護）
+decor-editor:
+  enabled: true
+
+# 輕量互動動作（右鍵樓梯／半磚／地毯坐下，支援 /sit 與 /crawl）
+pose:
+  enabled: true
+  right-click-sit: true
+
+# mcMMO 軟依賴整合（自動防領地保護繞過、砍樹／挖礦主動技避讓、側邊欄戰力顯示）
+mcmmo-bridge:
+  enabled: true
+  protect-claims: true
+  yield-tree-chop: true
+  yield-vein-miner: true
+  # 以 ActionBar 顯示 mcMMO 技能經驗進度條（建議同時於 plugins/mcMMO/experience.yml 關閉 Experience_Bars）
+  actionbar-xp: true

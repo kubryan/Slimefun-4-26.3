@@ -11,6 +11,8 @@ softdepend:
   - Geyser-Spigot
   - SlimeHUD
   - Networks
+  - mcMMO
+  - ClearLag
 
 libraries:
   - com.zaxxer:HikariCP:7.1.0
@@ -53,6 +55,16 @@ commands:
     description: 查詢手持物品的鐵砧懲罰等級
     usage: /rct
     aliases: [ repaircost ]
+  sit:
+    description: 原地坐下或起立
+    usage: /sit
+  crawl:
+    description: 原地趴下或起立
+    usage: /crawl
+  offhand:
+    description: 快速交換主手與副手物品（基岩版快捷切換）
+    usage: /offhand
+    aliases: [ oh ]
 
 permissions:
   sfutilitybridge.use:

@@ -62,7 +62,7 @@ slimefun:
       - "&e▸ 點擊開啟 &7SFUtilityBridge 主選單"
 
 auto-restart:
-  enabled: true
+  enabled: false
   # 伺服器成功啟動後開始計時，達到此運行時間後自動重啟（單位：分鐘，預設 240 = 4 小時）
   interval-minutes: 240
   # 重啟前幾分鐘提醒全服玩家
@@ -101,4 +101,4 @@ resource-pack:
   sha1: "5dd1bcdb34a8581df8a5de6e75079f4f6d6f373a"
   required: false
   delay-ticks: 20
-  prompt: "&b[SFUtilityBridge] &f套用伺服器專屬附加材質包（與黏液科技材質包自動疊加），享受專屬像素圖示與貼圖！"
+  prompt: "&b[SFUtilityBridge] &f套用伺服器專屬附加材質包"

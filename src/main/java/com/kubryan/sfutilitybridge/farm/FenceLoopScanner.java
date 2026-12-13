@@ -1,5 +1,6 @@
 package com.kubryan.sfutilitybridge.farm;
 
+import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -63,9 +64,35 @@ public final class FenceLoopScanner {
         if (block == null) {
             return false;
         }
-        return Tag.FENCES.isTagged(block.getType())
+        if (Tag.FENCES.isTagged(block.getType())
                 || Tag.FENCE_GATES.isTagged(block.getType())
-                || Tag.WALLS.isTagged(block.getType());
+                || Tag.WALLS.isTagged(block.getType())) {
+            return true;
+        }
+        // 允許農場管理器與牧場採集機彼此作為同一圈柵欄邊界的一員（支援並排或對面嵌於柵欄上）
+        try {
+            String sfId = BlockStorage.checkID(block);
+            if (FarmManagerService.FARM_MANAGER_ID.equals(sfId)
+                    || AgroMachineType.RANCH_COLLECTOR.getSlimefunId().equals(sfId)) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /**
+     * 先掃描 {@code block} 所在高度的封閉柵欄圈；若該層無相鄰柵欄，則自動向下檢查 1 格（Y - 1），
+     * 讓上下疊放於農場管理器上方的牧場採集機可直接共用同一圈圍欄。
+     */
+    public static ScanResult scanPenWithVerticalFallback(Block block, int maxPerimeter, int maxArea) {
+        ScanResult direct = scanPen(block, maxPerimeter, maxArea);
+        if (direct.valid() || block == null) {
+            return direct;
+        }
+        Block below = block.getRelative(BlockFace.DOWN);
+        ScanResult belowRes = scanPen(below, maxPerimeter, maxArea);
+        return belowRes.valid() ? belowRes : direct;
     }
 
     public static ScanResult scanPen(Block managerBlock, int maxPerimeter, int maxArea) {

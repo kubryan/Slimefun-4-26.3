@@ -489,7 +489,7 @@ public class ResearchMenu extends BaseMenu {
             return;
         }
 
-        if (!Slimefun.getRegistry().isResearchingEnabled()) {
+        if (!isSlimefunResearchingEnabled()) {
             pendingUnlocks.remove(keyStr);
             playErrorSound(player);
             sendConfigMessage(
@@ -556,6 +556,39 @@ public class ResearchMenu extends BaseMenu {
                 new ResearchMenu(plugin, player, page, onlyUnlockable, searchQuery).open();
             }
         }, 1L);
+    }
+
+    /**
+     * 跨版本相容檢查 Slimefun 研究系統是否啟用：
+     * 新版／分支 Slimefun4 可能移除了 SlimefunRegistry#isResearchingEnabled()，改透過反射安全查詢。
+     */
+    private static boolean isSlimefunResearchingEnabled() {
+        try {
+            Object registry = Slimefun.getRegistry();
+            if (registry != null) {
+                var method = registry.getClass().getMethod("isResearchingEnabled");
+                Object result = method.invoke(registry);
+                if (result instanceof Boolean enabled) {
+                    return enabled;
+                }
+            }
+        } catch (NoSuchMethodException ignored) {
+            // 新版 Slimefun4 已將該方法移至 ConfigManager 或 Config
+        } catch (Throwable ignored) {
+        }
+        try {
+            var cfgMethod = Slimefun.class.getMethod("getCfg");
+            Object cfg = cfgMethod.invoke(null);
+            if (cfg != null) {
+                var getBool = cfg.getClass().getMethod("getBoolean", String.class);
+                Object result = getBool.invoke(cfg, "options.enable-researches");
+                if (result instanceof Boolean enabled) {
+                    return enabled;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return true;
     }
 
     private void registerSearchButton(ConfigurationSection itemsSection, int matchedCount) {

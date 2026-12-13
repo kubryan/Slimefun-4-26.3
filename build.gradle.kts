@@ -45,6 +45,22 @@ dependencies {
         exclude(group = "org.spigotmc", module = "spigot-api")
         exclude(group = "org.bukkit", module = "bukkit")
     }
+
+    // 單元測試依賴（僅用於測試期，不打包進插件）
+    testImplementation(platform("org.junit:junit-bom:5.11.4"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation("org.xerial:sqlite-jdbc:3.55.0.0")
+    testImplementation("io.papermc.paper:paper-api:26.3.build.+")
+    testImplementation("com.github.Slimefun:Slimefun4:RC-37") {
+        exclude(group = "io.papermc.paper", module = "paper-api")
+        exclude(group = "org.spigotmc", module = "spigot-api")
+        exclude(group = "org.bukkit", module = "bukkit")
+    }
+}
+
+tasks.test {
+    useJUnitPlatform()
 }
 
 java {

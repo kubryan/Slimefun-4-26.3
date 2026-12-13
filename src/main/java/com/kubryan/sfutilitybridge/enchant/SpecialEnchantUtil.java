@@ -149,9 +149,27 @@ public final class SpecialEnchantUtil {
     }
 
     public ItemStack createSingleBook(SpecialEnchantment enchant, int level) {
+        return createSingleBook(enchant, level, false);
+    }
+
+    public ItemStack createSingleBook(SpecialEnchantment enchant, int level, boolean compactForBedrock) {
         Map<SpecialEnchantment, Integer> map = new LinkedHashMap<>();
         map.put(enchant, Math.clamp(level, 1, enchant.getMaxLevel()));
-        return createSpecialBook(map);
+        ItemStack book = createSpecialBook(map);
+        if (compactForBedrock) {
+            applyCompactBookLore(book, enchant, Math.clamp(level, 1, enchant.getMaxLevel()));
+        }
+        return book;
+    }
+
+    private void applyCompactBookLore(ItemStack book, SpecialEnchantment ench, int level) {
+        ItemMeta meta = book.getItemMeta();
+        if (meta == null) return;
+        List<Component> compact = new ArrayList<>();
+        compact.add(BaseMenu.colorizeItemText(ench.formatDisplayLine(level) + " &8[" + ench.getTargetGroup().getLabel() + "]"));
+        compact.add(BaseMenu.colorizeItemText("&7" + ench.getDescription()));
+        meta.lore(compact);
+        book.setItemMeta(meta);
     }
 
     /**

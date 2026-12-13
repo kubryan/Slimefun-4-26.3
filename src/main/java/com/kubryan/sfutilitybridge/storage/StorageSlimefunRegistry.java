@@ -217,6 +217,9 @@ public class StorageSlimefunRegistry {
         @Override
         public @NotNull BlockUseHandler getItemHandler() {
             return e -> {
+                if (e.getPlayer().isSneaking()) {
+                    return;
+                }
                 e.cancel();
                 Optional<Block> clickedOpt = e.getClickedBlock();
                 if (clickedOpt.isEmpty()) {
@@ -303,6 +306,9 @@ public class StorageSlimefunRegistry {
         @Override
         public @NotNull BlockUseHandler getItemHandler() {
             return e -> {
+                if (e.getPlayer().isSneaking()) {
+                    return;
+                }
                 e.cancel();
                 Optional<Block> clickedOpt = e.getClickedBlock();
                 if (clickedOpt.isEmpty()) {
@@ -322,7 +328,6 @@ public class StorageSlimefunRegistry {
         @Override
         public @NotNull BlockUseHandler getItemHandler() {
             return e -> {
-                e.cancel();
                 Optional<Block> clickedOpt = e.getClickedBlock();
                 if (clickedOpt.isEmpty()) {
                     return;
@@ -331,12 +336,17 @@ public class StorageSlimefunRegistry {
                 Block block = clickedOpt.get();
                 // 若玩家手持無線終端並按住 Shift，改交由綁定處理（避免未觸發 ItemUseHandler 時漏綁）
                 SlimefunItem heldSf = SlimefunItem.getByItem(e.getItem());
-                if (player.isSneaking() && heldSf != null
-                        && (StorageNodeType.WIRELESS_STORAGE_TERMINAL_ID.equals(heldSf.getId())
-                        || StorageNodeType.WIRELESS_CRAFTING_TERMINAL_ID.equals(heldSf.getId()))) {
-                    networkManager.bindWirelessTerminal(player, e.getItem(), block);
+                if (player.isSneaking()) {
+                    if (heldSf != null
+                            && (StorageNodeType.WIRELESS_STORAGE_TERMINAL_ID.equals(heldSf.getId())
+                            || StorageNodeType.WIRELESS_CRAFTING_TERMINAL_ID.equals(heldSf.getId()))) {
+                        e.cancel();
+                        networkManager.bindWirelessTerminal(player, e.getItem(), block);
+                    }
+                    // 蹲下且非手持無線終端時放行，允許貼著收發器放方塊或用扳手拆除
                     return;
                 }
+                e.cancel();
 
                 Block connector = networkManager.findConnectedConnector(block);
                 if (connector != null) {

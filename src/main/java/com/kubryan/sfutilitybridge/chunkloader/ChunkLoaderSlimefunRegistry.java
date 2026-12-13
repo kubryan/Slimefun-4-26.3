@@ -120,6 +120,9 @@ public class ChunkLoaderSlimefunRegistry {
             });
 
             addItemHandler((BlockUseHandler) e -> {
+                if (e.getPlayer().isSneaking()) {
+                    return;
+                }
                 e.cancel();
                 Optional<Block> clickedOpt = e.getClickedBlock();
                 if (clickedOpt.isEmpty()) {

@@ -55,6 +55,8 @@ import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -91,6 +93,7 @@ public final class FarmManagerService implements Listener {
     private int maxPerPlayer;
     private int maxPerimeter;
     private int maxArea;
+    private ItemGroup farmItemGroup;
 
     public FarmManagerService(SFUtilityBridge plugin) {
         this.plugin = plugin;
@@ -132,6 +135,22 @@ public final class FarmManagerService implements Listener {
         return featureEnabled;
     }
 
+    public ItemGroup getFarmItemGroup() {
+        return farmItemGroup;
+    }
+
+    public int getMaxPerimeter() {
+        return maxPerimeter;
+    }
+
+    public int getMaxArea() {
+        return maxArea;
+    }
+
+    public Collection<FarmManagerRecord> getAllFarms() {
+        return Collections.unmodifiableCollection(farms.values());
+    }
+
     public void registerSlimefunItem() {
         ItemStack groupIcon = new ItemStack(Material.HAY_BLOCK);
         ItemMeta iconMeta = groupIcon.getItemMeta();
@@ -142,6 +161,7 @@ public final class FarmManagerService implements Listener {
         }
         int tier = plugin.getConfig().getInt("farm-manager.guide-tier", -94);
         ItemGroup group = new ItemGroup(new NamespacedKey(plugin, "sfu_farm_automation"), groupIcon, tier);
+        this.farmItemGroup = group;
 
         SlimefunItemStack farmItem = new SlimefunItemStack(
                 FARM_MANAGER_ID,
@@ -181,6 +201,9 @@ public final class FarmManagerService implements Listener {
                     }
                 });
                 addItemHandler((BlockUseHandler) e -> {
+                    if (e.getPlayer().isSneaking()) {
+                        return;
+                    }
                     e.cancel();
                     Optional<Block> clickedOpt = e.getClickedBlock();
                     if (clickedOpt.isEmpty()) return;
@@ -338,16 +361,35 @@ public final class FarmManagerService implements Listener {
             // 吸取圍欄內散落的經驗球（涵蓋動物繁殖與手動擊殺所掉落的經驗）
             collectExperienceOrbsInPen(world, record.getY(), scan, record);
 
-            List<Animals> penAnimals = collectAnimalsInPen(world, record.getY(), scan);
-            if (penAnimals.isEmpty()) {
-                continue;
+            // 檢查同圍欄內是否有連動的「牧場採集機」，依玩家選擇的同步順序執行
+            AgroMachineService agroService = plugin.getAgroMachineService();
+            List<AgroMachineRecord> linkedRanches = agroService != null
+                    ? agroService.findLinkedRanchCollectors(record, scan)
+                    : List.of();
+            boolean cullFirst = !linkedRanches.isEmpty() && agroService.isRanchCullFirst(linkedRanches);
+
+            // 模式 A（預設）：先採集（剪羊毛／擠奶／收蛋）→ 再繁殖／擊殺
+            if (!linkedRanches.isEmpty() && !cullFirst) {
+                for (AgroMachineRecord ranch : linkedRanches) {
+                    agroService.runSyncedRanchCollector(ranch);
+                }
             }
 
-            if (record.isAutoBreedEnabled()) {
-                processAutoBreed(record, penAnimals);
+            List<Animals> penAnimals = collectAnimalsInPen(world, record.getY(), scan);
+            if (!penAnimals.isEmpty()) {
+                if (record.isAutoBreedEnabled()) {
+                    processAutoBreed(record, penAnimals);
+                }
+                if (record.isAutoCullEnabled()) {
+                    processAutoCull(record, managerBlock, penAnimals);
+                }
             }
-            if (record.isAutoCullEnabled()) {
-                processAutoCull(record, managerBlock, penAnimals);
+
+            // 模式 B：先繁殖／擊殺 → 再由牧場採集機採集剩餘動物
+            if (!linkedRanches.isEmpty() && cullFirst) {
+                for (AgroMachineRecord ranch : linkedRanches) {
+                    agroService.runSyncedRanchCollector(ranch);
+                }
             }
         }
 
@@ -505,11 +547,7 @@ public final class FarmManagerService implements Listener {
                 continue;
             }
 
-            // 檢查武器耐久（1 耐久時自動停手防爆！）
             ItemStack weapon = record.getWeapon();
-            if (isWeaponAtOneDurability(weapon)) {
-                return;
-            }
 
             int looting = weapon != null ? weapon.getEnchantmentLevel(Enchantment.LOOTING) : 0;
             boolean fireAspect = weapon != null && weapon.getEnchantmentLevel(Enchantment.FIRE_ASPECT) > 0;
@@ -519,10 +557,6 @@ public final class FarmManagerService implements Listener {
             Location vLoc = victim.getLocation();
             victim.remove();
             vLoc.getWorld().spawnParticle(Particle.CLOUD, vLoc.add(0, 0.5, 0), 6, 0.25, 0.25, 0.25, 0.02);
-
-            if (weapon != null) {
-                applyWeaponDurabilityCost(weapon);
-            }
 
             for (ItemStack drop : drops) {
                 storeLoot(record, managerBlock, drop);

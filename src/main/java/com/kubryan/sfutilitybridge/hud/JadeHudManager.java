@@ -442,6 +442,20 @@ public class JadeHudManager implements Listener {
             }
         }
 
+        if (entity instanceof org.bukkit.entity.AbstractHorse horse
+                && plugin.getConfig().getBoolean("hud.show-horse-stats", true)) {
+            String horseSuffix = buildHorseStatsSuffix(horse);
+            if (!horseSuffix.isEmpty()) {
+                title = title.append(Component.text(horseSuffix));
+            }
+        } else if (entity instanceof org.bukkit.entity.Villager villager
+                && plugin.getConfig().getBoolean("hud.show-villager-trades", true)) {
+            String villagerSuffix = buildVillagerTradeSuffix(villager);
+            if (!villagerSuffix.isEmpty()) {
+                title = title.append(Component.text(villagerSuffix));
+            }
+        }
+
         BossBar.Color color;
         if (healthRatio > 0.5f) {
             color = BossBar.Color.GREEN;
@@ -479,6 +493,95 @@ public class JadeHudManager implements Listener {
         }
 
         return sb.toString();
+    }
+
+    private String buildHorseStatsSuffix(org.bukkit.entity.AbstractHorse horse) {
+        StringBuilder sb = new StringBuilder();
+        AttributeInstance speedAttr = horse.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (speedAttr != null && speedAttr.getValue() > 0) {
+            double blocksPerSec = speedAttr.getValue() * 42.157787584;
+            sb.append(String.format(java.util.Locale.ROOT, " §8| §b⚡ %.1f格/秒", blocksPerSec));
+        }
+        AttributeInstance jumpAttr = horse.getAttribute(Attribute.JUMP_STRENGTH);
+        if (jumpAttr != null && jumpAttr.getValue() > 0) {
+            double j = jumpAttr.getValue();
+            double jumpBlocks = Math.max(0.5, -0.1817584952 * j * j * j + 3.689713992 * j * j + 2.128599134 * j - 0.343930367);
+            sb.append(String.format(java.util.Locale.ROOT, " §8| §a⬆ %.1f格", jumpBlocks));
+        }
+        return sb.toString();
+    }
+
+    private String buildVillagerTradeSuffix(org.bukkit.entity.Villager villager) {
+        org.bukkit.entity.Villager.Profession prof = villager.getProfession();
+        if (prof == org.bukkit.entity.Villager.Profession.NONE || prof == org.bukkit.entity.Villager.Profession.NITWIT) {
+            return prof == org.bukkit.entity.Villager.Profession.NITWIT ? " §8| §7傻子村民" : "";
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append(" §8| §e").append(formatVillagerProfession(prof)).append(" Lv.").append(villager.getVillagerLevel());
+
+        List<org.bukkit.inventory.MerchantRecipe> recipes = villager.getRecipes();
+        if (!recipes.isEmpty()) {
+            List<String> previews = new ArrayList<>();
+            // 優先顯示附魔書交易（找經驗修補等神級村民最方便）
+            for (org.bukkit.inventory.MerchantRecipe r : recipes) {
+                ItemStack res = r.getResult();
+                if (res.getType() == Material.ENCHANTED_BOOK
+                        && res.getItemMeta() instanceof org.bukkit.inventory.meta.EnchantmentStorageMeta em
+                        && !em.getStoredEnchants().isEmpty()) {
+                    var entry = em.getStoredEnchants().entrySet().iterator().next();
+                    String enchKey = entry.getKey().getKey().getKey();
+                    int cost = countEmeraldCost(r.getIngredients());
+                    String label = enchKey + " " + com.kubryan.sfutilitybridge.enchant.SpecialEnchantment.toRoman(entry.getValue());
+                    previews.add(cost > 0 ? label + "(" + cost + "綠)" : label);
+                    if (previews.size() >= 2) break;
+                }
+            }
+            if (previews.isEmpty()) {
+                for (org.bukkit.inventory.MerchantRecipe r : recipes) {
+                    ItemStack res = r.getResult();
+                    if (res.getType().isAir()) continue;
+                    int cost = countEmeraldCost(r.getIngredients());
+                    String resName = com.kubryan.sfutilitybridge.storage.StorageNetworkManager.resolvePlainDisplayName(res);
+                    if (resName.length() > 14) resName = resName.substring(0, 14);
+                    previews.add(cost > 0 ? resName + "(" + cost + "綠)" : resName);
+                    if (previews.size() >= 2) break;
+                }
+            }
+            if (!previews.isEmpty()) {
+                sb.append(" §8| §a交易: §f").append(String.join(", ", previews));
+            }
+        }
+        return sb.toString();
+    }
+
+    private static int countEmeraldCost(List<ItemStack> ingredients) {
+        int total = 0;
+        for (ItemStack s : ingredients) {
+            if (s != null && s.getType() == Material.EMERALD) {
+                total += s.getAmount();
+            }
+        }
+        return total;
+    }
+
+    private static String formatVillagerProfession(org.bukkit.entity.Villager.Profession prof) {
+        String key = prof.getKey().getKey();
+        return switch (key) {
+            case "armorer" -> "盔甲匠";
+            case "butcher" -> "屠夫";
+            case "cartographer" -> "製圖師";
+            case "cleric" -> "牧師";
+            case "farmer" -> "農夫";
+            case "fisherman" -> "漁夫";
+            case "fletcher" -> "製箭師";
+            case "leatherworker" -> "皮匠";
+            case "librarian" -> "圖書管理員";
+            case "mason" -> "石匠";
+            case "shepherd" -> "牧羊人";
+            case "toolsmith" -> "工具匠";
+            case "weaponsmith" -> "武器匠";
+            default -> key;
+        };
     }
 
     private String formatDurationSeconds(int totalSeconds) {
@@ -714,7 +817,28 @@ public class JadeHudManager implements Listener {
                 }
             }
         } else if (!isProcessing && !(sfItem instanceof MachineProcessHolder<?>)) {
-            title = title.append(Component.text(" §8[Slimefun]", NamedTextColor.LIGHT_PURPLE));
+            boolean customInfoAdded = false;
+            if (com.kubryan.sfutilitybridge.farm.FarmManagerService.FARM_MANAGER_ID.equals(sfItem.getId())
+                    && plugin.getFarmManagerService() != null) {
+                var rec = plugin.getFarmManagerService().getFarmAt(block);
+                if (rec != null) {
+                    title = title.append(Component.text(" §8| " + (rec.isEnabled() ? "§a運作中" : "§7暫停")
+                            + " §8| §e經驗: §f" + rec.getStoredExp()));
+                    barColor = rec.isEnabled() ? BossBar.Color.GREEN : BossBar.Color.WHITE;
+                    customInfoAdded = true;
+                }
+            } else if (plugin.getAgroMachineService() != null) {
+                var rec = plugin.getAgroMachineService().getMachineAt(block);
+                if (rec != null) {
+                    String extra = rec.getType().hasExpTank() ? (" §8| §e經驗: §f" + rec.getStoredExp()) : "";
+                    title = title.append(Component.text(" §8| " + (rec.isEnabled() ? "§a運作中" : "§7暫停") + extra));
+                    barColor = rec.isEnabled() ? BossBar.Color.GREEN : BossBar.Color.WHITE;
+                    customInfoAdded = true;
+                }
+            }
+            if (!customInfoAdded) {
+                title = title.append(Component.text(" §8[Slimefun]", NamedTextColor.LIGHT_PURPLE));
+            }
         }
 
         return new HudSnapshot(title, barProgress, barColor);

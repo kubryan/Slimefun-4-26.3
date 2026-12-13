@@ -126,6 +126,11 @@ public class VeinMinerManager implements Listener {
         if (!isPickaxe(pickaxe) || origin.getDrops(pickaxe, player).isEmpty()) {
             return;
         }
+        // 若玩家正在發動 mcMMO 挖礦主動技（Super Breaker / Giga Drill），自動暫讓給 mcMMO 避免衝突
+        if (plugin.getMcMmoBridgeManager() != null && plugin.getMcMmoBridgeManager().shouldYieldVeinMiner(player)) {
+            return;
+        }
+
         // 排除 Slimefun 原生特殊鎬（礦脈鎬／爆炸鎬／熔煉鎬），避免與 Slimefun 內建破壞邏輯衝突
         SlimefunItem heldSf = SlimefunItem.getByItem(pickaxe);
         if (heldSf != null) {

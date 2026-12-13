@@ -124,12 +124,7 @@ public final class FarmManagerMenu extends BaseMenu {
                 List<Component> wLore = wMeta.lore() != null ? new ArrayList<>(wMeta.lore()) : new ArrayList<>();
                 wLore.add(Component.empty());
                 wLore.add(colorizeItemText("&8&m────────────────"));
-                wLore.add(colorizeItemText("&d武器裝備槽 &8(吃搶奪／火焰附加／耐久)"));
-                int maxDur = weapon.getType().getMaxDurability();
-                if (maxDur > 0 && wMeta instanceof Damageable dmg) {
-                    int remain = Math.max(0, maxDur - dmg.getDamage());
-                    wLore.add(colorizeItemText("&7剩餘耐久：" + (remain <= 1 ? "&c" + remain + " (已自動停手防爆)" : "&a" + remain + " / " + maxDur)));
-                }
+                wLore.add(colorizeItemText("&d武器裝備槽 &8(吃搶奪／火焰附加・不消耗耐久)"));
                 int looting = weapon.getEnchantmentLevel(Enchantment.LOOTING);
                 int fire = weapon.getEnchantmentLevel(Enchantment.FIRE_ASPECT);
                 wLore.add(colorizeItemText("&7生效附魔：&e搶奪 Lv." + looting + " &8| &6火焰附加 Lv." + fire));
@@ -145,7 +140,7 @@ public final class FarmManagerMenu extends BaseMenu {
                     List.of(
                             "&7點擊下方背包中的「劍」或「斧」即可裝備",
                             "&7支援搶奪（多掉肉）與火焰附加（掉熟肉）",
-                            "&a剩餘 1 耐久時自動停手防爆！"
+                            "&a放置於此處自動擊殺不會消耗武器耐久！"
                     ));
         }
 
@@ -204,6 +199,28 @@ public final class FarmManagerMenu extends BaseMenu {
                                 : "&8目前尚無累積經驗"
                 ));
         setIcon(49, "close", Material.BARRIER, "&c&l關閉介面", List.of());
+
+        // 槽位 51：同圍欄牧場採集機協作順序（雙向同步）
+        AgroMachineService agroService = plugin.getAgroMachineService();
+        List<AgroMachineRecord> linkedRanches = (agroService != null && scan.valid())
+                ? agroService.findLinkedRanchCollectors(record, scan)
+                : List.of();
+        if (!linkedRanches.isEmpty()) {
+            boolean cullFirst = agroService.isRanchCullFirst(linkedRanches);
+            setIcon(51, "toggle_ranch_order",
+                    cullFirst ? Material.IRON_SWORD : Material.SHEARS,
+                    cullFirst ? "&c&l牧場協作：先擊殺 → 再採集" : "&a&l牧場協作：先採集 → 再擊殺",
+                    List.of(
+                            "&a✔ 已偵測到同圍欄 " + linkedRanches.size() + " 台「牧場採集機」",
+                            cullFirst
+                                    ? "&7目前順序：先執行超量擊殺，剩餘動物再剪毛／擠奶"
+                                    : "&7目前順序：先剪羊毛／擠奶，再執行超量擊殺（推薦）",
+                            "&e▸ 點擊切換（與牧場採集機介面雙向同步）"
+                    ));
+        } else {
+            setIcon(51, "noop", Material.GRAY_DYE, "&7牧場協作順序 &8(未連動)",
+                    List.of("&7在同一圈柵欄放上「牧場採集機」後", "&7即可於此自由切換「先採集」或「先擊殺」"));
+        }
     }
 
     private void setIcon(int slot, String action, Material mat, String name, List<String> loreLines) {
@@ -274,6 +291,15 @@ public final class FarmManagerMenu extends BaseMenu {
                 record.setAutoCullEnabled(!record.isAutoCullEnabled());
                 service.saveNowAsync();
                 playToggleSound(viewer, record.isAutoCullEnabled());
+                refresh();
+            }
+            case "toggle_ranch_order" -> {
+                AgroMachineService agroService = plugin.getAgroMachineService();
+                FenceLoopScanner.ScanResult scan = service.getOrScanPen(record);
+                if (agroService != null && scan.valid()) {
+                    boolean nextCullFirst = agroService.toggleSyncedRanchOrder(record, scan);
+                    playToggleSound(viewer, !nextCullFirst);
+                }
                 refresh();
             }
             case "limit_dec" -> {

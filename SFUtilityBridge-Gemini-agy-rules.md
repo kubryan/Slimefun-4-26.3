@@ -6,131 +6,97 @@
 
 - 專案名稱：SFUtilityBridge
 - 這是 Slimefun4 的 addon，不是 Slimefun 本體，也不是要重寫 Slimefun。
-- 核心目的：讓黏液科技玩家輕鬆度過前期，改善玩家體驗。
-- 設計取向：減少前期跑圖、找東西、背包塞滿、工具爆掉等挫折；不要破壞遊戲平衡、經濟、研究進度或伺服器管理規則。
-- 主要功能：家園、TPA、地標、返回、隨機傳送、玩家資訊、耐久防爆、雜物過濾、HUD、研究選單、基岩版原生表單，以及 Slimefun 指南中的「實用橋接終端」入口。
+- 核心目的：讓黏液科技玩家輕鬆度過前期，改善整體生存與跨平台（Java + 基岩版）玩家體驗。
+- 設計取向：減少前期跑圖、找東西、背包塞滿、工具爆掉、繁瑣農牧與多方塊建造等挫折；不要破壞遊戲平衡、研究進度或伺服器管理規則。
+- **不引入金錢／Vault 經濟機制**（「談錢傷感情」）：所有功能以遊戲時間、原版／Slimefun 材料、經驗點數或冷卻作為成本，不新增金錢收費。
+- 主要功能群組：
+  - **傳送與探索**：家園、TPA、公開地標（Warp）、返回（Back）、隨機傳送（RTP）、歸航無縫傳送動畫、個人探索路徑點（含跨世界／好友分享）、地獄上層基岩穿透、靈魂出竅。
+  - **生存與領地**：領地系統（完整對齊 Residence 50 項 Flags、好友額度協助擴充、圈地工具防免費挖礦）、連鎖砍樹、連鎖挖礦、樹葉快速腐爛、右鍵收割（含不掉種子）、自動補貨、自動整理、自動切換最佳工具（`/bt`）、雜物過濾、耐久防爆、頭飾防誤戴、栓繩優化、村民背包檢視／編輯、生物特化命名、銅塊氧還（原版斧頭）、蜂箱資訊、夜魅控制（`/pt`）、鐵砧懲罰查詢與解除 40 級上限（`/rct`）。
+  - **Slimefun 整合與自訂機器**：實用橋接終端（Java GUI + 基岩原生表單）、個人功能總控面板（單頁 14 項開關＋DB 持久化）、世界便利功能總覽、SFU 任務書、遊戲內 Slimefun 新手教學（Paper Dialog + 基岩表單）、製作材料規劃器與進度 HUD、快速開啟黏液背包、多方塊批次合成、多方塊結構基底框架＋診斷／拆卸板手＋3D `BlockDisplay` 投影、SFU 生存調試棒、簡易儲物網路（仿 Tom's Storage，免電力）、區塊加載器／進階區塊加載器、自動化農牧系統（農場管理器＋農田／牧場／林業／灑水器／自動漁網 6 台機器）、SFU 特殊附魔卷軸（13 種特殊附魔＋鐵砧／砂輪整合）。
+  - **介面、社交與系統**：Jade 頂部 HUD、模組化側邊欄資訊板（含材料規劃進度、基岩版真實 Ping 解析）、食物飽食度 Lore、聊天室 `[item]`/`[inv]` 展示、Discord 雙向橋接與事件通知、定時重啟管理、軍械題庫快問快答、附加資源包推送、SQLite／MySQL／MariaDB 統一資料庫與遷移系統、`BridgeModule` 分模組熱重載。
 
 ## 2. 技術棧與相容性
 
-- 目標平台：Paper 26.3
+- 目標平台：Paper / Purpur 26.3
 - Java：25
-- 建置工具：Gradle Kotlin DSL
+- 建置工具：Gradle Kotlin DSL（`build.gradle.kts`）
 - Slimefun4：RC-37，透過 JitPack 取得
 - EssentialsX：2.21.2
 - LuckPerms API：5.5
-- 上述依賴目前皆為 `compileOnly`，不要擅自改成 `implementation` 或打包進插件。
+- 執行期由 Paper 透過 `plugin.yml` `libraries` 自動載入：HikariCP 7.1.0、sqlite-jdbc 3.55.0.0、mysql-connector-j、mariadb-java-client、JDA 6.7.0（上述主依賴在 `build.gradle.kts` 皆為 `compileOnly`，不要擅自改成 `implementation` 打包進插件）。
+- 測試框架：`src/test/java` 已建置 **JUnit 5** + 記憶體內 SQLite（`testImplementation`），不依賴 ByteBuddy/Mockito（避免 Java 25 動態 agent 相容問題）。
 - `build.gradle.kts` 中排除舊版 Bukkit / Spigot / Paper 傳遞依賴的設定是刻意的，不要移除。
-- Paper 依賴目前是 `26.3.build.+`；不要擅自改版本、升級依賴或新增依賴。需要變更時先說明原因並取得同意。
-- `plugin.yml` 中 Slimefun 是硬依賴；Essentials、LuckPerms、floodgate、Geyser-Spigot、SlimeHUD 是 softdepend。缺少 softdepend 時插件必須能啟動，相關功能要優雅降級，不可直接噴錯或讓整個插件失效。
+- Paper 依賴目前是 `26.3.build.+`；不要擅自改版本、升級依賴或新增主依賴。需要變更時先說明原因並取得同意。
+- `plugin.yml` 中 Slimefun 是硬依賴；Essentials、LuckPerms、floodgate、Geyser-Spigot、SlimeHUD、Networks 是 softdepend。缺少 softdepend 時插件必須能啟動，相關功能要優雅降級，不可直接噴錯或讓整個插件失效。
 - 不確定 Paper 26.3 或 Slimefun4 RC-37 的 API 時，先查文件、依賴原始碼或現有專案用法；查不到就明確說不確定，不要編造方法或類別。
 
 ## 3. 現有架構，修改時要沿用
 
 - 主類別：`com.kubryan.sfutilitybridge.SFUtilityBridge`
-- `service/`：功能介面與服務管理，例如 Home、Teleport、Warp、Back、RTP、PlayerInfo。
-- `provider/essentials/`：EssentialsX 實作。
-- `provider/luckperms/`：LuckPerms 實作。
-- `provider/noop/`：缺少對應插件時的降級實作。新增服務功能時，要同時考慮 NoOp 行為。
-- `gui/`：Java 版箱子 GUI。
-- `bedrock/`：基岩版 Floodgate / Cumulus 表單。改 Java GUI 功能時，要檢查基岩版是否也需要同步修改，反之亦然。
-- `listener/`、`command/`、`input/`、`cooldown/`、`tpa/`、`hud/`、`filter/`、`durability/`、`slimefun/`：各功能模組，不要把所有邏輯塞回主類別或 GUI 類別。
-- GUI 顯示、訊息、冷卻、費用、權限相關數值優先放在 `config.yml`，不要硬編碼在 Java 裡。
-- 新增指令或權限時，必須同步更新 `plugin.yml`；新增可設定項目時，必須同步更新 `config.yml` 並給合理預設值。
+- `config/`（`ConfigManager`）：設定檔分為根目錄核心 `config.yml` 與 4 大分類資料夾（`system/`、`ui/`、`gameplay/`、`content/`），透過 `SFUtilityBridge#getConfig()` 提供合併檢視並自動遷移舊版根目錄設定。新增可設定項目時請放進對應分類檔（例如生存與機器放 `gameplay/survival.yml`），不要再把所有項目堆回根目錄 `config.yml`。
+- `database/`（`DatabaseManager`、`AbstractRepository`、`MigrationRunner`、`SqlDialect`）：統一支援 SQLite / MySQL / MariaDB 與版號遷移，資料庫不可用時降級為本地 YAML。
+- `module/`（`BridgeModule`、`ModuleRegistry`）：支援 `/sfbridge reload <模組>` 單獨熱重載指定子系統（`land`、`storage`、`farm`、`enchant`、`chat`、`hud`、`discord`、`survival`、`tutorial`、`planner`、`chunkloader`）。
+- `service/` + `provider/essentials/` + `provider/luckperms/` + `provider/noop/`：功能介面、實作與無插件降級。
+- `gui/`（含 `BaseMenu`、`MainMenu`、`ConvenienceGuideMenu` 等）：Java 版箱子 GUI。
+- `bedrock/`（`BedrockFormManager`）：基岩版 Floodgate / Cumulus 表單。改 Java GUI 功能時，必須檢查基岩版是否也需要同步修改，反之亦然。
+- 各獨立業務套件：`land/`、`storage/`、`farm/`、`multiblock/`、`enchant/`、`preferences/`、`chat/`、`planner/`、`tutorial/`、`chunkloader/`、`backpack/`、`debugstick/`、`leash/`、`villager/`、`naming/`、`copper/`、`beehive/`、`tool/`、`nether/`、`phantom/`、`anvil/`、`soul/`、`discord/`、`hud/`、`quest/`、`waypoint/`、`sort/`、`filter/`、`durability/`、`chop/`、`mining/`、`restock/`、`harvest/`、`food/`、`pack/`、`quiz/`、`system/`、`slimefun/`。不要把所有邏輯塞回主類別或 GUI 類別。
+- 新增指令或權限時，必須同步更新 `plugin.yml`。
 
 ## 4. 玩家體驗與遊戲平衡
 
-- 每個新功能都要能回答：它減少了前期玩家的哪個挫折？
-- 不要讓功能變成免費無限傳送、繞過研究、複製物品、刷資源或繞過伺服器經濟的工具，除非我明確要求。
-- 會消耗物品、金錢、次數或冷卻的功能，失敗時要正確退還或不扣除；成功與失敗都要給玩家看得懂的訊息。
-- 刪除家園、地標、物品或清單等不可逆操作，必須有確認步驟。
-- 雜物過濾、耐久防爆等自動功能要保守：寧可不處理，也不要誤刪玩家的重要物品、附魔物品或 Slimefun 特殊物品。
-- 訊息使用繁體中文，語氣清楚直接；沿用 `config.yml` 現有色碼與訊息風格，不要在 Java 裡散落硬編碼訊息。
+- 每個新功能都要能回答：它減少了玩家的哪個挫折？
+- 不要讓功能變成複製物品、刷資源、吃物品或繞過研究／領地保護的工具。
+- 會消耗物品、次數或冷卻的功能，失敗時要正確退還或不扣除；成功與失敗都要給玩家看得懂的繁體中文訊息。
+- 刪除家園、地標、領地、物品或清單等不可逆操作，必須有確認步驟或明確的單擊刪除模式。
+- 雜物過濾、耐久防爆、簡易儲物網路、一鍵存入等自動功能要保守：寧可不處理，也不要吃掉或誤刪玩家的重要物品（黏液背包、界伏盒、無線終端、圈地工具等）。
+- 訊息使用繁體中文，語氣清楚直接；沿用現有色碼與訊息風格。
 
 ## 5. 安全與正確性
 
 - 所有權限檢查都要在伺服器端做，不能只靠 GUI 不顯示按鈕。
-- GUI 點擊、聊天輸入、基岩版表單輸入都不可信任：要驗證玩家、物品、槽位、名稱格式、目標玩家是否在線、世界是否存在。
-- 家園與地標名稱沿用現有驗證規則，不要自行放寬。
-- 傳送前檢查世界、位置安全性、冷卻與權限；RTP 不可把玩家送到熔岩、虛空、基岩屋頂等危險位置。
-- 防止重複點擊、快速連點造成重複扣費、重複傳送或重複建立資料。
-- 不要吞掉 exception 假裝成功；錯誤要記錄 log，並給玩家適當訊息。Log 不要輸出玩家隱私或敏感資料。
-- 玩家離線、插件 reload、伺服器關閉時，要清理該玩家的暫存狀態、輸入等待、冷卻或選單狀態，避免記憶體洩漏與殘留任務。
+- GUI 點擊、聊天輸入、基岩版表單輸入都不可信任：要驗證玩家、物品、槽位、點擊類型（過濾 `Q`／數字鍵／`F` 誤觸）、名稱格式、目標玩家是否在線、世界與區塊是否已加載。
+- 傳送前檢查世界、位置安全性、冷卻與權限；RTP 與地獄基岩穿透不可把玩家送到熔岩、窒息或虛空。
+- 防止重複點擊、快速連點造成重複領取、重複扣料或重複建立資料；容器寫入優先逐格操作，禁止界伏盒套娃。
+- 不要吞掉 exception 假裝成功；錯誤要記錄 log，並給玩家適當訊息。Log 不要輸出玩家隱私或敏感資料（如 Discord Token、資料庫密碼）。
+- 玩家離線、插件 reload、伺服器關閉時，要清理該玩家的暫存狀態、輸入等待、3D `BlockDisplay` 投影、臨時黑曜石、靈魂出竅、傳送動畫或選單狀態，避免記憶體洩漏與殘留實體。
 
 ## 6. 執行緒與效能
 
-- Bukkit / Paper API 原則上在主執行緒使用；非同步任務不可直接操作玩家、世界、背包或 GUI。
-- 不要在主執行緒做長時間 I/O、網路請求或大量掃描。
-- HUD、監聽器、排程任務要注意頻率與效能，不要每 tick 做昂貴計算。
+- Bukkit / Paper API 原則上在主執行緒使用；非同步任務（如資料庫寫入、`AsyncChatEvent`）不可直接操作世界、實體或 GUI，需切回主執行緒。
+- 不要在主執行緒做長時間 I/O、網路請求或全圖掃描。
+- HUD、監聽器、排程任務（農場、農牧機器、3D 投影、特化命名巡檢等）要注意頻率與效能，不要每 tick 做昂貴計算。
 - 不要假設支援 Folia；若任務涉及排程或區域執行緒，先提出來確認。
 
 ## 7. 修改流程
 
-以下流程參考 Anthropic Code Modernization 的「先盤點、後批准、再修改、最後驗證行為一致」，並已改成適合 SFUtilityBridge 與 agy 的做法。不要嘗試在 agy 執行 Claude Code 的 `/plugin install` 或 `/code-modernization:...` 指令；直接依照本節分階段進行。
+以下流程為 SFUtilityBridge 與 agy 的標準分階段工作法（不要執行 Claude Code 專用指令）：
 
-### 7.1 開始前檢查（Preflight）
-
-1. 先確認本次任務的範圍、目標、不可更動的範圍，以及是否需要保留現有行為。
-2. 確認目前讀到的是哪一份原始碼：GitHub `main`、本機工作副本，或伺服器部署版本。若部署版本可能領先 repo，先同步並定位差異，不要用舊 repo 覆蓋部署版本已有的功能。
-3. 確認建置環境、Java 版本、Paper／Slimefun API 與必要依賴是否可用；缺少的檔案、插件或測試條件要先列出來，不要自行假設。
-4. 盤點階段只讀不改。未完成盤點與計畫前，不要先寫程式、刪檔案或大規模搬移程式碼。
-
-### 7.2 盤點與架構地圖（Assess / Map）
-
-1. 先讀相關檔案與設定，整理受影響的模組、入口、資料流、事件監聽器、指令、GUI／基岩版表單、設定檔與外部插件依賴。
-2. 說明現有架構如何運作，以及新功能或重構會碰到哪些既有邊界；不要只看單一檔案就下結論。
-3. 找出可能重複的既有功能。若 SFUtilityBridge、Slimefun 本體、已安裝擴充或原版機制已經提供相同功能，先回報重複之處，不要直接重做。
-4. 盤點結論要附證據，至少指出相關檔案與方法；重要規則盡量附行號或可定位的程式位置。
-
-### 7.3 擷取現有規則（Extract Rules）
-
-修改或重構前，先列出不能被意外改變的現有規則，包括：
-
-- 權限、冷卻、費用、次數、物品扣除與失敗退還。
-- 玩家資料、家園、地標、領地、路徑點等資料的建立、刪除與保存方式。
-- Java GUI 與基岩版表單的等效行為。
-- `config.yml` 或專用 YAML 的預設值、reload 行為與舊設定相容性。
-- Essentials、LuckPerms、floodgate、Geyser、SlimeHUD 等 softdepend 缺失時的降級行為。
-- 主執行緒、排程、事件頻率與效能限制。
-
-每條重要規則都要能追溯到現有程式、設定或已定案的設計文件。找不到證據時標記為「未確認」，不要把推測寫成既有規則。
-
-### 7.4 計畫與批准（Brief / Approval Gate）
-
-1. 動工前先提出分階段計畫，說明：要改哪些檔案、為什麼改、預期行為、風險、驗證方式，以及哪些地方不會動。
-2. 大型功能、架構調整、資料格式變更、跨模組重構或可能改變既有行為的修改，必須等我批准計畫後才能實作。
-3. 小型 bug 修正也要先簡短說明根因與最小修正範圍；若盤點後發現影響範圍擴大，停下來重新提出計畫。
-4. 計畫批准後，仍要一次只處理一個功能或一個模組。不要順手大重構，也不要更動與任務無關的格式、命名或檔案，避免製造巨大 diff。
-
-### 7.5 實作（Transform）
-
-1. 做最小必要修改，沿用現有 service／provider／NoOp、GUI／bedrock 與模組分工。
-2. 不要提交建置產物、`.idea`、zip 或個人設定檔。Repo 根目錄現有的 `Slimefun-PC-26.3-v5.zip` 不要擅自刪除或更新。
-3. `MenuSessionManager` 目前是未接線的死碼，處理方式尚未決定；除非我明確要求，不要刪除、初始化或擴充它。
-4. 以後給我的代碼必須要給我需要修正方法的完整代碼。
-5. Commit 訊息要能看懂改了什麼，不要再用「a」這類訊息。
-
-### 7.6 行為等價驗證（Harden / Equivalence Check）
-
-1. 修改完成後，不只確認能編譯，還要驗證新舊行為是否一致；若本次任務本來就要改變行為，逐項列出「刻意改變」與「應保持不變」的部分。
-2. 用相同情境驗證修改前後結果，至少涵蓋正常流程、邊界情況與失敗情況，例如無權限、冷卻中、物品或餘額不足、目標離線、世界不存在、重複點擊、reload 與玩家離線。
-3. 涉及 GUI 時，Java 版與基岩版都要驗證；涉及 softdepend 時，有安裝與沒安裝都要驗證；涉及設定時，要驗證舊設定缺少新欄位仍可啟動。
-4. 若有自動化測試可執行就執行；沒有自動化測試時，提供可重現的手動測試步驟與預期結果，不要宣稱已完成未實際執行的測試。
-5. 每個受影響模組都要給出驗證結論與證據。發現行為不一致、測試失敗或無法驗證時，明確回報，不要用「應該沒問題」帶過。
-6. 完成後回報：改了哪些檔案、為什麼這樣改、如何測試、驗證結果，以及還有什麼未驗證。
+1. **開始前檢查與盤點（Preflight / Assess）**：先讀相關檔案與設定，定位受影響模組、Java GUI 與基岩表單、設定檔與既有重複功能；盤點階段只讀不改。
+2. **擷取現有規則（Extract Rules）**：確認權限、冷卻、領地保護、資料庫遷移相容性、softdepend 降級與 Java／基岩等效行為不可被意外破壞。
+3. **計畫與批准（Brief / Approval Gate）**：大型功能、架構調整、資料格式變更或跨模組重構，必須先說明計畫並獲得批准後再動工；小型 bug 修正先簡短說明根因與最小修正範圍。
+4. **最小必要實作（Transform）**：
+   - 沿用現有模組結構，不要順手做無關大重構。
+   - 不要提交建置產物、`.idea`、zip 或個人設定檔；未經要求不要擅自 commit 或 push 到 GitHub。
+   - `MenuSessionManager` 除非明確要求，不要刪除、初始化或擴充。
+   - 以後給我的代碼必須要給我需要修正方法的完整代碼。
+   - Commit 訊息要清楚說明改動內容。
+5. **驗證與回報（Harden / Verify）**：
+   - 修改後務必執行 `./gradlew.bat build --no-daemon`（含編譯＋JUnit 5 測試＋打包）；沒跑就明說沒跑，絕不宣稱未實測的結果。
+   - 回報：改了哪些檔案、為什麼改、測試與編譯結果，以及需要實機驗證的項目（Java + 基岩版）。
 
 ## 8. 測試要求
 
-- 修改後至少執行 `./gradlew build`；沒跑就明說沒跑，不要宣稱測試通過。
-- 目前專案沒有自動化測試（無 `src/test`），所以要列出實機手動測試步驟。
-- 涉及 GUI 時，Java 版與基岩版都要測。
-- 涉及 EssentialsX、LuckPerms、floodgate、Geyser、SlimeHUD 時，要測「有安裝」與「沒安裝」兩種情況。
-- 涉及設定時，要測 `/sfbridge reload` 後是否生效、舊設定缺新欄位時是否仍能啟動。
-- 涉及權限、冷卻、費用、刪除時，要測一般玩家、OP、無權限、冷卻中、餘額或物品不足等邊界情況。
+- 修改後至少執行 `./gradlew.bat build --no-daemon`（會自動執行 `src/test/java` 內的 JUnit 5 測試）。
+- 新增核心純邏輯、解析器、權限判定、數學計算或資料庫遷移時，優先補上對應的 JUnit 5 單元測試。
+- 涉及 GUI 時，Java 版與基岩版都要驗證。
+- 涉及設定時，驗證 `/sfbridge reload`（或 `/sfbridge reload <模組>`）生效，且舊設定缺新欄位時仍可正常啟動。
+- 涉及權限、領地、容器存取與刪除時，驗證一般玩家、OP、無權限、背包滿、離線與斷線等邊界情況。
 
 ## 9. 禁止事項
 
 - 不要編造不存在的 API、設定或測試結果。
-- 不要未經同意新增依賴、改版本號、改插件名稱、改指令名稱或改權限節點。
+- 不要未經同意新增主依賴、改版本號、改插件名稱、改指令名稱或改權限節點。
+- 不要新增任何與金錢／Vault 經濟收費相關的功能。
 - 不要硬編碼特定玩家、世界名稱或伺服器資料；世界別名等應走設定檔。
 - 不要把 TODO、空方法或假資料當成已完成交付。
 - 不要為了讓編譯通過而移除權限檢查、驗證、冷卻或降級邏輯。

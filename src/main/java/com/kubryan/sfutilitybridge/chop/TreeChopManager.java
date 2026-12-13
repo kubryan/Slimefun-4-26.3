@@ -145,6 +145,11 @@ public class TreeChopManager implements Listener {
         if (!isAxe(axe)) {
             return;
         }
+        // 若玩家正在發動 mcMMO 伐木主動技（Tree Feller），自動暫讓給 mcMMO 避免雙重觸發
+        if (plugin.getMcMmoBridgeManager() != null && plugin.getMcMmoBridgeManager().shouldYieldTreeChop(player)) {
+            return;
+        }
+
         // 排除 Slimefun 原生伐木專用工具（如伐木斧），避免與 Slimefun 內建 BlockBreakHandler 雙重觸發
         SlimefunItem heldSf = SlimefunItem.getByItem(axe);
         if (heldSf != null && "LUMBER_AXE".equalsIgnoreCase(heldSf.getId())) {

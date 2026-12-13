@@ -15,11 +15,15 @@ public final class FlagResolver {
 
     public static final String ADMIN_BYPASS_PERMISSION = "sfutilitybridge.land.admin";
 
-    private final LandSettings settings;
+    private final Function<LandFlag, Boolean> defaultFlagLookup;
     private final Function<UUID, @Nullable Claim> claimLookup;
 
     public FlagResolver(LandSettings settings, Function<UUID, @Nullable Claim> claimLookup) {
-        this.settings = Objects.requireNonNull(settings, "settings");
+        this(Objects.requireNonNull(settings, "settings")::getDefaultFlag, claimLookup);
+    }
+
+    FlagResolver(Function<LandFlag, Boolean> defaultFlagLookup, Function<UUID, @Nullable Claim> claimLookup) {
+        this.defaultFlagLookup = Objects.requireNonNull(defaultFlagLookup, "defaultFlagLookup");
         this.claimLookup = Objects.requireNonNull(claimLookup, "claimLookup");
     }
 
@@ -86,7 +90,7 @@ public final class FlagResolver {
             }
             cursor = (cursor.parentClaimId() != null) ? claimLookup.apply(cursor.parentClaimId()) : null;
         }
-        return settings.getDefaultFlag(flag);
+        return Boolean.TRUE.equals(defaultFlagLookup.apply(flag));
     }
 
     /**

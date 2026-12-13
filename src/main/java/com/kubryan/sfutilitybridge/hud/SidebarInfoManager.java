@@ -71,6 +71,12 @@ public class SidebarInfoManager implements Listener {
     private int maxLines;
     private String rawBoardTitle;
 
+    // ClearLag 軟依賴掃地倒數追蹤（無需 PlaceholderAPI，透過 EntityRemoveEvent 自動校準）
+    private boolean clearLagAvailable;
+    private int clearLagIntervalSec;
+    private volatile long clearLagLastResetMs;
+    private boolean clearLagEventRegistered;
+
     public SidebarInfoManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
         // 沿用既有總開關鍵名，確保舊玩家設定不遺失
@@ -86,6 +92,7 @@ public class SidebarInfoManager implements Listener {
         this.updateIntervalTicks = Math.max(5L, plugin.getConfig().getLong("sidebar.update-ticks", 10L));
         this.maxLines = Math.clamp(plugin.getConfig().getInt("sidebar.max-lines", MAX_MINECRAFT_LINES), 1, MAX_MINECRAFT_LINES);
         this.rawBoardTitle = plugin.getConfig().getString("sidebar.title", "&b&l✦ 探索與狀態資訊 ✦");
+        initClearLagTracker();
 
         moduleConfigs.clear();
         ConfigurationSection modulesSec = plugin.getConfig().getConfigurationSection("sidebar.modules");
@@ -508,7 +515,17 @@ public class SidebarInfoManager implements Listener {
                 case TIME_WEATHER -> "&7時間：&f" + formatTimeWeather(player, world, loc);
                 case LIGHT_LEVEL -> "&7光照：" + formatLightLevel(loc);
                 case ONLINE_PLAYERS -> "&7在線：&b" + countVisibleOnlinePlayers(player) + " &8/ &7" + Bukkit.getMaxPlayers();
-                case EXPERIENCE_LEVEL -> "&7等級：" + formatExperienceLevel(player);
+                case EXPERIENCE_LEVEL -> {
+                    String lvl = "&7等級：" + formatExperienceLevel(player);
+                    var mcmmo = plugin.getMcMmoBridgeManager();
+                    if (mcmmo != null && mcmmo.isAvailable()) {
+                        int power = mcmmo.getPowerLevel(player);
+                        if (power >= 0) {
+                            yield lvl + " &8| &7戰力：&6" + power;
+                        }
+                    }
+                    yield lvl;
+                }
                 case INVENTORY_FREE_SLOTS -> "&7空位：" + formatInventoryFreeSlots(player);
                 case RTP_FREE_USES -> "&7RTP：" + formatRtpFreeUses(player);
                 case MATERIAL_PROGRESS -> null;
@@ -524,6 +541,14 @@ public class SidebarInfoManager implements Listener {
                 perfLine = rendered;
             } else if (rendered != null) {
                 bodyBeforePerf.add(rendered);
+            }
+        }
+
+        if (perfLine != null) {
+            // 若已安裝 ClearLag 並啟用自動清除，於 TPS 上方顯示精準掃地倒數（不與 ActionBar 搶版）
+            String clearLagLine = formatClearLagCountdownLine();
+            if (clearLagLine != null && bodyBeforePerf.size() + 1 < maxLines) {
+                bodyBeforePerf.add(clearLagLine);
             }
         }
 
@@ -590,6 +615,59 @@ public class SidebarInfoManager implements Listener {
             return text;
         }
         return text.substring(0, Math.max(1, maxChars - 1)) + "…";
+    }
+
+    @SuppressWarnings("unchecked")
+    private void initClearLagTracker() {
+        org.bukkit.plugin.PluginManager pm = Bukkit.getPluginManager();
+        org.bukkit.plugin.Plugin cl = pm.getPlugin("ClearLag");
+        if (cl == null) {
+            cl = pm.getPlugin("ClearLagg");
+        }
+        if (cl == null || !cl.isEnabled()) {
+            this.clearLagAvailable = false;
+            return;
+        }
+        boolean autoEnabled = cl.getConfig().getBoolean("auto-removal.enabled", true);
+        int interval = cl.getConfig().getInt("auto-removal.autoremoval-interval", 460);
+        if (!autoEnabled || interval <= 0) {
+            this.clearLagAvailable = false;
+            return;
+        }
+        this.clearLagIntervalSec = interval;
+        if (this.clearLagLastResetMs == 0L) {
+            this.clearLagLastResetMs = System.currentTimeMillis();
+        }
+        this.clearLagAvailable = true;
+
+        if (!clearLagEventRegistered) {
+            try {
+                Class<? extends org.bukkit.event.Event> removeEvt = (Class<? extends org.bukkit.event.Event>)
+                        Class.forName("me.minebuilders.clearlag.events.EntityRemoveEvent");
+                pm.registerEvent(removeEvt, this, org.bukkit.event.EventPriority.MONITOR,
+                        (listener, event) -> this.clearLagLastResetMs = System.currentTimeMillis(),
+                        plugin, true);
+                this.clearLagEventRegistered = true;
+            } catch (Throwable ignored) {
+                // 找不到事件類時仍可依設定檔週期循環倒數
+            }
+        }
+    }
+
+    private String formatClearLagCountdownLine() {
+        if (!clearLagAvailable || clearLagIntervalSec <= 0) {
+            return null;
+        }
+        long elapsedSec = Math.max(0L, (System.currentTimeMillis() - clearLagLastResetMs) / 1000L);
+        long remain = clearLagIntervalSec - (elapsedSec % clearLagIntervalSec);
+        if (remain == clearLagIntervalSec && elapsedSec > 0) {
+            remain = 0;
+        }
+        long min = remain / 60;
+        long sec = remain % 60;
+        String timeStr = String.format(java.util.Locale.ROOT, "%02d:%02d", min, sec);
+        String color = (remain <= 10) ? "&c&l" : (remain <= 30 ? "&e" : "&a");
+        return "&7掃地：" + color + timeStr;
     }
 
     // =========================================================================

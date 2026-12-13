@@ -25,10 +25,14 @@ final class MigrationRunner {
 
     private static final String MIGRATIONS_BASE_TABLE = "schema_migrations";
 
-    private final SFUtilityBridge plugin;
+    private final java.util.logging.Logger logger;
 
     MigrationRunner(SFUtilityBridge plugin) {
-        this.plugin = Objects.requireNonNull(plugin, "plugin");
+        this(Objects.requireNonNull(plugin, "plugin").getLogger());
+    }
+
+    MigrationRunner(java.util.logging.Logger logger) {
+        this.logger = Objects.requireNonNull(logger, "logger");
     }
 
     /**
@@ -126,7 +130,7 @@ final class MigrationRunner {
             }
 
             conn.commit();
-            plugin.getLogger().info("已套用資料庫遷移 [" + migration.moduleId() + " v" + migration.version() + "]: "
+            logger.info("已套用資料庫遷移 [" + migration.moduleId() + " v" + migration.version() + "]: "
                     + migration.description());
         } catch (SQLException | RuntimeException ex) {
             try {
@@ -134,7 +138,7 @@ final class MigrationRunner {
                     conn.rollback();
                 }
             } catch (SQLException rollbackEx) {
-                plugin.getLogger().log(Level.WARNING, "資料庫遷移失敗後回滾交易發生例外", rollbackEx);
+                logger.log(Level.WARNING, "資料庫遷移失敗後回滾交易發生例外", rollbackEx);
             }
             throw new DatabaseException(
                     "套用資料庫遷移失敗 [" + migration.moduleId() + " v" + migration.version() + "]",

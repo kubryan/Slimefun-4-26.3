@@ -45,6 +45,11 @@ import com.kubryan.sfutilitybridge.multiblock.MultiblockManager;
 import com.kubryan.sfutilitybridge.debugstick.DebugStickManager;
 import com.kubryan.sfutilitybridge.leash.LeashEnhancementManager;
 import com.kubryan.sfutilitybridge.farm.FarmManagerService;
+import com.kubryan.sfutilitybridge.farm.AgroMachineService;
+import com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager;
+import com.kubryan.sfutilitybridge.chat.ChatItemShowcaseManager;
+import com.kubryan.sfutilitybridge.multiblock.MultiblockHologramManager;
+import com.kubryan.sfutilitybridge.module.ModuleRegistry;
 import com.kubryan.sfutilitybridge.villager.VillagerInventoryManager;
 import com.kubryan.sfutilitybridge.naming.SpecialNamingManager;
 import com.kubryan.sfutilitybridge.copper.CopperOxidationManager;
@@ -56,7 +61,13 @@ import com.kubryan.sfutilitybridge.phantom.PhantomCommand;
 import com.kubryan.sfutilitybridge.phantom.PhantomControlManager;
 import com.kubryan.sfutilitybridge.anvil.AnvilPenaltyManager;
 import com.kubryan.sfutilitybridge.anvil.RepairCostCommand;
+import com.kubryan.sfutilitybridge.command.OffhandCommand;
+import com.kubryan.sfutilitybridge.config.CommentPreservingYamlMerger;
+import com.kubryan.sfutilitybridge.decor.DecorEditorManager;
 import com.kubryan.sfutilitybridge.enchant.SpecialEnchantManager;
+import com.kubryan.sfutilitybridge.mcmmo.McMmoBridgeManager;
+import com.kubryan.sfutilitybridge.pose.PoseCommand;
+import com.kubryan.sfutilitybridge.pose.PoseManager;
 import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
 import com.kubryan.sfutilitybridge.tpa.EssentialsTpaListener;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
@@ -137,6 +148,11 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     private DebugStickManager debugStickManager;
     private LeashEnhancementManager leashEnhancementManager;
     private FarmManagerService farmManagerService;
+    private AgroMachineService agroMachineService;
+    private PlayerPreferencesManager playerPreferencesManager;
+    private ChatItemShowcaseManager chatItemShowcaseManager;
+    private MultiblockHologramManager multiblockHologramManager;
+    private ModuleRegistry moduleRegistry;
     private VillagerInventoryManager villagerInventoryManager;
     private SpecialNamingManager specialNamingManager;
     private CopperOxidationManager copperOxidationManager;
@@ -146,6 +162,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     private PhantomControlManager phantomControlManager;
     private AnvilPenaltyManager anvilPenaltyManager;
     private SpecialEnchantManager specialEnchantManager;
+    private DecorEditorManager decorEditorManager;
+    private PoseManager poseManager;
+    private McMmoBridgeManager mcMmoBridgeManager;
 
     @Override
     public void onEnable() {
@@ -206,6 +225,12 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.debugStickManager = new DebugStickManager(this);
         this.leashEnhancementManager = new LeashEnhancementManager(this);
         this.farmManagerService = new FarmManagerService(this);
+        this.agroMachineService = new AgroMachineService(this);
+        this.playerPreferencesManager = new PlayerPreferencesManager(this);
+        this.chatItemShowcaseManager = new ChatItemShowcaseManager(this);
+        this.multiblockHologramManager = new MultiblockHologramManager(this);
+        this.moduleRegistry = new ModuleRegistry();
+        registerManagedModules();
         this.villagerInventoryManager = new VillagerInventoryManager(this);
         this.specialNamingManager = new SpecialNamingManager(this);
         this.copperOxidationManager = new CopperOxidationManager(this);
@@ -215,6 +240,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.phantomControlManager = new PhantomControlManager(this);
         this.anvilPenaltyManager = new AnvilPenaltyManager(this);
         this.specialEnchantManager = new SpecialEnchantManager(this);
+        this.decorEditorManager = new DecorEditorManager(this);
+        this.poseManager = new PoseManager(this);
+        this.mcMmoBridgeManager = new McMmoBridgeManager(this);
 
         if (getCommand("sfu") != null) {
             getCommand("sfu").setExecutor(new MenuCommand(this));
@@ -254,6 +282,10 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         pm.registerEvents(this.tutorialManager, this);
         pm.registerEvents(this.leashEnhancementManager, this);
         pm.registerEvents(this.farmManagerService, this);
+        pm.registerEvents(this.agroMachineService, this);
+        pm.registerEvents(this.playerPreferencesManager, this);
+        pm.registerEvents(this.chatItemShowcaseManager, this);
+        pm.registerEvents(this.multiblockHologramManager, this);
         pm.registerEvents(this.villagerInventoryManager, this);
         pm.registerEvents(this.specialNamingManager, this);
         pm.registerEvents(this.copperOxidationManager, this);
@@ -262,6 +294,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         pm.registerEvents(this.netherRoofPassManager, this);
         pm.registerEvents(this.phantomControlManager, this);
         pm.registerEvents(this.anvilPenaltyManager, this);
+        pm.registerEvents(this.decorEditorManager, this);
+        pm.registerEvents(this.poseManager, this);
+        this.mcMmoBridgeManager.registerEvents(pm);
         this.specialEnchantManager.registerListeners(pm);
         pm.registerEvents(new LinkedInventoryMenu.MenuListener(this, linkedInventoryManager), this);
 
@@ -281,6 +316,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         this.soulProjectionManager.start();
         this.chunkLoaderManager.start();
         this.farmManagerService.start();
+        this.agroMachineService.start();
+        this.playerPreferencesManager.start();
+        this.multiblockHologramManager.start();
         this.specialNamingManager.start();
         this.specialEnchantManager.start();
     }
@@ -293,6 +331,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         }
         if (soulProjectionManager != null) {
             runShutdownSafely("SoulProjectionManager", soulProjectionManager::shutdown);
+        }
+        if (poseManager != null) {
+            runShutdownSafely("PoseManager", poseManager::shutdown);
         }
         runShutdownSafely("GUIListener.closeAllMenus", GUIListener::closeAllMenus);
 
@@ -311,6 +352,18 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         }
         if (farmManagerService != null) {
             runShutdownSafely("FarmManagerService", farmManagerService::shutdown);
+        }
+        if (agroMachineService != null) {
+            runShutdownSafely("AgroMachineService", agroMachineService::shutdown);
+        }
+        if (playerPreferencesManager != null) {
+            runShutdownSafely("PlayerPreferencesManager", playerPreferencesManager::shutdown);
+        }
+        if (chatItemShowcaseManager != null) {
+            runShutdownSafely("ChatItemShowcaseManager", chatItemShowcaseManager::shutdown);
+        }
+        if (multiblockHologramManager != null) {
+            runShutdownSafely("MultiblockHologramManager", multiblockHologramManager::shutdown);
         }
         if (villagerInventoryManager != null) {
             runShutdownSafely("VillagerInventoryManager", villagerInventoryManager::shutdown);
@@ -536,6 +589,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         if (farmManagerService != null) {
             farmManagerService.reload();
         }
+        if (agroMachineService != null) {
+            agroMachineService.reload();
+        }
         if (villagerInventoryManager != null) {
             villagerInventoryManager.reload();
         }
@@ -563,6 +619,18 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         if (specialEnchantManager != null) {
             specialEnchantManager.reload();
         }
+        if (chatItemShowcaseManager != null) {
+            chatItemShowcaseManager.reload();
+        }
+        if (decorEditorManager != null) {
+            decorEditorManager.reload();
+        }
+        if (poseManager != null) {
+            poseManager.reload();
+        }
+        if (mcMmoBridgeManager != null) {
+            mcMmoBridgeManager.reload();
+        }
     }
 
     @Override
@@ -580,33 +648,21 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
             if (defaultStream == null) {
                 return;
             }
-            YamlConfiguration defaultConfig = YamlConfiguration.loadConfiguration(
-                    new InputStreamReader(defaultStream, StandardCharsets.UTF_8)
-            );
-            FileConfiguration currentConfig = getCoreConfig();
-            int addedCount = 0;
-
-            for (String key : defaultConfig.getKeys(true)) {
-                if (defaultConfig.isConfigurationSection(key)) {
-                    continue;
-                }
-                if (key.startsWith("worlds.") && currentConfig.isConfigurationSection("worlds")) {
-                    continue;
-                }
-                if (!currentConfig.contains(key)) {
-                    currentConfig.set(key, defaultConfig.get(key));
-                    addedCount++;
-                }
+            File configFile = new File(getDataFolder(), "config.yml");
+            if (!configFile.exists()) {
+                return;
             }
+            String defaultText = new String(defaultStream.readAllBytes(), StandardCharsets.UTF_8);
+            String existingText = Files.readString(configFile.toPath(), StandardCharsets.UTF_8);
+            CommentPreservingYamlMerger.MergeResult result =
+                    CommentPreservingYamlMerger.mergeText(existingText, defaultText);
 
-            if (addedCount > 0) {
-                File configFile = new File(getDataFolder(), "config.yml");
-                if (configFile.exists()) {
-                    File backupFile = new File(getDataFolder(), "config.yml.bak");
-                    Files.copy(configFile.toPath(), backupFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                }
-                saveConfig();
-                getLogger().info("已自動補齊 " + addedCount + " 項新版本預設設定至 config.yml（舊設定已備份為 config.yml.bak）。");
+            if (result.addedKeys() > 0) {
+                File backupFile = new File(getDataFolder(), "config.yml.bak");
+                Files.copy(configFile.toPath(), backupFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                Files.writeString(configFile.toPath(), result.content(), StandardCharsets.UTF_8);
+                reloadConfig();
+                getLogger().info("已自動補齊 " + result.addedKeys() + " 項新版本預設設定至 config.yml（已保留註解，舊設定備份為 config.yml.bak）。");
             }
         } catch (IOException e) {
             getLogger().warning("自動合併新版 config.yml 設定時發生錯誤: " + e.getMessage());
@@ -685,6 +741,19 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
         } else {
             getLogger().warning("找不到指令 'rct'，請確認 plugin.yml 是否已正確註冊。");
         }
+        PoseCommand poseCommand = new PoseCommand(this);
+        PluginCommand sitCommand = getCommand("sit");
+        if (sitCommand != null) {
+            sitCommand.setExecutor(poseCommand);
+        }
+        PluginCommand crawlCommand = getCommand("crawl");
+        if (crawlCommand != null) {
+            crawlCommand.setExecutor(poseCommand);
+        }
+        PluginCommand offhandCommand = getCommand("offhand");
+        if (offhandCommand != null) {
+            offhandCommand.setExecutor(new OffhandCommand());
+        }
     }
 
     public static SFUtilityBridge getInstance() { return instance; }
@@ -733,6 +802,61 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public DebugStickManager getDebugStickManager() { return debugStickManager; }
     public LeashEnhancementManager getLeashEnhancementManager() { return leashEnhancementManager; }
     public FarmManagerService getFarmManagerService() { return farmManagerService; }
+    public AgroMachineService getAgroMachineService() { return agroMachineService; }
+    public PlayerPreferencesManager getPlayerPreferencesManager() { return playerPreferencesManager; }
+    public ChatItemShowcaseManager getChatItemShowcaseManager() { return chatItemShowcaseManager; }
+    public MultiblockHologramManager getMultiblockHologramManager() { return multiblockHologramManager; }
+    public ModuleRegistry getModuleRegistry() { return moduleRegistry; }
+
+    /**
+     * 註冊可透過 {@code /sfbridge reload <模組>} 單獨熱重載的核心模組清單。
+     */
+    private void registerManagedModules() {
+        moduleRegistry.registerSimple("land", "領地系統", () -> { if (claimManager != null) claimManager.reload(); });
+        moduleRegistry.registerSimple("storage", "簡易儲物網路", () -> { if (storageNetworkManager != null) storageNetworkManager.reload(); });
+        moduleRegistry.registerSimple("farm", "農場與自動化農牧系統", () -> {
+            if (farmManagerService != null) farmManagerService.reload();
+            if (agroMachineService != null) agroMachineService.reload();
+        });
+        moduleRegistry.registerSimple("enchant", "特殊附魔系統", () -> { if (specialEnchantManager != null) specialEnchantManager.reload(); });
+        moduleRegistry.registerSimple("chat", "聊天物品展示", () -> { if (chatItemShowcaseManager != null) chatItemShowcaseManager.reload(); });
+        moduleRegistry.registerSimple("hud", "Jade 與側邊欄 HUD", () -> {
+            if (jadeHudManager != null) jadeHudManager.reload();
+            if (sidebarInfoManager != null) sidebarInfoManager.reload();
+        });
+        moduleRegistry.registerSimple("discord", "Discord 雙向橋接", () -> { if (discordBridgeManager != null) discordBridgeManager.reload(); });
+        moduleRegistry.registerSimple("survival", "生存便利模組（命名／銅塊／蜂箱／工具／夜魅／鐵砧／基岩穿透）", () -> {
+            if (specialNamingManager != null) specialNamingManager.reload();
+            if (copperOxidationManager != null) copperOxidationManager.reload();
+            if (beehiveInfoManager != null) beehiveInfoManager.reload();
+            if (autoBestToolManager != null) autoBestToolManager.reload();
+            if (netherRoofPassManager != null) netherRoofPassManager.reload();
+            if (phantomControlManager != null) phantomControlManager.reload();
+            if (anvilPenaltyManager != null) anvilPenaltyManager.reload();
+            if (villagerInventoryManager != null) villagerInventoryManager.reload();
+            if (leashEnhancementManager != null) leashEnhancementManager.reload();
+            if (decorEditorManager != null) decorEditorManager.reload();
+            if (poseManager != null) poseManager.reload();
+            if (mcMmoBridgeManager != null) mcMmoBridgeManager.reload();
+        });
+        moduleRegistry.registerSimple("tutorial", "新手教學系統", () -> { if (tutorialManager != null) tutorialManager.reload(); });
+        moduleRegistry.registerSimple("planner", "材料規劃器", () -> { if (materialPlannerManager != null) materialPlannerManager.reload(); });
+        moduleRegistry.registerSimple("chunkloader", "區塊加載器", () -> { if (chunkLoaderManager != null) chunkLoaderManager.reload(); });
+    }
+
+    /**
+     * 重新讀取設定檔後，單獨熱重載指定模組。
+     */
+    public boolean reloadSingleModule(String moduleId) {
+        if (moduleRegistry == null || moduleRegistry.get(moduleId) == null) {
+            return false;
+        }
+        reloadConfig();
+        if (configManager != null) {
+            configManager.reload();
+        }
+        return moduleRegistry.reloadModule(moduleId);
+    }
     public VillagerInventoryManager getVillagerInventoryManager() { return villagerInventoryManager; }
     public SpecialNamingManager getSpecialNamingManager() { return specialNamingManager; }
     public CopperOxidationManager getCopperOxidationManager() { return copperOxidationManager; }
@@ -742,6 +866,9 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public PhantomControlManager getPhantomControlManager() { return phantomControlManager; }
     public AnvilPenaltyManager getAnvilPenaltyManager() { return anvilPenaltyManager; }
     public SpecialEnchantManager getSpecialEnchantManager() { return specialEnchantManager; }
+    public DecorEditorManager getDecorEditorManager() { return decorEditorManager; }
+    public PoseManager getPoseManager() { return poseManager; }
+    public McMmoBridgeManager getMcMmoBridgeManager() { return mcMmoBridgeManager; }
 
 
 

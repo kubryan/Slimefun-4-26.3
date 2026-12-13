@@ -41,6 +41,9 @@ public class SlimefunRegistry {
         }
         if (plugin.getFarmManagerService() != null) {
             plugin.getFarmManagerService().registerSlimefunItem();
+            if (plugin.getAgroMachineService() != null) {
+                plugin.getAgroMachineService().registerSlimefunItems(plugin.getFarmManagerService().getFarmItemGroup());
+            }
         }
         if (plugin.getSpecialEnchantManager() != null) {
             plugin.getSpecialEnchantManager().registerSlimefunItems();

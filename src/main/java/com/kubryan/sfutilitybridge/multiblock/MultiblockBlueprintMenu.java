@@ -172,6 +172,28 @@ public class MultiblockBlueprintMenu extends BaseMenu {
             registerButton(null, "layer-up", 46, Material.ARROW, "&a▲ 上一層（第 " + (layerY + 2) + " 層）", List.of());
         }
 
+        // 3D 實體投影按鈕（槽位 47）
+        var holo = plugin.getMultiblockHologramManager();
+        if (holo != null) {
+            boolean active = holo.hasActiveProjection(viewer);
+            registerButton(
+                    null,
+                    "toggle-3d",
+                    47,
+                    active ? Material.REDSTONE_TORCH : Material.BEACON,
+                    active ? "&c&l關閉 3D 實體投影" : "&b&l✨ 啟動 3D 實體投影",
+                    active
+                            ? List.of("&7目前已有進行中的 3D 投影", "&e▸ 點擊立即清除投影")
+                            : List.of(
+                                    "&7在世界中生成專屬半透明 3D 結構投影",
+                                    "&7▪ 缺漏處以&b水藍光框&7提示，放錯處以&c紅光框&7高亮",
+                                    "&7▪ 支援 Shift+左鍵旋轉方向，蓋完自動關閉",
+                                    "",
+                                    "&e▸ 點擊後再拿診斷板手右鍵地面錨定"
+                            )
+            );
+        }
+
         // 材料總表卡
         List<String> matLore = new ArrayList<>();
         matLore.add("&7目前顯示：&b第 " + (layerY + 1) + " / " + st.getHeight() + " 層");
@@ -220,6 +242,19 @@ public class MultiblockBlueprintMenu extends BaseMenu {
             case "layer-up" -> {
                 playClickSound(viewer);
                 new MultiblockBlueprintMenu(plugin, viewer, selected, layerY + 1, offsetX, offsetZ).open();
+            }
+            case "toggle-3d" -> {
+                var holo = plugin.getMultiblockHologramManager();
+                if (holo != null) {
+                    playClickSound(viewer);
+                    viewer.closeInventory();
+                    if (holo.hasActiveProjection(viewer)) {
+                        holo.clearProjection(viewer);
+                        viewer.sendActionBar(colorizeItemText("&7已關閉 3D 多方塊藍圖投影。"));
+                    } else {
+                        holo.beginProjection(viewer, selected);
+                    }
+                }
             }
             case "scroll-x" -> {
                 playClickSound(viewer);

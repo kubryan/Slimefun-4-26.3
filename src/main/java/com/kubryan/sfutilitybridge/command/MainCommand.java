@@ -51,6 +51,21 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
 
+            if (args.length >= 2) {
+                String modId = args[1].toLowerCase(Locale.ROOT);
+                var registry = plugin.getModuleRegistry();
+                if (registry != null && plugin.reloadSingleModule(modId)) {
+                    var mod = registry.get(modId);
+                    sender.sendMessage(BaseMenu.colorizeItemText(
+                            "&a已單獨熱重載模組：&e" + mod.displayName() + " &7(" + mod.id() + ")"));
+                } else {
+                    String available = registry != null ? String.join(", ", registry.listIds()) : "";
+                    sender.sendMessage(BaseMenu.colorizeItemText(
+                            "&c找不到模組 &f" + modId + "&c！可用模組：&e" + available));
+                }
+                return true;
+            }
+
             plugin.reloadPlugin();
             BaseMenu.sendConfigMessage(
                     plugin,
@@ -116,6 +131,24 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         if (args.length > 0) {
             String sub = args[0].toLowerCase(Locale.ROOT);
             switch (sub) {
+                case "invview" -> {
+                    if (args.length >= 2 && plugin.getChatItemShowcaseManager() != null) {
+                        plugin.getChatItemShowcaseManager().openSnapshot(player, args[1]);
+                    }
+                    return true;
+                }
+                case "prefs", "preferences" -> {
+                    if (plugin.getPlayerPreferencesManager() != null) {
+                        var bedrock = plugin.getBedrockFormManager();
+                        if (bedrock != null && bedrock.isAvailableFor(player)) {
+                            bedrock.openPreferencesHubForm(player);
+                        } else {
+                            new com.kubryan.sfutilitybridge.preferences.PlayerPreferencesMenu(
+                                    plugin, plugin.getPlayerPreferencesManager(), player).open();
+                        }
+                    }
+                    return true;
+                }
                 case "hud" -> {
                     if (plugin.getJadeHudManager() == null || !plugin.getJadeHudManager().isFeatureEnabled()) {
                         BaseMenu.sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");

@@ -185,7 +185,8 @@ public final class SpecialEnchantManager {
         SpecialEnchantment chosen = pool.get(rng.nextInt(pool.size()));
         int level = rollLevel(chosen.getMaxLevel(), advanced, rng);
 
-        ItemStack book = util.createSingleBook(chosen, level);
+        boolean bedrockCompact = plugin.getBedrockFormManager() != null && plugin.getBedrockFormManager().isAvailableFor(player);
+        ItemStack book = util.createSingleBook(chosen, level, bedrockCompact);
         StorageNetworkManager.giveOrDrop(player, book);
 
         if (chosen.isCurse()) {
