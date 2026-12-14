@@ -16,7 +16,7 @@
   - 時鐘：降速（延遲增加）
   - 刷怪蛋：換怪，**白名單制**（`spawner-egg-whitelist`，預設原版常見敵對生物）
 - **上限**：`maxNearbyEntities` 硬上限預設 16；每區塊改造籠 ≤ 2、每領地 ≤ 8，超限拒絕放置。靈魂燈籠（免玩家在場）不做，避免 `ChunkLoader` 爆怪風險（KU 定案）。
-- **分工**：`ElectricSpawners` 電力刷怪與本系統原版籠改造不互通；改造籠怪不轉菁英、不掉寶石。mcMMO 經驗上限暫不設限（列待決）。
+- **分工**：`ElectricSpawners` 電力刷怪與本系統原版籠改造不互通；改造籠怪不轉菁英、不掉寶石。mcMMO 經驗不由 SFUtilityBridge 設上限（2026-12-15 KU 定案）：改由 mcMMO 自身 `experience.yml` 的 `Experience_Formula.Mobspawners.Multiplier` 控制，建議設 0.1 讓改造籠農場可緩慢練級；實作前先對照專案內 mcMMO 原始碼確認該設定路徑與預設值，星期五驗收時確認伺服器現值並實測改造籠怪經驗。
 
 ## 2. 附魔台屬性化
 
