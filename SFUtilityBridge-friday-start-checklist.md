@@ -1,10 +1,10 @@
 # SFUtilityBridge 星期五開工清單
 
-> 整理日期：2026-12-15。順序依 `SFUtilityBridge-implementation-order.md`（已 push）：第 0 步基準驗收 → RC3 P1 → RC3 P2 → 飾品欄 P1 → Apo A → Apo B → 飾品欄 P2–3 → Apo C → 地牢 P1；Ponder 與傳送動畫可穿插。生態釣魚列待排清單，不插隊。
+> 整理日期：2026-12-16。順序依 `SFUtilityBridge-implementation-order.md`（已 push）：第 0 步基準驗收 → RC3 P1 → RC3 P2 → 飾品欄 P1 → Apo A → Apo B → 飾品欄 P2–3 → Apo C → 地牢 P1；Ponder 與傳送動畫可穿插。生態釣魚列待排清單，不插隊。
 
 ## 開工前（先做完再餵 agy）
 
-1. `git pull` 最新 main（應含釣魚設計 `cc77733`、MIT LICENSE `3396d1c`、mcMMO 倍率修正 `c701f82`）。
+1. `git pull` 最新 main（應含地牢 HUD 版 `13c2da2`、bedrock 重構規格 `4583e6b`、其餘三份重構規格 `8c64fc3`）。
 2. 備份伺服器 `plugins/SFUtilityBridge/` 資料夾（更新不掉資料原則，驗收前先備份）。
 3. clean build 一次，確認最新版可編譯（`e485f97` 之後版本尚未確認 clean build）。
 4. 伺服器開機冒煙測試：插件正常啟用、主選單可開、舊資料還在。P0 不過就停，先修再談新功能。
@@ -23,6 +23,17 @@
 - LuckPerms `config.yml` 前綴堆疊（`meta-formatting.prefix`）是否開啟——釣魚稱號 Phase 2B 的前提。
 - Discord 伺服器與 Bot 是否已建立、Bot 連線驗收（Discord 整合已實作待驗收）。
 - 美食家在 26.3 正常運作已於 2026-12-15 上線確認；料理線自建、不耦合其 API，GPL 程式碼不得複製進 MIT 專案。
+
+## 重構規格執行順序（4 份，皆已 push 至 repo 根目錄）
+
+原則：先第 0 步基準驗收並記錄現況，再重構；每份獨立 commit、跑同一份回歸清單，過了才下一份。不要四份同批給 agy。
+
+1. **領地監聽器**（`SFUtilityBridge-land-listener-refactor-spec.md`）：最獨立的葉節點，先做。`registerAll` 先維持在主類別原註冊點，不要提前搬進協調器。
+2. **Bedrock 表單**（`SFUtilityBridge-bedrock-refactor-spec.md`）：最大份（4,691 行），門面簽名不變，外部呼叫端零改動；基岩版回歸逐表單點過。
+3. **主選單**（`SFUtilityBridge-mainmenu-refactor-spec.md`）：`open()` 內含基岩版自動導向，排在 bedrock 之後，導向目標定型再拆。
+4. **生命週期**（`SFUtilityBridge-lifecycle-refactor-spec.md`）：最後做。動啟動／關閉／reload 與全部註冊，爆炸半徑最大；等前三份定型，協調器一次註冊最終形態。
+
+排程建議：星期五先完成第 0 步驗收；重構不要擠進同一天全做完，RC3 Phase 1 與重構不要同時開工（出問題分不清來源）。
 
 ## 驗收通過後
 
