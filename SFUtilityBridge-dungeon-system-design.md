@@ -1,15 +1,15 @@
 # SFUtilityBridge 地牢實例系統設計文件（純原生虛空世界版）
 
-> 狀態：定案（2026-12-14 KU 拍板＋顧問團審查修訂＋原始碼傳送防線對接），未 push、未實作。
+> 狀態：定案（2026-12-16 同伴拍板＋顧問團審查＋原始碼傳送防線對接＋v5 模板程式檢查修補（待實機驗證）＋純原生 Boss 引擎定案），未 push、未實作。
 > 開發排程：**排在詞綴＋菁英怪 RC3（`SFUtilityBridge-affix-elite-master-design.md`）Phase 1–2 上線驗證之後**，直接復用其菁英、入侵者 Boss 與個人戰利品箱系統，避免重工。
-> 核心變更：拔除 `Multiverse-Core` / `Multiverse-Portals` 相依，改用 Paper 原生 `WorldCreator` 自建單一虛空世界 `sfb_dungeon`；納入 `EntityDamageEvent` 假死攔截防 `TracesDeath` 衝突、`dungeon_boss.nbt` 缺口修補、ActionBar 進度提示，以及對齊現有 `SFUtilityBridge` 傳送體系的四層防白嫖守衛。
+> 核心變更：拔除 `Multiverse-Core` / `Multiverse-Portals`、`MythicMobs` 與 `EliteMobs` 等所有外部相依，全數由 `SFUtilityBridge` 採純 Paper 26.3 API 內建（虛空世界 `WorldCreator`＋`DungeonBossController` 5 招 YAML 技能積木＋`EntityDamageEvent` 假死攔截＋四層傳送防白嫖守衛），並整合 v5 14 模板（含魔法金屬 M3 主題房與 3 項程式檢查修補；模板為程式生成，尚未進 26.3 遊戲實測）。
 
 ## 1. 結論與技術分工
 
-地牢系統**不需安裝 Multiverse-Core 或 Multiverse-Portals**，也不使用 `Multiverse-Inventories`（地牢必須帶原有詞綴裝與飾品入場）：
+地牢系統**不新增任何第 49 個外部插件**——不安裝 `Multiverse-Core` / `Multiverse-Portals` / `Multiverse-Inventories`，也**不引入 `MythicMobs` 或 `EliteMobs`**（避免 NMS 升版斷裂、Geyser 基岩端模型／hitbox 錯位，以及與無金幣 RC3 詞綴系統衝突）：
 
-- **Paper 原生 `WorldCreator`（`dungeon/` 內建，約 30 行）**：負責建立與載入單一虛空地牢世界 `sfb_dungeon`（空白 `ChunkGenerator`＋固定世界規則），零外部插件衝突、完全不碰 `Galactifun` 星球世界，也不增加第 49 個插件的維護風險。
-- **`SFUtilityBridge`（`dungeon/` 套件）**：負責房間模板拼裝、分區實例分配、隊伍、刷怪、進度 HUD、戰利品、Boss、假死保護、傳送防白嫖守衛、實例回收與防作弊。
+- **Paper 原生 `WorldCreator`（`dungeon/` 內建，約 30 行）**：負責建立與載入單一虛空地牢世界 `sfb_dungeon`（空白 `ChunkGenerator`＋固定世界規則），零外部插件衝突、完全不碰 `Galactifun` 星球世界。
+- **`SFUtilityBridge`（`dungeon/` 套件，純 Paper API、零 NMS）**：負責房間模板拼裝、分區實例分配、隊伍、刷怪、進度 HUD、戰利品、內建輕量 Boss 引擎（`DungeonBossController`）、假死保護、傳送防白嫖守衛、實例回收與防作弊。
 - **實體傳送門（Phase 2 選配）**：改用自家區域觸發（座標範圍／`waypoint/`）或門框方塊偵測，進入後一樣走選單／實例分配流程，不再依賴 `Multiverse-Portals`。
 
 ## 2. 與既有系統重疊與相容檢查
@@ -25,36 +25,74 @@
 - **優點**：免除每隊建世界／刪世界的 I/O 負擔與孤兒世界風險；世界規則集中鎖定（冒險模式、禁自然生怪、禁地獄門／終界門、固定時間）。
 - **代價與防呆**：同世界共用 TPS，須限制全服同時實例數、單實例怪物數與粒子量；禁止任何方塊破壞／放置／流體／爆炸／鞘翅跨區。
 
-## 4. 房間模板與實測修正（`.nbt` 檢查結果）
+## 4. 房間模板與 v5 程式檢查盤點（待實機驗證）（14 個 `.nbt`）
 
-### 4.1 模板來源與現有測試房盤點
-- 管理員於創造模式用原版結構方塊製成 `.nbt` 放於 `dungeons/templates/`（更新 jar 不得覆蓋），由 Paper Structure API 載入放置，並分 tick 掃描實例區域內標記方塊。
-- 第一版僅允許原版方塊，Slimefun 方塊須實機驗證 Structure API 還原度後才開放白名單。
-- **已檢視現有 4 個測試模板（`DataVersion: 4189`）之修補待辦**：
-  - `dungeon_entrance.nbt`（11×7×11）：含 `lime_wool`（出生）、`cyan_wool`（出口），缺封門標記。
-  - `dungeon_combat.nbt`（15×8×15）：含 `red_wool`（刷怪）、`yellow_wool`（戰利品），缺封門標記。
-  - `dungeon_boss.nbt`（17×10×17）：含 `red_wool`、`yellow_wool`、`purple_wool`（Boss），**實測缺少 `cyan_wool`（通關出口標記），開工前必須補上**，否則 Boss 擊殺後無出口方塊可替換。
-  - `dungeon_corridor.nbt`（5×6×9）：純通道結構，正常。
+### 4.1 模板來源與統一規格
+- 管理員於創造模式用原版結構方塊製成 `.nbt` 放於 `dungeons/templates/`（更新 jar 不得覆蓋），由 Paper Structure API 載入放置，並分 tick 掃描實例區域內標記方塊。之後升級更立體的建築僅需覆蓋 `.nbt` 檔，不改一行 Java。
+- **全部 14 個 v5 模板（`DataVersion: 4189`）已完成程式檢查（尚未進 26.3 遊戲實測，見第 9 節 P0 清單）**：100% 封頂天花板、南北軸 3×3 門洞對齊，且完成 3 項程式檢查修補：
+  - **入口房（1 間，北門 `N=9`）**：`dungeon_entrance.nbt`（11×7×11，含 `lime_wool`、`cyan_wool`）。
+  - **走廊（2 間，南北雙門 `N=9, S=9`）**：
+    - `dungeon_corridor.nbt`（5×6×9，標準石磚走廊）。
+    - `dungeon_corridor_trap.nbt`（5×6×13，v5 已將 6 個 `dispenser` 朝向走廊內側並填入 64 支箭矢；由程式監聽 `PlayerInteractEvent` `Action.PHYSICAL` 踩踏 `stone_pressure_plate` 直接發射箭矢，不依賴複雜紅石；**Phase 2 啟用**）。
+  - **標準戰鬥／寶藏房（4 間，南北雙門 `N=9, S=9`）**：
+    - `dungeon_combat.nbt`（15×8×15）、`dungeon_combat_crypt.nbt`（15×8×15，地穴）。
+    - `dungeon_combat_lava.nbt`（15×8×15，v5 已移除 `y=1` 液態熔岩改為嵌入式 `y=0` 岩漿塊溝槽＋中央 3 格安全橋，杜絕淹水、墜落虛空與基岩版擊退掉漿挫折）。
+    - `dungeon_treasure.nbt`（9×6×9，v5 已補開 3×3 北門，可直接串接於主線作休整／獎勵房；Phase 2 亦可配合岔路走廊掛於支線）。
+  - **魔法金屬 M3 風格主題戰鬥房（4 間，南北雙門 `N=9, S=9`）**：
+    - `dungeon_m3_skeleton_cellar.nbt`（13×7×13，骷髏地窖）。
+    - `dungeon_m3_white_snake_temple.nbt`（15×9×15，白蛇神殿）。
+    - `dungeon_m3_rose_tower.nbt`（11×10×11，玫瑰塔；含 18 塊裝飾用 `pink_wool`）。
+    - `dungeon_m3_undead_tomb.nbt`（15×8×15，不死古墓）。
+  - **Boss 房（3 間，南門 `S=9`，全數具備 `red/yellow/purple/cyan_wool`）**：
+    - `dungeon_boss.nbt`（17×10×17，v5 已補齊 `cyan_wool` 出口）。
+    - `dungeon_boss_throne.nbt`（17×10×17，王座 Boss 房）。
+    - `dungeon_m3_sky_boss.nbt`（17×10×17，天空神殿 Boss 房）。
 
-### 4.2 標記方塊定義（全數收進 YAML，不寫死）
-- `red_wool`：刷怪點；`yellow_wool`：個人化戰利品箱；`purple_wool`：Boss 生成點；`lime_wool`：入口出生點；`cyan_wool`：通關／離開出口；`orange_wool`（Phase 2 預留）：清怪封門點。
+### 4.2 標記方塊定義（嚴格白名單，全數收進 YAML）
+- **僅掃描白名單標記羊毛**：`red_wool`（刷怪點）、`yellow_wool`（個人化戰利品箱）、`purple_wool`（Boss 生成點）、`lime_wool`（入口出生點）、`cyan_wool`（通關／離開出口）、`orange_wool`（Phase 2 預留：清怪封門點）。
+- **防誤刪規則**：掃描器**嚴禁通吃 `*_wool`**，必須只比對 YAML 白名單，確保 `dungeon_m3_rose_tower.nbt` 的 18 塊裝飾用 `pink_wool` 不被刪除。
 
 ## 5. 進入流程與遊玩體驗（含進度 HUD）
 
-1. 玩家從主選單（Java 箱子 GUI／基岩表單）選擇難度與消耗「入場鑰匙」（消耗 Slimefun／原版材料控產），進入大廳／實例分配。
+1. 玩家從主選單（Java 箱子 GUI／基岩表單）選擇難度與「入場鑰匙」（消耗 Slimefun／原版材料控產；鑰匙於實例就緒、核發入場憑證時才扣除，分配或生成失敗不扣），進入大廳／實例分配。
 2. 系統檢查：冷卻、同時實例上限、玩家是否已在其他實例、背包／飾品狀態（如未處於靈魂出竅）。
 3. 分配實例區域並分批貼房、替換標記；**全部就緒後才核發一次性合法入場憑證並傳送玩家**。
 4. **遊玩中即時提示（Java＋基岩共用）**：
+   - 踏入主題房時顯示簡短 ActionBar／Title 副標提示主題氛圍（不刷長篇聊天字）。
    - 戰鬥／Boss 房進行中，透過 **ActionBar 顯示剩餘怪物數**（例如 `戰鬥進度：剩餘 4 隻怪物`），讓玩家明確知道還要清幾隻。
    - 斷線重連時，若原實例仍保留席位，登入立即發送提示與一鍵返回入口按鈕／指令。
 5. 通關（擊殺 Boss 開啟 `cyan_wool` 出口）、主動離開或逾時後，結算並回收該區實例方塊與實體。
 
-## 6. 內容注入：接既有系統，不重做
+## 6. 內容注入：主題怪池與二階段特色 Boss 系統
 
+### 6.1 房間怪池與輕量主題參數（`dungeons/rooms.yml`）
 - **普通怪／菁英怪**：直接呼叫 `elite/` 屬性與詞綴套用器（標記 `sfu_dungeon_instance` PDC，不走自然生成冷卻）。
-- **Boss**：直接接入入侵者 Boss 的宣告、Paper 原生 BossBar、信標柱與掉落規則。
-- **戰利品**：接個人化戰利品箱（`apotheosis/` §4），原箱本體保持空白防偷取，依地牢難度注入詞綴裝、寶石與探索寶物。
-- **難度與任務**：Phase 1 難度只綁地牢階級，Phase 3 再綁 Galactifun 星球進度；通關接任務書（`quest/`），mcMMO 經驗先記錄數據暫不硬設上限。
+- **主題怪池與輕量房間參數**：每個模板可選填 `mob-pool`、`waves`（波次）與 `ambient-hook`（Phase 2 選配），在不寫複雜自訂 AI 的前提下做出魔法金屬 RPG 體感：
+  - `dungeon_m3_skeleton_cellar` / `dungeon_m3_undead_tomb`：亡靈系怪池（骷髏、凋零骷髏、屍殼），支援 `waves: 2` 破棺增援。
+  - `dungeon_m3_white_snake_temple`：毒系怪池（洞穴蜘蛛、女巫、沼骸），Phase 2 可加中央祭壇定時短暫原版毒霧（`AreaEffectCloud`）。
+  - `dungeon_m3_rose_tower`：法系／近戰混編，Phase 2 可加中央核心定時為場上怪物微幅回血機制。
+  - 命名與文案保持原創二創風格，避免直接照搬外部模組專有名詞造成版權或玩家預期落差。
+
+### 6.2 地牢 Boss 系統：純 Paper API 內建引擎＋5 招 YAML 技能積木＋3 隻二階段特色王
+- **引擎選型定案**：由 `SFUtilityBridge` 內建輕量 `DungeonBossController`（約 250–350 行純 Paper API、零 NMS、零外部依賴），不引入 `MythicMobs` 或 `EliteMobs`。保留 `BossSkill` 與 `BossSpawner` 介面以利日後擴充（未來若確實要導入 3D 骨架模型，再以選配 `softdepend` 掛接，不影響現有核心）。
+- 拒絕為單一 Boss 硬編碼複雜狀態機，並嚴格遵守**無鎖血無敵、無解盾卡關、Java＋基岩皆可閃招**原則（設定全數收進 `dungeons/bosses.yml`）：
+
+1. **5 個可重複組合的原版 Paper 技能積木**：
+   - `GROUND_SLAM`（震地重擊）：鎖定周圍半徑，1.5 秒地面高亮紅圈粒子前搖後造成範圍傷害與短暫擊退。
+   - `SUMMON_ADDS`（護衛增援）：於 50% 血線轉階段時，於房內 `red_wool` 點位召喚 2 隻主題護衛怪（上限鎖定，不無限召）。
+   - `PROJECTILE_VOLLEY`（扇形彈幕）：前搖後朝目標方向發射 3–5 枚凋零頭顱／火球／箭矢。
+   - `BLINK_STRIKE`（預警閃現）：於目標附近地面顯示 1.5 秒落點粒子後現身斬擊（絕不無預警背後瞬殺）。
+   - `HAZARD_RING`（區域危險圈）：前搖後於地面生成短暫 `AreaEffectCloud`（毒霧／火焰／落雷預警區），逼迫玩家繞柱走位。
+
+2. **3 間 Boss 房對應 3 隻固定職責二階段王（100% / 50% 血線）**：
+   - **石磚古殿（`dungeon_boss`）— 重甲守護者**：近戰坦克定位；技能 `GROUND_SLAM` + 50% 血 `SUMMON_ADDS`（2 隻骷髏護衛）；戰利品箱微幅偏向**近戰武器與攻擊詞綴**。
+   - **王座大廳（`dungeon_boss_throne`）— 亡靈領主**：中遠程控場定位；技能 `PROJECTILE_VOLLEY`（凋零彈幕）+ `HAZARD_RING`（地面毒霧圈）；戰利品箱微幅偏向**防具詞綴與寶石**。
+   - **天空神殿（`dungeon_m3_sky_boss`）— 蒼穹審判者**：機動遠程定位；技能 `HAZARD_RING`（落雷預警區）+ `GROUND_SLAM`（擊退風暴）；戰利品箱微幅偏向**遠程武器與飾品強化素材**。
+
+3. **數值護欄與基岩版可讀性規範**：
+   - **單次傷害上限（Damage Cap）**：每擊最多扣除 Boss 最大血量的 `8%–10%`（YAML 可調），防止畢業詞綴裝 3 秒蒸發 Boss，同時將單人標準 Boss 戰時長控制在 **60–90 秒**；多人組隊僅線性縮放 Boss 血量，不拉高單擊秒殺傷害。
+   - **1.5–2 秒強制前搖**：所有技能施放前皆給足 1.5–2 秒地面外框粒子（基岩端維持 50% 粒子密度但高亮邊界）＋清脆警告音效＋簡短 ActionBar 警語（例如 `§c⚠ 震地重擊！快退開！`）。
+   - **結算與宣告**：直接復用 `elite/` 入侵者 Boss 的 Paper 原生 BossBar、擊殺播報與 `apotheosis/` 個人化戰利品箱（原箱本體保持空白防偷取）；通關接任務書（`quest/`），mcMMO 經驗先記錄數據暫不硬設上限。
 
 ## 7. 防作弊、假死保護與傳送防白嫖守衛
 
@@ -81,50 +119,36 @@
      - 登入時若玩家身在 `sfb_dungeon` 但不屬於任何進行中的實例（或實例已回收／逾時），立即傳回進場前安全座標或主世界出生點。
 
 2. **既有類別與方法預檢清單（提供 Java GUI／基岩表單清楚中文提示，避免點了才被靜默攔截）**：
-   - **`EssentialsHomeService`**：
-     - `setHome()`：開頭攔截身在 `sfb_dungeon` 設家。
-     - `teleportHome()`：若目標 `homeLocation` 在 `sfb_dungeon` 直接攔截。
-     - `completeEssentialsArrival()`（原第 461 行 `liveUser.setLastLocation(origin)`）：加 `!isDungeonWorld(origin)` 判斷，離場不寫入 `/back`。
-   - **`EssentialsWarpService`**：
-     - `createWarp()`：開頭攔截身在 `sfb_dungeon` 建立公開地標。
-     - `teleportWarp()`：若目標 `warpLocation` 在 `sfb_dungeon` 直接攔截。
-     - `recordWarpBackLocation()`（原第 194 行 `user.setLastLocation(origin)`）：加 `!isDungeonWorld(origin)` 判斷。
-   - **`EssentialsBackService`**：
-     - `teleportBack()`：檢查 `lastLocation.getWorld()`，若為 `sfb_dungeon` 直接回傳失敗提示。
-     - `completeBackArrival()`（原第 86 行 `liveUser.setLastLocation(origin)`）：加 `!isDungeonWorld(origin)` 判斷。
-   - **`EssentialsTeleportService`**：
-     - `sendTpaInternal()` 與 `acceptTpa()`：任一方（`sender`/`target` 或 `traveler`/`anchor`）身在 `sfb_dungeon` 時直接攔截。
-     - `acceptTpa()`（原第 365 行 `travelerUser.setLastLocation(...)`）：加 `!isDungeonWorld(...)` 判斷。
-   - **`EssentialsRtpService`（必補隱藏地雷）**：
-     - `isAllowedWorld()`（原第 416 行在 `allowedWorlds.isEmpty()` 時會放行所有 `Environment.NORMAL` 世界）：**必須顯式排除 `sfb_dungeon`**，避免 `teleport.yml` 維持 `allowed-worlds: []` 時玩家在副本內觸發 RTP 飛進別隊實例。
-   - **`HomeTeleportAnimationManager`**：
-     - 目的地為 `sfb_dungeon` 時禁止啟動高空裂隙動畫；若玩家身在 `sfb_dungeon` 觸發合法離場傳送，跳過 `Y+80` 升空動畫（避免穿過封閉屋頂看到隔壁實例）改採直接傳送。
-   - **`SoulProjectionManager` 與 `WaypointManager`**：
-     - `SoulProjectionManager`：於 `sfb_dungeon` 內禁止啟動靈魂出竅，防止旁觀者穿牆探圖／偷看 Boss 房與隔壁實例。
-     - `WaypointManager`：雖為純羅盤導航無傳送能力，仍於 `createWaypointAtCurrentLocation()` 與 `createWaypointManual()` 禁止建立 `sfb_dungeon` 路徑點，避免殘留無效副本座標。
-   - **`LandSettings`（`gameplay/land.yml`）**：維持白名單制，絕不將 `sfb_dungeon` 加入 `allowed-worlds`，即可天然阻斷圈地與領地傳送。
+   - **`EssentialsHomeService`**：`setHome()` 攔截地牢設家；`teleportHome()` 攔截目的地為地牢；`completeEssentialsArrival()`（原第 461 行 `liveUser.setLastLocation(origin)`）加 `!isDungeonWorld(origin)` 判斷。
+   - **`EssentialsWarpService`**：`createWarp()` 攔截地牢建地標；`teleportWarp()` 攔截目的地為地牢；`recordWarpBackLocation()`（原第 194 行 `user.setLastLocation(origin)`）加 `!isDungeonWorld(origin)` 判斷。
+   - **`EssentialsBackService`**：`teleportBack()` 檢查 `lastLocation` 不得為 `sfb_dungeon`；`completeBackArrival()`（原第 86 行）加 `!isDungeonWorld(origin)` 判斷。
+   - **`EssentialsTeleportService`**：`sendTpaInternal()` 與 `acceptTpa()` 攔截任一方在 `sfb_dungeon`；`acceptTpa()`（原第 365 行 `travelerUser.setLastLocation(...)`）加 `!isDungeonWorld(...)` 判斷。
+   - **`EssentialsRtpService`（必補隱藏地雷）**：`isAllowedWorld()`（原第 416 行在 `allowedWorlds.isEmpty()` 時放行所有 `Environment.NORMAL` 世界）必須顯式排除 `sfb_dungeon`。
+   - **`HomeTeleportAnimationManager`**：目的地為 `sfb_dungeon` 禁止啟動高空裂隙動畫；身在 `sfb_dungeon` 合法離場時跳過 `Y+80` 升空動畫改直接傳送。
+   - **`SoulProjectionManager` 與 `WaypointManager`**：地牢內禁止靈魂出竅與建立個人探索路徑點。
+   - **`LandSettings`（`gameplay/land.yml`）**：維持白名單制，絕不將 `sfb_dungeon` 加入 `allowed-worlds`。
 
 ### 7.3 空間邊界與異常復原
-- **空間邊界**：冒險模式、禁止方塊破壞／放置、活塞、爆炸、流體跨區、鞘翅飛行。
+- **空間邊界**：冒險模式、禁止方塊破壞／放置、活塞、爆炸、**`BlockFromToEvent` 全域鎖死 `sfb_dungeon` 流體流動**、鞘翅飛行。
 - **異常復原**：斷線保留實例席位一段時間，逾時釋放；伺服器重啟後啟動掃描，將殘留於 `sfb_dungeon` 的玩家安全傳回主世界出生點並回收未完成實例。
 - **ClearLag 與機器**：確認 ClearLag 不清地牢 Boss 與標記實體；禁止於 `sfb_dungeon` 放置 `ChunkLoader` 與刷怪籠。
 
 ## 8. 資料與設定
 
-- `gameplay/dungeon.yml`（預設 `enabled: false`）：含世界名 `sfb_dungeon`、同時實例上限、區域間距、逾時、隊伍上限、入場鑰匙配方、標記羊毛定義。
-- `dungeons/templates/`：房間 `.nbt` 模板；`dungeons/rooms.yml`：房間權重與難度池。
+- `gameplay/dungeon.yml`（預設 `enabled: false`）：含世界名 `sfb_dungeon`、同時實例上限、區域間距、逾時、隊伍上限、入場鑰匙配方、標記羊毛白名單定義。
+- `dungeons/templates/`：v5 的 14 個 `.nbt` 模板；`dungeons/rooms.yml`：房間權重、難度池、`mob-pool`、`waves` 與 `ambient-hook`；`dungeons/bosses.yml`：3 隻特色 Boss 數值、技能積木組合、單次傷害上限與掉落偏向。
 - DB 實例表：實例 ID、隊長、成員、難度、區域原點、狀態、開始／結束時間、通關結果。
 - 套件 `dungeon/`，`ConfigManager` 註冊，`BridgeModule` 只做熱重載（不中斷進行中實例），監聽器於主類別手動註冊。
 
 ## 9. 分期與驗收
 
-- **Phase 1（證明整條鏈）**：原生 `WorldCreator` 建 `sfb_dungeon` → 單人＋選單＋鑰匙入場 → 3 種房間貼圖與標記掃描（補齊 `dungeon_boss.nbt` `cyan_wool`）→ 假死回入口房 → `DungeonTeleportGuard` 與既有服務傳送防線 → ActionBar 剩餘怪數 → 個人戰利品、Boss 與通關回收。
-- **Phase 2（可玩版本）**：房間變體隨機拼裝、封門清怪（`orange_wool`）、多難度、組隊、斷線重連、自家實體傳送門觸發區、任務書／Discord 通關播報。
-- **Phase 3（主題地牢）**：Galactifun 星球主題房間池與進度綁定、陷阱與謎題房、限時排行榜。
+- **Phase 1（證明整條鏈）**：原生 `WorldCreator` 建 `sfb_dungeon` → 單人＋選單＋鑰匙入場 → 啟用 v5 中 13 間直通房與 3 間 Boss 房（含 4 間 M3 主題房與 `mob-pool`；暫緩 `dungeon_corridor_trap`）→ 假死回入口房 → `DungeonTeleportGuard` 與既有服務傳送防線 → ActionBar 剩餘怪數 → 內建 `DungeonBossController`（5 招積木＋3 隻二階段特色王）→ 個人戰利品與通關回收。
+- **Phase 2（可玩版本）**：啟用 `dungeon_corridor_trap`（踩板發射器程式觸發）、封門清怪（`orange_wool`）、M3 輕量主題機制（毒霧／破棺二波／回血核心）、多難度、組隊、斷線重連、自家實體傳送門觸發區、任務書／Discord 通關播報。
+- **Phase 3（主題地牢）**：Galactifun 星球主題房間池與進度綁定、謎題房、限時排行榜。
 
 ### 開工前 P0 實機驗證清單（精簡版）
 1. Purpur 26.3 原生 `WorldCreator` 建立 `sfb_dungeon` 後，重啟伺服器載入正常且完全不影響 `Galactifun` 星球世界。
-2. `DataVersion: 4189` 測試 `.nbt` 模板透過 Structure API 分批貼上正常且無 TPS 尖峰。
+2. v5 的 `DataVersion: 4189` 模板透過 Structure API 分批貼上正常且無 TPS 尖峰；確認玫瑰塔 `pink_wool` 不被誤刪、熔岩房無流體溢流。
 3. 假死攔截於 `sfb_dungeon` 生效，確認 `TracesDeath` 不會生成墓碑且裝備零複製。
 4. 傳送防白嫖驗證：地牢內無法 `/sethome`、`/setwarp`、`/tpa`、`/tpahere`、`/rtp`、靈魂出竅與建路徑點；離場後 `/back` 無法回地牢；任何無入場憑證之傳送皆被 `DungeonTeleportGuard` 攔截。
-5. 基岩版玩家經選單進出、假死回入口、ActionBar 剩餘怪數與 BossBar 顯示正常；實例回收後實體與方塊完全清除。
+5. Boss 戰驗證：單次傷害上限生效、1.5–2 秒前搖粒子＋音效＋ActionBar 警語於 Java 與基岩版皆清晰可躲；實例回收後實體與方塊完全清除。
