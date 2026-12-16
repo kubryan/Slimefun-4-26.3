@@ -1,8 +1,8 @@
 # SFUtilityBridge 地牢實例系統設計文件（純原生虛空世界版）
 
-> 狀態：定案（2026-12-16 同伴拍板＋顧問團審查＋原始碼傳送防線對接＋v5 模板程式檢查修補（待實機驗證）＋純原生 Boss 引擎定案），未 push、未實作。
+> 狀態：定案（2026-12-16 同伴拍板＋顧問團審查＋原始碼傳送防線對接＋v5 模板程式檢查修補（待實機驗證）＋純原生 Boss 引擎與 HUD 頻道防衝突定案），未 push、未實作。
 > 開發排程：**排在詞綴＋菁英怪 RC3（`SFUtilityBridge-affix-elite-master-design.md`）Phase 1–2 上線驗證之後**，直接復用其菁英、入侵者 Boss 與個人戰利品箱系統，避免重工。
-> 核心變更：拔除 `Multiverse-Core` / `Multiverse-Portals`、`MythicMobs` 與 `EliteMobs` 等所有外部相依，全數由 `SFUtilityBridge` 採純 Paper 26.3 API 內建（虛空世界 `WorldCreator`＋`DungeonBossController` 5 招 YAML 技能積木＋`EntityDamageEvent` 假死攔截＋四層傳送防白嫖守衛），並整合 v5 14 模板（含魔法金屬 M3 主題房與 3 項程式檢查修補；模板為程式生成，尚未進 26.3 遊戲實測）。
+> 核心變更：拔除 `Multiverse-Core` / `Multiverse-Portals`、`MythicMobs` 與 `EliteMobs` 等所有外部相依，全數由 `SFUtilityBridge` 採純 Paper 26.3 API 內建（虛空世界 `WorldCreator`＋`DungeonBossController` 5 招 YAML 技能積木＋`EntityDamageEvent` 假死攔截＋四層傳送防白嫖守衛），並整合 v5 14 模板（含魔法金屬 M3 主題房與 3 項程式檢查修補；模板為程式生成，尚未進 26.3 遊戲實測），將地牢 HUD 全數移出 ActionBar 以徹底避開 mcMMO 洗版衝突。
 
 ## 1. 結論與技術分工
 
@@ -17,6 +17,7 @@
 - 48 插件清單內無其他地牢實例系統；`Galactifun` 自行管理星球世界，地牢獨立存在於 `sfb_dungeon`，不直接在星球地表生成實例。
 - **復用既有系統**：菁英怪（`elite/`）、入侵者 Boss 宣告與個人戰利品箱（`apotheosis/`）、任務書（`quest/`）、路徑點（`waypoint/`）皆直接串接，不另造一套。
 - **`TracesDeath` 死亡衝突防護（必做）**：地牢內定案「死亡保留背包不噴裝、回入口房」。若直接觸發原版 `PlayerDeathEvent`，`TracesDeath` 會在實例內生成墓碑，實例一回收墓碑即蒸發或造成複製漏洞。改採**假死攔截機制**（見第 7.1 節）並同步將 `sfb_dungeon` 列入 `TracesDeath` 排除世界作為雙重保險。
+- **`mcMMO` ActionBar 衝突防護（必做）**：因伺服器將 mcMMO 經驗與技能通知輸出至 ActionBar，戰鬥中高頻揮擊會瞬間覆蓋 ActionBar 內容。地牢系統一律**不把保命警語與戰鬥進度放在 ActionBar**，改由 **Paper 原生 `BossBar`（清怪進度／Boss 血條）＋ 空主標題 `SubTitle`（技能前搖／進房主題／假死提示）** 承載，將 ActionBar 全權讓給 mcMMO，零閃爍、零遮擋。
 
 ## 3. 實例空間方案：單一虛空地牢世界＋分區實例
 
@@ -52,15 +53,15 @@
 - **僅掃描白名單標記羊毛**：`red_wool`（刷怪點）、`yellow_wool`（個人化戰利品箱）、`purple_wool`（Boss 生成點）、`lime_wool`（入口出生點）、`cyan_wool`（通關／離開出口）、`orange_wool`（Phase 2 預留：清怪封門點）。
 - **防誤刪規則**：掃描器**嚴禁通吃 `*_wool`**，必須只比對 YAML 白名單，確保 `dungeon_m3_rose_tower.nbt` 的 18 塊裝飾用 `pink_wool` 不被刪除。
 
-## 5. 進入流程與遊玩體驗（含進度 HUD）
+## 5. 進入流程與遊玩體驗（含無衝突進度 HUD）
 
 1. 玩家從主選單（Java 箱子 GUI／基岩表單）選擇難度與「入場鑰匙」（消耗 Slimefun／原版材料控產；鑰匙於實例就緒、核發入場憑證時才扣除，分配或生成失敗不扣），進入大廳／實例分配。
 2. 系統檢查：冷卻、同時實例上限、玩家是否已在其他實例、背包／飾品狀態（如未處於靈魂出竅）。
 3. 分配實例區域並分批貼房、替換標記；**全部就緒後才核發一次性合法入場憑證並傳送玩家**。
-4. **遊玩中即時提示（Java＋基岩共用）**：
-   - 踏入主題房時顯示簡短 ActionBar／Title 副標提示主題氛圍（不刷長篇聊天字）。
-   - 戰鬥／Boss 房進行中，透過 **ActionBar 顯示剩餘怪物數**（例如 `戰鬥進度：剩餘 4 隻怪物`），讓玩家明確知道還要清幾隻。
-   - 斷線重連時，若原實例仍保留席位，登入立即發送提示與一鍵返回入口按鈕／指令。
+4. **遊玩中即時提示（Java＋基岩共用，全面避開 mcMMO ActionBar）**：
+   - **進房主題提示**：踏入主題房時以「空主標題＋短 `SubTitle`」呈現主題氛圍（不佔用 ActionBar、不刷長篇聊天字）。
+   - **戰鬥清怪進度**：普通戰鬥房進行中，透過頂部 **Paper 原生 `BossBar`** 顯示剩餘怪物數與進度比例（例如 `⚔ 戰鬥進度：剩餘 4 / 6 隻`），進入 Boss 房時無縫切換為 Boss 血條，完全不與 mcMMO 經驗條閃爍打架。
+   - **斷線重連**：若原實例仍保留席位，登入立即發送提示與一鍵返回入口按鈕／指令。
 5. 通關（擊殺 Boss 開啟 `cyan_wool` 出口）、主動離開或逾時後，結算並回收該區實例方塊與實體。
 
 ## 6. 內容注入：主題怪池與二階段特色 Boss 系統
@@ -91,7 +92,7 @@
 
 3. **數值護欄與基岩版可讀性規範**：
    - **單次傷害上限（Damage Cap）**：每擊最多扣除 Boss 最大血量的 `8%–10%`（YAML 可調），防止畢業詞綴裝 3 秒蒸發 Boss，同時將單人標準 Boss 戰時長控制在 **60–90 秒**；多人組隊僅線性縮放 Boss 血量，不拉高單擊秒殺傷害。
-   - **1.5–2 秒強制前搖**：所有技能施放前皆給足 1.5–2 秒地面外框粒子（基岩端維持 50% 粒子密度但高亮邊界）＋清脆警告音效＋簡短 ActionBar 警語（例如 `§c⚠ 震地重擊！快退開！`）。
+   - **1.5–2 秒強制前搖（避開 ActionBar）**：所有技能施放前皆給足 1.5–2 秒地面外框粒子（基岩端維持 50% 粒子密度但高亮邊界）＋清脆警告音效＋**空主標題 `SubTitle` 短警語**（例如主標題 `""`、副標題 `§c⚠ 震地重擊！快退開！`，`fadeIn: 0ms / stay: 1200ms / fadeOut: 200ms`），確保不被 mcMMO 經驗條洗掉且不擋準心。
    - **結算與宣告**：直接復用 `elite/` 入侵者 Boss 的 Paper 原生 BossBar、擊殺播報與 `apotheosis/` 個人化戰利品箱（原箱本體保持空白防偷取）；通關接任務書（`quest/`），mcMMO 經驗先記錄數據暫不硬設上限。
 
 ## 7. 防作弊、假死保護與傳送防白嫖守衛
@@ -101,7 +102,7 @@
   1. 取消致命傷事件（不觸發 `PlayerDeathEvent`，徹底避開 `TracesDeath` 墓碑）。
   2. 回滿生命與飽食度、清除負面藥水效果與著火狀態。
   3. 傳送回該實例入口房出生點，扣除實例復活次數（若有設定；耗盡則結算失敗傳回主世界）。
-  4. 發送 Title／ActionBar 提示「你在地牢中倒下了（保留裝備）」。
+  4. 以 `Title` / `SubTitle` 提示「你在地牢中倒下了（保留裝備）」（不依賴 ActionBar）。
 
 ### 7.2 傳送防白嫖守衛（對齊現有 `SFUtilityBridge` 原始碼）
 因現有專案採「`SFUtilityBridge` GUI／無縫裂隙動畫 + 底層 `EssentialsX`」雙軌並行，為徹底杜絕玩家在副本內設家／設地標、利用 `/back` 免費重進、`/tpahere` 拉人白嫖、或在地牢內觸發 `RTP` 飛到隔壁實例，採**底層絕對兜底 + 既有服務友善預檢**兩層防護：
@@ -142,7 +143,7 @@
 
 ## 9. 分期與驗收
 
-- **Phase 1（證明整條鏈）**：原生 `WorldCreator` 建 `sfb_dungeon` → 單人＋選單＋鑰匙入場 → 啟用 v5 中 13 間直通房與 3 間 Boss 房（含 4 間 M3 主題房與 `mob-pool`；暫緩 `dungeon_corridor_trap`）→ 假死回入口房 → `DungeonTeleportGuard` 與既有服務傳送防線 → ActionBar 剩餘怪數 → 內建 `DungeonBossController`（5 招積木＋3 隻二階段特色王）→ 個人戰利品與通關回收。
+- **Phase 1（證明整條鏈）**：原生 `WorldCreator` 建 `sfb_dungeon` → 單人＋選單＋鑰匙入場 → 啟用 v5 中 13 間直通房與 3 間 Boss 房（含 4 間 M3 主題房與 `mob-pool`；暫緩 `dungeon_corridor_trap`）→ 假死回入口房 → `DungeonTeleportGuard` 與既有服務傳送防線 → 頂部 `BossBar` 剩餘怪數 → 內建 `DungeonBossController`（5 招積木＋3 隻二階段特色王＋`SubTitle` 前搖警語）→ 個人戰利品與通關回收。
 - **Phase 2（可玩版本）**：啟用 `dungeon_corridor_trap`（踩板發射器程式觸發）、封門清怪（`orange_wool`）、M3 輕量主題機制（毒霧／破棺二波／回血核心）、多難度、組隊、斷線重連、自家實體傳送門觸發區、任務書／Discord 通關播報。
 - **Phase 3（主題地牢）**：Galactifun 星球主題房間池與進度綁定、謎題房、限時排行榜。
 
@@ -151,4 +152,4 @@
 2. v5 的 `DataVersion: 4189` 模板透過 Structure API 分批貼上正常且無 TPS 尖峰；確認玫瑰塔 `pink_wool` 不被誤刪、熔岩房無流體溢流。
 3. 假死攔截於 `sfb_dungeon` 生效，確認 `TracesDeath` 不會生成墓碑且裝備零複製。
 4. 傳送防白嫖驗證：地牢內無法 `/sethome`、`/setwarp`、`/tpa`、`/tpahere`、`/rtp`、靈魂出竅與建路徑點；離場後 `/back` 無法回地牢；任何無入場憑證之傳送皆被 `DungeonTeleportGuard` 攔截。
-5. Boss 戰驗證：單次傷害上限生效、1.5–2 秒前搖粒子＋音效＋ActionBar 警語於 Java 與基岩版皆清晰可躲；實例回收後實體與方塊完全清除。
+5. Boss 戰與 HUD 驗證：單次傷害上限生效；戰鬥中持續觸發 mcMMO ActionBar 時，頂部 `BossBar` 清怪進度／Boss 血條與空主標題 `SubTitle` 技能前搖警語於 Java 與基岩版皆清晰不閃爍；實例回收後實體與方塊完全清除。
