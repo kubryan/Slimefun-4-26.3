@@ -26,3 +26,17 @@
 - [ ] 在 `EntityRemoveEvent` 處理處加 debug log（觸發時間、移除數量），跑一輪完整倒數比對。
 - [ ] 確認 `/sfbridge reload` 是否重建 SidebarInfoManager 並清掉 `clearLagLastResetMs`。
 - [ ] 修法方向：只在「定時掃地」時校準（例如檢查移除數量門檻、或比對 ClearLag 內部排程），或改為純時間推算＋事件僅作誤差修正（誤差超過門檻才重置）。
+
+## 查證結果（2026-12-16 晚間，ClearLag 原始碼 bob7l/Clearlag）
+
+1. `EntityRemoveEvent` 只有 `world` 與 `entities` 兩個欄位，**沒有原因／來源欄位**，無法分辨定時掃地與其他移除。
+2. 事件由 `EntityManager.removeEntities(List, World)` 統一觸發，**清單為空也照樣觸發、逐世界各一次**。
+3. 呼叫路徑不只定時掃地（`ClearTask`），還包括 `/lagg clear`、`/lagg area`、killmobs、triggered removal（`EntityCleanerJob`）。
+4. 現行寫法任何一次事件都重置 `clearLagLastResetMs`，與「倒到 7:11 跳回 7:40」吻合。伺服器 ClearLag 實際版本未確認，星期五核對版本與 `autoremoval-interval` 現值。
+
+## 建議修法（時間窗把關）
+
+- 新增 `clearLagSynced` 旗標：開機後第一次事件無條件校準並設已同步。
+- 已同步後只接受接近到期的事件（`elapsedSec >= interval - 10`），其餘忽略。
+- 空清單事件直接忽略。
+- 驗收：完整倒數一輪到 0 附近重置；中途手動 `/lagg clear` 倒數不跳回。
