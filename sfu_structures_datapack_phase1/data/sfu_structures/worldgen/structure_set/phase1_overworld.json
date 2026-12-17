@@ -1,0 +1,18 @@
+{
+  "structures": [
+    {
+      "structure": "sfu_structures:ruin_outpost",
+      "weight": 2
+    },
+    {
+      "structure": "sfu_structures:sunken_shrine",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 74928163,
+    "spacing": 32,
+    "separation": 14
+  }
+}
