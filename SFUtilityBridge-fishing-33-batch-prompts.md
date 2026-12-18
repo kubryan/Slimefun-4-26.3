@@ -1,6 +1,8 @@
 # 生態釣魚剩餘 33 條｜可直接複製的完整 Prompt
 
 > 依 2026-12-16 已 push 的 36 條清單（commit `54c0b65`）展開：每條都是完整 prompt，不用再自己接模板。風格定案不變：原版像素風、側面橫躺頭左尾右、32x32、只有傳說魚有金色特效（3 條傳說已完成並經同伴確認，不在此檔）。
+>
+> 進度（2026-12-18）：海洋池 1–7 已生成、去背縮 32x32 並上傳 repo `fishing-textures/`（1 號 `57cc5db`、2 號 `7d01dca`、3–4 號 `9fd9e75`、5–7 號 `e175362`），加傳說 8 號海洋池齊。剩下 26 條：河流 9–14、沼澤 15–18、雪地 20–23、洞穴 24–27、末地 33–35、地獄 28–32。
 
 ## 建議生成順序
 
@@ -12,43 +14,43 @@
 
 ### 海洋（8 條）
 
-**1. 淺灘銀鯡**（普通・常駐）
+**1. 淺灘銀鯡** ✅ 已完成上傳（普通・常駐）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: small silver herring, light grey scales, simple fins
 ```
 
-**2. 珊瑚礁雀鯛**（普通・常駐）
+**2. 珊瑚礁雀鯛** ✅ 已完成上傳（普通・常駐）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: tropical reef fish, orange and white stripes, round body
 ```
 
-**3. 海帶青魚**（普通・常駐）
+**3. 海帶青魚** ✅ 已完成上傳（普通・常駐）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: greenish mackerel, dark stripes on back
 ```
 
-**4. 浪花飛魚**（普通・常駐）
+**4. 浪花飛魚** ✅ 已完成上傳（普通・常駐）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: flying fish with large wing-like pectoral fins, pale blue
 ```
 
-**5. 深水燈籠魚**（稀有・深水）
+**5. 深水燈籠魚** ✅ 已完成上傳（稀有・深水）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: deep water lantern fish, dark blue body, glowing lure on head
 ```
 
-**6. 雨幕旗魚**（稀有・雨天）
+**6. 雨幕旗魚** ✅ 已完成上傳（稀有・雨天）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: swordfish with long pointed bill, steel blue body
 ```
 
-**7. 月潮金槍**（史詩・深水＋夜）
+**7. 月潮金槍** ✅ 已完成上傳（史詩・深水＋夜）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: large tuna, metallic blue back, silver belly, crescent tail
