@@ -2,7 +2,7 @@
 
 > 依 2026-12-16 已 push 的 36 條清單（commit `54c0b65`）展開：每條都是完整 prompt，不用再自己接模板。風格定案不變：原版像素風、側面橫躺頭左尾右、32x32、只有傳說魚有金色特效（3 條傳說已完成並經同伴確認，不在此檔）。
 >
-> 進度（2026-12-18）：海洋 1–7、河流 9–14、沼澤 15–18、雪地 20–22 已生成去背上傳 repo `fishing-textures/`（雪地 `0715d99`），加傳說 8、19 號共 23/36。剩下 13 條：雪地 23、洞穴 24–27、末地 33–35、地獄 28–32。
+> 進度（2026-12-18）：**36/36 全齊**。海洋 1–8、河流 9–14、沼澤 15–19、雪地 20–23、洞穴 24–27、地獄 28–32、末地 33–36 全部生成、去背縮 32x32 並上傳 repo `fishing-textures/`（末地 `0ac8a9f`、地獄 `0b38631`）。
 
 ## 建議生成順序
 
@@ -140,7 +140,7 @@ Minecraft vanilla pixel art style item icon, a single fish in side view lying ho
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: herring with aurora green and purple sheen
 ```
 
-**23. 暴風雪冰龍魚**（史詩・下雪）
+**23. 暴風雪冰龍魚** ✅ 已完成上傳 ✅ 已完成上傳（史詩・下雪）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: ice dragon fish, translucent crystal fins, frost spikes
@@ -148,25 +148,25 @@ Minecraft vanilla pixel art style item icon, a single fish in side view lying ho
 
 ### 洞穴水體（4 條）
 
-**24. 盲洞魚**（普通・常駐）
+**24. 盲洞魚** ✅ 已完成上傳 ✅ 已完成上傳（普通・常駐）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: blind cave fish, pale pink, no eyes
 ```
 
-**25. 鐘乳石鰍**（普通・常駐）
+**25. 鐘乳石鰍** ✅ 已完成上傳 ✅ 已完成上傳（普通・常駐）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: loach, stone grey mottled, whiskers
 ```
 
-**26. 螢光洞鯰**（稀有・常駐）
+**26. 螢光洞鯰** ✅ 已完成上傳 ✅ 已完成上傳（稀有・常駐）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: cave catfish, dark body with cyan glowing spots
 ```
 
-**27. 紫晶洞魚**（史詩・常駐）
+**27. 紫晶洞魚** ✅ 已完成上傳 ✅ 已完成上傳（史詩・常駐）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: amethyst cave fish, purple crystal scales and fins
@@ -174,19 +174,19 @@ Minecraft vanilla pixel art style item icon, a single fish in side view lying ho
 
 ### 末地虛空水池（4 條）
 
-**33. 末影小魚**（普通・常駐）
+**33. 末影小魚** ✅ 已完成上傳（普通・常駐）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: ender fish, dark purple body, magenta eyes
 ```
 
-**34. 歌萊果鯛**（普通・常駐）
+**34. 歌萊果鯛** ✅ 已完成上傳（普通・常駐）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: chorus fish, pink purple scales, chorus flower fins
 ```
 
-**35. 虛空浮鰩**（史詩・常駐）
+**35. 虛空浮鰩** ✅ 已完成上傳（史詩・常駐）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: void ray, flat purple body, long tail, star speckles
@@ -196,31 +196,31 @@ Minecraft vanilla pixel art style item icon, a single fish in side view lying ho
 
 ### 地獄熔岩（5 條，Phase 3）
 
-**28. 熔岩小鯉**（普通・熔岩模組）
+**28. 熔岩小鯉** ✅ 已完成上傳（普通・熔岩模組）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: lava carp, orange red scales, ember fins
 ```
 
-**29. 黑石鰻**（普通・熔岩模組）
+**29. 黑石鰻** ✅ 已完成上傳（普通・熔岩模組）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: blackstone eel, dark body with magma cracks
 ```
 
-**30. 烈焰鱸**（稀有・熔岩模組）
+**30. 烈焰鱸** ✅ 已完成上傳（稀有・熔岩模組）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: blaze perch, yellow orange fins like flames
 ```
 
-**31. 靈魂沙鯰**（稀有・熔岩模組）
+**31. 靈魂沙鯰** ✅ 已完成上傳（稀有・熔岩模組）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: soul sand catfish, brown body, soul blue eyes
 ```
 
-**32. 熔核龍魚**（史詩・熔岩模組）
+**32. 熔核龍魚** ✅ 已完成上傳（史詩・熔岩模組）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: magma core dragon fish, obsidian black scales, glowing lava core
@@ -229,5 +229,6 @@ Minecraft vanilla pixel art style item icon, a single fish in side view lying ho
 ## 完成狀態
 
 - ✅ 傳說 3 條：深海夜航者、雨沼金鱗、虛空星鯨（32x32 透明 PNG 在 `workspace/projects/fishing-textures/`，同伴 2026-12-16 確認不錯）
-- ⏳ 待生成：本檔 33 條
-- 本檔只放本機，未 push；要不要 push 由同伴決定。
+- ✅ 已生成去背上傳：1–7、9–18、20–27（加傳說 8、19、36，共 28/36）
+- ⏳ 待生成：末地 33–35、地獄 28–32，共 8 條
+- 本機最新版已更新至 28/36，尚未 push；同伴喊「最新版」時再更新並 push。
