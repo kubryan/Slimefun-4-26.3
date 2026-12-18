@@ -2,7 +2,7 @@
 
 > 依 2026-12-16 已 push 的 36 條清單（commit `54c0b65`）展開：每條都是完整 prompt，不用再自己接模板。風格定案不變：原版像素風、側面橫躺頭左尾右、32x32、只有傳說魚有金色特效（3 條傳說已完成並經同伴確認，不在此檔）。
 >
-> 進度（2026-12-18）：海洋池 1–7、河流池 9–14、沼澤池 15–18 已生成、去背縮 32x32 並上傳 repo `fishing-textures/`（海洋 `57cc5db`／`7d01dca`／`9fd9e75`／`e175362`、河流 `56eddb6`／`a324161`、沼澤 `75cdda3`），加傳說 8、19 號三池齊。剩下 16 條：雪地 20–23、洞穴 24–27、末地 33–35、地獄 28–32。
+> 進度（2026-12-18）：海洋 1–7、河流 9–14、沼澤 15–18、雪地 20–22 已生成去背上傳 repo `fishing-textures/`（雪地 `0715d99`），加傳說 8、19 號共 23/36。剩下 13 條：雪地 23、洞穴 24–27、末地 33–35、地獄 28–32。
 
 ## 建議生成順序
 
@@ -96,25 +96,25 @@ Minecraft vanilla pixel art style item icon, a single fish in side view lying ho
 
 ### 沼澤／紅樹林（5 條）
 
-**15. 泥沼彈塗**（普通・常駐）
+**15. 泥沼彈塗** ✅ 已完成上傳（普通・常駐）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: mudskipper, brown mottled body, big eyes on top
 ```
 
-**16. 紅樹根鱸**（普通・常駐）
+**16. 紅樹根鱸** ✅ 已完成上傳（普通・常駐）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: mangrove perch, reddish brown scales
 ```
 
-**17. 螢火鱂**（稀有・夜間）
+**17. 螢火鱂** ✅ 已完成上傳（稀有・夜間）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: tiny killifish, teal body with glowing dots
 ```
 
-**18. 毒霧河豚**（史詩・雨天）
+**18. 毒霧河豚** ✅ 已完成上傳（史詩・雨天）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: pufferfish, green spiky round body, inflated
@@ -122,19 +122,19 @@ Minecraft vanilla pixel art style item icon, a single fish in side view lying ho
 
 ### 雪地／冰洋（4 條）
 
-**20. 冰下鱈**（普通・常駐）
+**20. 冰下鱈** ✅ 已完成上傳（普通・常駐）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: pale cod, icy white blue scales
 ```
 
-**21. 雪原白鮭**（普通・常駐）
+**21. 雪原白鮭** ✅ 已完成上傳（普通・常駐）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: white salmon, light pink tint
 ```
 
-**22. 極光鯡**（稀有・夜間）
+**22. 極光鯡** ✅ 已完成上傳（稀有・夜間）
 
 ```text
 Minecraft vanilla pixel art style item icon, a single fish in side view lying horizontally, head facing left, tail on right, flat 2D sprite, chunky pixels, limited color palette, clean silhouette, solid plain background, no text, no shadow, no frame, centered, game asset style like vanilla cod and salmon icons. Fish description: herring with aurora green and purple sheen
