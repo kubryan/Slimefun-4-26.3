@@ -62,9 +62,21 @@ slimefun:
       - "&e▸ 點擊開啟 &7SFUtilityBridge 主選單"
 
 auto-restart:
-  enabled: false
-  # 伺服器成功啟動後開始計時，達到此運行時間後自動重啟（單位：分鐘，預設 240 = 4 小時）
-  interval-minutes: 240
+  enabled: true
+  # 純提醒模式：true 時只做倒數廣播與存檔，不自己下重啟指令（交由 Crafty 等外部面板排程執行重啟）
+  notify-only: true
+  # 排程模式：FIXED_TIMES（固定整點對齊面板計劃）或 INTERVAL（從開服起算運行分鐘數）
+  schedule-mode: "FIXED_TIMES"
+  # 固定時間表所用的時區（需與面板時區一致，例如 "UTC" 或 "Asia/Taipei"）
+  timezone: "UTC"
+  # FIXED_TIMES 模式的重啟整點清單（預設每 6 小時一次）
+  fixed-times:
+    - "00:00"
+    - "06:00"
+    - "12:00"
+    - "18:00"
+  # INTERVAL 模式的運行時間（單位：分鐘，預設 360 = 6 小時）
+  interval-minutes: 360
   # 重啟前幾分鐘提醒全服玩家
   warning-minutes:
     - 10

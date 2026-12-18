@@ -14,6 +14,12 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.awt.Color;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -44,6 +50,12 @@ public final class AutoRestartManager {
 
     // 可配置參數
     private boolean enabled;
+    private boolean notifyOnly;
+    private String scheduleMode = "FIXED_TIMES";
+    private ZoneId timezone = ZoneId.of("UTC");
+    private List<LocalTime> fixedTimes = List.of(
+            LocalTime.of(0, 0), LocalTime.of(6, 0), LocalTime.of(12, 0), LocalTime.of(18, 0)
+    );
     private int intervalMinutes;
     private List<Integer> warningMinutes = List.of(10, 5, 3, 2, 1);
     private List<Integer> warningSeconds = List.of(30, 10, 5, 4, 3, 2, 1);
@@ -74,7 +86,16 @@ public final class AutoRestartManager {
             this.restarting = false;
             rescheduleFromStart();
             if (enabled) {
-                plugin.getLogger().info("伺服器定時重啟計時已啟動：預計運行 " + intervalMinutes + " 分鐘後重啟。");
+                if ("FIXED_TIMES".equalsIgnoreCase(scheduleMode)) {
+                    ZonedDateTime nextDt = Instant.ofEpochMilli(scheduledRestartAtMillis).atZone(timezone);
+                    String nextStr = nextDt.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss z"));
+                    plugin.getLogger().info("伺服器定時重啟提醒已啟動（"
+                            + (notifyOnly ? "面板純提醒模式" : "自動重啟模式")
+                            + "）：下次預計時間 " + nextStr + "。");
+                } else {
+                    plugin.getLogger().info("伺服器定時重啟計時已啟動：預計運行 " + intervalMinutes + " 分鐘後"
+                            + (notifyOnly ? "發出重啟提醒。" : "重啟。"));
+                }
             }
         });
     }
@@ -104,7 +125,33 @@ public final class AutoRestartManager {
     private void loadConfig() {
         var cfg = plugin.getConfig();
         this.enabled = cfg.getBoolean("auto-restart.enabled", true);
-        this.intervalMinutes = Math.clamp(cfg.getInt("auto-restart.interval-minutes", 240), 5, 10080);
+        this.notifyOnly = cfg.getBoolean("auto-restart.notify-only", true);
+        this.scheduleMode = cfg.getString("auto-restart.schedule-mode", "FIXED_TIMES");
+        String tzRaw = cfg.getString("auto-restart.timezone", "UTC");
+        try {
+            this.timezone = (tzRaw == null || tzRaw.isBlank()) ? ZoneId.of("UTC") : ZoneId.of(tzRaw.trim());
+        } catch (Throwable ex) {
+            plugin.getLogger().warning("[AutoRestart] 無效的時區設定 '" + tzRaw + "'，已改用 UTC。");
+            this.timezone = ZoneId.of("UTC");
+        }
+        List<String> rawTimes = cfg.getStringList("auto-restart.fixed-times");
+        List<LocalTime> parsedTimes = new ArrayList<>();
+        for (String t : rawTimes) {
+            if (t == null || t.isBlank()) continue;
+            try {
+                String[] parts = t.trim().split(":");
+                int h = Integer.parseInt(parts[0].trim());
+                int m = parts.length > 1 ? Integer.parseInt(parts[1].trim()) : 0;
+                parsedTimes.add(LocalTime.of(h, m));
+            } catch (Throwable ignored) {
+                plugin.getLogger().warning("[AutoRestart] 忽略格式錯誤的排程時間: " + t);
+            }
+        }
+        if (parsedTimes.isEmpty()) {
+            parsedTimes = List.of(LocalTime.of(0, 0), LocalTime.of(6, 0), LocalTime.of(12, 0), LocalTime.of(18, 0));
+        }
+        this.fixedTimes = parsedTimes.stream().distinct().sorted().toList();
+        this.intervalMinutes = Math.clamp(cfg.getInt("auto-restart.interval-minutes", 360), 5, 10080);
 
         List<Integer> rawMinutes = cfg.getIntegerList("auto-restart.warning-minutes");
         if (rawMinutes.isEmpty()) {
@@ -143,14 +190,41 @@ public final class AutoRestartManager {
             return;
         }
         long now = System.currentTimeMillis();
-        long baseStart = (serverStartedAtMillis > 0L) ? serverStartedAtMillis : now;
-        long target = baseStart + (intervalMinutes * 60_000L);
-        // 若管理員 reload 將 interval 調短至已超過目前運行時間，給予至少 60 秒緩衝提醒玩家
-        if (target <= now + 60_000L) {
-            target = now + 60_000L;
+        long target;
+        if ("FIXED_TIMES".equalsIgnoreCase(scheduleMode) && !fixedTimes.isEmpty()) {
+            target = computeNextFixedTimeMillis(now);
+        } else {
+            long baseStart = (serverStartedAtMillis > 0L) ? serverStartedAtMillis : now;
+            target = baseStart + (intervalMinutes * 60_000L);
+            // 若管理員 reload 將 interval 調短至已超過目前運行時間，給予至少 60 秒緩衝提醒玩家
+            if (target <= now + 60_000L) {
+                target = now + 60_000L;
+            }
         }
         this.scheduledRestartAtMillis = target;
         startTicker();
+    }
+
+    private long computeNextFixedTimeMillis(long nowMillis) {
+        // 預留 30 秒緩衝，避免剛開服剛好踩在整點時立刻重複觸發
+        ZonedDateTime threshold = Instant.ofEpochMilli(nowMillis + 30_000L).atZone(timezone);
+        LocalDate today = threshold.toLocalDate();
+        ZonedDateTime best = null;
+        for (int dayOffset = 0; dayOffset <= 1; dayOffset++) {
+            LocalDate date = today.plusDays(dayOffset);
+            for (LocalTime lt : fixedTimes) {
+                ZonedDateTime candidate = ZonedDateTime.of(date, lt, timezone);
+                if (candidate.isAfter(threshold)) {
+                    if (best == null || candidate.isBefore(best)) {
+                        best = candidate;
+                    }
+                }
+            }
+            if (best != null) {
+                break;
+            }
+        }
+        return (best != null) ? best.toInstant().toEpochMilli() : (nowMillis + 360 * 60_000L);
     }
 
     private void startTicker() {
@@ -338,6 +412,19 @@ public final class AutoRestartManager {
                 world.save();
             }
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "save-all");
+        }
+
+        // 純提醒模式（交由外部面板排程如 Crafty Controller 執行實際重啟）：不踢人、不呼叫 restart 指令
+        if (notifyOnly) {
+            plugin.getLogger().info("[AutoRestart] 已完成面板排程重啟前提醒與存檔，等待外部面板執行重啟。");
+            // 若 90 秒後伺服器仍未重啟（例如面板計劃暫停），自動排程至下一個整點時間
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (plugin.isEnabled() && restarting) {
+                    restarting = false;
+                    rescheduleFromStart();
+                }
+            }, 90L * 20L);
+            return;
         }
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
