@@ -23,6 +23,8 @@ sidebar:
   update-ticks: 10
   max-lines: 15
   title: "&b&l✦ 探索與狀態資訊 ✦"
+  # ClearLag 掃地倒數除錯紀錄（實機比對用，平時保持 false）
+  clearlag-debug: false
   modules:
     world:
       enabled: true

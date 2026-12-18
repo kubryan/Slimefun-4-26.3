@@ -9,6 +9,7 @@ import com.kubryan.sfutilitybridge.input.InputValidator;
 import com.kubryan.sfutilitybridge.service.BackService;
 import com.kubryan.sfutilitybridge.service.HomeService;
 import com.kubryan.sfutilitybridge.service.ServiceResult;
+import com.kubryan.sfutilitybridge.service.WarpService;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
@@ -84,15 +85,26 @@ public class HomeTeleportAnimationManager implements Listener {
 
     private final SFUtilityBridge plugin;
     private final NamespacedKey playerToggleKey;
+    private final NamespacedKey themeKey;
+    private final NamespacedKey riftColorKey;
+    private final NamespacedKey stepStyleKey;
     private final Map<UUID, HomeTeleportAnimationSession> sessions = new ConcurrentHashMap<>();
+    private final Map<UUID, CustomTeleportSession> activeCustomSessions = new ConcurrentHashMap<>();
     private final Set<UUID> internalTeleports = ConcurrentHashMap.newKeySet();
     private final Set<UUID> commandPendingActions = ConcurrentHashMap.newKeySet();
+    private final DimensionalRiftAnimator dimensionalRiftAnimator;
+    private final BlossomShadowAnimator blossomShadowAnimator;
+    private final QuantumBeamAnimator quantumBeamAnimator;
+    private final Map<HomeTeleportAnimationSession.TeleportKind, Boolean> sourceEnabledMap =
+            new java.util.EnumMap<>(HomeTeleportAnimationSession.TeleportKind.class);
 
     private BukkitTask tickTask;
 
     // 可配置參數
     private boolean featureEnabled;
     private boolean defaultPlayerEnabled;
+    private TeleportAnimationTheme defaultTheme = TeleportAnimationTheme.TECH_ANCHOR;
+    private double riftVisibleRadius = 32.0;
     private boolean applyToHomeCommand;
     private int waitDurationTicks;
     private double ascentHeight;
@@ -115,6 +127,12 @@ public class HomeTeleportAnimationManager implements Listener {
     public HomeTeleportAnimationManager(SFUtilityBridge plugin) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.playerToggleKey = new NamespacedKey(plugin, "home_tp_anim_enabled");
+        this.themeKey = new NamespacedKey(plugin, "teleport_anim_theme");
+        this.riftColorKey = new NamespacedKey(plugin, "teleport_rift_color");
+        this.stepStyleKey = new NamespacedKey(plugin, "teleport_step_style");
+        this.dimensionalRiftAnimator = new DimensionalRiftAnimator(plugin, this);
+        this.blossomShadowAnimator = new BlossomShadowAnimator(plugin, this);
+        this.quantumBeamAnimator = new QuantumBeamAnimator(plugin, this);
         reload();
     }
 
@@ -122,7 +140,21 @@ public class HomeTeleportAnimationManager implements Listener {
         var cfg = plugin.getConfig();
         this.featureEnabled = cfg.getBoolean("home-teleport-animation.enabled", true);
         this.defaultPlayerEnabled = cfg.getBoolean("home-teleport-animation.default-player-enabled", true);
+        this.defaultTheme = TeleportAnimationTheme.fromId(
+                cfg.getString("home-teleport-animation.default-theme", "TECH_ANCHOR"),
+                TeleportAnimationTheme.TECH_ANCHOR
+        );
+        this.riftVisibleRadius = Math.clamp(cfg.getDouble("home-teleport-animation.rift-visible-radius", 32.0), 8.0, 64.0);
         this.applyToHomeCommand = cfg.getBoolean("home-teleport-animation.apply-to-home-command", true);
+
+        sourceEnabledMap.clear();
+        sourceEnabledMap.put(HomeTeleportAnimationSession.TeleportKind.HOME, cfg.getBoolean("home-teleport-animation.sources.home", true));
+        sourceEnabledMap.put(HomeTeleportAnimationSession.TeleportKind.WARP, cfg.getBoolean("home-teleport-animation.sources.warp", true));
+        sourceEnabledMap.put(HomeTeleportAnimationSession.TeleportKind.SPAWN, cfg.getBoolean("home-teleport-animation.sources.spawn", true));
+        sourceEnabledMap.put(HomeTeleportAnimationSession.TeleportKind.TPA, cfg.getBoolean("home-teleport-animation.sources.tpa", true));
+        sourceEnabledMap.put(HomeTeleportAnimationSession.TeleportKind.BACK, cfg.getBoolean("home-teleport-animation.sources.back", true));
+        sourceEnabledMap.put(HomeTeleportAnimationSession.TeleportKind.LAND, cfg.getBoolean("home-teleport-animation.sources.land", true));
+        sourceEnabledMap.put(HomeTeleportAnimationSession.TeleportKind.RTP, cfg.getBoolean("home-teleport-animation.sources.rtp", true));
         this.waitDurationTicks = Math.max(20, cfg.getInt("home-teleport-animation.wait-duration-ticks", 60));
         this.ascentHeight = Math.clamp(cfg.getDouble("home-teleport-animation.ascent-height", 80.0), 20.0, 200.0);
         this.ascentDurationTicks = Math.max(10, cfg.getInt("home-teleport-animation.ascent-duration-ticks", 30));
@@ -151,6 +183,10 @@ public class HomeTeleportAnimationManager implements Listener {
     public void shutdown() {
         stopTickTask();
         abortAllSessions();
+        for (CustomTeleportSession cs : new ArrayList<>(activeCustomSessions.values())) {
+            abortCustomSession(cs, null);
+        }
+        activeCustomSessions.clear();
         commandPendingActions.clear();
     }
 
@@ -162,18 +198,103 @@ public class HomeTeleportAnimationManager implements Listener {
         return applyToHomeCommand;
     }
 
+    public double getRiftVisibleRadius() {
+        return riftVisibleRadius;
+    }
+
+    public boolean isSoundsEnabled() {
+        return soundsEnabled;
+    }
+
+    public boolean isParticlesEnabled() {
+        return particlesEnabled;
+    }
+
+    public boolean isSourceEnabled(HomeTeleportAnimationSession.TeleportKind kind) {
+        if (kind == null) {
+            return true;
+        }
+        return sourceEnabledMap.getOrDefault(kind, true);
+    }
+
+    public TeleportAnimationTheme getTheme(Player player) {
+        if (player == null) {
+            return defaultTheme;
+        }
+        var pdc = player.getPersistentDataContainer();
+        String storedTheme = pdc.get(themeKey, PersistentDataType.STRING);
+        if (storedTheme != null && !storedTheme.isBlank()) {
+            return TeleportAnimationTheme.fromId(storedTheme, defaultTheme);
+        }
+        // 向下相容舊版開關鍵
+        Byte legacy = pdc.get(playerToggleKey, PersistentDataType.BYTE);
+        if (legacy != null) {
+            return legacy == (byte) 1 ? defaultTheme : TeleportAnimationTheme.NONE;
+        }
+        return defaultPlayerEnabled ? defaultTheme : TeleportAnimationTheme.NONE;
+    }
+
+    public void setTheme(Player player, TeleportAnimationTheme theme) {
+        if (player == null || theme == null) {
+            return;
+        }
+        var pdc = player.getPersistentDataContainer();
+        pdc.set(themeKey, PersistentDataType.STRING, theme.id());
+        pdc.set(playerToggleKey, PersistentDataType.BYTE, theme == TeleportAnimationTheme.NONE ? (byte) 0 : (byte) 1);
+    }
+
+    public RiftColorPreset getRiftColor(Player player) {
+        if (player == null) {
+            return RiftColorPreset.GOLD_SPARK;
+        }
+        String raw = player.getPersistentDataContainer().get(riftColorKey, PersistentDataType.STRING);
+        return RiftColorPreset.fromId(raw, RiftColorPreset.GOLD_SPARK);
+    }
+
+    public void setRiftColor(Player player, RiftColorPreset preset) {
+        if (player == null || preset == null) {
+            return;
+        }
+        player.getPersistentDataContainer().set(riftColorKey, PersistentDataType.STRING, preset.id());
+    }
+
+    public StepStylePreset getStepStyle(Player player) {
+        if (player == null) {
+            return StepStylePreset.BLOSSOM;
+        }
+        String raw = player.getPersistentDataContainer().get(stepStyleKey, PersistentDataType.STRING);
+        return StepStylePreset.fromId(raw, StepStylePreset.BLOSSOM);
+    }
+
+    public void setStepStyle(Player player, StepStylePreset style) {
+        if (player == null || style == null) {
+            return;
+        }
+        player.getPersistentDataContainer().set(stepStyleKey, PersistentDataType.STRING, style.id());
+    }
+
     public boolean isAnimationEnabledFor(Player player) {
         if (!featureEnabled || player == null) {
             return false;
         }
-        Byte stored = player.getPersistentDataContainer().get(playerToggleKey, PersistentDataType.BYTE);
-        return (stored == null) ? defaultPlayerEnabled : stored == (byte) 1;
+        return getTheme(player) != TeleportAnimationTheme.NONE;
     }
 
     public boolean toggleAnimationFor(Player player) {
         boolean current = isPlayerPreferenceEnabled(player);
         boolean next = !current;
-        player.getPersistentDataContainer().set(playerToggleKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
+        if (next) {
+            TeleportAnimationTheme theme = getTheme(player);
+            if (theme == TeleportAnimationTheme.NONE) {
+                setTheme(player, defaultTheme == TeleportAnimationTheme.NONE
+                        ? TeleportAnimationTheme.TECH_ANCHOR
+                        : defaultTheme);
+            } else {
+                player.getPersistentDataContainer().set(playerToggleKey, PersistentDataType.BYTE, (byte) 1);
+            }
+        } else {
+            setTheme(player, TeleportAnimationTheme.NONE);
+        }
         return next;
     }
 
@@ -181,12 +302,141 @@ public class HomeTeleportAnimationManager implements Listener {
         if (player == null) {
             return defaultPlayerEnabled;
         }
-        Byte stored = player.getPersistentDataContainer().get(playerToggleKey, PersistentDataType.BYTE);
-        return (stored == null) ? defaultPlayerEnabled : stored == (byte) 1;
+        return getTheme(player) != TeleportAnimationTheme.NONE;
     }
 
     public boolean isAnimating(Player player) {
-        return player != null && sessions.containsKey(player.getUniqueId());
+        return player != null
+                && (sessions.containsKey(player.getUniqueId()) || activeCustomSessions.containsKey(player.getUniqueId()));
+    }
+
+    /**
+     * 原地 3 秒預覽目前或指定的傳送動畫主題（不傳送、不扣冷卻）。
+     */
+    public boolean startPreview(
+            Player player,
+            TeleportAnimationTheme theme,
+            RiftColorPreset riftColor,
+            StepStylePreset stepStyle
+    ) {
+        if (player == null || !player.isOnline() || isAnimating(player)) {
+            return false;
+        }
+        if (theme == TeleportAnimationTheme.NONE) {
+            player.sendMessage(BaseMenu.colorizeItemText("&7你目前選擇了「關閉傳送動畫」，請先挑選一個主題再預覽。"));
+            return false;
+        }
+        if (theme == TeleportAnimationTheme.TECH_ANCHOR) {
+            player.sendMessage(BaseMenu.colorizeItemText("&b[預覽] &f科技錨點（GTA 升空俯衝）&7需實際執行傳送（如 /home）體驗完整高空鏡頭！"));
+            return true;
+        }
+        CustomTeleportSession session = new CustomTeleportSession(
+                player.getUniqueId(),
+                HomeTeleportAnimationSession.TeleportKind.HOME,
+                "預覽",
+                theme,
+                riftColor,
+                stepStyle,
+                player.getLocation().clone(),
+                null,
+                true,
+                null,
+                null,
+                null
+        );
+        activeCustomSessions.put(player.getUniqueId(), session);
+        launchCustomAnimator(player, session);
+        return true;
+    }
+
+    private void launchCustomAnimator(Player player, CustomTeleportSession session) {
+        switch (session.theme()) {
+            case DIMENSIONAL_RIFT -> dimensionalRiftAnimator.start(player, session);
+            case BLOSSOM_SHADOW_STEP -> blossomShadowAnimator.start(player, session);
+            case QUANTUM_BEAM -> quantumBeamAnimator.start(player, session);
+            default -> abortCustomSession(session, null);
+        }
+    }
+
+    void completeCustomTeleportArrival(
+            Player player,
+            CustomTeleportSession session,
+            java.util.function.Consumer<Location> onPostTeleportVisual
+    ) {
+        if (session.isFinished() || session.isTeleported()) {
+            return;
+        }
+        Location dest = session.destination();
+        if (dest == null || dest.getWorld() == null) {
+            abortCustomSession(session, "&c目標世界無效，傳送已取消。");
+            return;
+        }
+        session.markTeleported();
+        Location safeDest = dest.clone();
+        internalTeleport(player, safeDest);
+
+        session.markFinished();
+        activeCustomSessions.remove(session.playerUuid());
+
+        if (session.onArrivalRecorder() != null) {
+            try {
+                session.onArrivalRecorder().run();
+            } catch (Exception ex) {
+                plugin.getLogger().log(Level.WARNING, "執行傳送抵達回呼時發生錯誤", ex);
+            }
+        }
+        if (onPostTeleportVisual != null) {
+            try {
+                onPostTeleportVisual.accept(player.getLocation().clone());
+            } catch (Throwable ignored) {
+            }
+        }
+
+        HomeTeleportAnimationSession.TeleportKind kind = session.kind();
+        if (session.resultFuture() != null && !session.resultFuture().isDone()) {
+            session.resultFuture().complete(ServiceResult.ok(
+                    kind.arrivedKey(),
+                    kind.arrivedDefault(),
+                    buildTargetPlaceholders(kind, session.targetDisplayName())
+            ));
+        }
+    }
+
+    void abortCustomSession(CustomTeleportSession session, @Nullable String cancelMessage) {
+        if (session == null || session.isFinished()) {
+            return;
+        }
+        session.markFinished();
+        session.cancelTask();
+        activeCustomSessions.remove(session.playerUuid());
+
+        Player live = Bukkit.getPlayer(session.playerUuid());
+        if (live != null && live.isOnline()) {
+            QuantumBeamAnimator.clearTemporaryInvisibility(live, session);
+            if (cancelMessage != null && !cancelMessage.isBlank()) {
+                live.sendMessage(BaseMenu.colorizeItemText(cancelMessage));
+            }
+        }
+        if (session.resultFuture() != null && !session.resultFuture().isDone()) {
+            session.resultFuture().complete(ServiceResult.fail(
+                    "messages.home-teleport-cancelled",
+                    cancelMessage != null ? cancelMessage : "&e傳送已取消。"
+            ));
+        }
+    }
+
+    void finishPreviewSession(CustomTeleportSession session) {
+        if (session == null || session.isFinished()) {
+            return;
+        }
+        session.markFinished();
+        session.cancelTask();
+        activeCustomSessions.remove(session.playerUuid());
+        Player live = Bukkit.getPlayer(session.playerUuid());
+        if (live != null && live.isOnline()) {
+            QuantumBeamAnimator.clearTemporaryInvisibility(live, session);
+            live.sendActionBar(BaseMenu.colorizeItemText("&a✔ 傳送動畫預覽結束"));
+        }
     }
 
     /**
@@ -259,13 +509,35 @@ public class HomeTeleportAnimationManager implements Listener {
 
         Location origin = player.getLocation().clone();
         Location dest = destinationLocation.clone();
+        CompletableFuture<Chunk> chunkFuture = dest.getWorld().getChunkAtAsync(dest.getBlockX() >> 4, dest.getBlockZ() >> 4);
+        CompletableFuture<ServiceResult> resultFuture = new CompletableFuture<>();
+
+        // 依玩家選擇的主題分派：非 TECH_ANCHOR 交給多主題演出引擎（次元裂隙／櫻花暗影瞬身／星艦量子分解）
+        TeleportAnimationTheme theme = getTheme(player);
+        if (theme != TeleportAnimationTheme.TECH_ANCHOR && theme != TeleportAnimationTheme.NONE) {
+            CustomTeleportSession customSession = new CustomTeleportSession(
+                    player.getUniqueId(),
+                    safeKind,
+                    targetDisplayName,
+                    theme,
+                    getRiftColor(player),
+                    getStepStyle(player),
+                    origin,
+                    dest,
+                    false,
+                    chunkFuture,
+                    resultFuture,
+                    onArrivalRecorder
+            );
+            activeCustomSessions.put(player.getUniqueId(), customSession);
+            launchCustomAnimator(player, customSession);
+            return resultFuture;
+        }
+
         boolean bedrock = InputValidator.isBedrockPlayer(player);
 
         double originApexY = computeSafeApexY(origin, bedrock);
         double destApexY = computeSafeApexY(dest, bedrock);
-
-        CompletableFuture<Chunk> chunkFuture = dest.getWorld().getChunkAtAsync(dest.getBlockX() >> 4, dest.getBlockZ() >> 4);
-        CompletableFuture<ServiceResult> resultFuture = new CompletableFuture<>();
 
         HomeTeleportAnimationSession session = new HomeTeleportAnimationSession(
                 player.getUniqueId(),
@@ -1204,6 +1476,17 @@ public class HomeTeleportAnimationManager implements Listener {
         String normalizedLabel = stripNamespace(parts[0]).toLowerCase(Locale.ROOT);
 
         // 1. 動畫執行期間攔截重入與衝突指令
+        CustomTeleportSession customSession = activeCustomSessions.get(player.getUniqueId());
+        if (customSession != null && !customSession.isPreviewOnly() && BLOCKED_WAIT_COMMANDS.contains(normalizedLabel)) {
+            event.setCancelled(true);
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    player,
+                    "messages.home-teleport-in-progress",
+                    "&e你目前正在進行傳送，請稍候。"
+            );
+            return;
+        }
         if (session != null) {
             boolean allowAdminReload = normalizedLabel.equals("sfbridge")
                     && parts.length >= 2
@@ -1227,6 +1510,9 @@ public class HomeTeleportAnimationManager implements Listener {
         }
 
         if (isBackTeleportCommandLabel(parts[0]) && parts.length == 1) {
+            if (!isSourceEnabled(HomeTeleportAnimationSession.TeleportKind.BACK)) {
+                return;
+            }
             BackService backService = plugin.getServiceManager().getBackService();
             if (backService != null && backService.isEnabled()) {
                 event.setCancelled(true);
@@ -1235,7 +1521,42 @@ public class HomeTeleportAnimationManager implements Listener {
             return;
         }
 
-        if (!isHomeTeleportCommandLabel(parts[0])) {
+        if (isWarpTeleportCommandLabel(parts[0]) && parts.length == 2) {
+            if (!isSourceEnabled(HomeTeleportAnimationSession.TeleportKind.WARP)) {
+                return;
+            }
+            WarpService warpService = plugin.getServiceManager().getWarpService();
+            if (warpService != null && warpService.isEnabled()) {
+                String warpName = parts[1].trim();
+                if (!warpName.isEmpty()) {
+                    event.setCancelled(true);
+                    executeCommandServiceTeleport(player, "warp-teleport", () -> warpService.teleportWarp(player, warpName));
+                }
+            }
+            return;
+        }
+
+        if (isSpawnTeleportCommandLabel(parts[0]) && parts.length == 1) {
+            if (!isSourceEnabled(HomeTeleportAnimationSession.TeleportKind.SPAWN)) {
+                return;
+            }
+            Location spawnLoc = resolveServerSpawnLocation(player);
+            if (spawnLoc != null) {
+                event.setCancelled(true);
+                String worldLabel = BaseMenu.formatWorldDisplay(plugin, spawnLoc.getWorld().getName(), true)
+                        .replaceAll("&[0-9a-fk-orA-FK-OR]", "");
+                executeCommandServiceTeleport(player, "home-teleport", () -> startTeleport(
+                        player,
+                        HomeTeleportAnimationSession.TeleportKind.SPAWN,
+                        worldLabel,
+                        spawnLoc,
+                        null
+                ));
+            }
+            return;
+        }
+
+        if (!isHomeTeleportCommandLabel(parts[0]) || !isSourceEnabled(HomeTeleportAnimationSession.TeleportKind.HOME)) {
             return;
         }
         // 僅處理無參數 (/home) 或單一家園名稱 (/home <name>)；含冒號的管理員語法 (/home player:home) 交還 Essentials
@@ -1304,6 +1625,35 @@ public class HomeTeleportAnimationManager implements Listener {
             lower = lower.substring(colon + 1);
         }
         return lower.equals("back") || lower.equals("eback") || lower.equals("return") || lower.equals("ereturn");
+    }
+
+    private static boolean isWarpTeleportCommandLabel(String rawLabel) {
+        String lower = stripNamespace(rawLabel).toLowerCase(Locale.ROOT);
+        return lower.equals("warp") || lower.equals("ewarp");
+    }
+
+    private static boolean isSpawnTeleportCommandLabel(String rawLabel) {
+        String lower = stripNamespace(rawLabel).toLowerCase(Locale.ROOT);
+        return lower.equals("spawn") || lower.equals("espawn");
+    }
+
+    private @Nullable Location resolveServerSpawnLocation(Player player) {
+        try {
+            org.bukkit.plugin.Plugin essSpawn = Bukkit.getPluginManager().getPlugin("EssentialsSpawn");
+            if (essSpawn != null && essSpawn.isEnabled()) {
+                var getSpawn = essSpawn.getClass().getMethod("getSpawn", String.class);
+                Object locObj = getSpawn.invoke(essSpawn, "default");
+                if (locObj instanceof Location loc && loc.getWorld() != null) {
+                    return loc.clone();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        List<World> worlds = Bukkit.getWorlds();
+        if (!worlds.isEmpty()) {
+            return worlds.get(0).getSpawnLocation().clone();
+        }
+        return player.getWorld().getSpawnLocation().clone();
     }
 
     private void executeCommandServiceTeleport(
@@ -1397,6 +1747,13 @@ public class HomeTeleportAnimationManager implements Listener {
         if (!(event.getEntity() instanceof Player player)) {
             return;
         }
+        CustomTeleportSession customSession = activeCustomSessions.get(player.getUniqueId());
+        if (customSession != null) {
+            if (!customSession.isPreviewOnly() && cancelOnDamageDuringWait) {
+                abortCustomSession(customSession, "&c受到傷害，傳送已安全中止。");
+            }
+            return;
+        }
         HomeTeleportAnimationSession session = sessions.get(player.getUniqueId());
         if (session == null) {
             return;
@@ -1426,6 +1783,10 @@ public class HomeTeleportAnimationManager implements Listener {
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         commandPendingActions.remove(player.getUniqueId());
+        CustomTeleportSession customSession = activeCustomSessions.get(player.getUniqueId());
+        if (customSession != null) {
+            abortCustomSession(customSession, null);
+        }
         HomeTeleportAnimationSession session = sessions.get(player.getUniqueId());
         if (session == null) {
             return;
@@ -1467,6 +1828,10 @@ public class HomeTeleportAnimationManager implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
+        CustomTeleportSession customSession = activeCustomSessions.get(player.getUniqueId());
+        if (customSession != null) {
+            abortCustomSession(customSession, null);
+        }
         HomeTeleportAnimationSession session = sessions.get(player.getUniqueId());
         if (session != null) {
             cancelSession(player, session, "messages.home-teleport-invalid-state", "&c角色死亡，已中止歸航協議。");

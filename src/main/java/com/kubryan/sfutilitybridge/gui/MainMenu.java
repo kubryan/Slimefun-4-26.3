@@ -204,6 +204,7 @@ public class MainMenu extends BaseMenu {
         // 第 4 排（進階子選單與查詢工具，4 格對稱置中）
         registerAutoSortButton(28);
         registerRightClickHarvestButton(30);
+        registerFishingCodexButton(40);
         registerAnvilPenaltyButton(32);
         registerConvenienceGuideButton(34);
     }
@@ -327,6 +328,28 @@ public class MainMenu extends BaseMenu {
                         "&8（已啟用領地保護與砍樹／挖礦智慧避讓）",
                         "",
                         "&e▸ 點擊開啟 mcMMO 技能介面"
+                )
+        );
+    }
+
+    private void registerFishingCodexButton(int slot) {
+        var mgr = plugin.getFishingManager();
+        if (mgr == null || !mgr.isFeatureEnabled()) {
+            return;
+        }
+        int unlocked = mgr.getRepository().getUniqueUnlockedCount(viewer.getUniqueId());
+        int total = com.kubryan.sfutilitybridge.fishing.FishSpecies.getActiveSpecies().size();
+        registerButton(
+                null,
+                "fishing-codex",
+                slot,
+                Material.TROPICAL_FISH,
+                "&3&l🐟 生態釣魚圖鑑",
+                List.of(
+                        "&7收集進度：&f" + unlocked + " / " + total + " 種",
+                        "&7查看各生態域魚池、最大尺寸排行與釣魚稱號",
+                        "",
+                        "&e▸ 點擊開啟生態釣魚圖鑑"
                 )
         );
     }
@@ -1239,17 +1262,21 @@ public class MainMenu extends BaseMenu {
             return;
         }
         boolean enabled = animManager.isAnimationEnabledFor(viewer);
+        var currentTheme = animManager.getTheme(viewer);
         placeCustomIcon(
                 slot,
                 "home-tp-anim",
-                enabled ? Material.SPYGLASS : Material.GRAY_DYE,
-                "&b&l無縫傳送動畫 &7[" + (enabled ? "&a已開啟" : "&c已關閉") + "&7]",
+                enabled ? currentTheme.icon() : Material.GRAY_DYE,
+                "&b&l傳送動畫主題 &7[" + (enabled ? "&a" + currentTheme.displayName() : "&c已關閉") + "&7]",
                 List.of(
-                        "&7控制家園、公開地標、返回、RTP 與領地傳送時",
-                        "&7是否播放高空俯衝無縫轉場鏡頭動畫",
+                        "&7整合 /home、/warp、/spawn、/tpa、/back、領地與 RTP",
+                        "&7支援 4 大主題：科技錨點／次元裂隙／櫻花暗影瞬身／量子分解",
                         "",
-                        "&7目前狀態：" + (enabled ? "&a✔ 開啟（自動播放無縫轉場）" : "&c✘ 關閉（改採一般即時傳送）"),
-                        "&e▸ 點擊切換個人開關"
+                        "&7裂隙配色：&e" + animManager.getRiftColor(viewer).displayName(),
+                        "&7瞬身風格：&d" + animManager.getStepStyle(viewer).displayName(),
+                        "",
+                        "&e▸ 左鍵：開啟主題與配色選單（含 3 秒預覽）",
+                        "&e▸ 右鍵：快速開關傳送動畫"
                 ),
                 enabled
         );
@@ -1548,6 +1575,13 @@ public class MainMenu extends BaseMenu {
                     openSubMenu(player, () -> mgr.openSkillMenu(player));
                 }
             }
+            case "fishing-codex" -> {
+                var mgr = plugin.getFishingManager();
+                if (mgr != null && mgr.isFeatureEnabled()) {
+                    playClickSound(player);
+                    openSubMenu(player, () -> mgr.openCodex(player));
+                }
+            }
             case "preferences-hub" -> {
                 var pm = plugin.getPlayerPreferencesManager();
                 if (pm != null) {
@@ -1555,7 +1589,20 @@ public class MainMenu extends BaseMenu {
                     openSubMenu(player, () -> new com.kubryan.sfutilitybridge.preferences.PlayerPreferencesMenu(plugin, pm, player).open());
                 }
             }
-            case "home-tp-anim" -> handleHomeTpAnimToggle(player);
+            case "home-tp-anim" -> {
+                if (event.isRightClick()) {
+                    handleHomeTpAnimToggle(player);
+                } else {
+                    HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
+                    if (animManager == null || !animManager.isFeatureEnabled()) {
+                        playErrorSound(player);
+                        sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
+                        return;
+                    }
+                    playClickSound(player);
+                    openSubMenu(player, () -> new com.kubryan.sfutilitybridge.teleport.TeleportAnimationMenu(plugin, player).open());
+                }
+            }
             case "right-click-harvest" -> handleRightClickHarvestClick(player, event.isRightClick());
             case "xp-bank" -> handleXpBankClick(player, event.isRightClick(), event.isShiftClick());
             case "multiblock-batch" -> handleMultiblockBatchToggle(player);

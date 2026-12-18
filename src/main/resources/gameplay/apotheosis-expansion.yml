@@ -1,0 +1,72 @@
+# ==============================================================================
+# SFUtilityBridge - Apotheosis 擴充包設定
+# ==============================================================================
+apotheosis-expansion:
+  # 總開關（熱重載指令：/sfbridge reload apotheosis）
+  enabled: true
+
+  # Phase A 功能開關
+  spawner-modding: true
+  gem-crushing: true
+
+  # Phase C 功能開關
+  enchanting-stats: true
+  instanced-loot: true
+  rogue-spawners: true
+
+  # Phase B 預留開關（依賴飾品欄系統與 RC3 Phase 2 入侵者 Boss，完成前維持 false）
+  potion-charms: false
+  invader-announce: false
+
+  # 1. 刷怪籠改造參數
+  spawner:
+    max-nearby-entities: 16
+    max-per-chunk: 2
+    max-per-land: 8
+    persistent-cap: 16
+    max-speed-up: 8
+    max-slow-down: 8
+    max-count-up: 4
+    max-range-up: 4
+    egg-whitelist:
+      - ZOMBIE
+      - SKELETON
+      - SPIDER
+      - CAVE_SPIDER
+      - CREEPER
+      - HUSK
+      - STRAY
+      - DROWNED
+      - BLAZE
+      - SLIME
+      - MAGMA_CUBE
+      - ENDERMAN
+
+  # 2. 附魔台屬性化參數
+  enchanting:
+    max-power: 50
+    special-unlock-power: 30
+
+  # 4. 個人化戰利品箱參數
+  instanced-loot-options:
+    affix-chance: 0.25
+    gem-chance: 0.30
+    particle-range: 16.0
+
+  # 6. 野外流氓刷怪籠參數
+  rogue-spawner:
+    chance: 0.005
+    use-chunk-load-fallback: false
+    max-chunks-per-tick: 2
+    worlds:
+      - world
+
+  # 7. 寶石粉鐵砧砸產量表與材質包預留欄位
+  gem-dust:
+    custom-model-data: 0
+    yield:
+      cracked: 1
+      flawed: 2
+      normal: 4
+      flawless: 8
+      perfect: 16

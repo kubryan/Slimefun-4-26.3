@@ -365,6 +365,34 @@ public class EssentialsTeleportService extends EssentialsServiceSupport implemen
                     travelerUser.setLastLocation(traveler.getLocation().clone());
                 }
 
+                // 若傳送方啟用傳送動畫且 TPA 來源開啟，交給多主題傳送動畫管理器演出
+                if (animManager != null
+                        && animManager.isAnimationEnabledFor(traveler)
+                        && animManager.isSourceEnabled(com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationSession.TeleportKind.TPA)) {
+                    animManager.startTeleport(
+                            traveler,
+                            com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationSession.TeleportKind.TPA,
+                            anchor.getName(),
+                            destination,
+                            () -> {
+                                if (requester.isOnline()) {
+                                    BaseMenu.sendConfigMessage(
+                                            plugin,
+                                            requester,
+                                            "messages.tpa-accepted-by-target",
+                                            "&a玩家 &f%target% &a已接受你的傳送請求！",
+                                            text -> text.replace("%target%", receiver.getName())
+                                    );
+                                }
+                            }
+                    );
+                    return ServiceResult.ok(
+                            "messages.tpa-accepted",
+                            "&a已接受 &f%target% &a的傳送請求，傳送通道啟動中！",
+                            Map.of("%target%", req.requesterName())
+                    );
+                }
+
                 traveler.teleportAsync(destination).thenAccept(success ->
                         Bukkit.getScheduler().runTask(plugin, () -> {
                             if (Boolean.TRUE.equals(success)) {

@@ -1,0 +1,741 @@
+package com.kubryan.sfutilitybridge;
+
+import com.kubryan.sfutilitybridge.affix.AffixManager;
+import com.kubryan.sfutilitybridge.anvil.AnvilPenaltyManager;
+import com.kubryan.sfutilitybridge.apotheosis.ApotheosisManager;
+import com.kubryan.sfutilitybridge.anvil.RepairCostCommand;
+import com.kubryan.sfutilitybridge.bedrock.BedrockFormManager;
+import com.kubryan.sfutilitybridge.beehive.BeehiveInfoManager;
+import com.kubryan.sfutilitybridge.chat.ChatItemShowcaseManager;
+import com.kubryan.sfutilitybridge.chop.TreeChopManager;
+import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager;
+import com.kubryan.sfutilitybridge.command.LandCommand;
+import com.kubryan.sfutilitybridge.command.LinkedInventoryCommand;
+import com.kubryan.sfutilitybridge.command.MainCommand;
+import com.kubryan.sfutilitybridge.command.MenuCommand;
+import com.kubryan.sfutilitybridge.command.OffhandCommand;
+import com.kubryan.sfutilitybridge.command.SoulCommand;
+import com.kubryan.sfutilitybridge.config.CommentPreservingYamlMerger;
+import com.kubryan.sfutilitybridge.config.ConfigManager;
+import com.kubryan.sfutilitybridge.cooldown.CooldownManager;
+import com.kubryan.sfutilitybridge.copper.CopperOxidationManager;
+import com.kubryan.sfutilitybridge.database.DatabaseManager;
+import com.kubryan.sfutilitybridge.debugstick.DebugStickManager;
+import com.kubryan.sfutilitybridge.decor.DecorEditorManager;
+import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
+import com.kubryan.sfutilitybridge.durability.DurabilityGuardManager;
+import com.kubryan.sfutilitybridge.durability.HeadEquipGuardManager;
+import com.kubryan.sfutilitybridge.elite.AffixEliteLootProvider;
+import com.kubryan.sfutilitybridge.elite.EliteManager;
+import com.kubryan.sfutilitybridge.enchant.SpecialEnchantManager;
+import com.kubryan.sfutilitybridge.farm.AgroMachineService;
+import com.kubryan.sfutilitybridge.farm.FarmManagerService;
+import com.kubryan.sfutilitybridge.filter.TrashFilterManager;
+import com.kubryan.sfutilitybridge.fishing.FishingManager;
+import com.kubryan.sfutilitybridge.food.FoodTooltipManager;
+import com.kubryan.sfutilitybridge.gui.LinkedInventoryMenu;
+import com.kubryan.sfutilitybridge.harvest.RightClickHarvestManager;
+import com.kubryan.sfutilitybridge.hud.JadeHudManager;
+import com.kubryan.sfutilitybridge.hud.SidebarInfoManager;
+import com.kubryan.sfutilitybridge.input.ChatInputManager;
+import com.kubryan.sfutilitybridge.land.BoundaryDisplayManager;
+import com.kubryan.sfutilitybridge.land.Claim;
+import com.kubryan.sfutilitybridge.land.ClaimManager;
+import com.kubryan.sfutilitybridge.land.LandFlag;
+import com.kubryan.sfutilitybridge.land.LandProtectionListener;
+import com.kubryan.sfutilitybridge.land.SelectionManager;
+import com.kubryan.sfutilitybridge.land.SlimefunLandProtectionModule;
+import com.kubryan.sfutilitybridge.leafdecay.FastLeafDecayManager;
+import com.kubryan.sfutilitybridge.leash.LeashEnhancementManager;
+import com.kubryan.sfutilitybridge.listener.GUIListener;
+import com.kubryan.sfutilitybridge.listener.MenuShortcutListener;
+import com.kubryan.sfutilitybridge.manager.AccountLinkManager;
+import com.kubryan.sfutilitybridge.manager.LinkedInventoryManager;
+import com.kubryan.sfutilitybridge.mcmmo.McMmoBridgeManager;
+import com.kubryan.sfutilitybridge.mining.VeinMinerManager;
+import com.kubryan.sfutilitybridge.module.ModuleRegistry;
+import com.kubryan.sfutilitybridge.multiblock.MultiblockHologramManager;
+import com.kubryan.sfutilitybridge.multiblock.MultiblockManager;
+import com.kubryan.sfutilitybridge.naming.SpecialNamingManager;
+import com.kubryan.sfutilitybridge.nether.NetherRoofPassManager;
+import com.kubryan.sfutilitybridge.phantom.PhantomCommand;
+import com.kubryan.sfutilitybridge.phantom.PhantomControlManager;
+import com.kubryan.sfutilitybridge.planner.MaterialPlannerManager;
+import com.kubryan.sfutilitybridge.pose.PoseCommand;
+import com.kubryan.sfutilitybridge.pose.PoseManager;
+import com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager;
+import com.kubryan.sfutilitybridge.quest.QuestManager;
+import com.kubryan.sfutilitybridge.quiz.AmmoQuizManager;
+import com.kubryan.sfutilitybridge.research.ResearchSyncManager;
+import com.kubryan.sfutilitybridge.resourcepack.ResourcePackManager;
+import com.kubryan.sfutilitybridge.restock.AutoRestockManager;
+import com.kubryan.sfutilitybridge.service.ServiceManager;
+import com.kubryan.sfutilitybridge.slimefun.MultiblockBatchListener;
+import com.kubryan.sfutilitybridge.slimefun.SlimefunRegistry;
+import com.kubryan.sfutilitybridge.sort.AutoSortManager;
+import com.kubryan.sfutilitybridge.soul.SoulProjectionManager;
+import com.kubryan.sfutilitybridge.storage.StorageNetworkManager;
+import com.kubryan.sfutilitybridge.system.AutoRestartManager;
+import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
+import com.kubryan.sfutilitybridge.tool.AutoBestToolManager;
+import com.kubryan.sfutilitybridge.tool.BestToolCommand;
+import com.kubryan.sfutilitybridge.tpa.EssentialsTpaListener;
+import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
+import com.kubryan.sfutilitybridge.tutorial.TutorialManager;
+import com.kubryan.sfutilitybridge.villager.VillagerInventoryManager;
+import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
+import com.kubryan.sfutilitybridge.xp.XpBankManager;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.plugin.PluginManager;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.logging.Level;
+
+/**
+ * 插件生命週期協調器（同套件 package-private）：
+ * 集中管理啟動初始化、事件監聽器註冊、指令註冊、模組熱重載與分階段安全關閉，
+ * 嚴格維持原有相依初始化順序與單模組防爆關閉保護。
+ */
+final class PluginLifecycleCoordinator {
+
+    private final SFUtilityBridge plugin;
+
+    PluginLifecycleCoordinator(SFUtilityBridge plugin) {
+        this.plugin = plugin;
+    }
+
+    // =========================================================================
+    // 啟動流程（4 階段）
+    // =========================================================================
+
+    void enableAll() {
+        plugin.saveDefaultConfig();
+        mergeDefaultConfig();
+
+        initCoreInfrastructure();
+        initGameplayManagers();
+
+        PluginManager pm = plugin.getServer().getPluginManager();
+        registerAllListeners(pm);
+        registerAllCommands();
+
+        // 僅於開服時向 Slimefun4 註冊一次指南入口
+        new SlimefunRegistry(plugin).register();
+        startScheduledModules();
+    }
+
+    /** 階段 1：核心設定、資料庫、服務與共用基礎設施 */
+    private void initCoreInfrastructure() {
+        plugin.configManager = new ConfigManager(plugin);
+        plugin.databaseManager = new DatabaseManager(plugin);
+        plugin.discordBridgeManager = new DiscordBridgeManager(plugin);
+        plugin.autoRestartManager = new AutoRestartManager(plugin);
+        plugin.foodTooltipManager = new FoodTooltipManager(plugin);
+
+        plugin.serviceManager = new ServiceManager(plugin);
+        plugin.chatInputManager = new ChatInputManager(plugin);
+        plugin.cooldownManager = new CooldownManager(plugin);
+        plugin.guiListener = new GUIListener();
+    }
+
+    /** 階段 2：各業務領域 Manager（嚴格保持原有初始化相依順序） */
+    private void initGameplayManagers() {
+        // 介面、探索與基礎生存
+        plugin.jadeHudManager = new JadeHudManager(plugin);
+        plugin.sidebarInfoManager = new SidebarInfoManager(plugin);
+        plugin.fastLeafDecayManager = new FastLeafDecayManager(plugin);
+        plugin.treeChopManager = new TreeChopManager(plugin);
+        plugin.veinMinerManager = new VeinMinerManager(plugin);
+        plugin.autoRestockManager = new AutoRestockManager(plugin);
+        plugin.autoSortManager = new AutoSortManager(plugin);
+        plugin.rightClickHarvestManager = new RightClickHarvestManager(plugin);
+        plugin.homeTeleportAnimationManager = new HomeTeleportAnimationManager(plugin);
+        plugin.waypointManager = new WaypointManager(plugin);
+        plugin.questManager = new QuestManager(plugin);
+        plugin.trashFilterManager = new TrashFilterManager(plugin);
+        plugin.durabilityGuardManager = new DurabilityGuardManager(plugin);
+        plugin.tpaRequestManager = new TpaRequestManager(plugin);
+        plugin.bedrockFormManager = new BedrockFormManager(plugin);
+        plugin.researchSyncManager = new ResearchSyncManager(plugin);
+        plugin.xpBankManager = new XpBankManager(plugin);
+        plugin.headEquipGuardManager = new HeadEquipGuardManager(plugin);
+        plugin.accountLinkManager = new AccountLinkManager(plugin);
+        plugin.linkedInventoryManager = new LinkedInventoryManager(plugin, plugin.researchSyncManager);
+
+        // 領地保護系統
+        plugin.claimManager = new ClaimManager(plugin);
+        plugin.boundaryDisplayManager = new BoundaryDisplayManager(plugin, plugin.claimManager.settings());
+        plugin.selectionManager = new SelectionManager(plugin, plugin.claimManager, plugin.boundaryDisplayManager);
+        plugin.landProtectionListener = new LandProtectionListener(plugin, plugin.claimManager, plugin.selectionManager);
+
+        // 掛載領地保護至右鍵收割（避免訪客右鍵偷菜）
+        plugin.rightClickHarvestManager.setRegionHarvestChecker((player, block) -> {
+            if (!plugin.claimManager.settings().isEnabled()) {
+                return true;
+            }
+            Claim claim = plugin.claimManager.getClaimAt(block.getLocation());
+            return claim == null || plugin.claimManager.flagResolver().isAllowed(player, claim, LandFlag.DESTROY);
+        });
+
+        // 系統互動、Slimefun 機器與自動化農牧
+        plugin.ammoQuizManager = new AmmoQuizManager(plugin);
+        plugin.soulProjectionManager = new SoulProjectionManager(plugin);
+        plugin.resourcePackManager = new ResourcePackManager(plugin);
+        plugin.storageNetworkManager = new StorageNetworkManager(plugin);
+        plugin.chunkLoaderManager = new ChunkLoaderManager(plugin);
+        plugin.tutorialManager = new TutorialManager(plugin);
+        plugin.materialPlannerManager = new MaterialPlannerManager(plugin);
+        plugin.multiblockManager = new MultiblockManager(plugin);
+        plugin.debugStickManager = new DebugStickManager(plugin);
+        plugin.leashEnhancementManager = new LeashEnhancementManager(plugin);
+        plugin.farmManagerService = new FarmManagerService(plugin);
+        plugin.agroMachineService = new AgroMachineService(plugin);
+        plugin.playerPreferencesManager = new PlayerPreferencesManager(plugin);
+        plugin.chatItemShowcaseManager = new ChatItemShowcaseManager(plugin);
+        plugin.multiblockHologramManager = new MultiblockHologramManager(plugin);
+
+        // 分模組熱重載註冊表
+        plugin.moduleRegistry = new ModuleRegistry();
+        registerManagedModules();
+
+        // 世界便利功能與外部軟依賴橋接
+        plugin.villagerInventoryManager = new VillagerInventoryManager(plugin);
+        plugin.specialNamingManager = new SpecialNamingManager(plugin);
+        plugin.copperOxidationManager = new CopperOxidationManager(plugin);
+        plugin.beehiveInfoManager = new BeehiveInfoManager(plugin);
+        plugin.autoBestToolManager = new AutoBestToolManager(plugin);
+        plugin.netherRoofPassManager = new NetherRoofPassManager(plugin);
+        plugin.phantomControlManager = new PhantomControlManager(plugin);
+        plugin.anvilPenaltyManager = new AnvilPenaltyManager(plugin);
+        plugin.specialEnchantManager = new SpecialEnchantManager(plugin);
+        plugin.decorEditorManager = new DecorEditorManager(plugin);
+        plugin.poseManager = new PoseManager(plugin);
+        plugin.mcMmoBridgeManager = new McMmoBridgeManager(plugin);
+        plugin.affixManager = new AffixManager(plugin);
+        plugin.eliteManager = new EliteManager(plugin);
+        plugin.eliteManager.setLootProvider(new AffixEliteLootProvider(plugin.affixManager));
+        plugin.apotheosisManager = new ApotheosisManager(plugin);
+        plugin.fishingManager = new FishingManager(plugin);
+    }
+
+    /** 階段 3：顯式註冊所有事件監聽器（維持既有優先順序） */
+    private void registerAllListeners(PluginManager pm) {
+        if (pm.isPluginEnabled("Slimefun")) {
+            plugin.multiblockBatchListener = new MultiblockBatchListener(plugin);
+            pm.registerEvents(plugin.multiblockBatchListener, plugin);
+            pm.registerEvents(plugin.questManager, plugin);
+            pm.registerEvents(plugin.discordBridgeManager.getEventNotifier().createSlimefunListener(), plugin);
+            pm.registerEvents(plugin.landProtectionListener.createSlimefunListener(), plugin);
+            pm.registerEvents(plugin.foodTooltipManager, plugin);
+            pm.registerEvents(plugin.multiblockManager, plugin);
+            pm.registerEvents(plugin.debugStickManager, plugin);
+            scheduleSlimefunProtectionRegistration(pm, 1);
+        }
+
+        pm.registerEvents(plugin.discordBridgeManager.getChatListener(), plugin);
+        pm.registerEvents(plugin.discordBridgeManager.getEventNotifier(), plugin);
+        pm.registerEvents(plugin.ammoQuizManager, plugin);
+        pm.registerEvents(plugin.soulProjectionManager, plugin);
+        pm.registerEvents(plugin.resourcePackManager, plugin);
+        pm.registerEvents(plugin.sidebarInfoManager, plugin);
+        // 耐久防爆保護必須早於連鎖砍樹與連鎖挖礦註冊，確保同優先級下優先攔截 1 耐久工具
+        pm.registerEvents(plugin.durabilityGuardManager, plugin);
+        pm.registerEvents(plugin.treeChopManager, plugin);
+        pm.registerEvents(plugin.veinMinerManager, plugin);
+        pm.registerEvents(plugin.autoRestockManager, plugin);
+        pm.registerEvents(plugin.autoSortManager, plugin);
+        pm.registerEvents(plugin.rightClickHarvestManager, plugin);
+        pm.registerEvents(plugin.homeTeleportAnimationManager, plugin);
+        pm.registerEvents(plugin.waypointManager, plugin);
+        pm.registerEvents(plugin.headEquipGuardManager, plugin);
+        pm.registerEvents(plugin.researchSyncManager, plugin);
+        pm.registerEvents(plugin.linkedInventoryManager, plugin);
+        pm.registerEvents(plugin.chunkLoaderManager, plugin);
+        pm.registerEvents(plugin.tutorialManager, plugin);
+        pm.registerEvents(plugin.leashEnhancementManager, plugin);
+        pm.registerEvents(plugin.farmManagerService, plugin);
+        pm.registerEvents(plugin.agroMachineService, plugin);
+        pm.registerEvents(plugin.playerPreferencesManager, plugin);
+        pm.registerEvents(plugin.chatItemShowcaseManager, plugin);
+        pm.registerEvents(plugin.multiblockHologramManager, plugin);
+        pm.registerEvents(plugin.villagerInventoryManager, plugin);
+        pm.registerEvents(plugin.specialNamingManager, plugin);
+        pm.registerEvents(plugin.copperOxidationManager, plugin);
+        pm.registerEvents(plugin.beehiveInfoManager, plugin);
+        pm.registerEvents(plugin.autoBestToolManager, plugin);
+        pm.registerEvents(plugin.netherRoofPassManager, plugin);
+        pm.registerEvents(plugin.phantomControlManager, plugin);
+        pm.registerEvents(plugin.anvilPenaltyManager, plugin);
+        pm.registerEvents(plugin.decorEditorManager, plugin);
+        pm.registerEvents(plugin.poseManager, plugin);
+        plugin.mcMmoBridgeManager.registerEvents(pm);
+        plugin.specialEnchantManager.registerListeners(pm);
+        plugin.affixManager.registerEvents(pm);
+        plugin.eliteManager.registerEvents(pm);
+        plugin.apotheosisManager.registerEvents(pm);
+        plugin.fishingManager.registerEvents(pm);
+        if (pm.isPluginEnabled("Slimefun")) {
+            plugin.affixManager.registerSlimefunItems();
+            plugin.fishingManager.registerSlimefunItems();
+        }
+        pm.registerEvents(new LinkedInventoryMenu.MenuListener(plugin, plugin.linkedInventoryManager), plugin);
+
+        pm.registerEvents(plugin.guiListener, plugin);
+        pm.registerEvents(plugin.chatInputManager, plugin);
+        pm.registerEvents(plugin.jadeHudManager, plugin);
+        pm.registerEvents(plugin.trashFilterManager, plugin);
+        pm.registerEvents(plugin.tpaRequestManager, plugin);
+        pm.registerEvents(new MenuShortcutListener(plugin), plugin);
+        pm.registerEvents(plugin.claimManager.playtimeManager(), plugin);
+        pm.registerEvents(plugin.selectionManager, plugin);
+        pm.registerEvents(plugin.landProtectionListener, plugin);
+
+        if (pm.isPluginEnabled("Essentials")) {
+            pm.registerEvents(new EssentialsTpaListener(plugin.tpaRequestManager), plugin);
+        } else {
+            plugin.getLogger().warning("未偵測到 EssentialsX，已略過 TPA 事件監聽器註冊。");
+        }
+    }
+
+    /** 階段 4：註冊所有指令與 TabCompleter */
+    private void registerAllCommands() {
+        if (plugin.getCommand("sfu") != null) {
+            plugin.getCommand("sfu").setExecutor(new MenuCommand(plugin));
+        }
+
+        PluginCommand command = plugin.getCommand("sfbridge");
+        if (command != null) {
+            MainCommand mainCommand = new MainCommand(plugin);
+            command.setExecutor(mainCommand);
+            command.setTabCompleter(mainCommand);
+        } else {
+            plugin.getLogger().warning("找不到指令 'sfbridge'，請確認 plugin.yml 是否已正確註冊。");
+        }
+        PluginCommand linvCommand = plugin.getCommand("linv");
+        if (linvCommand != null) {
+            LinkedInventoryCommand linvCmd = new LinkedInventoryCommand(plugin.researchSyncManager, plugin.linkedInventoryManager);
+            linvCommand.setExecutor(linvCmd);
+            linvCommand.setTabCompleter(linvCmd);
+        } else {
+            plugin.getLogger().warning("找不到指令 'linv'，請確認 plugin.yml 是否已正確註冊。");
+        }
+        PluginCommand soulCommand = plugin.getCommand("soul");
+        if (soulCommand != null) {
+            SoulCommand soulCmd = new SoulCommand(plugin);
+            soulCommand.setExecutor(soulCmd);
+            soulCommand.setTabCompleter(soulCmd);
+        } else {
+            plugin.getLogger().warning("找不到指令 'soul'，請確認 plugin.yml 是否已正確註冊。");
+        }
+        PluginCommand landCommand = plugin.getCommand("land");
+        if (landCommand != null) {
+            LandCommand landCmd = new LandCommand(plugin);
+            landCommand.setExecutor(landCmd);
+            landCommand.setTabCompleter(landCmd);
+        } else {
+            plugin.getLogger().warning("找不到指令 'land'，請確認 plugin.yml 是否已正確註冊。");
+        }
+        PluginCommand btCommand = plugin.getCommand("bt");
+        if (btCommand != null) {
+            btCommand.setExecutor(new BestToolCommand(plugin));
+        } else {
+            plugin.getLogger().warning("找不到指令 'bt'，請確認 plugin.yml 是否已正確註冊。");
+        }
+        PluginCommand ptCommand = plugin.getCommand("pt");
+        if (ptCommand != null) {
+            PhantomCommand ptCmd = new PhantomCommand(plugin);
+            ptCommand.setExecutor(ptCmd);
+            ptCommand.setTabCompleter(ptCmd);
+        } else {
+            plugin.getLogger().warning("找不到指令 'pt'，請確認 plugin.yml 是否已正確註冊。");
+        }
+        PluginCommand rctCommand = plugin.getCommand("rct");
+        if (rctCommand != null) {
+            rctCommand.setExecutor(new RepairCostCommand(plugin));
+        } else {
+            plugin.getLogger().warning("找不到指令 'rct'，請確認 plugin.yml 是否已正確註冊。");
+        }
+        PoseCommand poseCommand = new PoseCommand(plugin);
+        PluginCommand sitCommand = plugin.getCommand("sit");
+        if (sitCommand != null) {
+            sitCommand.setExecutor(poseCommand);
+        }
+        PluginCommand crawlCommand = plugin.getCommand("crawl");
+        if (crawlCommand != null) {
+            crawlCommand.setExecutor(poseCommand);
+        }
+        PluginCommand offhandCommand = plugin.getCommand("offhand");
+        if (offhandCommand != null) {
+            offhandCommand.setExecutor(new OffhandCommand());
+        }
+    }
+
+    private void startScheduledModules() {
+        plugin.jadeHudManager.start();
+        plugin.sidebarInfoManager.start();
+        plugin.waypointManager.start();
+        plugin.claimManager.start();
+        plugin.discordBridgeManager.start();
+        plugin.autoRestartManager.start();
+        plugin.foodTooltipManager.start();
+        plugin.questManager.start();
+        plugin.soulProjectionManager.start();
+        plugin.chunkLoaderManager.start();
+        plugin.farmManagerService.start();
+        plugin.agroMachineService.start();
+        plugin.playerPreferencesManager.start();
+        plugin.multiblockHologramManager.start();
+        plugin.specialNamingManager.start();
+        plugin.specialEnchantManager.start();
+        plugin.affixManager.start();
+        plugin.eliteManager.start();
+        plugin.apotheosisManager.start();
+        plugin.fishingManager.start();
+    }
+
+    /**
+     * 註冊可透過 {@code /sfbridge reload <模組>} 單獨熱重載的核心模組清單。
+     */
+    private void registerManagedModules() {
+        plugin.moduleRegistry.registerSimple("land", "領地系統", () -> {
+            if (plugin.claimManager != null) plugin.claimManager.reload();
+        });
+        plugin.moduleRegistry.registerSimple("storage", "簡易儲物網路", () -> {
+            if (plugin.storageNetworkManager != null) plugin.storageNetworkManager.reload();
+        });
+        plugin.moduleRegistry.registerSimple("farm", "農場與自動化農牧系統", () -> {
+            if (plugin.farmManagerService != null) plugin.farmManagerService.reload();
+            if (plugin.agroMachineService != null) plugin.agroMachineService.reload();
+        });
+        plugin.moduleRegistry.registerSimple("enchant", "特殊附魔系統", () -> {
+            if (plugin.specialEnchantManager != null) plugin.specialEnchantManager.reload();
+        });
+        plugin.moduleRegistry.registerSimple("affix", "裝備詞綴與寶石系統", () -> {
+            if (plugin.affixManager != null) plugin.affixManager.reload();
+        });
+        plugin.moduleRegistry.registerSimple("elite", "菁英怪與世界階級系統", () -> {
+            if (plugin.eliteManager != null) plugin.eliteManager.reload();
+        });
+        plugin.moduleRegistry.registerSimple("apotheosis", "Apotheosis 擴充包", () -> {
+            if (plugin.apotheosisManager != null) plugin.apotheosisManager.reload();
+        });
+        plugin.moduleRegistry.registerSimple("fishing", "生態釣魚收集系統", () -> {
+            if (plugin.fishingManager != null) plugin.fishingManager.reload();
+        });
+        plugin.moduleRegistry.registerSimple("chat", "聊天物品展示", () -> {
+            if (plugin.chatItemShowcaseManager != null) plugin.chatItemShowcaseManager.reload();
+        });
+        plugin.moduleRegistry.registerSimple("hud", "Jade 與側邊欄 HUD", () -> {
+            if (plugin.jadeHudManager != null) plugin.jadeHudManager.reload();
+            if (plugin.sidebarInfoManager != null) plugin.sidebarInfoManager.reload();
+        });
+        plugin.moduleRegistry.registerSimple("discord", "Discord 雙向橋接", () -> {
+            if (plugin.discordBridgeManager != null) plugin.discordBridgeManager.reload();
+        });
+        plugin.moduleRegistry.registerSimple("survival", "生存便利模組（命名／銅塊／蜂箱／工具／夜魅／鐵砧／基岩穿透）", () -> {
+            if (plugin.specialNamingManager != null) plugin.specialNamingManager.reload();
+            if (plugin.copperOxidationManager != null) plugin.copperOxidationManager.reload();
+            if (plugin.beehiveInfoManager != null) plugin.beehiveInfoManager.reload();
+            if (plugin.autoBestToolManager != null) plugin.autoBestToolManager.reload();
+            if (plugin.netherRoofPassManager != null) plugin.netherRoofPassManager.reload();
+            if (plugin.phantomControlManager != null) plugin.phantomControlManager.reload();
+            if (plugin.anvilPenaltyManager != null) plugin.anvilPenaltyManager.reload();
+            if (plugin.villagerInventoryManager != null) plugin.villagerInventoryManager.reload();
+            if (plugin.leashEnhancementManager != null) plugin.leashEnhancementManager.reload();
+            if (plugin.decorEditorManager != null) plugin.decorEditorManager.reload();
+            if (plugin.poseManager != null) plugin.poseManager.reload();
+            if (plugin.mcMmoBridgeManager != null) plugin.mcMmoBridgeManager.reload();
+        });
+        plugin.moduleRegistry.registerSimple("tutorial", "新手教學系統", () -> {
+            if (plugin.tutorialManager != null) plugin.tutorialManager.reload();
+        });
+        plugin.moduleRegistry.registerSimple("planner", "材料規劃器", () -> {
+            if (plugin.materialPlannerManager != null) plugin.materialPlannerManager.reload();
+        });
+        plugin.moduleRegistry.registerSimple("chunkloader", "區塊加載器", () -> {
+            if (plugin.chunkLoaderManager != null) plugin.chunkLoaderManager.reload();
+        });
+    }
+
+    private void scheduleSlimefunProtectionRegistration(PluginManager pm, int attempt) {
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            if (!plugin.isEnabled() || !pm.isPluginEnabled("Slimefun")) {
+                return;
+            }
+            try {
+                var protectionManager = io.github.thebusybiscuit.slimefun4.implementation.Slimefun.getProtectionManager();
+                if (protectionManager == null) {
+                    if (attempt < 5) {
+                        scheduleSlimefunProtectionRegistration(pm, attempt + 1);
+                    } else {
+                        plugin.getLogger().warning("Slimefun4 ProtectionManager 於重試 5 次後仍未就緒，略過領地保護模組註冊。");
+                    }
+                    return;
+                }
+                protectionManager.registerModule(
+                        pm,
+                        plugin.getName(),
+                        p -> new SlimefunLandProtectionModule(plugin, plugin.claimManager)
+                );
+                plugin.getLogger().info("已向 Slimefun4 註冊 SFUtilityBridge 領地保護模組（SlimefunLandProtectionModule）。");
+            } catch (Throwable ex) {
+                plugin.getLogger().warning("向 Slimefun4 註冊領地保護模組失敗: " + ex.getMessage());
+            }
+        }, attempt == 1 ? 2L : 20L);
+    }
+
+    // =========================================================================
+    // 熱重載流程
+    // =========================================================================
+
+    void reloadAllModules() {
+        GUIListener.closeAllMenus();
+        if (plugin.linkedInventoryManager != null) {
+            plugin.linkedInventoryManager.closeAllSessionsForReload();
+        }
+        plugin.reloadConfig();
+        mergeDefaultConfig();
+        if (plugin.configManager != null) plugin.configManager.reload();
+        if (plugin.databaseManager != null) plugin.databaseManager.reload();
+        if (plugin.discordBridgeManager != null) plugin.discordBridgeManager.reload();
+        if (plugin.autoRestartManager != null) plugin.autoRestartManager.reload();
+        if (plugin.foodTooltipManager != null) plugin.foodTooltipManager.reload();
+        if (plugin.ammoQuizManager != null) plugin.ammoQuizManager.reload();
+        if (plugin.soulProjectionManager != null) plugin.soulProjectionManager.reload();
+        if (plugin.resourcePackManager != null) plugin.resourcePackManager.reload();
+        if (plugin.chatInputManager != null) plugin.chatInputManager.clearAll();
+        if (plugin.cooldownManager != null) plugin.cooldownManager.purgeExpired();
+        if (plugin.serviceManager != null) plugin.serviceManager.reload();
+        if (plugin.jadeHudManager != null) plugin.jadeHudManager.reload();
+        if (plugin.sidebarInfoManager != null) plugin.sidebarInfoManager.reload();
+        if (plugin.fastLeafDecayManager != null) plugin.fastLeafDecayManager.reload();
+        if (plugin.treeChopManager != null) plugin.treeChopManager.reload();
+        if (plugin.veinMinerManager != null) plugin.veinMinerManager.reload();
+        if (plugin.autoRestockManager != null) plugin.autoRestockManager.reload();
+        if (plugin.autoSortManager != null) plugin.autoSortManager.reload();
+        if (plugin.rightClickHarvestManager != null) plugin.rightClickHarvestManager.reload();
+        if (plugin.homeTeleportAnimationManager != null) plugin.homeTeleportAnimationManager.reload();
+        if (plugin.waypointManager != null) plugin.waypointManager.reload();
+        if (plugin.questManager != null) plugin.questManager.reload();
+        if (plugin.durabilityGuardManager != null) plugin.durabilityGuardManager.reload();
+        if (plugin.tpaRequestManager != null) plugin.tpaRequestManager.reload();
+        if (plugin.bedrockFormManager != null) plugin.bedrockFormManager.reload();
+        if (plugin.accountLinkManager != null) plugin.accountLinkManager.save();
+        if (plugin.claimManager != null) plugin.claimManager.reload();
+        if (plugin.storageNetworkManager != null) plugin.storageNetworkManager.reload();
+        if (plugin.chunkLoaderManager != null) plugin.chunkLoaderManager.reload();
+        if (plugin.tutorialManager != null) plugin.tutorialManager.reload();
+        if (plugin.materialPlannerManager != null) plugin.materialPlannerManager.reload();
+        if (plugin.debugStickManager != null) plugin.debugStickManager.reload();
+        if (plugin.leashEnhancementManager != null) plugin.leashEnhancementManager.reload();
+        if (plugin.farmManagerService != null) plugin.farmManagerService.reload();
+        if (plugin.agroMachineService != null) plugin.agroMachineService.reload();
+        if (plugin.villagerInventoryManager != null) plugin.villagerInventoryManager.reload();
+        if (plugin.specialNamingManager != null) plugin.specialNamingManager.reload();
+        if (plugin.copperOxidationManager != null) plugin.copperOxidationManager.reload();
+        if (plugin.beehiveInfoManager != null) plugin.beehiveInfoManager.reload();
+        if (plugin.autoBestToolManager != null) plugin.autoBestToolManager.reload();
+        if (plugin.netherRoofPassManager != null) plugin.netherRoofPassManager.reload();
+        if (plugin.phantomControlManager != null) plugin.phantomControlManager.reload();
+        if (plugin.anvilPenaltyManager != null) plugin.anvilPenaltyManager.reload();
+        if (plugin.specialEnchantManager != null) plugin.specialEnchantManager.reload();
+        if (plugin.chatItemShowcaseManager != null) plugin.chatItemShowcaseManager.reload();
+        if (plugin.decorEditorManager != null) plugin.decorEditorManager.reload();
+        if (plugin.poseManager != null) plugin.poseManager.reload();
+        if (plugin.mcMmoBridgeManager != null) plugin.mcMmoBridgeManager.reload();
+        if (plugin.affixManager != null) plugin.affixManager.reload();
+        if (plugin.eliteManager != null) plugin.eliteManager.reload();
+        if (plugin.apotheosisManager != null) plugin.apotheosisManager.reload();
+        if (plugin.fishingManager != null) plugin.fishingManager.reload();
+    }
+
+    boolean reloadSingleModule(String moduleId) {
+        if (plugin.moduleRegistry == null || plugin.moduleRegistry.get(moduleId) == null) {
+            return false;
+        }
+        plugin.reloadConfig();
+        if (plugin.configManager != null) {
+            plugin.configManager.reload();
+        }
+        return plugin.moduleRegistry.reloadModule(moduleId);
+    }
+
+    // =========================================================================
+    // 安全關閉流程（4 階段，逐模組防爆保護）
+    // =========================================================================
+
+    void shutdownAllModules() {
+        // 階段 1：優先還原玩家飛行／靈魂狀態並關閉介面
+        if (plugin.homeTeleportAnimationManager != null) {
+            runShutdownSafely("HomeTeleportAnimationManager", plugin.homeTeleportAnimationManager::shutdown);
+        }
+        if (plugin.soulProjectionManager != null) {
+            runShutdownSafely("SoulProjectionManager", plugin.soulProjectionManager::shutdown);
+        }
+        if (plugin.poseManager != null) {
+            runShutdownSafely("PoseManager", plugin.poseManager::shutdown);
+        }
+        runShutdownSafely("GUIListener.closeAllMenus", GUIListener::closeAllMenus);
+
+        // 階段 2：先停止並排空既有的非同步資料庫寫入佇列（保持連線池開啟），
+        // 防止舊的非同步快照晚於後續主執行緒同步落盤才執行而回蓋最新資料
+        if (plugin.databaseManager != null) {
+            runShutdownSafely("DatabaseManager.drainAsyncTasks", plugin.databaseManager::drainAsyncTasks);
+        }
+
+        // 階段 3：逐一安全關閉與同步落盤所有模組（單一模組例外不會中斷後續模組與連線池關閉）
+        if (plugin.linkedInventoryManager != null) {
+            runShutdownSafely("LinkedInventoryManager", plugin.linkedInventoryManager::shutdown);
+        }
+        if (plugin.chunkLoaderManager != null) {
+            runShutdownSafely("ChunkLoaderManager", plugin.chunkLoaderManager::shutdown);
+        }
+        if (plugin.farmManagerService != null) {
+            runShutdownSafely("FarmManagerService", plugin.farmManagerService::shutdown);
+        }
+        if (plugin.agroMachineService != null) {
+            runShutdownSafely("AgroMachineService", plugin.agroMachineService::shutdown);
+        }
+        if (plugin.playerPreferencesManager != null) {
+            runShutdownSafely("PlayerPreferencesManager", plugin.playerPreferencesManager::shutdown);
+        }
+        if (plugin.chatItemShowcaseManager != null) {
+            runShutdownSafely("ChatItemShowcaseManager", plugin.chatItemShowcaseManager::shutdown);
+        }
+        if (plugin.multiblockHologramManager != null) {
+            runShutdownSafely("MultiblockHologramManager", plugin.multiblockHologramManager::shutdown);
+        }
+        if (plugin.villagerInventoryManager != null) {
+            runShutdownSafely("VillagerInventoryManager", plugin.villagerInventoryManager::shutdown);
+        }
+        if (plugin.specialNamingManager != null) {
+            runShutdownSafely("SpecialNamingManager", plugin.specialNamingManager::shutdown);
+        }
+        if (plugin.specialEnchantManager != null) {
+            runShutdownSafely("SpecialEnchantManager", plugin.specialEnchantManager::shutdown);
+        }
+        if (plugin.affixManager != null) {
+            runShutdownSafely("AffixManager", plugin.affixManager::shutdown);
+        }
+        if (plugin.eliteManager != null) {
+            runShutdownSafely("EliteManager", plugin.eliteManager::shutdown);
+        }
+        if (plugin.apotheosisManager != null) {
+            runShutdownSafely("ApotheosisManager", plugin.apotheosisManager::shutdown);
+        }
+        if (plugin.fishingManager != null) {
+            runShutdownSafely("FishingManager", plugin.fishingManager::shutdown);
+        }
+        if (plugin.jadeHudManager != null) {
+            runShutdownSafely("JadeHudManager", plugin.jadeHudManager::shutdown);
+        }
+        if (plugin.sidebarInfoManager != null) {
+            runShutdownSafely("SidebarInfoManager", plugin.sidebarInfoManager::shutdown);
+        }
+        if (plugin.fastLeafDecayManager != null) {
+            runShutdownSafely("FastLeafDecayManager", plugin.fastLeafDecayManager::shutdown);
+        }
+        if (plugin.treeChopManager != null) {
+            runShutdownSafely("TreeChopManager", plugin.treeChopManager::shutdown);
+        }
+        if (plugin.veinMinerManager != null) {
+            runShutdownSafely("VeinMinerManager", plugin.veinMinerManager::shutdown);
+        }
+        if (plugin.waypointManager != null) {
+            runShutdownSafely("WaypointManager", plugin.waypointManager::shutdown);
+        }
+        if (plugin.questManager != null) {
+            runShutdownSafely("QuestManager", plugin.questManager::shutdown);
+        }
+        if (plugin.durabilityGuardManager != null) {
+            runShutdownSafely("DurabilityGuardManager", plugin.durabilityGuardManager::shutdown);
+        }
+        if (plugin.tpaRequestManager != null) {
+            runShutdownSafely("TpaRequestManager", plugin.tpaRequestManager::shutdown);
+        }
+        if (plugin.chatInputManager != null) {
+            runShutdownSafely("ChatInputManager", plugin.chatInputManager::shutdown);
+        }
+        if (plugin.cooldownManager != null) {
+            runShutdownSafely("CooldownManager", plugin.cooldownManager::clearAll);
+        }
+        if (plugin.accountLinkManager != null) {
+            runShutdownSafely("AccountLinkManager", plugin.accountLinkManager::saveSync);
+        }
+        if (plugin.researchSyncManager != null) {
+            runShutdownSafely("ResearchSyncManager", plugin.researchSyncManager::shutdown);
+        }
+        if (plugin.xpBankManager != null) {
+            runShutdownSafely("XpBankManager", plugin.xpBankManager::shutdown);
+        }
+        if (plugin.autoRestartManager != null) {
+            runShutdownSafely("AutoRestartManager", plugin.autoRestartManager::shutdown);
+        }
+        if (plugin.foodTooltipManager != null) {
+            runShutdownSafely("FoodTooltipManager", plugin.foodTooltipManager::shutdown);
+        }
+        if (plugin.ammoQuizManager != null) {
+            runShutdownSafely("AmmoQuizManager", plugin.ammoQuizManager::shutdown);
+        }
+        if (plugin.discordBridgeManager != null) {
+            runShutdownSafely("DiscordBridgeManager", plugin.discordBridgeManager::shutdown);
+        }
+        if (plugin.selectionManager != null) {
+            runShutdownSafely("SelectionManager", plugin.selectionManager::shutdown);
+        }
+        if (plugin.boundaryDisplayManager != null) {
+            runShutdownSafely("BoundaryDisplayManager", plugin.boundaryDisplayManager::shutdown);
+        }
+        if (plugin.claimManager != null) {
+            runShutdownSafely("ClaimManager", plugin.claimManager::shutdown);
+        }
+
+        // 階段 4：所有模組皆已完成最終同步落盤後，關閉資料庫連線池
+        if (plugin.databaseManager != null) {
+            runShutdownSafely("DatabaseManager", plugin.databaseManager::shutdown);
+        }
+    }
+
+    private void runShutdownSafely(String moduleName, Runnable task) {
+        try {
+            task.run();
+        } catch (Throwable ex) {
+            plugin.getLogger().log(Level.SEVERE, "停用模組 " + moduleName + " 時發生例外（將繼續關閉其餘模組）", ex);
+        }
+    }
+
+    // =========================================================================
+    // 根目錄 config.yml 保留註解自動合併
+    // =========================================================================
+
+    private void mergeDefaultConfig() {
+        try (InputStream defaultStream = plugin.getResource("config.yml")) {
+            if (defaultStream == null) {
+                return;
+            }
+            File configFile = new File(plugin.getDataFolder(), "config.yml");
+            if (!configFile.exists()) {
+                return;
+            }
+            String defaultText = new String(defaultStream.readAllBytes(), StandardCharsets.UTF_8);
+            String existingText = Files.readString(configFile.toPath(), StandardCharsets.UTF_8);
+            CommentPreservingYamlMerger.MergeResult result =
+                    CommentPreservingYamlMerger.mergeText(existingText, defaultText);
+
+            if (result.addedKeys() > 0) {
+                File backupFile = new File(plugin.getDataFolder(), "config.yml.bak");
+                Files.copy(configFile.toPath(), backupFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                Files.writeString(configFile.toPath(), result.content(), StandardCharsets.UTF_8);
+                plugin.reloadConfig();
+                plugin.getLogger().info("已自動補齊 " + result.addedKeys() + " 項新版本預設設定至 config.yml（已保留註解，舊設定備份為 config.yml.bak）。");
+            }
+        } catch (IOException e) {
+            plugin.getLogger().warning("自動合併新版 config.yml 設定時發生錯誤: " + e.getMessage());
+        }
+    }
+}

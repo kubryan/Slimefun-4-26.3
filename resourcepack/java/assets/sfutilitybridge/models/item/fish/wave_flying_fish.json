@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "sfutilitybridge:item/fish/wave_flying_fish"
+  }
+}

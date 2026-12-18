@@ -76,6 +76,10 @@ public final class AutoBestToolManager implements Listener {
             return;
         }
         Player player = event.getPlayer();
+        if (plugin.getAffixManager() != null
+                && plugin.getAffixManager().getLockedSlots().hasActiveLock(player.getUniqueId())) {
+            return;
+        }
         if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) {
             return;
         }

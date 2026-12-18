@@ -71,6 +71,28 @@ public final class HomeTeleportAnimationSession {
                 "&a已成功返回先前的座標位置（&f%world%&a）。",
                 "&8[ &b時空回溯中 &8]",
                 "&8[ &b時空回溯完成 &8]"
+        ),
+        SPAWN(
+                "%spawn%",
+                "messages.spawn-teleport-protocol-countdown",
+                "&b主城歸航協議啟動&7，&f正在鎖定 %spawn% 重生信標&7…… &e%seconds%",
+                "messages.spawn-teleport-protocol-linked",
+                "&a主城信標鎖定完成，傳送通道已開啟。",
+                "messages.spawn-teleport-arrived",
+                "&a已抵達重生點：&f%spawn%",
+                "&8[ &b主城躍遷中 &8]",
+                "&8[ &b主城躍遷完成 &8]"
+        ),
+        TPA(
+                "%target%",
+                "messages.tpa-teleport-protocol-countdown",
+                "&b玩家空間同步啟動&7，&f正在連結至 %target% 座標&7…… &e%seconds%",
+                "messages.tpa-teleport-protocol-linked",
+                "&a座標同步完成，傳送通道已開啟。",
+                "messages.tpa-teleport-arrived",
+                "&a已成功傳送至玩家：&f%target%",
+                "&8[ &b空間同步中 &8]",
+                "&8[ &b空間同步完成 &8]"
         );
 
         private final String targetPlaceholder;

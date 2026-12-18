@@ -1,0 +1,1133 @@
+package com.kubryan.sfutilitybridge.bedrock;
+
+import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.chop.TreeChopManager;
+import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
+import com.kubryan.sfutilitybridge.discord.DiscordLinkManager;
+import com.kubryan.sfutilitybridge.discord.DiscordLinkRepository;
+import com.kubryan.sfutilitybridge.durability.DurabilityGuardManager;
+import com.kubryan.sfutilitybridge.filter.TrashFilterManager;
+import com.kubryan.sfutilitybridge.harvest.RightClickHarvestManager;
+import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import com.kubryan.sfutilitybridge.gui.HomeMenu;
+import com.kubryan.sfutilitybridge.gui.LandDetailMenu;
+import com.kubryan.sfutilitybridge.gui.MainMenu;
+import com.kubryan.sfutilitybridge.gui.QuestMenu;
+import com.kubryan.sfutilitybridge.durability.HeadEquipGuardManager;
+import com.kubryan.sfutilitybridge.land.*;
+import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuide;
+import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuideMode;
+import com.kubryan.sfutilitybridge.gui.ResearchMenu;
+import com.kubryan.sfutilitybridge.gui.ScoreboardSettingsMenu;
+import com.kubryan.sfutilitybridge.hud.ScoreboardModule;
+import com.kubryan.sfutilitybridge.gui.AutoSortMenu;
+import com.kubryan.sfutilitybridge.sort.AutoSortManager;
+import com.kubryan.sfutilitybridge.sort.SortCategory;
+import com.kubryan.sfutilitybridge.gui.TeleportMenu;
+import com.kubryan.sfutilitybridge.gui.TrashFilterMenu;
+import com.kubryan.sfutilitybridge.gui.WarpMenu;
+import com.kubryan.sfutilitybridge.gui.WaypointMenu;
+import com.kubryan.sfutilitybridge.hud.JadeHudManager;
+import com.kubryan.sfutilitybridge.hud.SidebarInfoManager;
+import com.kubryan.sfutilitybridge.input.InputValidator;
+import com.kubryan.sfutilitybridge.manager.LinkedInventoryManager;
+import com.kubryan.sfutilitybridge.mining.VeinMinerManager;
+import com.kubryan.sfutilitybridge.quest.QuestManager;
+import com.kubryan.sfutilitybridge.research.ResearchSyncManager;
+import com.kubryan.sfutilitybridge.resourcepack.ResourcePackManager;
+import com.kubryan.sfutilitybridge.restock.AutoRestockManager;
+import com.kubryan.sfutilitybridge.service.HomeService;
+import com.kubryan.sfutilitybridge.service.RtpService;
+import com.kubryan.sfutilitybridge.service.ServiceManager;
+import com.kubryan.sfutilitybridge.service.ServiceResult;
+import com.kubryan.sfutilitybridge.service.TeleportService;
+import com.kubryan.sfutilitybridge.service.WarpService;
+import com.kubryan.sfutilitybridge.slimefun.MultiblockBatchListener;
+import com.kubryan.sfutilitybridge.system.AutoRestartManager;
+import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
+import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationSession;
+import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
+import com.kubryan.sfutilitybridge.tutorial.TutorialManager;
+import com.kubryan.sfutilitybridge.tutorial.TutorialModels;
+import com.kubryan.sfutilitybridge.tutorial.TutorialProgressManager;
+import com.kubryan.sfutilitybridge.planner.MaterialKey;
+import com.kubryan.sfutilitybridge.planner.MaterialPlannerManager;
+import com.kubryan.sfutilitybridge.planner.PlannerModels;
+import com.kubryan.sfutilitybridge.planner.RecipeCalculator;
+import com.kubryan.sfutilitybridge.debugstick.DebugStickManager;
+import com.kubryan.sfutilitybridge.debugstick.DebugStickProperty;
+import com.kubryan.sfutilitybridge.backpack.BackpackQuickService;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
+import com.kubryan.sfutilitybridge.xp.XpBankManager;
+import org.bukkit.*;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.logging.Level;
+
+/**
+ * 橋接終端主選單、分類頁、偏好總控、玩家資訊、計分板、自動整理、mcMMO 與便利指南原生表單。
+ */
+final class BedrockMainForms {
+
+    private final SFUtilityBridge plugin;
+    private final BedrockFormSupport support;
+    private final BedrockFormManager manager;
+
+    BedrockMainForms(BedrockFormSupport support, BedrockFormManager manager) {
+        this.plugin = support.getPlugin();
+        this.support = support;
+        this.manager = manager;
+    }
+
+    boolean openMainForm(Player player) {
+        if (!support.isMainMenuFormsEnabled() || !support.isAvailableFor(player)) {
+            return false;
+        }
+
+        ServiceManager services = plugin.getServiceManager();
+        TpaRequestManager tpaManager = plugin.getTpaRequestManager();
+        int pendingTpa = (tpaManager != null && tpaManager.isFeatureEnabled())
+                ? tpaManager.getPendingRequests(player.getUniqueId()).size()
+                : 0;
+
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        // 1. 傳送與導航
+        String tpBadge = pendingTpa > 0 ? " §6[§e" + pendingTpa + " 筆待回應§6]" : "";
+        buttons.add("§b§l[分類] 傳送與導航" + tpBadge + "§r\n§8家園、TPA、地標、返回、RTP、路徑點與動畫開關");
+        actions.add(() -> {
+            support.playClickSound(player);
+            openCategoryForm(player, MainMenu.Category.TELEPORT);
+        });
+
+        // 2. 生存與背包
+        buttons.add("§a§l[分類] 生存與背包§r\n§8砍樹、挖礦、補貨、收割、整理、雜物、防護與領地");
+        actions.add(() -> {
+            support.playClickSound(player);
+            openCategoryForm(player, MainMenu.Category.SURVIVAL);
+        });
+
+        // 3. 黏液科技
+        buttons.add("§d§l[分類] 黏液科技§r\n§8指南書、研究助手、經驗銀行與批次合成");
+        actions.add(() -> {
+            support.playClickSound(player);
+            openCategoryForm(player, MainMenu.Category.SLIMEFUN);
+        });
+
+        // 4. 探索與資訊
+        buttons.add("§3§l[分類] 探索與資訊§r\n§8任務書、計分板、準心 HUD、玩家資訊、靈魂與重啟");
+        actions.add(() -> {
+            support.playClickSound(player);
+            openCategoryForm(player, MainMenu.Category.EXPLORATION);
+        });
+
+        // 5. 帳號與跨平台
+        buttons.add("§5§l[分類] 帳號與跨平台§r\n§8研究同步、跨帳號背包、Discord 綁定與材質包資訊");
+        actions.add(() -> {
+            support.playClickSound(player);
+            openCategoryForm(player, MainMenu.Category.ACCOUNT);
+        });
+
+        // 快捷：靈魂出竅／立即回魂（單擊切換）
+        var soulManager = plugin.getSoulProjectionManager();
+        if (soulManager != null && soulManager.isFeatureEnabled() && player.hasPermission("sfutilitybridge.soul")) {
+            boolean projecting = soulManager.isProjecting(player);
+            buttons.add(projecting
+                    ? "§b§l[立即回魂] 結束靈魂出竅§r\n§8點擊立即返回真身位置"
+                    : "§3§l[捷徑] 靈魂出竅§r\n§8離體自由飛行查看（最遠 " + (int) Math.round(soulManager.getMaxDistance()) + " 格）");
+            actions.add(() -> {
+                support.playClickSound(player);
+                soulManager.toggle(player);
+            });
+        }
+
+        // 快捷：返回上個位置
+        if (services.getBackService().isEnabled()) {
+            buttons.add("§d§l[捷徑] 返回上個位置§r\n§8立即回到上一次傳送或死亡地點");
+            actions.add(() -> support.executeServiceAction(
+                    player,
+                    "back",
+                    () -> services.getBackService().teleportBack(player)
+            ));
+        }
+
+        // 快捷：一鍵整理主背包
+        AutoSortManager sortManager = plugin.getAutoSortManager();
+        if (sortManager != null && sortManager.isFeatureEnabled()) {
+            buttons.add("§e§l[捷徑] 一鍵整理主背包§r\n§8依個人大分類規則整理主背包（不動快捷欄）");
+            actions.add(() -> {
+                if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+                    support.playErrorSound(player);
+                    BaseMenu.sendConfigMessage(plugin, player, "messages.soul-action-blocked", "&e靈魂出竅期間無法整理背包，請先回魂！");
+                    return;
+                }
+                boolean changed = sortManager.sortPlayerMainInventory(player);
+                if (changed) {
+                    support.playSuccessSound(player);
+                } else {
+                    support.playClickSound(player);
+                }
+                BaseMenu.sendConfigMessage(
+                        plugin,
+                        player,
+                        changed ? "messages.auto-sort-manual-done" : "messages.auto-sort-manual-unchanged",
+                        changed ? "&a已完成主背包整理！" : "&7你的主背包目前已經是整齊狀態。"
+                );
+            });
+        }
+
+        // 關閉選單
+        buttons.add("§c§l[關閉] 關閉選單");
+        actions.add(() -> support.playClickSound(player));
+
+        return support.sendSimpleForm(
+                player,
+                "§8§lSFUtilityBridge §7| §f主選單",
+                "§7請選擇要開啟的功能分類，或直接使用下方常用捷徑：",
+                buttons,
+                clickedIndex -> {
+                    if (clickedIndex >= 0 && clickedIndex < actions.size()) {
+                        actions.get(clickedIndex).run();
+                    }
+                },
+                null
+        );
+    }
+
+    boolean openCategoryForm(Player player, MainMenu.Category category) {
+        if (!support.isMainMenuFormsEnabled() || !support.isAvailableFor(player) || category == null) {
+            return false;
+        }
+
+        ServiceManager services = plugin.getServiceManager();
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        switch (category) {
+            case TELEPORT -> {
+                HomeService homeService = services.getHomeService();
+                if (homeService.isEnabled()) {
+                    int homeCount = homeService.getHomeEntries(player).size();
+                    buttons.add("§2§l[家園] 家園系統§r\n§8已設定 " + homeCount + " 個個人家園");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        new HomeMenu(plugin, player).open();
+                    });
+                }
+
+                if (services.getTeleportService().isEnabled()) {
+                    TpaRequestManager tpaManager = plugin.getTpaRequestManager();
+                    int pendingCount = (tpaManager != null && tpaManager.isFeatureEnabled())
+                            ? tpaManager.getPendingRequests(player.getUniqueId()).size()
+                            : 0;
+                    String tpTitle = pendingCount > 0
+                            ? "§b§l[傳送] 傳送系統 §6[§e" + pendingCount + " 筆待回應§6]"
+                            : "§b§l[傳送] 傳送系統";
+                    buttons.add(tpTitle + "§r\n§8發送 TPA / TPAHere 或回應傳送請求");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        new TeleportMenu(plugin, player).open();
+                    });
+                }
+
+                WarpService warpService = services.getWarpService();
+                if (warpService.isEnabled()) {
+                    int warpCount = warpService.getWarpEntries(player).size();
+                    buttons.add("§e§l[地標] 地點管理§r\n§8瀏覽與建立公開地標（共 " + warpCount + " 個）");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        new WarpMenu(plugin, player).open();
+                    });
+                }
+
+                if (services.getBackService().isEnabled()) {
+                    buttons.add("§d§l[返回] 返回上個位置§r\n§8回到上一次傳送或死亡地點");
+                    actions.add(() -> support.executeServiceAction(
+                            player,
+                            "back",
+                            () -> services.getBackService().teleportBack(player)
+                    ));
+                }
+
+                RtpService rtpService = services.getRtpService();
+                if (rtpService.isEnabled()) {
+                    int freeLeft = rtpService.getRemainingFreeUses(player);
+                    int maxFree = rtpService.getMaxFreeUses();
+                    int diamondCost = rtpService.getDiamondCost();
+                    int ownedDiamonds = support.countPlainVanillaDiamonds(player);
+                    String rtpSub = freeLeft > 0
+                            ? "§8免費剩餘 " + freeLeft + "/" + maxFree + " 次（鑽石 " + ownedDiamonds + " 顆）"
+                            : "§8每次消耗 " + diamondCost + " 顆原版鑽石（目前 " + ownedDiamonds + " 顆）";
+                    buttons.add("§6§l[RTP] 隨機傳送§r\n" + rtpSub);
+                    actions.add(() -> support.executeServiceAction(
+                            player,
+                            "rtp",
+                            () -> rtpService.randomTeleport(player)
+                    ));
+                }
+
+                WaypointManager waypointManager = plugin.getWaypointManager();
+                if (waypointManager != null && waypointManager.isFeatureEnabled()) {
+                    int wpCount = waypointManager.getWaypoints(player.getUniqueId()).size();
+                    buttons.add("§b§l[導航] 個人探索路徑點§r\n§8已記錄 " + wpCount + " / " + waypointManager.getMaxWaypointsPerPlayer() + " 個羅盤地標");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        if (!manager.openWaypointForm(player)) {
+                            new WaypointMenu(plugin, player).open();
+                        }
+                    });
+                }
+
+                HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
+                if (animManager != null && animManager.isFeatureEnabled()) {
+                    var curTheme = animManager.getTheme(player);
+                    boolean animOn = animManager.isAnimationEnabledFor(player);
+                    buttons.add("§b§l[動畫] 傳送動畫主題 §7[" + (animOn ? "§a" + curTheme.displayName() : "§c已關閉") + "§7]§r\n§8切換 4 大傳送特效、配色與 3 秒原地預覽");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openTeleportAnimationForm(player);
+                    });
+                }
+            }
+            case SURVIVAL -> {
+                // 1. 個人功能總控（集中 14 項開關，避免列表過長）
+                var prefsMgr = plugin.getPlayerPreferencesManager();
+                if (prefsMgr != null) {
+                    buttons.add("§b§l[總控] ⚙ 個人功能總控面板 §7(" + prefsMgr.getAvailableKeys().size() + " 項開關)§r\n§8砍樹、挖礦、補貨、最佳工具、防爆、頭飾、夜魅、HUD 一頁全控！");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        openPreferencesHubForm(player);
+                    });
+                }
+
+                // 2. 核心系統子選單
+                ClaimManager claimManager = plugin.getClaimManager();
+                if (claimManager != null && claimManager.settings().isEnabled()) {
+                    int landCount = claimManager.getPlayerClaims(player.getUniqueId()).size();
+                    long remainArea = claimManager.getRemainingArea(player.getUniqueId());
+                    buttons.add("§a§l[領地] 領地管理§r\n§8已擁有 " + landCount + " 塊 · 剩餘 " + remainArea + " 格額度");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openLandForm(player);
+                    });
+                }
+
+                var mcmmoMgr = plugin.getMcMmoBridgeManager();
+                if (mcmmoMgr != null && mcmmoMgr.isAvailable()) {
+                    int power = mcmmoMgr.getPowerLevel(player);
+                    buttons.add("§6§l[技能] mcMMO 技能總覽 §7(戰力 " + (power >= 0 ? power : "...") + ")§r\n§8查看 13 項技能等級、全服排行與個人排名");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        openMcMmoForm(player);
+                    });
+                }
+
+                AutoSortManager sortManager = plugin.getAutoSortManager();
+                if (sortManager != null && sortManager.isFeatureEnabled()) {
+                    AutoSortManager.PlayerSortSettings sortSettings = sortManager.getSettings(player);
+                    buttons.add("§e§l[整理] 自動整理設定§r\n§8背包：" + (sortSettings.inventoryAutoSort() ? "§a開" : "§c關")
+                            + " §8· 容器：" + (sortSettings.containerAutoSort() ? "§a開" : "§c關") + " · 點擊調整分類順序");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        new AutoSortMenu(plugin, player).open();
+                    });
+                }
+
+                TrashFilterManager filterManager = plugin.getTrashFilterManager();
+                if (filterManager != null && filterManager.isFeatureEnabled()) {
+                    boolean filterOn = filterManager.isFilterEnabledFor(player);
+                    int entryCount = filterManager.getEntries(player).size();
+                    buttons.add("§6§l[過濾] 隨身雜物過濾器 §7[" + (filterOn ? "§a開啟" : "§c暫停") + "§7]§r\n§8管理自動銷毀清單（目前 " + entryCount + " 項規則）");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        new TrashFilterMenu(plugin, player).open();
+                    });
+                }
+
+                RightClickHarvestManager harvestManager = plugin.getRightClickHarvestManager();
+                if (harvestManager != null && harvestManager.isFeatureEnabled()) {
+                    boolean harvestOn = harvestManager.isHarvestEnabledFor(player);
+                    boolean skipSeeds = harvestManager.isSkipSeedsEnabledFor(player);
+                    buttons.add("§a§l[收割] 右鍵收割進階設定 §7[" + (harvestOn ? "§a開" : "§c關") + "§7]§r\n§8不掉種子："
+                            + (skipSeeds ? "§a已開啟" : "§7已關閉") + " §8· 點擊調整設定");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        openRightClickHarvestForm(player);
+                    });
+                }
+
+                // 3. 快捷工具與操作指南
+                var anvilManager = plugin.getAnvilPenaltyManager();
+                if (anvilManager != null && anvilManager.isFeatureEnabled()) {
+                    buttons.add("§6§l[鐵砧] 鐵砧懲罰查詢 §7[/rct]§r\n§8查詢主手裝備／附魔書懲罰等級（本服已解除 40 級上限）");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        player.performCommand("rct");
+                    });
+                }
+
+                buttons.add("§a§l[副手] 快捷交換主／副手物品 §7[/offhand]§r\n§8手機基岩版免按 F 鍵一鍵交換主副手");
+                actions.add(() -> {
+                    support.playClickSound(player);
+                    com.kubryan.sfutilitybridge.command.OffhandCommand.swapOffhand(player);
+                });
+
+                var poseMgr = plugin.getPoseManager();
+                if (poseMgr != null && poseMgr.isFeatureEnabled()) {
+                    buttons.add("§d§l[動作] 原地坐下 §7[/sit]§r\n§8原地坐下休息（也可空手右鍵樓梯／半磚／地毯）");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        poseMgr.toggleSitInPlace(player);
+                    });
+                }
+
+                buttons.add("§e§l[指南] 世界便利功能總覽§r\n§8特化命名、銅塊氧還、蜂箱資訊、基岩穿透、村民背包、自動化農牧、特殊附魔");
+                actions.add(() -> {
+                    support.playClickSound(player);
+                    openConvenienceGuideForm(player);
+                });
+            }
+            case SLIMEFUN -> {
+                TutorialManager tutorialManager = plugin.getTutorialManager();
+                if (tutorialManager != null && tutorialManager.isFeatureEnabled()) {
+                    int read = tutorialManager.countReadChapters(player);
+                    int total = tutorialManager.getAllChapters().size();
+                    buttons.add("§6§l[教學] Slimefun 新手教學§r\n§8已讀 " + read + " / " + total + " 章 · 主線 12 章＋全擴充導覽");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openTutorialHomeForm(player);
+                    });
+                }
+
+                MaterialPlannerManager plannerManager = plugin.getMaterialPlannerManager();
+                if (plannerManager != null && plannerManager.isFeatureEnabled()) {
+                    int savedCount = plannerManager.getSavedPlans(player).size();
+                    buttons.add("§b§l[規劃] 製作材料規劃器§r\n§8已保存 " + savedCount + " 筆規劃 · 直接／基礎材料與背包缺料計算");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openPlannerHomeForm(player);
+                    });
+                }
+
+                if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+                    int bpCount = BackpackQuickService.findBackpacks(player).size();
+                    buttons.add("§e§l[背包] 快速開啟黏液背包 §7(" + bpCount + " 個)§r\n§8免放快捷欄直接開啟（單一背包直接開／多個選單選擇）");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        BackpackQuickService.quickOpen(plugin, player);
+                    });
+                }
+
+                if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+                    buttons.add("§a§l[指南] 黏液科技指南書§r\n§8免攜帶實體書，點擊立即開啟");
+                    actions.add(() -> {
+                        player.playSound(player.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1.0f, 1.0f);
+                        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                            if (player.isOnline()) {
+                                SlimefunGuide.openGuide(player, SlimefunGuideMode.SURVIVAL_MODE);
+                            }
+                        }, 2L);
+                    });
+                }
+
+                if (plugin.getConfig().getBoolean("research.enabled", true)) {
+                    buttons.add("§d§l[研究] 科技研究助手§r\n§8檢視並一鍵解鎖黏液科技研究");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        new ResearchMenu(plugin, player).open();
+                    });
+                }
+
+                XpBankManager xpBank = plugin.getXpBankManager();
+                if (xpBank != null && xpBank.isFeatureEnabled()) {
+                    int balance = xpBank.getBalance(player.getUniqueId());
+                    buttons.add("§e§l[銀行] 隨身經驗銀行§r\n§8存摺餘額：" + String.format(Locale.ROOT, "%,d", balance) + " 點 · 點擊存入或提領");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openXpBankForm(player);
+                    });
+                }
+
+                MultiblockBatchListener batchListener = plugin.getMultiblockBatchListener();
+                if (batchListener != null && batchListener.isFeatureEnabled()) {
+                    boolean batchOn = batchListener.isBatchEnabledFor(player);
+                    buttons.add("§6§l[批次] 多方塊批次合成 §7[" + (batchOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8潛行右鍵多方塊機器單次最高合成 " + batchListener.getMaxOperations() + " 次");
+                    actions.add(() -> {
+                        boolean next = batchListener.toggleBatch(player);
+                        support.playToggleSound(player, next);
+                        BaseMenu.sendConfigMessage(plugin, player,
+                                next ? "messages.multiblock-batch-enabled" : "messages.multiblock-batch-disabled",
+                                next ? "&a已開啟黏液科技多方塊蹲下右鍵批次合成。" : "&e已關閉黏液科技多方塊批次合成。");
+                        openCategoryForm(player, category);
+                    });
+                }
+            }
+            case EXPLORATION -> {
+                QuestManager questManager = plugin.getQuestManager();
+                if (questManager != null && questManager.isFeatureEnabled()) {
+                    int claimed = questManager.getClaimedCount(player.getUniqueId());
+                    int total = questManager.getTotalQuestCount();
+                    buttons.add("§6§l[任務] SFU 開荒任務書§r\n§8已完成 " + claimed + " / " + total + " 項開荒導引");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        new QuestMenu(plugin, player).open();
+                    });
+                }
+
+                SidebarInfoManager sidebarManager = plugin.getSidebarInfoManager();
+                if (sidebarManager != null && sidebarManager.isFeatureEnabled()) {
+                    boolean sbOn = sidebarManager.isSidebarEnabledFor(player);
+                    int enabledCount = sidebarManager.getEnabledModuleCount(player);
+                    int totalCount = sidebarManager.getAdminEnabledModuleCount();
+                    buttons.add("§3§l[記分板] 探索資訊記分板 §7[" + (sbOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8已開 "
+                            + enabledCount + "/" + totalCount + " 項模組 · 點擊自訂顯示內容");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        new ScoreboardSettingsMenu(plugin, player).open();
+                    });
+                }
+
+                JadeHudManager hudManager = plugin.getJadeHudManager();
+                if (hudManager != null && hudManager.isFeatureEnabled()) {
+                    boolean hudOn = hudManager.isHudEnabledFor(player);
+                    buttons.add("§b§l[HUD] 準心資訊顯示 §7[" + (hudOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8點擊切換準心方塊與生物提示");
+                    actions.add(() -> {
+                        boolean next = hudManager.toggleHud(player);
+                        support.playToggleSound(player, next);
+                        BaseMenu.sendConfigMessage(plugin, player,
+                                next ? "messages.hud-enabled" : "messages.hud-disabled",
+                                next ? "&a已開啟原版資訊顯示 (HUD)。" : "&e已關閉原版資訊顯示 (HUD)。");
+                        openCategoryForm(player, category);
+                    });
+                }
+
+                {
+                    String worldDisplay = BedrockFormSupport.toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, player.getWorld().getName(), true));
+                    buttons.add("§3§l[資訊] 玩家資訊儀表板§r\n§8" + worldDisplay + " · 延遲 " + PlayerPingResolver.getPing(player) + "ms · Lv." + player.getLevel());
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        openPlayerInfoForm(player);
+                    });
+                }
+
+                var soulMgr = plugin.getSoulProjectionManager();
+                if (soulMgr != null && soulMgr.isFeatureEnabled() && player.hasPermission("sfutilitybridge.soul")) {
+                    boolean projecting = soulMgr.isProjecting(player);
+                    buttons.add(projecting
+                            ? "§b§l[靈魂] 立即回魂 §7[§a出竅中§7]§r\n§8點擊返回真身位置"
+                            : "§3§l[靈魂] 靈魂出竅 §7[§8未啟動§7]§r\n§8自由飛行查看建築與機器（最遠 " + (int) Math.round(soulMgr.getMaxDistance()) + " 格）");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        soulMgr.toggle(player);
+                    });
+                }
+
+                AutoRestartManager restartManager = plugin.getAutoRestartManager();
+                if (restartManager != null && restartManager.isFeatureEnabled()) {
+                    String remain = restartManager.isScheduled()
+                            ? "尚餘 " + AutoRestartManager.formatDuration(restartManager.getRemainingSeconds())
+                            : "目前未排程";
+                    buttons.add("§6§l[重啟] 伺服器排程重啟§r\n§8" + remain + " · 點擊查看詳細運行時間");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        String uptime = AutoRestartManager.formatDuration(restartManager.getUptimeSeconds());
+                        if (restartManager.isScheduled()) {
+                            player.sendMessage(BaseMenu.colorizeItemText("&6&l[定時重啟] &7已運行 &f" + uptime
+                                    + " &8｜ &7距離下次重啟尚餘 &e" + AutoRestartManager.formatDuration(restartManager.getRemainingSeconds())));
+                        } else {
+                            player.sendMessage(BaseMenu.colorizeItemText("&6&l[定時重啟] &7已運行 &f" + uptime + " &8｜ &7目前無進行中的自動重啟排程。"));
+                        }
+                        openCategoryForm(player, category);
+                    });
+                }
+            }
+            case ACCOUNT -> {
+                ResearchSyncManager syncManager = plugin.getResearchSyncManager();
+                if (syncManager != null && syncManager.isFeatureEnabled()) {
+                    Optional<ResearchSyncManager.LinkedAccount> linkedOpt = syncManager.getLinkedAccount(player.getUniqueId());
+                    String syncSubtitle = linkedOpt
+                            .map(acc -> "§a已綁定：" + BedrockFormSupport.toBedrockSafeText(acc.partnerName()) + " §8(點擊同步或管理)")
+                            .orElse("§8尚未綁定 · 點擊產生或輸入 6 位數配對碼");
+                    buttons.add("§5§l[同步] 科技研究同步§r\n" + syncSubtitle);
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openResearchSyncForm(player);
+                    });
+                }
+
+                LinkedInventoryManager invManager = plugin.getLinkedInventoryManager();
+                if (invManager != null && invManager.isFeatureEnabled()) {
+                    buttons.add("§e§l[互通] 跨帳號背包§r\n§8開啟雙向綁定帳號的 54 格互通背包");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openLinkedInventoryForm(player);
+                    });
+                }
+
+                DiscordBridgeManager discordManager = plugin.getDiscordBridgeManager();
+                if (discordManager != null && discordManager.isFeatureEnabled()
+                        && discordManager.getLinkManager() != null && discordManager.getLinkManager().isAvailable()) {
+                    Optional<DiscordLinkRepository.DiscordLinkRecord> dcLinked =
+                            discordManager.getLinkManager().getCachedByMcUuid(player.getUniqueId());
+                    String dcSub = dcLinked
+                            .map(rec -> "§a已綁定：" + BedrockFormSupport.toBedrockSafeText(rec.discordName()))
+                            .orElse("§8尚未綁定 · 點擊產生 6 位數配對碼");
+                    buttons.add("§9§l[Discord] Discord 帳號綁定§r\n" + dcSub);
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openDiscordLinkForm(player);
+                    });
+                } else {
+                    buttons.add("§7§l[Discord] Discord 帳號綁定§r\n§8目前尚未啟用（需先開啟 discord.yml 與資料庫）");
+                    actions.add(() -> {
+                        support.playErrorSound(player);
+                        BaseMenu.sendConfigMessage(plugin, player, "messages.discord-disabled",
+                                "&eDiscord 雙向連通功能目前尚未啟用。");
+                    });
+                }
+
+                ResourcePackManager packManager = plugin.getResourcePackManager();
+                if (packManager != null && packManager.isFeatureEnabled() && packManager.isConfigured()) {
+                    buttons.add("§d§l[材質包] 附加材質包資訊§r\n§8基岩版由 Geyser 自動載入，無需手動套用 Java 包");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        player.sendMessage(BaseMenu.colorizeItemText("&d[材質包] &7基岩版材質包由 Geyser 自動發送，無需手動套用 Java 版附加材質包。"));
+                    });
+                }
+            }
+        }
+
+        buttons.add("§7返回分類主選單");
+        actions.add(() -> {
+            support.playClickSound(player);
+            openMainForm(player);
+        });
+
+        String cleanTitle = BedrockFormSupport.toBedrockSafeText(category.title());
+        return support.sendSimpleForm(
+                player,
+                "§8§lSFUtilityBridge §7| " + cleanTitle,
+                "§7" + category.description() + "：",
+                buttons,
+                clickedIndex -> {
+                    if (clickedIndex >= 0 && clickedIndex < actions.size()) {
+                        actions.get(clickedIndex).run();
+                    }
+                },
+                () -> openMainForm(player)
+        );
+    }
+
+    private void openRightClickHarvestForm(Player player) {
+        RightClickHarvestManager harvestManager = plugin.getRightClickHarvestManager();
+        if (harvestManager == null || !harvestManager.isFeatureEnabled()) {
+            support.playErrorSound(player);
+            BaseMenu.sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e右鍵收割農作物目前尚未啟用。");
+            return;
+        }
+        boolean harvestOn = harvestManager.isHarvestEnabledFor(player);
+        boolean skipSeeds = harvestManager.isSkipSeedsEnabledFor(player);
+
+        String content = "§a§l■ 右鍵收割農作物設定\n"
+                + "§7右鍵收割：" + (harvestOn ? "§a已開啟" : "§c已關閉") + "\n"
+                + "§7收穫不掉種子：" + (skipSeeds ? "§a已開啟 §8(自動過濾多餘種子)" : "§7已關閉 §8(正常掉落種子)");
+
+        List<String> buttons = List.of(
+                "§a§l[開關] 右鍵收割農作物 §7[" + (harvestOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8點擊切換右鍵成熟作物自動收割並補種",
+                "§e§l[種子] 收穫時不掉種子 §7[" + (skipSeeds ? "§a已開啟" : "§7已關閉") + "§7]§r\n§8開啟後僅掉落作物，過濾小麥／甜菜／黏液種子",
+                "§7返回生存與背包"
+        );
+        support.sendSimpleForm(
+                player,
+                "§8§lSFUtilityBridge §7| §a右鍵收割設定",
+                content,
+                buttons,
+                clicked -> {
+                    switch (clicked) {
+                        case 0 -> {
+                            boolean next = harvestManager.toggleHarvest(player);
+                            support.playToggleSound(player, next);
+                            BaseMenu.sendConfigMessage(plugin, player,
+                                    next ? "messages.right-click-harvest-enabled" : "messages.right-click-harvest-disabled",
+                                    next ? "&a已開啟農作物右鍵收割與自動補種。" : "&e已關閉農作物右鍵收割。");
+                            openRightClickHarvestForm(player);
+                        }
+                        case 1 -> {
+                            boolean next = harvestManager.toggleSkipSeeds(player);
+                            support.playToggleSound(player, next);
+                            BaseMenu.sendConfigMessage(plugin, player,
+                                    next ? "messages.right-click-harvest-skip-seeds-enabled" : "messages.right-click-harvest-skip-seeds-disabled",
+                                    next
+                                            ? "&a已開啟「收穫不掉種子」（右鍵收割時將自動過濾多餘種子）。"
+                                            : "&e已關閉「收穫不掉種子」（右鍵收割將恢復正常掉落種子）。");
+                            openRightClickHarvestForm(player);
+                        }
+                        default -> {
+                            support.playClickSound(player);
+                            openCategoryForm(player, MainMenu.Category.SURVIVAL);
+                        }
+                    }
+                },
+                () -> openCategoryForm(player, MainMenu.Category.SURVIVAL)
+        );
+    }
+
+    private void openPlayerInfoForm(Player player) {
+        UUID uuid = player.getUniqueId();
+        var idInfo = com.kubryan.sfutilitybridge.gui.PlayerInfoMenu.resolveIdentity(player);
+        long playMin = com.kubryan.sfutilitybridge.gui.PlayerInfoMenu.safeStatistic(player, org.bukkit.Statistic.PLAY_ONE_MINUTE) / (20L * 60L);
+        long mobKills = com.kubryan.sfutilitybridge.gui.PlayerInfoMenu.safeStatistic(player, org.bukkit.Statistic.MOB_KILLS);
+        long deaths = com.kubryan.sfutilitybridge.gui.PlayerInfoMenu.safeStatistic(player, org.bukkit.Statistic.DEATHS);
+        String worldDisplay = BedrockFormSupport.toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, player.getWorld().getName(), true));
+        Location loc = player.getLocation();
+
+        StringBuilder content = new StringBuilder();
+        content.append("§b§l■ 身份與連線\n");
+        content.append("§7玩家：§f").append(BedrockFormSupport.toBedrockSafeText(player.getName())).append(" §8(基岩版)\n");
+        content.append("§7權限組：§e").append(BedrockFormSupport.toBedrockSafeText(idInfo.group())).append("\n");
+        content.append("§7前綴：§r").append(BedrockFormSupport.toBedrockSafeText(idInfo.prefix())).append(" §8| §7後綴：§r").append(BedrockFormSupport.toBedrockSafeText(idInfo.suffix())).append("\n");
+        content.append("§7位置：§b").append(worldDisplay).append(" §8(").append(loc.getBlockX()).append(", ").append(loc.getBlockY()).append(", ").append(loc.getBlockZ()).append(")\n");
+        content.append("§7延遲：§a").append(PlayerPingResolver.getPing(player)).append("ms §8| §7遊玩：§f").append(playMin / 60L).append("h ").append(playMin % 60L).append("m\n\n");
+
+        content.append("§a§l■ 生存與經驗\n");
+        content.append("§7等級：§aLv.").append(player.getLevel());
+        if (plugin.getXpBankManager() != null && plugin.getXpBankManager().isFeatureEnabled()) {
+            content.append(" §8| §7經驗銀行：§e").append(plugin.getXpBankManager().getBalance(uuid)).append(" 點");
+        }
+        content.append("\n");
+        content.append("§7擊殺怪物：§f").append(mobKills).append(" §8| §7死亡次數：§c").append(deaths).append("\n\n");
+
+        content.append("§6§l■ 探索、領地與綁定\n");
+        if (plugin.getClaimManager() != null && plugin.getClaimManager().settings().isEnabled()) {
+            long used = plugin.getClaimManager().getUsedArea(uuid);
+            long max = plugin.getClaimManager().getMaxAllowedArea(uuid);
+            int claimCount = plugin.getClaimManager().getPlayerClaims(uuid).size();
+            content.append("§7領地：§a").append(claimCount).append(" 塊 §8| §7額度：§e").append(used).append("/").append(max).append(" 格\n");
+        }
+        if (plugin.getQuestManager() != null && plugin.getQuestManager().isFeatureEnabled()) {
+            content.append("§7開荒任務：§e").append(plugin.getQuestManager().getClaimedCount(uuid))
+                    .append(" / ").append(plugin.getQuestManager().getTotalQuestCount()).append("\n");
+        }
+        if (plugin.getDiscordBridgeManager() != null && plugin.getDiscordBridgeManager().getLinkManager() != null) {
+            String dc = plugin.getDiscordBridgeManager().getLinkManager().getCachedByMcUuid(uuid)
+                    .map(rec -> "§b" + BedrockFormSupport.toBedrockSafeText(rec.discordName()))
+                    .orElse("§7未綁定");
+            content.append("§7Discord：").append(dc);
+        }
+
+        List<String> buttons = List.of(
+                "§a§l[重新整理] 更新即時數據",
+                "§e§l[輸出] 印出詳細資訊至聊天欄",
+                "§7返回探索與資訊"
+        );
+        support.sendSimpleForm(
+                player,
+                "§8§l個人資訊儀表板 §7| §f" + BedrockFormSupport.toBedrockSafeText(player.getName()),
+                content.toString(),
+                buttons,
+                idx -> {
+                    switch (idx) {
+                        case 0 -> {
+                            support.playClickSound(player);
+                            openPlayerInfoForm(player);
+                        }
+                        case 1 -> support.executeServiceAction(
+                                player,
+                                null,
+                                () -> plugin.getServiceManager().getPlayerInfoService().showPlayerInfo(player)
+                        );
+                        default -> {
+                            support.playClickSound(player);
+                            openCategoryForm(player, MainMenu.Category.EXPLORATION);
+                        }
+                    }
+                },
+                () -> openCategoryForm(player, MainMenu.Category.EXPLORATION)
+        );
+    }
+
+    boolean openScoreboardSettingsForm(Player player) {
+        SidebarInfoManager sidebarManager = plugin.getSidebarInfoManager();
+        if (sidebarManager == null || !sidebarManager.isFeatureEnabled() || !support.isAvailableFor(player)) {
+            return false;
+        }
+
+        boolean masterOn = sidebarManager.isSidebarEnabledFor(player);
+        int enabledCount = sidebarManager.getEnabledModuleCount(player);
+        int totalCount = sidebarManager.getAdminEnabledModuleCount();
+
+        ScoreboardModule[] modules = ScoreboardModule.values();
+        List<String> buttons = new ArrayList<>(modules.length + 3);
+        List<Runnable> actions = new ArrayList<>(modules.length + 3);
+
+        // 1. 總開關
+        buttons.add("§3§l[總開關] 探索資訊記分板 §7[" + (masterOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8關閉時保留個人模組選擇，點擊切換顯示");
+        actions.add(() -> {
+            boolean next = sidebarManager.toggleSidebar(player);
+            support.playToggleSound(player, next);
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    player,
+                    next ? "messages.sidebar-info-enabled" : "messages.sidebar-info-disabled",
+                    next ? "&a已開啟右側探索資訊記分板。" : "&e已關閉右側探索資訊記分板。"
+            );
+            openScoreboardSettingsForm(player);
+        });
+
+        // 2. 11 個模組逐項開關
+        for (ScoreboardModule module : modules) {
+            boolean adminEnabled = sidebarManager.isModuleAdminEnabled(module);
+            if (!adminEnabled) {
+                buttons.add("§8§l[已停用] " + module.displayName() + "§r\n§8此模組已被伺服器管理員停用");
+                actions.add(() -> {
+                    support.playErrorSound(player);
+                    BaseMenu.sendConfigMessage(
+                            plugin,
+                            player,
+                            "messages.sidebar-module-admin-disabled",
+                            "&c此計分板模組已被管理員停用。"
+                    );
+                    openScoreboardSettingsForm(player);
+                });
+                continue;
+            }
+
+            boolean on = sidebarManager.isModuleEnabledFor(player, module);
+            buttons.add((on ? "§a§l[開] §f§l" : "§7§l[關] §7") + module.displayName()
+                    + "§r\n§8" + module.description());
+            actions.add(() -> {
+                boolean next = sidebarManager.toggleModule(player, module);
+                support.playToggleSound(player, next);
+                BaseMenu.sendConfigMessage(
+                        plugin,
+                        player,
+                        next ? "messages.sidebar-module-enabled" : "messages.sidebar-module-disabled",
+                        next ? "&a已開啟計分板模組：&f%module%" : "&e已關閉計分板模組：&f%module%",
+                        text -> text.replace("%module%", module.displayName())
+                );
+                openScoreboardSettingsForm(player);
+            });
+        }
+
+        // 3. 恢復預設
+        buttons.add("§e§l[重設] 恢復預設設定§r\n§8恢復總開關與 5 項預設顯示模組");
+        actions.add(() -> {
+            sidebarManager.resetPlayerSettings(player);
+            support.playSuccessSound(player);
+            BaseMenu.sendConfigMessage(
+                    plugin,
+                    player,
+                    "messages.sidebar-settings-reset",
+                    "&a已將右側探索資訊記分板恢復為預設設定。"
+            );
+            openScoreboardSettingsForm(player);
+        });
+
+        // 4. 返回主選單
+        buttons.add("§7返回主選單");
+        actions.add(() -> {
+            support.playClickSound(player);
+            new MainMenu(plugin, player).open();
+        });
+
+        return support.sendSimpleForm(
+                player,
+                "§8§lSFUtilityBridge §7| §3計分板設定",
+                "§7目前狀態：" + (masterOn ? "§a已開啟" : "§c已關閉")
+                        + " §8| §7已啟用模組：§e" + enabledCount + " §7/ §f" + totalCount + " 項\n§7點擊下方項目即可即時切換顯示：",
+                buttons,
+                clickedIndex -> {
+                    if (clickedIndex >= 0 && clickedIndex < actions.size()) {
+                        actions.get(clickedIndex).run();
+                    }
+                },
+                () -> new MainMenu(plugin, player).open()
+        );
+    }
+
+    // =========================================================================
+    // 自動整理設定原生表單 (Auto Sort Forms)
+    // =========================================================================
+
+    boolean openAutoSortForm(Player player) {
+        AutoSortManager sortManager = plugin.getAutoSortManager();
+        if (sortManager == null || !sortManager.isFeatureEnabled() || !support.isAvailableFor(player)) {
+            return false;
+        }
+
+        AutoSortManager.PlayerSortSettings s = sortManager.getSettings(player);
+        List<String> buttons = List.of(
+                "§a§l[開關] 背包自動整理 §7[" + (s.inventoryAutoSort() ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8僅整理主背包（不動快捷欄與裝備），預設關閉",
+                "§6§l[開關] 容器自動整理 §7[" + (s.containerAutoSort() ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8開啟箱子、木桶、界伏盒與終界箱時自動整理",
+                "§b§l[開關] 空格快捷整理 §7[" + (s.quickSort() ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8Shift + 右鍵點擊空格立即整理該區域",
+                "§e§l[順序] 調整大分類排序順序§r\n§8自訂 10 大分類的優先排列順序",
+                "§7§l[重設] 恢復預設分類順序§r\n§8將分類順序恢復為系統預設值",
+                "§2§l[執行] 立即整理主背包§r\n§8手動整理目前主背包（第 9～35 格）",
+                "§7返回主選單"
+        );
+
+        return support.sendSimpleForm(
+                player,
+                "§8§lSFUtilityBridge §7| §e自動整理設定",
+                "§7整理時僅合併完整資料完全相同的物品，\n§7並永遠保留快捷欄、裝備欄與副手位置不變。",
+                buttons,
+                clickedIndex -> {
+                    switch (clickedIndex) {
+                        case 0 -> {
+                            boolean next = sortManager.toggleInventoryAutoSort(player);
+                            support.playToggleSound(player, next);
+                            BaseMenu.sendConfigMessage(
+                                    plugin,
+                                    player,
+                                    next ? "messages.auto-sort-inv-enabled" : "messages.auto-sort-inv-disabled",
+                                    next ? "&a已開啟背包自動整理（僅整理主背包，不動快捷欄）。" : "&e已關閉背包自動整理。"
+                            );
+                            openAutoSortForm(player);
+                        }
+                        case 1 -> {
+                            boolean next = sortManager.toggleContainerAutoSort(player);
+                            support.playToggleSound(player, next);
+                            BaseMenu.sendConfigMessage(
+                                    plugin,
+                                    player,
+                                    next ? "messages.auto-sort-container-enabled" : "messages.auto-sort-container-disabled",
+                                    next ? "&a已開啟儲存型容器自動整理。" : "&e已關閉儲存型容器自動整理。"
+                            );
+                            openAutoSortForm(player);
+                        }
+                        case 2 -> {
+                            boolean next = sortManager.toggleQuickSort(player);
+                            support.playToggleSound(player, next);
+                            BaseMenu.sendConfigMessage(
+                                    plugin,
+                                    player,
+                                    next ? "messages.auto-sort-quick-enabled" : "messages.auto-sort-quick-disabled",
+                                    next ? "&a已開啟快捷整理（Shift + 右鍵點擊空格）。" : "&e已關閉快捷整理。"
+                            );
+                            openAutoSortForm(player);
+                        }
+                        case 3 -> {
+                            support.playClickSound(player);
+                            openAutoSortOrderForm(player);
+                        }
+                        case 4 -> {
+                            sortManager.resetCategoryOrder(player);
+                            support.playSuccessSound(player);
+                            BaseMenu.sendConfigMessage(
+                                    plugin,
+                                    player,
+                                    "messages.auto-sort-order-reset",
+                                    "&a已將自動整理大分類順序恢復為預設值。"
+                            );
+                            openAutoSortForm(player);
+                        }
+                        case 5 -> {
+                            boolean changed = sortManager.sortPlayerMainInventory(player);
+                            if (changed) {
+                                support.playSuccessSound(player);
+                            } else {
+                                support.playClickSound(player);
+                            }
+                            BaseMenu.sendConfigMessage(
+                                    plugin,
+                                    player,
+                                    changed ? "messages.auto-sort-manual-done" : "messages.auto-sort-manual-unchanged",
+                                    changed ? "&a已完成主背包整理！" : "&7你的主背包目前已經是整齊狀態。"
+                            );
+                            openAutoSortForm(player);
+                        }
+                        default -> {
+                            support.playClickSound(player);
+                            new MainMenu(plugin, player).open();
+                        }
+                    }
+                },
+                () -> new MainMenu(plugin, player).open()
+        );
+    }
+
+    private void openAutoSortOrderForm(Player player) {
+        AutoSortManager sortManager = plugin.getAutoSortManager();
+        if (sortManager == null || !sortManager.isFeatureEnabled()) {
+            return;
+        }
+
+        List<SortCategory> order = sortManager.getCategoryOrder(player);
+        List<String> buttons = new ArrayList<>(order.size() + 2);
+        List<Runnable> actions = new ArrayList<>(order.size() + 2);
+
+        for (int i = 0; i < order.size(); i++) {
+            final int idx = i;
+            SortCategory cat = order.get(i);
+            int rank = i + 1;
+            String moveHint = (rank == 1)
+                    ? "§8目前已是第 1 順位（點擊往後移一位）"
+                    : "§8點擊優先順序往前移一位";
+            buttons.add("§e§l#" + rank + " §f§l" + cat.displayName() + "§r\n" + moveHint);
+            actions.add(() -> {
+                int delta = (idx == 0) ? 1 : -1;
+                if (sortManager.moveCategory(player, idx, delta)) {
+                    support.playClickSound(player);
+                }
+                openAutoSortOrderForm(player);
+            });
+        }
+
+        buttons.add("§e§l[重設] 恢復預設分類順序");
+        actions.add(() -> {
+            sortManager.resetCategoryOrder(player);
+            support.playSuccessSound(player);
+            openAutoSortOrderForm(player);
+        });
+
+        buttons.add("§7返回自動整理設定");
+        actions.add(() -> {
+            support.playClickSound(player);
+            openAutoSortForm(player);
+        });
+
+        support.sendSimpleForm(
+                player,
+                "§8§l調整大分類排序順序",
+                "§7點擊分類可將其順序往前提升一位（第 1 順位點擊則往後移）：",
+                buttons,
+                clickedIndex -> {
+                    if (clickedIndex >= 0 && clickedIndex < actions.size()) {
+                        actions.get(clickedIndex).run();
+                    }
+                },
+                () -> openAutoSortForm(player)
+        );
+    }
+
+    boolean openMcMmoForm(Player player) {
+        var mgr = plugin.getMcMmoBridgeManager();
+        if (mgr == null || !mgr.isAvailable() || !support.isAvailableFor(player)) {
+            return false;
+        }
+        int power = mgr.getPowerLevel(player);
+        StringBuilder sb = new StringBuilder();
+        sb.append("§6§l總戰力 (Power Level)：§e").append(power >= 0 ? power : "載入中").append("\n§7────────────────────\n");
+        String[][] labels = {
+                {"MINING", "採礦"}, {"WOODCUTTING", "伐木"}, {"HERBALISM", "草藥"},
+                {"EXCAVATION", "挖掘"}, {"FISHING", "釣魚"}, {"SWORDS", "劍術"},
+                {"AXES", "斧術"}, {"ARCHERY", "箭術"}, {"UNARMED", "格鬥"},
+                {"ACROBATICS", "特技"}, {"TAMING", "馴獸"}, {"REPAIR", "修理"},
+                {"ALCHEMY", "煉金"}
+        };
+        for (int i = 0; i < labels.length; i++) {
+            int lv = mgr.getSkillLevel(player, labels[i][0]);
+            sb.append("§f").append(labels[i][1]).append("：§eLv.").append(lv);
+            sb.append((i % 2 == 1) ? "\n" : "   §8|   ");
+        }
+        List<String> buttons = List.of(
+                "§b§l完整技能數據 (/mcstats)",
+                "§6§l全服戰力排行 (/mctop)",
+                "§a§l個人排名查詢 (/mcrank)",
+                "§7« 返回生存便利分類"
+        );
+        List<Runnable> actions = List.of(
+                () -> { support.playClickSound(player); player.performCommand("mcstats"); },
+                () -> { support.playClickSound(player); player.performCommand("mctop"); },
+                () -> { support.playClickSound(player); player.performCommand("mcrank"); },
+                () -> { support.playClickSound(player); openCategoryForm(player, MainMenu.Category.SURVIVAL); }
+        );
+        return support.sendSimpleForm(player, "§6§l⚔ mcMMO 技能總覽", sb.toString(), buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                null);
+    }
+
+    boolean openPreferencesHubForm(Player player) {
+        var prefsMgr = plugin.getPlayerPreferencesManager();
+        if (prefsMgr == null || !support.isAvailableFor(player) || !support.hasCustomToggleSupport()) {
+            return false;
+        }
+        var keys = prefsMgr.getAvailableKeys();
+        if (keys.isEmpty()) {
+            return false;
+        }
+        try {
+            Object builder = support.newCustomFormBuilder("");
+            builder = support.newCustomFormBuilder("§b§l個人功能總控面板");
+            for (var key : keys) {
+                boolean cur = prefsMgr.get(player, key);
+                support.addCustomToggle(builder, "§f" + key.displayName() + " §8(" + key.description() + ")", cur);
+            }
+            Consumer<Object> validHandler = response -> {
+                try {
+                    java.util.Map<com.kubryan.sfutilitybridge.preferences.PreferenceKey, Boolean> updates =
+                            new java.util.EnumMap<>(com.kubryan.sfutilitybridge.preferences.PreferenceKey.class);
+                    for (int i = 0; i < keys.size(); i++) {
+                        boolean val = support.readCustomToggle(response, i);
+                        updates.put(keys.get(i), val);
+                    }
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (!player.isOnline()) return;
+                        prefsMgr.applyBatch(player, updates);
+                        support.playClickSound(player);
+                        player.sendMessage(BaseMenu.colorizeItemText("&a已儲存你的所有個人功能開關設定！"));
+                        openCategoryForm(player, MainMenu.Category.SURVIVAL);
+                    });
+                } catch (Throwable t) {
+                    plugin.getLogger().log(Level.WARNING, "處理個人功能總控表單失敗", t);
+                }
+            };
+            Runnable closedHandler = () -> Bukkit.getScheduler().runTask(plugin, () -> {
+                if (player.isOnline()) {
+                    openCategoryForm(player, MainMenu.Category.SURVIVAL);
+                }
+            });
+            support.sendCustomForm(player, builder, validHandler, closedHandler);
+            return true;
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "發送個人功能總控表單失敗", t);
+            return false;
+        }
+    }
+
+    boolean openConvenienceGuideForm(Player player) {
+        if (!support.isAvailableFor(player)) {
+            return false;
+        }
+        String content = String.join("\n\n",
+                "§e§l1. 生物特化命名§r\n§7用命名牌包含 nd（無敵）、ned（不死）、natk（不攻擊）、nmove（不動保留重力水流）、nbr（隱藏凋零血條）、silent（靜音）即可生效（前四項限領地內）。",
+                "§6§l2. 銅塊氧還（原版斧頭）§r\n§7手持原版任一斧頭對未上蠟銅方塊：蹲下+左鍵一階氧化、蹲下+右鍵一階還原（已上蠟受保護）。",
+                "§e§l3. 蜂箱內部資訊§r\n§7空手蹲下+右鍵蜂箱／蜂窩查看蜜蜂數、蜂蜜等級、營火安撫與出口暢通；絲綢挖下自動附 Lore。",
+                "§c§l4. 地獄上層基岩穿透§r\n§7在地獄 Y=123~127 基岩：蹲下+右鍵安全穿透到基岩上方、蹲下+左鍵安全穿透回基岩下方。",
+                "§a§l5. 村民背包檢視與編輯§r\n§7對村民 Shift+右鍵開啟 8 格內部背包（非手持栓繩時）。",
+                "§d§l6. 栓繩優化§r\n§7可拴村民與更多友善生物，傳送時自動跟隨且有防拉斷保護。",
+                "§a§l7. 自動化農牧系統§r\n§7黏液指南「自動化農牧系統」可合成：農場管理器、農田管理器、溫室灑水器、牧場採集機、林業管理器、自動漁網。",
+                "§d§l8. SFU 特殊附魔卷軸§r\n§7黏液指南「SFU 特殊附魔卷軸」魔法工作台合成初階／高階卷軸抽書，支援鐵砧與砂輪。"
+        );
+        return support.sendSimpleForm(
+                player,
+                "§b§l世界便利功能總覽",
+                content,
+                List.of("§e◀ 返回生存與領地選單"),
+                idx -> {
+                    support.playClickSound(player);
+                    openCategoryForm(player, MainMenu.Category.SURVIVAL);
+                },
+                () -> openCategoryForm(player, MainMenu.Category.SURVIVAL)
+        );
+    }
+}

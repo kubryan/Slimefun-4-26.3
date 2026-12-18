@@ -22,7 +22,9 @@ public enum PreferenceKey {
     AUTO_SORT_INV("auto_sort_inv", "背包自動整理", "開啟背包時自動依分類順序整理物品", Material.HOPPER),
     SIDEBAR_HUD("sidebar_hud", "側邊欄資訊板", "顯示右側即時座標、時間、TPS 與進度 HUD", Material.OAK_SIGN),
     JADE_HUD("jade_hud", "頂部方塊資訊 (Jade)", "準星指向方塊／機器時顯示頂部資訊條", Material.SPYGLASS),
-    HOME_TP_ANIM("home_tp_anim", "歸航無縫傳送動畫", "傳送回家／地標／RTP 時播放高空降落動畫", Material.ENDER_PEARL);
+    HOME_TP_ANIM("home_tp_anim", "歸航無縫傳送動畫", "傳送回家／地標／RTP 時播放高空降落動畫", Material.ENDER_PEARL),
+    FISHING_ECOLOGY("fishing_ecology", "生態釣魚收集", "開啟生態魚種收集與圖鑑紀錄；關閉後回到純原版釣魚", Material.TROPICAL_FISH),
+    FISHING_LEGENDARY_MUTE("fishing_legendary_mute", "傳說魚公告靜音", "開啟後釣起傳說魚僅通知自己，不發送全服與 Discord 公告", Material.BELL);
 
     private final String id;
     private final String displayName;
@@ -56,6 +58,7 @@ public enum PreferenceKey {
             case SIDEBAR_HUD -> plugin.getSidebarInfoManager() != null && plugin.getSidebarInfoManager().isFeatureEnabled();
             case JADE_HUD -> plugin.getJadeHudManager() != null && plugin.getJadeHudManager().isFeatureEnabled();
             case HOME_TP_ANIM -> plugin.getHomeTeleportAnimationManager() != null && plugin.getHomeTeleportAnimationManager().isFeatureEnabled();
+            case FISHING_ECOLOGY, FISHING_LEGENDARY_MUTE -> plugin.getFishingManager() != null && plugin.getFishingManager().isFeatureEnabled();
         };
     }
 
@@ -75,6 +78,8 @@ public enum PreferenceKey {
             case SIDEBAR_HUD -> plugin.getSidebarInfoManager() != null && plugin.getSidebarInfoManager().isSidebarEnabledFor(player);
             case JADE_HUD -> plugin.getJadeHudManager() != null && plugin.getJadeHudManager().isHudEnabledFor(player);
             case HOME_TP_ANIM -> plugin.getHomeTeleportAnimationManager() != null && plugin.getHomeTeleportAnimationManager().isAnimationEnabledFor(player);
+            case FISHING_ECOLOGY -> plugin.getFishingManager() == null || plugin.getFishingManager().getCatchListener().isEcologyEnabledFor(player);
+            case FISHING_LEGENDARY_MUTE -> plugin.getFishingManager() != null && plugin.getFishingManager().getCatchListener().isLegendaryMutedFor(player);
         };
     }
 
@@ -101,6 +106,8 @@ public enum PreferenceKey {
             case SIDEBAR_HUD -> plugin.getSidebarInfoManager().toggleSidebar(player);
             case JADE_HUD -> plugin.getJadeHudManager().toggleHud(player);
             case HOME_TP_ANIM -> plugin.getHomeTeleportAnimationManager().toggleAnimationFor(player);
+            case FISHING_ECOLOGY -> plugin.getFishingManager().getCatchListener().toggleEcology(player);
+            case FISHING_LEGENDARY_MUTE -> plugin.getFishingManager().getCatchListener().toggleLegendaryMute(player);
         }
     }
 

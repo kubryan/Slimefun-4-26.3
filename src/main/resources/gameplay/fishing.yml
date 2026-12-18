@@ -1,0 +1,43 @@
+# ==============================================================================
+# SFUtilityBridge - 生態釣魚收集系統設定（Phase 1 + Phase 2A + Phase 2B）
+# ==============================================================================
+fishing:
+  # 總開關（熱重載指令：/sfbridge reload fishing）
+  enabled: true
+
+  # Slimefun 指南書分類排序層級
+  guide-tier: -94
+
+  # 收集魚觸發率（手釣專屬，自動漁網維持原版）
+  trigger-chance:
+    vanilla: 0.35
+    tier1: 0.40
+    tier2: 0.45
+    tier3: 0.50
+    tier4: 0.55
+    tier5: 0.60
+
+  # 收集魚內部分級基準權重（無餌／無模組）
+  rarity-weights:
+    common: 65.0
+    rare: 26.0
+    epic: 8.75
+    legendary: 0.25
+
+  # 傳說魚單竿實得封頂機率（預設 0.80%）
+  max-legendary-real-chance: 0.008
+
+  # 掉落物 Loot Beams 粒子光柱設定
+  loot-beams:
+    timeout-seconds: 60
+    max-active: 24
+    view-range: 36.0
+
+  # AFK 傳說機率遞減
+  afk-decay:
+    same-spot-casts: 150
+    legendary-window-minutes: 30
+
+  # LuckPerms 前綴堆疊設定（低於權限組前綴權重，避免覆寫原組前綴）
+  titles:
+    luckperms-prefix-priority: 10

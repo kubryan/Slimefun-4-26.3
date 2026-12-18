@@ -161,6 +161,10 @@ public final class SoulProjectionManager implements Listener {
         if (player == null || !player.isOnline()) {
             return false;
         }
+        if (plugin.getAffixManager() != null
+                && plugin.getAffixManager().getLockedSlots().hasActiveLock(player.getUniqueId())) {
+            return false;
+        }
         if (isProjecting(player)) {
             returnToBody(player, ReturnReason.MANUAL);
             return false;
@@ -170,6 +174,10 @@ public final class SoulProjectionManager implements Listener {
 
     public boolean startProjection(Player player) {
         if (player == null || !player.isOnline()) {
+            return false;
+        }
+        if (plugin.getAffixManager() != null
+                && plugin.getAffixManager().getLockedSlots().hasActiveLock(player.getUniqueId())) {
             return false;
         }
         if (!enabled) {

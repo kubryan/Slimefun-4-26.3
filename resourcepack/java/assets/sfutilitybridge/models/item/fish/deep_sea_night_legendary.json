@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "sfutilitybridge:item/fish/deep_sea_night_legendary"
+  }
+}

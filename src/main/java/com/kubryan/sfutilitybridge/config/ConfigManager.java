@@ -42,6 +42,10 @@ public final class ConfigManager {
     public static final String TELEPORT_PATH = "gameplay/teleport.yml";
     public static final String SURVIVAL_PATH = "gameplay/survival.yml";
     public static final String STORAGE_PATH = "gameplay/storage.yml";
+    public static final String AFFIX_PATH = "gameplay/affix.yml";
+    public static final String ELITE_PATH = "gameplay/elite.yml";
+    public static final String APOTHEOSIS_PATH = "gameplay/apotheosis-expansion.yml";
+    public static final String FISHING_PATH = "gameplay/fishing.yml";
 
     /** 舊版根目錄檔案 -> 新版分類子路徑 */
     private static final Map<String, String> LEGACY_FILE_MOVES = new LinkedHashMap<>();
@@ -70,6 +74,10 @@ public final class ConfigManager {
                 "auto-sort", "right-click-harvest", "trash-filter", "ammo-quiz"
         ));
         MODULE_SECTIONS.put(STORAGE_PATH, List.of("storage-network", "chunk-loader"));
+        MODULE_SECTIONS.put(AFFIX_PATH, List.of("affix"));
+        MODULE_SECTIONS.put(ELITE_PATH, List.of("elite"));
+        MODULE_SECTIONS.put(APOTHEOSIS_PATH, List.of("apotheosis-expansion"));
+        MODULE_SECTIONS.put(FISHING_PATH, List.of("fishing"));
     }
 
     private final SFUtilityBridge plugin;

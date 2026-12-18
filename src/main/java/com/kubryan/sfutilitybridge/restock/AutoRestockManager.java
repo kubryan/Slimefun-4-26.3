@@ -67,6 +67,10 @@ public class AutoRestockManager implements Listener {
         if (player.getGameMode() == GameMode.CREATIVE || !isRestockEnabledFor(player)) {
             return;
         }
+        if (plugin.getAffixManager() != null
+                && plugin.getAffixManager().getLockedSlots().hasActiveLock(player.getUniqueId())) {
+            return;
+        }
 
         ItemStack placedItem = event.getItemInHand();
         if (placedItem.getType().isAir() || placedItem.getAmount() > 1) {
@@ -116,6 +120,10 @@ public class AutoRestockManager implements Listener {
     public void onItemBreak(PlayerItemBreakEvent event) {
         Player player = event.getPlayer();
         if (player.getGameMode() == GameMode.CREATIVE || !isRestockEnabledFor(player)) {
+            return;
+        }
+        if (plugin.getAffixManager() != null
+                && plugin.getAffixManager().getLockedSlots().hasActiveLock(player.getUniqueId())) {
             return;
         }
 

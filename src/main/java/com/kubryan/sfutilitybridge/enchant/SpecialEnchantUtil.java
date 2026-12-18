@@ -2,6 +2,7 @@ package com.kubryan.sfutilitybridge.enchant;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import com.kubryan.sfutilitybridge.lore.LoreSectionCoordinator;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
@@ -22,14 +23,17 @@ import java.util.Map;
  */
 public final class SpecialEnchantUtil {
 
+    private final SFUtilityBridge plugin;
     private final NamespacedKey enchantsKey;
     private final NamespacedKey bookFlagKey;
     private final NamespacedKey insuredBrokenKey;
 
     public SpecialEnchantUtil(SFUtilityBridge plugin) {
+        this.plugin = plugin;
         this.enchantsKey = new NamespacedKey(plugin, "special_enchants");
         this.bookFlagKey = new NamespacedKey(plugin, "special_enchant_book");
         this.insuredBrokenKey = new NamespacedKey(plugin, "special_insured_broken");
+        LoreSectionCoordinator.registerSpecialEnchantDetector(this::isSpecialEnchantLoreLine);
     }
 
     public boolean isSpecialBook(ItemStack item) {
@@ -62,6 +66,9 @@ public final class SpecialEnchantUtil {
         }
         item.setItemMeta(meta);
         rebuildLore(item);
+        if (plugin.getAffixManager() != null) {
+            plugin.getAffixManager().syncItemAttributesAndLore(item);
+        }
     }
 
     public Map<SpecialEnchantment, Integer> getEnchants(ItemStack item) {
@@ -129,6 +136,9 @@ public final class SpecialEnchantUtil {
         }
         item.setItemMeta(meta);
         rebuildLore(item);
+        if (plugin.getAffixManager() != null) {
+            plugin.getAffixManager().syncItemAttributesAndLore(item);
+        }
     }
 
     /**
@@ -194,7 +204,7 @@ public final class SpecialEnchantUtil {
     }
 
     /**
-     * 乾淨重繪物品上的特殊附魔 Lore（保留所有原版／Slimefun／飽食度等其他 Lore）。
+     * 乾淨重繪物品上的特殊附魔 Lore（透過 LoreSectionCoordinator 保留原版／Slimefun／詞綴／飽食度等區段）。
      */
     public void rebuildLore(ItemStack item) {
         if (item == null || item.getType().isAir()) {
@@ -208,12 +218,8 @@ public final class SpecialEnchantUtil {
         Map<SpecialEnchantment, Integer> enchants = getEnchants(item);
         boolean broken = isInsuredBroken(item);
 
-        List<Component> oldLore = meta.lore() != null ? new ArrayList<>(meta.lore()) : new ArrayList<>();
-        // 移除先前由本系統寫入的特殊附魔行與說明行
-        oldLore.removeIf(this::isSpecialEnchantLoreLine);
-
-        List<Component> newLore = new ArrayList<>();
         if (isBook) {
+            List<Component> newLore = new ArrayList<>();
             for (Map.Entry<SpecialEnchantment, Integer> e : enchants.entrySet()) {
                 SpecialEnchantment ench = e.getKey();
                 int lvl = e.getValue();
@@ -224,19 +230,20 @@ public final class SpecialEnchantUtil {
             }
             newLore.add(BaseMenu.colorizeItemText("&8&m────────────────────"));
             newLore.add(BaseMenu.colorizeItemText("&e▸ 鐵砧可敲上對應裝備，或同階合書升一級"));
-        } else {
-            // 一般裝備／工具：把特殊附魔顯示在最上方（仿原版附魔排版）
-            for (Map.Entry<SpecialEnchantment, Integer> e : enchants.entrySet()) {
-                newLore.add(BaseMenu.colorizeItemText(e.getKey().formatDisplayLine(e.getValue())));
-            }
-            if (broken) {
-                newLore.add(BaseMenu.colorizeItemText("&c[保險觸發・待修復] 請修復耐久後恢復使用"));
-            }
-            newLore.addAll(oldLore);
+            meta.lore(newLore.isEmpty() ? null : newLore);
+            item.setItemMeta(meta);
+            return;
         }
 
-        meta.lore(newLore.isEmpty() ? null : newLore);
-        item.setItemMeta(meta);
+        // 一般裝備／工具：透過 LoreSectionCoordinator 寫入最上方 SPECIAL_ENCHANT 區段
+        List<Component> specialSection = new ArrayList<>();
+        for (Map.Entry<SpecialEnchantment, Integer> e : enchants.entrySet()) {
+            specialSection.add(BaseMenu.colorizeItemText(e.getKey().formatDisplayLine(e.getValue())));
+        }
+        if (broken) {
+            specialSection.add(BaseMenu.colorizeItemText("&c[保險觸發・待修復] 請修復耐久後恢復使用"));
+        }
+        LoreSectionCoordinator.replaceSection(item, LoreSectionCoordinator.Section.SPECIAL_ENCHANT, specialSection);
     }
 
     private boolean isSpecialEnchantLoreLine(Component line) {

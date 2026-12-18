@@ -192,6 +192,35 @@ public final class McMmoBridgeManager implements Listener {
             Method getPlayer = xpEventCls.getMethod("getPlayer");
             Method getSkill = xpEventCls.getMethod("getSkill");
             Method getRawXpGained = xpEventCls.getMethod("getRawXpGained");
+            Method setRawXpGained = xpEventCls.getMethod("setRawXpGained", float.class);
+
+            // 菁英怪單隻 mcMMO 經驗上限與召喚小怪 0 經驗保護
+            pm.registerEvent(xpEventCls, this, EventPriority.HIGH, (listener, event) -> {
+                if (!enabled || !(event instanceof Cancellable c) || c.isCancelled()) {
+                    return;
+                }
+                if (plugin.getEliteManager() == null) {
+                    return;
+                }
+                try {
+                    Player player = (Player) getPlayer.invoke(event);
+                    Object gainedObj = getRawXpGained.invoke(event);
+                    if (player == null || !(gainedObj instanceof Number num)) {
+                        return;
+                    }
+                    float raw = num.floatValue();
+                    float filtered = plugin.getEliteManager().filterMcMmoXp(player, raw);
+                    if (filtered < 0f) {
+                        return;
+                    }
+                    if (filtered <= 0f) {
+                        c.setCancelled(true);
+                    } else if (filtered < raw) {
+                        setRawXpGained.invoke(event, filtered);
+                    }
+                } catch (Throwable ignored) {
+                }
+            }, plugin, true);
 
             pm.registerEvent(xpEventCls, this, EventPriority.MONITOR, (listener, event) -> {
                 if (!enabled || !actionBarXp) {

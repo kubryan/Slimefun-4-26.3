@@ -45,7 +45,20 @@ waypoints:
 home-teleport-animation:
   enabled: true
   default-player-enabled: true
+  # 全服預設傳送動畫主題：TECH_ANCHOR（科技錨點）／DIMENSIONAL_RIFT（次元裂隙）／BLOSSOM_SHADOW_STEP（櫻花暗影瞬身）／QUANTUM_BEAM（星艦量子分解）／NONE
+  default-theme: "TECH_ANCHOR"
+  # 次元裂隙／瞬身／量子分解周圍其他玩家可見半徑（格）
+  rift-visible-radius: 32.0
   apply-to-home-command: true
+  # 各主動傳送來源是否套用傳送動畫（可個別開關）
+  sources:
+    home: true
+    warp: true
+    spawn: true
+    tpa: true
+    back: true
+    land: true
+    rtp: true
   wait-duration-ticks: 60
   ascent-height: 80
   ascent-duration-ticks: 30

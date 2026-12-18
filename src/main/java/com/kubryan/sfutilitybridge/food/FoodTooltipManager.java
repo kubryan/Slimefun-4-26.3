@@ -2,6 +2,7 @@ package com.kubryan.sfutilitybridge.food;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import com.kubryan.sfutilitybridge.lore.LoreSectionCoordinator;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemSetting;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
@@ -305,40 +306,12 @@ public final class FoodTooltipManager implements Listener {
             return false;
         }
 
-        ItemMeta meta = item.getItemMeta();
-        if (meta == null) {
-            return false;
-        }
-
         Component desiredLine = buildLoreLine(value);
-        String desiredPlain = PLAIN.serialize(desiredLine);
-
-        List<Component> currentLore = meta.lore();
-        List<Component> updatedLore = (currentLore != null) ? new ArrayList<>(currentLore) : new ArrayList<>();
-
-        int existingIndex = -1;
-        for (int i = 0; i < updatedLore.size(); i++) {
-            String plain = PLAIN.serialize(updatedLore.get(i));
-            if (plain.equals(desiredPlain)) {
-                return false; // 已經是最新標示，無需重複寫入（即使管理員自訂 lore-format 不含預設字樣）
-            }
-            if (plain.contains(DETECT_MARKER)
-                    || plain.contains(GLYPH_HUNGER_FULL)
-                    || plain.contains(GLYPH_HUNGER_HALF)) {
-                existingIndex = i;
-                break;
-            }
-        }
-
-        if (existingIndex >= 0) {
-            updatedLore.set(existingIndex, desiredLine);
-        } else {
-            updatedLore.add(desiredLine);
-        }
-
-        meta.lore(updatedLore);
-        item.setItemMeta(meta);
-        return true;
+        return LoreSectionCoordinator.replaceSection(
+                item,
+                LoreSectionCoordinator.Section.FOOD_TOOLTIP,
+                List.of(desiredLine)
+        );
     }
 
     private Component buildLoreLine(FoodValue value) {

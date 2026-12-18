@@ -400,6 +400,10 @@ public class AutoSortManager implements Listener {
         if (!featureEnabled || player == null || !player.isOnline()) {
             return false;
         }
+        if (plugin.getAffixManager() != null
+                && plugin.getAffixManager().getLockedSlots().hasActiveLock(player.getUniqueId())) {
+            return false;
+        }
         PlayerInventory inv = player.getInventory();
         int slotCount = (MAIN_INV_END - MAIN_INV_START) + 1;
         List<ItemStack> before = new ArrayList<>(slotCount);

@@ -71,10 +71,10 @@ public class SidebarInfoManager implements Listener {
     private int maxLines;
     private String rawBoardTitle;
 
-    // ClearLag 軟依賴掃地倒數追蹤（無需 PlaceholderAPI，透過 EntityRemoveEvent 自動校準）
+    // ClearLag 軟依賴掃地倒數追蹤（無需 PlaceholderAPI，透過 EntityRemoveEvent 時間窗校準）
     private boolean clearLagAvailable;
-    private int clearLagIntervalSec;
-    private volatile long clearLagLastResetMs;
+    private boolean clearLagDebug;
+    private ClearLagCountdownTracker clearLagTracker;
     private boolean clearLagEventRegistered;
 
     public SidebarInfoManager(SFUtilityBridge plugin) {
@@ -92,6 +92,7 @@ public class SidebarInfoManager implements Listener {
         this.updateIntervalTicks = Math.max(5L, plugin.getConfig().getLong("sidebar.update-ticks", 10L));
         this.maxLines = Math.clamp(plugin.getConfig().getInt("sidebar.max-lines", MAX_MINECRAFT_LINES), 1, MAX_MINECRAFT_LINES);
         this.rawBoardTitle = plugin.getConfig().getString("sidebar.title", "&b&l✦ 探索與狀態資訊 ✦");
+        this.clearLagDebug = plugin.getConfig().getBoolean("sidebar.clearlag-debug", false);
         initClearLagTracker();
 
         moduleConfigs.clear();
@@ -634,9 +635,10 @@ public class SidebarInfoManager implements Listener {
             this.clearLagAvailable = false;
             return;
         }
-        this.clearLagIntervalSec = interval;
-        if (this.clearLagLastResetMs == 0L) {
-            this.clearLagLastResetMs = System.currentTimeMillis();
+        if (this.clearLagTracker == null) {
+            this.clearLagTracker = new ClearLagCountdownTracker(interval, System.currentTimeMillis());
+        } else {
+            this.clearLagTracker.setInterval(interval);
         }
         this.clearLagAvailable = true;
 
@@ -645,7 +647,7 @@ public class SidebarInfoManager implements Listener {
                 Class<? extends org.bukkit.event.Event> removeEvt = (Class<? extends org.bukkit.event.Event>)
                         Class.forName("me.minebuilders.clearlag.events.EntityRemoveEvent");
                 pm.registerEvent(removeEvt, this, org.bukkit.event.EventPriority.MONITOR,
-                        (listener, event) -> this.clearLagLastResetMs = System.currentTimeMillis(),
+                        (listener, event) -> handleClearLagRemoveEvent(event),
                         plugin, true);
                 this.clearLagEventRegistered = true;
             } catch (Throwable ignored) {
@@ -654,15 +656,50 @@ public class SidebarInfoManager implements Listener {
         }
     }
 
+    private void handleClearLagRemoveEvent(org.bukkit.event.Event event) {
+        ClearLagCountdownTracker tracker = this.clearLagTracker;
+        if (tracker == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        long elapsedBefore = tracker.elapsedSeconds(now);
+        boolean wasSynced = tracker.isSynced();
+        boolean accepted = tracker.onRemoveEvent(now);
+
+        if (clearLagDebug) {
+            String worldName = "?";
+            String countStr = "?";
+            try {
+                Object worldObj = event.getClass().getMethod("getWorld").invoke(event);
+                if (worldObj instanceof World w) {
+                    worldName = w.getName();
+                } else if (worldObj != null) {
+                    worldName = worldObj.toString();
+                }
+            } catch (Throwable ignored) {
+            }
+            try {
+                Object listObj = event.getClass().getMethod("getEntityList").invoke(event);
+                if (listObj instanceof java.util.Collection<?> col) {
+                    countStr = String.valueOf(col.size());
+                }
+            } catch (Throwable ignored) {
+            }
+            plugin.getLogger().info("[ClearLagDebug] "
+                    + (accepted ? "採用" : "忽略")
+                    + " | 世界=" + worldName
+                    + " | 已過=" + elapsedBefore + "s/" + tracker.getIntervalSec() + "s"
+                    + " | 移除數=" + countStr
+                    + (wasSynced ? "" : " (首次對時)"));
+        }
+    }
+
     private String formatClearLagCountdownLine() {
-        if (!clearLagAvailable || clearLagIntervalSec <= 0) {
+        ClearLagCountdownTracker tracker = this.clearLagTracker;
+        if (!clearLagAvailable || tracker == null) {
             return null;
         }
-        long elapsedSec = Math.max(0L, (System.currentTimeMillis() - clearLagLastResetMs) / 1000L);
-        long remain = clearLagIntervalSec - (elapsedSec % clearLagIntervalSec);
-        if (remain == clearLagIntervalSec && elapsedSec > 0) {
-            remain = 0;
-        }
+        long remain = tracker.remainingSeconds(System.currentTimeMillis());
         long min = remain / 60;
         long sec = remain % 60;
         String timeStr = String.format(java.util.Locale.ROOT, "%02d:%02d", min, sec);
