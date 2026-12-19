@@ -46,6 +46,9 @@ public final class ConfigManager {
     public static final String ELITE_PATH = "gameplay/elite.yml";
     public static final String APOTHEOSIS_PATH = "gameplay/apotheosis-expansion.yml";
     public static final String FISHING_PATH = "gameplay/fishing.yml";
+    public static final String ACCESSORIES_PATH = "gameplay/accessories.yml";
+    public static final String DUNGEON_PATH = "gameplay/dungeon.yml";
+    public static final String PORTAL_PATH = "gameplay/portal.yml";
 
     /** 舊版根目錄檔案 -> 新版分類子路徑 */
     private static final Map<String, String> LEGACY_FILE_MOVES = new LinkedHashMap<>();
@@ -71,13 +74,17 @@ public final class ConfigManager {
                 "durability-guard", "head-equip-guard", "linked-inventory",
                 "research-sync", "research", "xp-bank", "quests", "multiblock-batch",
                 "tree-chop", "fast-leaf-decay", "vein-miner", "auto-restock",
-                "auto-sort", "right-click-harvest", "trash-filter", "ammo-quiz"
+                "auto-sort", "right-click-harvest", "trash-filter", "ammo-quiz",
+                "soul-fire-alchemy"
         ));
         MODULE_SECTIONS.put(STORAGE_PATH, List.of("storage-network", "chunk-loader"));
         MODULE_SECTIONS.put(AFFIX_PATH, List.of("affix"));
         MODULE_SECTIONS.put(ELITE_PATH, List.of("elite"));
         MODULE_SECTIONS.put(APOTHEOSIS_PATH, List.of("apotheosis-expansion"));
         MODULE_SECTIONS.put(FISHING_PATH, List.of("fishing"));
+        MODULE_SECTIONS.put(ACCESSORIES_PATH, List.of("accessories"));
+        MODULE_SECTIONS.put(DUNGEON_PATH, List.of("dungeon"));
+        MODULE_SECTIONS.put(PORTAL_PATH, List.of("portal"));
     }
 
     private final SFUtilityBridge plugin;

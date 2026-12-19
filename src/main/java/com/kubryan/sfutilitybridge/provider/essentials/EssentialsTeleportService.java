@@ -64,6 +64,9 @@ public class EssentialsTeleportService extends EssentialsServiceSupport implemen
                         Map.of("%target%", clean)
                 );
             }
+            if (plugin.getDungeonManager() != null && (plugin.getDungeonManager().isDungeonWorld(sender.getWorld()) || plugin.getDungeonManager().isDungeonWorld(target.getWorld()))) {
+                return ServiceResult.fail("messages.dungeon-teleport-blocked", "&c[地牢] 地牢實例內禁止發送或接受 TPA 傳送。");
+            }
             if (target.getUniqueId().equals(sender.getUniqueId())) {
                 return ServiceResult.fail(
                         "messages.tpa-self",
@@ -361,7 +364,7 @@ public class EssentialsTeleportService extends EssentialsServiceSupport implemen
                 }
 
                 // 寫入 EssentialsX /back 紀錄（僅當具備權限時）
-                if (travelerUser != null && traveler.hasPermission("essentials.back.onteleport")) {
+                if (travelerUser != null && (plugin.getDungeonManager() == null || !plugin.getDungeonManager().isDungeonWorld(traveler.getWorld())) && traveler.hasPermission("essentials.back.onteleport")) {
                     travelerUser.setLastLocation(traveler.getLocation().clone());
                 }
 

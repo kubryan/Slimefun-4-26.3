@@ -1,0 +1,42 @@
+# ==============================================================================
+# SFUtilityBridge 科技傳送門網路系統（gameplay/portal.yml）
+# Mekanism 風格 2/2 雙向頻率制、內建電池免接線、每格壓薄 BlockDisplay 16 色門膜
+# 預設 enabled: false，完成實機測試後再改為 true 開啟。
+# ==============================================================================
+
+portal:
+  enabled: false
+
+  # 允許放置與互連的世界白名單（預設隔離 sfb_dungeon 與 Galactifun 星球世界）
+  allowed-worlds:
+    - world
+    - world_nether
+    - world_the_end
+
+  # Slimefun 自訂方塊基底材質（避開區塊加載器的哭泣黑曜石／強化深板岩）
+  items:
+    frame-material: DEEPSLATE_BRICKS
+    core-material: LODESTONE
+    guide-tier: -96
+
+  frame:
+    min-inner-width: 1
+    max-inner-width: 15
+    min-inner-height: 2
+    max-inner-height: 15
+    allow-missing-corners: true
+    # 框架單次強化工作台產出數量（安全範圍 4～8）
+    craft-output-amount: 6
+
+  frequency:
+    max-per-player: 10
+    max-trusted-per-frequency: 15
+    default-color: CYAN
+
+  teleport:
+    cooldown-seconds: 4
+    check-interval-ticks: 4
+    bring-tamed-pets: true
+    bring-leashed-peaceful-mobs: true
+    companion-radius: 5.0
+    bedrock-particle-scale: 0.4

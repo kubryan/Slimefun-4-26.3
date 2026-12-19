@@ -55,6 +55,7 @@ public final class GemItemCodec {
         meta.setEnchantmentGlintOverride(purity.getTierIndex() >= GemPurity.FLAWLESS.getTierIndex());
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
 
+        meta.setItemModel(new NamespacedKey("sfutilitybridge", "gem/gem_" + type.getId()));
         int cmd = config.getCustomModelData("gem_" + type.getId());
         if (cmd > 0) {
             meta.setCustomModelData(cmd);

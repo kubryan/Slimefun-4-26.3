@@ -28,12 +28,15 @@ public final class LoreSectionCoordinator {
         FOOD_TOOLTIP
     }
 
-    /** 詞綴區段隱形前綴標記（零寬字元，Java／基岩版皆不可見且可精準識別） */
-    public static final String AFFIX_MARKER = "\u200B\u200C";
-    /** 食物飽食度區段隱形前綴標記 */
-    public static final String FOOD_MARKER = "\u200B\u200D";
-    /** 特殊附魔區段隱形前綴標記 */
-    public static final String SPECIAL_ENCHANT_MARKER = "\u200B\u200E";
+    /** 新版區段隱形標記（使用 Adventure Component insertion 中繼欄位，渲染寬度絕對為 0、絕不出現 Unifont [ZWSP] 方框） */
+    public static final String AFFIX_INSERTION = "sfu_sec:affix";
+    public static final String FOOD_INSERTION = "sfu_sec:food";
+    public static final String SPECIAL_ENCHANT_INSERTION = "sfu_sec:special_enchant";
+
+    /** 舊版零寬字元前綴（僅供向下相容辨識與自動清除舊物品殘留） */
+    private static final String LEGACY_AFFIX_MARKER = "\u200B\u200C";
+    private static final String LEGACY_FOOD_MARKER = "\u200B\u200D";
+    private static final String LEGACY_SPECIAL_ENCHANT_MARKER = "\u200B\u200E";
 
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private static final String FOOD_DETECT_TEXT = "飽食度：";
@@ -126,28 +129,23 @@ public final class LoreSectionCoordinator {
     }
 
     /**
-     * 幫指定區段的每一行加上對應隱形前綴（若尚未包含）。
+     * 幫指定區段的每一行掛上完全不可見的 Adventure {@code insertion} 區段標記。
      */
     public static List<Component> markLines(Section section, List<Component> lines) {
         List<Component> out = new ArrayList<>();
         if (lines == null || lines.isEmpty()) {
             return out;
         }
-        String marker = switch (section) {
-            case SPECIAL_ENCHANT -> SPECIAL_ENCHANT_MARKER;
-            case AFFIX -> AFFIX_MARKER;
-            case FOOD_TOOLTIP -> FOOD_MARKER;
+        String tag = switch (section) {
+            case SPECIAL_ENCHANT -> SPECIAL_ENCHANT_INSERTION;
+            case AFFIX -> AFFIX_INSERTION;
+            case FOOD_TOOLTIP -> FOOD_INSERTION;
         };
         for (Component line : lines) {
             if (line == null) {
                 continue;
             }
-            String plain = PLAIN.serialize(line);
-            if (plain.startsWith(marker)) {
-                out.add(line);
-            } else {
-                out.add(Component.text(marker).append(line));
-            }
+            out.add(line.insertion(tag));
         }
         return out;
     }
@@ -156,20 +154,97 @@ public final class LoreSectionCoordinator {
         if (line == null) {
             return null;
         }
-        String plain = PLAIN.serialize(line);
-        if (plain.startsWith(AFFIX_MARKER)) {
+        String ins = line.insertion();
+        if (AFFIX_INSERTION.equals(ins)) {
             return Section.AFFIX;
         }
-        if (plain.startsWith(FOOD_MARKER)
+        if (FOOD_INSERTION.equals(ins)) {
+            return Section.FOOD_TOOLTIP;
+        }
+        if (SPECIAL_ENCHANT_INSERTION.equals(ins)) {
+            return Section.SPECIAL_ENCHANT;
+        }
+        String plain = PLAIN.serialize(line);
+        if (plain.startsWith(LEGACY_AFFIX_MARKER)) {
+            return Section.AFFIX;
+        }
+        if (plain.startsWith(LEGACY_FOOD_MARKER)
                 || plain.contains(FOOD_DETECT_TEXT)
                 || plain.contains(GLYPH_HUNGER_FULL)
                 || plain.contains(GLYPH_HUNGER_HALF)) {
             return Section.FOOD_TOOLTIP;
         }
-        if (plain.startsWith(SPECIAL_ENCHANT_MARKER) || specialEnchantDetector.test(line)) {
+        if (plain.startsWith(LEGACY_SPECIAL_ENCHANT_MARKER) || specialEnchantDetector.test(line)) {
             return Section.SPECIAL_ENCHANT;
         }
         return null;
+    }
+
+    private static final java.util.regex.Pattern LEGACY_ZW_PATTERN =
+            java.util.regex.Pattern.compile("[\u200B\u200C\u200D\u200E]+");
+
+    /**
+     * 清除舊版裝備 Lore 中的零寬字元（防止 Unifont 顯示 [ZWSP] 方框），並轉寫為無寬度 {@code insertion} 區段標記。
+     *
+     * @return 若該物品實際被清理並更新回傳 {@code true}
+     */
+    public static boolean sanitizeLegacyMarkers(ItemStack item) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
+            return false;
+        }
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return false;
+        }
+        List<Component> lore = meta.lore();
+        if (lore == null || lore.isEmpty()) {
+            return false;
+        }
+        List<Component> cleaned = sanitizeLegacyLines(lore);
+        if (cleaned == null) {
+            return false;
+        }
+        meta.lore(cleaned);
+        item.setItemMeta(meta);
+        return true;
+    }
+
+    /**
+     * 純集合版本的舊版零寬標記清理（若無任何變動回傳 {@code null}，便於 JUnit 5 測試）。
+     */
+    public static List<Component> sanitizeLegacyLines(List<Component> lore) {
+        if (lore == null || lore.isEmpty()) {
+            return null;
+        }
+        boolean anyChanged = false;
+        List<Component> out = new ArrayList<>(lore.size());
+        for (Component line : lore) {
+            if (line == null) {
+                continue;
+            }
+            String plain = PLAIN.serialize(line);
+            if (!LEGACY_ZW_PATTERN.matcher(plain).find()) {
+                out.add(line);
+                continue;
+            }
+            anyChanged = true;
+            String newInsertion = line.insertion();
+            if (newInsertion == null) {
+                if (plain.startsWith(LEGACY_AFFIX_MARKER)) {
+                    newInsertion = AFFIX_INSERTION;
+                } else if (plain.startsWith(LEGACY_FOOD_MARKER)) {
+                    newInsertion = FOOD_INSERTION;
+                } else if (plain.startsWith(LEGACY_SPECIAL_ENCHANT_MARKER)) {
+                    newInsertion = SPECIAL_ENCHANT_INSERTION;
+                }
+            }
+            Component stripped = line.replaceText(b -> b.match(LEGACY_ZW_PATTERN).replacement(""));
+            if (newInsertion != null) {
+                stripped = stripped.insertion(newInsertion);
+            }
+            out.add(stripped);
+        }
+        return anyChanged ? out : null;
     }
 
     private static boolean defaultIsSpecialEnchantLine(Component line) {
@@ -188,7 +263,7 @@ public final class LoreSectionCoordinator {
         for (int i = 0; i < sizeA; i++) {
             String pa = PLAIN.serialize(a.get(i));
             String pb = PLAIN.serialize(b.get(i));
-            if (!pa.equals(pb)) {
+            if (!pa.equals(pb) || !java.util.Objects.equals(a.get(i).insertion(), b.get(i).insertion())) {
                 return false;
             }
         }

@@ -98,6 +98,10 @@ public final class AffixManager implements BridgeModule {
         return attributeManager;
     }
 
+    public AffixCombatListener getCombatListener() {
+        return combatListener;
+    }
+
     public LockedSlotSession getLockedSlots() {
         return lockedSlots;
     }

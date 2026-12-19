@@ -1,0 +1,68 @@
+# ==============================================================================
+# SFUtilityBridge 純原生虛空地牢實例系統（gameplay/dungeon.yml）
+# 零外部插件依賴（純 Paper 26.3 API 建構 sfb_dungeon 虛空世界與 5 招 Boss 技能引擎）
+# 預設 enabled: false，完成 P0 實機測試後再改為 true 開啟。
+# ==============================================================================
+
+dungeon:
+  enabled: false
+  # 獨立虛空地牢世界名稱（請勿填入 land.yml allowed-worlds，並建議加入 TracesDeath 排除清單）
+  world-name: sfb_dungeon
+  # 全服同時進行中的最大實例數
+  max-concurrent-instances: 6
+  # 各實例分區之間的原點間距（格，防止看見／聽見或跨區）
+  instance-spacing: 256
+  # 單一實例預設房間數（不含入口房與 Boss 房）
+  rooms-per-run: 3
+  # 實例總逾時時間（分鐘，超時自動結算並傳回安全地點）
+  timeout-minutes: 25
+  # 玩家再次進場的冷卻秒數（設 0 取消冷卻）
+  cooldown-seconds: 120
+  # 單次地牢預設復活次數（假死攔截不噴裝，回入口房；耗盡則失敗離開）
+  max-revives: 3
+  # 斷線重連保留席位秒數
+  reconnect-grace-seconds: 120
+  # 單實例同時存在之一般怪物上限（含護衛）
+  max-mobs-per-instance: 24
+
+  # 入場鑰匙設定（實例完全就緒並核發入場憑證時才扣除，失敗不扣）
+  entry-key:
+    material: AMETHYST_SHARD
+    amount: 2
+    display-name: "紫水晶碎片"
+
+  # 嚴格白名單標記羊毛（嚴禁通吃 *_wool，避免誤刪玫瑰塔裝飾用 pink_wool！）
+  markers:
+    spawn-mob: RED_WOOL
+    loot-chest: YELLOW_WOOL
+    boss-spawn: PURPLE_WOOL
+    entrance-spawn: LIME_WOOL
+    exit-portal: CYAN_WOOL
+    gate-seal: ORANGE_WOOL
+
+  # 難度倍率設定（可依伺服器詞綴強度微調）
+  difficulties:
+    normal:
+      label: "普通"
+      mob-health-mult: 1.0
+      mob-damage-mult: 1.0
+      boss-health-mult: 1.0
+      elite-chance: 0.20
+      loot-tier-bonus: 0
+      key-amount: 2
+    hard:
+      label: "困難"
+      mob-health-mult: 1.5
+      mob-damage-mult: 1.3
+      boss-health-mult: 1.6
+      elite-chance: 0.40
+      loot-tier-bonus: 1
+      key-amount: 4
+    nightmare:
+      label: "夢魘"
+      mob-health-mult: 2.2
+      mob-damage-mult: 1.6
+      boss-health-mult: 2.4
+      elite-chance: 0.65
+      loot-tier-bonus: 2
+      key-amount: 6

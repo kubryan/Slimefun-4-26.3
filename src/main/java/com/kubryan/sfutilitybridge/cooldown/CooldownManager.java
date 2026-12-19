@@ -73,12 +73,21 @@ public class CooldownManager {
             return;
         }
 
+        long durationMs = seconds * 1000L;
+        if (plugin.getAccessoryManager() != null
+                && plugin.getAccessoryManager().getEffectEngine().hasActiveBracelet(
+                player,
+                com.kubryan.sfutilitybridge.accessory.AccessoryType.RESTOCK_AMP_BRACELET
+        )) {
+            durationMs = Math.round(durationMs * 0.75);
+        }
+
         long now = System.currentTimeMillis();
         Map<UUID, Long> actionMap = cooldowns.computeIfAbsent(actionKey, key -> new ConcurrentHashMap<>());
         if (actionMap.size() > 64) {
             actionMap.entrySet().removeIf(entry -> entry.getValue() <= now);
         }
-        actionMap.put(player.getUniqueId(), now + (seconds * 1000L));
+        actionMap.put(player.getUniqueId(), now + durationMs);
     }
 
     /**

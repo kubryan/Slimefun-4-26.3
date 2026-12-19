@@ -1,0 +1,101 @@
+# ==============================================================================
+# SFUtilityBridge 地牢二階段特色 Boss 設定（dungeons/bosses.yml）
+# 純 Paper API 內建 DungeonBossController 驅動：
+# - 5 招可組合技能積木：GROUND_SLAM / SUMMON_ADDS / PROJECTILE_VOLLEY / BLINK_STRIKE / HAZARD_RING
+# - 嚴禁無敵鎖血／解盾卡關，單次傷害上限預設 9% 最大生命（60~90 秒節奏）
+# - 強制 1.5~2 秒前搖粒子＋音效＋空主標題 SubTitle（完全避開 mcMMO ActionBar）
+# ==============================================================================
+
+bosses:
+  iron_warden:
+    display-name: "&6&l重甲守護者"
+    entity-type: WITHER_SKELETON
+    max-health: 220.0
+    damage-cap-percent: 0.09
+    loot-bias: MELEE
+    phase-two-threshold: 0.50
+    bossbar-color: YELLOW
+    skills:
+      - type: GROUND_SLAM
+        phase: 1
+        cooldown-seconds: 9
+        windup-ticks: 30
+        radius: 5.5
+        damage: 7.0
+        warning: "&c⚠ 震地重擊！快退開！"
+      - type: SUMMON_ADDS
+        phase: 2
+        cooldown-seconds: 22
+        windup-ticks: 30
+        summon-type: SKELETON
+        summon-count: 2
+        warning: "&e⚠ 守護者正在召喚護衛！"
+      - type: BLINK_STRIKE
+        phase: 2
+        cooldown-seconds: 12
+        windup-ticks: 30
+        damage: 8.0
+        warning: "&c⚠ 鎖定突襲！注意腳下光圈！"
+
+  undead_sovereign:
+    display-name: "&5&l亡靈領主"
+    entity-type: STRAY
+    max-health: 200.0
+    damage-cap-percent: 0.09
+    loot-bias: ARMOR_GEM
+    phase-two-threshold: 0.50
+    bossbar-color: PURPLE
+    skills:
+      - type: PROJECTILE_VOLLEY
+        phase: 1
+        cooldown-seconds: 8
+        windup-ticks: 30
+        projectile-count: 4
+        damage: 6.0
+        warning: "&5⚠ 亡靈彈幕！橫向閃避！"
+      - type: HAZARD_RING
+        phase: 2
+        cooldown-seconds: 11
+        windup-ticks: 34
+        radius: 4.5
+        damage: 5.5
+        hazard-kind: POISON
+        warning: "&a⚠ 腐蝕毒霧擴散！離開圓圈！"
+      - type: SUMMON_ADDS
+        phase: 2
+        cooldown-seconds: 24
+        windup-ticks: 30
+        summon-type: WITHER_SKELETON
+        summon-count: 2
+        warning: "&d⚠ 領主喚醒了古墓守衛！"
+
+  sky_arbiter:
+    display-name: "&b&l蒼穹審判者"
+    entity-type: BREEZE
+    max-health: 190.0
+    damage-cap-percent: 0.09
+    loot-bias: RANGED_RELIC
+    phase-two-threshold: 0.50
+    bossbar-color: BLUE
+    skills:
+      - type: HAZARD_RING
+        phase: 1
+        cooldown-seconds: 9
+        windup-ticks: 36
+        radius: 4.0
+        damage: 8.0
+        hazard-kind: LIGHTNING
+        warning: "&b⚠ 落雷審判！快離開標記區！"
+      - type: GROUND_SLAM
+        phase: 1
+        cooldown-seconds: 11
+        windup-ticks: 30
+        radius: 6.0
+        damage: 6.5
+        warning: "&e⚠ 狂風震盪！注意擊退！"
+      - type: BLINK_STRIKE
+        phase: 2
+        cooldown-seconds: 10
+        windup-ticks: 30
+        damage: 7.5
+        warning: "&b⚠ 蒼穹瞬斬！留意閃現落點！"

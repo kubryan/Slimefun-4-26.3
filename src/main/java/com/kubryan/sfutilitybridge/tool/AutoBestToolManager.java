@@ -9,6 +9,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -106,12 +107,22 @@ public final class AutoBestToolManager implements Listener {
             return;
         }
 
-        boolean currentValid = isEligibleTool(currentHand);
-        boolean currentPreferred = currentValid && block.isPreferredTool(currentHand);
+        boolean currentValid = isEligibleTool(currentHand) && !isWrongToolForBlock(currentHand.getType(), blockType);
+        boolean currentCanDrop = currentValid && block.isPreferredTool(currentHand);
         float currentSpeed = currentValid ? safeDestroySpeed(block, currentHand) : 1.0f;
 
+        // 若正手持絲綢之觸工具（且對該方塊合法有效），不強制切走，防止敲碎玻璃／礦石
+        if (currentValid && currentSpeed > 1.0f && hasSilkTouch(currentHand)) {
+            return;
+        }
+        // 若正手持 Slimefun 特殊挖礦工具（如爆炸鎬／熔煉鎬／伐木斧等且可用於該方塊），不強制切走
+        if (currentValid && currentSpeed > 1.0f && isSlimefunSpecialTool(currentHand)) {
+            return;
+        }
+
         int bestSlot = currentSlot;
-        boolean bestPreferred = currentPreferred;
+        boolean bestCanDrop = currentCanDrop;
+        boolean bestIsMineableMatch = currentValid && matchesMineableTag(currentHand.getType(), blockType);
         float bestSpeed = currentSpeed;
 
         for (int slot = 0; slot < 9; slot++) {
@@ -122,17 +133,25 @@ public final class AutoBestToolManager implements Listener {
             if (!isEligibleTool(candidate)) {
                 continue;
             }
-            boolean preferred = block.isPreferredTool(candidate);
+            if (isWrongToolForBlock(candidate.getType(), blockType)) {
+                continue;
+            }
+            boolean canDrop = block.isPreferredTool(candidate);
+            boolean mineableMatch = matchesMineableTag(candidate.getType(), blockType);
             float speed = safeDestroySpeed(block, candidate);
 
-            // 必須對該方塊確實有效（為指定工具，或挖掘速度嚴格大於空手）
-            if (!preferred && speed <= 1.0f) {
+            // 必須對該方塊確實更快（嚴格大於空手），或能正確取得掉落物（例如礦石）
+            if (!mineableMatch && speed <= 1.05f) {
+                continue;
+            }
+            if (!canDrop && bestCanDrop) {
                 continue;
             }
 
-            if (isStrictlyBetter(preferred, speed, bestPreferred, bestSpeed)) {
+            if (isCandidateBetter(canDrop, mineableMatch, speed, bestCanDrop, bestIsMineableMatch, bestSpeed)) {
                 bestSlot = slot;
-                bestPreferred = preferred;
+                bestCanDrop = canDrop;
+                bestIsMineableMatch = mineableMatch;
                 bestSpeed = speed;
             }
         }
@@ -142,15 +161,106 @@ public final class AutoBestToolManager implements Listener {
         }
     }
 
-    private static boolean isStrictlyBetter(boolean candPreferred, float candSpeed, boolean bestPreferred, float bestSpeed) {
-        if (candPreferred && !bestPreferred) {
+    /**
+     * 純邏輯評選：先確保能正確取得掉落物，再以實際挖掘速度最快為主，
+     * 速度接近（差異 ≤ 0.05）時優先選擇符合原版 MINEABLE_* 標籤的工具，避免來回亂跳。
+     */
+    static boolean isCandidateBetter(
+            boolean candCanDrop,
+            boolean candMineableMatch,
+            float candSpeed,
+            boolean bestCanDrop,
+            boolean bestMineableMatch,
+            float bestSpeed
+    ) {
+        if (candCanDrop && !bestCanDrop) {
             return true;
         }
-        if (!candPreferred && bestPreferred) {
+        if (!candCanDrop && bestCanDrop) {
             return false;
         }
-        // 同為偏好工具（或皆非偏好）時，必須嚴格更快才切換，避免絲綢／時運同速工具互切
-        return candSpeed > bestSpeed + 0.01f;
+        // 以實際挖掘速度為主，但必須快過門檻 0.05f 避免同速工具互跳
+        if (candSpeed > bestSpeed + 0.05f) {
+            return true;
+        }
+        if (Math.abs(candSpeed - bestSpeed) <= 0.05f && candMineableMatch && !bestMineableMatch) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 排除明顯錯配工具（例如拿劍或剪刀亂挖泥土、石頭、木頭）。
+     */
+    static boolean isWrongToolForBlock(Material toolMat, Material blockMat) {
+        if (toolMat == null || blockMat == null) {
+            return true;
+        }
+        if (isSwordMaterial(toolMat)) {
+            return blockMat != Material.COBWEB
+                    && blockMat != Material.BAMBOO
+                    && blockMat != Material.BAMBOO_SAPLING;
+        }
+        if (toolMat == Material.SHEARS) {
+            String name = blockMat.name();
+            return !name.endsWith("_LEAVES")
+                    && !name.endsWith("_WOOL")
+                    && blockMat != Material.COBWEB
+                    && blockMat != Material.VINE
+                    && blockMat != Material.GLOW_LICHEN
+                    && blockMat != Material.TRIPWIRE
+                    && blockMat != Material.HANGING_ROOTS
+                    && blockMat != Material.SMALL_DRIPLEAF
+                    && blockMat != Material.BIG_DRIPLEAF
+                    && blockMat != Material.DEAD_BUSH
+                    && blockMat != Material.FERN
+                    && blockMat != Material.LARGE_FERN
+                    && blockMat != Material.SHORT_GRASS
+                    && blockMat != Material.TALL_GRASS
+                    && blockMat != Material.SEAGRASS
+                    && blockMat != Material.TALL_SEAGRASS;
+        }
+        return false;
+    }
+
+    private static boolean isSwordMaterial(Material mat) {
+        return mat != null && mat.name().endsWith("_SWORD");
+    }
+
+    private static boolean matchesMineableTag(Material toolMat, Material blockMat) {
+        try {
+            if (Tag.ITEMS_PICKAXES.isTagged(toolMat)) return Tag.MINEABLE_PICKAXE.isTagged(blockMat);
+            if (Tag.ITEMS_AXES.isTagged(toolMat)) return Tag.MINEABLE_AXE.isTagged(blockMat);
+            if (Tag.ITEMS_SHOVELS.isTagged(toolMat)) return Tag.MINEABLE_SHOVEL.isTagged(blockMat);
+            if (Tag.ITEMS_HOES.isTagged(toolMat)) return Tag.MINEABLE_HOE.isTagged(blockMat);
+            if (toolMat == Material.SHEARS) return !isWrongToolForBlock(toolMat, blockMat);
+            if (isSwordMaterial(toolMat)) return !isWrongToolForBlock(toolMat, blockMat);
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private static boolean hasSilkTouch(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return false;
+        }
+        try {
+            return item.containsEnchantment(Enchantment.SILK_TOUCH);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static boolean isSlimefunSpecialTool(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return false;
+        }
+        try {
+            SlimefunItem sf = SlimefunItem.getByItem(item);
+            return sf != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private float safeDestroySpeed(Block block, ItemStack tool) {
@@ -233,7 +343,9 @@ public final class AutoBestToolManager implements Listener {
         if (!(meta instanceof Damageable damageable) || meta.isUnbreakable()) {
             return false;
         }
-        int maxDurability = item.getType().getMaxDurability();
+        int maxDurability = damageable.hasMaxDamage()
+                ? damageable.getMaxDamage()
+                : item.getType().getMaxDurability();
         if (maxDurability <= 0) {
             return false;
         }

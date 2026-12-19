@@ -28,7 +28,7 @@ public enum RiftColorPreset {
             Material.AMETHYST_SHARD,
             Color.fromRGB(165, 55, 255),
             Color.fromRGB(60, 15, 95),
-            Particle.DRAGON_BREATH,
+            Particle.REVERSE_PORTAL,
             Particle.PORTAL
     ),
     CYBER_CYAN(

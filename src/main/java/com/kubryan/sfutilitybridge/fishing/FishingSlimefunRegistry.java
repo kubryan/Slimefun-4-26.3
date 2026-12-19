@@ -69,14 +69,15 @@ public final class FishingSlimefunRegistry {
                 fishingManager.getConfig().getGuideTier()
         );
 
-        // 1. 中間材料：魚鱗、精煉魚油、秘境魚餌
+        // 1. 中間材料：魚鱗、精煉魚油、秘境魚餌（平衡配方，需收集魚類與基礎 Slimefun 加工材料）
         SlimefunItemStack scalesItem = new SlimefunItemStack(
                 FISH_SCALES_ID, Material.PRISMARINE_SHARD,
                 "&b魚鱗", "&7生態魚類加工材料，用於生態釣竿升階與模組製作"
         );
         new SlimefunItem(group, scalesItem, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
-                new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.TROPICAL_FISH), null,
-                null, null, null, null, null, null
+                new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.FLINT), new ItemStack(Material.TROPICAL_FISH),
+                new ItemStack(Material.KELP), SlimefunItems.SIFTED_ORE, new ItemStack(Material.KELP),
+                new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.IRON_NUGGET), new ItemStack(Material.TROPICAL_FISH)
         }, new SlimefunItemStack(scalesItem, 2)).register(plugin);
 
         SlimefunItemStack oilItem = new SlimefunItemStack(
@@ -84,8 +85,9 @@ public final class FishingSlimefunRegistry {
                 "&e精煉魚油", "&7生態魚類精煉油脂，用於進階釣竿升階與鮮魚料理"
         );
         new SlimefunItem(group, oilItem, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
-                scalesItem, new ItemStack(Material.GLASS_BOTTLE), scalesItem,
-                null, new ItemStack(Material.COAL), null, null, null, null
+                scalesItem, new ItemStack(Material.BLAZE_POWDER), scalesItem,
+                new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.GLASS_BOTTLE), new ItemStack(Material.TROPICAL_FISH),
+                scalesItem, new ItemStack(Material.MAGMA_CREAM), scalesItem
         }).register(plugin);
 
         SlimefunItemStack rareBaitItem = new SlimefunItemStack(
@@ -101,7 +103,11 @@ public final class FishingSlimefunRegistry {
             );
             rareBaitItem.setItemMeta(baitMeta);
         }
-        new SlimefunItem(group, rareBaitItem, RecipeType.NULL, new ItemStack[9]).register(plugin);
+        new SlimefunItem(group, rareBaitItem, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
+                scalesItem, new ItemStack(Material.GLOW_INK_SAC), scalesItem,
+                oilItem, new ItemStack(Material.GLOW_BERRIES), oilItem,
+                SlimefunItems.MAGIC_LUMP_2, new ItemStack(Material.TROPICAL_FISH), SlimefunItems.MAGIC_LUMP_2
+        }, new SlimefunItemStack(rareBaitItem, 4)).register(plugin);
 
         // 2. 釣魚工作台（右鍵開啟升階與模組裝卸 GUI）
         SlimefunItemStack workbenchItem = new SlimefunItemStack(
@@ -113,9 +119,9 @@ public final class FishingSlimefunRegistry {
                 "&e▸ 手持生態釣竿右鍵本方塊開啟面板"
         );
         new SimpleSlimefunItem<BlockUseHandler>(group, workbenchItem, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
-                new ItemStack(Material.OAK_PLANKS), new ItemStack(Material.FISHING_ROD), new ItemStack(Material.OAK_PLANKS),
-                scalesItem, new ItemStack(Material.CRAFTING_TABLE), scalesItem,
-                new ItemStack(Material.BARREL), SlimefunItems.STEEL_INGOT, new ItemStack(Material.BARREL)
+                new ItemStack(Material.PRISMARINE_BRICKS), new ItemStack(Material.SEA_LANTERN), new ItemStack(Material.PRISMARINE_BRICKS),
+                scalesItem, new ItemStack(Material.CARTOGRAPHY_TABLE), oilItem,
+                SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.HARDENED_METAL_INGOT
         }) {
             @Override
             public @NotNull BlockUseHandler getItemHandler() {
@@ -138,12 +144,12 @@ public final class FishingSlimefunRegistry {
             rodT1.setItemMeta(rodT1Meta);
         }
         new SlimefunItem(group, rodT1, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
-                null, null, SlimefunItems.STEEL_INGOT,
-                null, SlimefunItems.STEEL_INGOT, new ItemStack(Material.STRING),
-                SlimefunItems.STEEL_INGOT, scalesItem, new ItemStack(Material.STRING)
+                null, scalesItem, SlimefunItems.DAMASCUS_STEEL_INGOT,
+                oilItem, SlimefunItems.DAMASCUS_STEEL_INGOT, SlimefunItems.REINFORCED_CLOTH,
+                SlimefunItems.REINFORCED_ALLOY_INGOT, new ItemStack(Material.NAUTILUS_SHELL), SlimefunItems.REINFORCED_CLOTH
         }).register(plugin);
 
-        // 4. 12 種功能型釣竿模組
+        // 4. 12 種功能型釣竿模組（各自具備專屬主題核心材料）
         for (FishingRodModule mod : FishingRodModule.values()) {
             SlimefunItemStack modStack = new SlimefunItemStack(
                     mod.slimefunId(),
@@ -152,39 +158,89 @@ public final class FishingSlimefunRegistry {
                     "&7" + mod.getDescription(),
                     "&8▸ 於 SFU 釣魚工作台安裝至生態釣竿"
             );
+            ItemStack coreMat = resolveModuleCoreMaterial(mod);
             new SlimefunItem(group, modStack, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
-                    scalesItem, new ItemStack(Material.LAPIS_LAZULI), scalesItem,
-                    oilItem, SlimefunItems.MAGIC_LUMP_1, oilItem,
-                    scalesItem, new ItemStack(Material.STRING), scalesItem
+                    scalesItem, SlimefunItems.REINFORCED_ALLOY_INGOT, scalesItem,
+                    oilItem, coreMat, oilItem,
+                    SlimefunItems.MAGIC_LUMP_3, SlimefunItems.ENDER_LUMP_2, SlimefunItems.MAGIC_LUMP_3
             }).register(plugin);
         }
 
-        // 5. 8 道生態魚料理（與 FoodTooltipManager 自動相容）
+        // 5. 8 道生態魚料理（與 FoodTooltipManager 自動相容，皆為 6～9 格完整料理配方）
         registerDish(group, "SFU_DISH_SASHIMI", Material.COOKED_SALMON, "&f鮮切生魚片", 8, 8.0f,
-                new ItemStack[]{new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.KELP), null, null, null, null, null, null, null},
+                new ItemStack[]{
+                        new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.KELP), new ItemStack(Material.TROPICAL_FISH),
+                        new ItemStack(Material.DRIED_KELP), new ItemStack(Material.BOWL), new ItemStack(Material.DRIED_KELP),
+                        null, new ItemStack(Material.ICE), null
+                },
                 null, false);
         registerDish(group, "SFU_DISH_HERB_STEAK", Material.COOKED_COD, "&a香草烤魚排", 10, 10.0f,
-                new ItemStack[]{new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.BAKED_POTATO), oilItem, null, null, null, null, null, null},
+                new ItemStack[]{
+                        new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.SWEET_BERRIES), new ItemStack(Material.TROPICAL_FISH),
+                        new ItemStack(Material.BAKED_POTATO), oilItem, new ItemStack(Material.BAKED_POTATO),
+                        new ItemStack(Material.WHEAT), new ItemStack(Material.BLAZE_POWDER), new ItemStack(Material.WHEAT)
+                },
                 List.of(new PotionEffect(PotionEffectType.REGENERATION, 100, 0)), false);
         registerDish(group, "SFU_DISH_TROPICAL_SALSA", Material.MUSHROOM_STEW, "&e熱帶鮮果魚莎莎", 7, 6.0f,
-                new ItemStack[]{new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.APPLE), new ItemStack(Material.SWEET_BERRIES), null, null, null, null, null, null},
+                new ItemStack[]{
+                        new ItemStack(Material.APPLE), new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.MELON_SLICE),
+                        new ItemStack(Material.SWEET_BERRIES), new ItemStack(Material.BOWL), new ItemStack(Material.GLOW_BERRIES),
+                        new ItemStack(Material.SUGAR), oilItem, new ItemStack(Material.SUGAR)
+                },
                 List.of(new PotionEffect(PotionEffectType.HASTE, 3600, 0)), false);
         registerDish(group, "SFU_DISH_CAVE_SOUP", Material.BEETROOT_SOUP, "&b洞穴螢光魚湯", 8, 7.0f,
-                new ItemStack[]{new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.BROWN_MUSHROOM), new ItemStack(Material.GLOW_BERRIES), null, null, null, null, null, null},
+                new ItemStack[]{
+                        new ItemStack(Material.GLOW_BERRIES), new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.GLOW_BERRIES),
+                        new ItemStack(Material.BROWN_MUSHROOM), new ItemStack(Material.BOWL), new ItemStack(Material.RED_MUSHROOM),
+                        new ItemStack(Material.GLOW_INK_SAC), oilItem, new ItemStack(Material.AMETHYST_SHARD)
+                },
                 List.of(new PotionEffect(PotionEffectType.NIGHT_VISION, 6000, 0)), false);
         registerDish(group, "SFU_DISH_DEEPSEA_PANCAKE", Material.PUMPKIN_PIE, "&9深海魚油煎餅", 9, 9.0f,
-                new ItemStack[]{new ItemStack(Material.TROPICAL_FISH), oilItem, new ItemStack(Material.WHEAT), null, null, null, null, null, null},
+                new ItemStack[]{
+                        new ItemStack(Material.WHEAT), new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.WHEAT),
+                        oilItem, new ItemStack(Material.EGG), oilItem,
+                        new ItemStack(Material.PRISMARINE_CRYSTALS), new ItemStack(Material.SUGAR), new ItemStack(Material.PRISMARINE_CRYSTALS)
+                },
                 List.of(new PotionEffect(PotionEffectType.WATER_BREATHING, 3600, 0),
                         new PotionEffect(PotionEffectType.DOLPHINS_GRACE, 3600, 0)), false);
         registerDish(group, "SFU_DISH_ARCTIC_ROLL", Material.COOKED_SALMON, "&f極地鮭魚卷", 8, 7.5f,
-                new ItemStack[]{new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.DRIED_KELP), new ItemStack(Material.SNOWBALL), null, null, null, null, null, null},
+                new ItemStack[]{
+                        new ItemStack(Material.DRIED_KELP), new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.DRIED_KELP),
+                        new ItemStack(Material.PACKED_ICE), new ItemStack(Material.SALMON), new ItemStack(Material.PACKED_ICE),
+                        new ItemStack(Material.FEATHER), oilItem, new ItemStack(Material.FEATHER)
+                },
                 List.of(new PotionEffect(PotionEffectType.SLOW_FALLING, 3600, 0)), false);
         registerDish(group, "SFU_DISH_SWAMP_STEW", Material.RABBIT_STEW, "&2沼澤解毒魚鍋", 12, 12.0f,
-                new ItemStack[]{new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.NETHER_WART), new ItemStack(Material.BOWL), null, null, null, null, null, null},
+                new ItemStack[]{
+                        new ItemStack(Material.NETHER_WART), new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.NETHER_WART),
+                        new ItemStack(Material.MILK_BUCKET), new ItemStack(Material.BOWL), new ItemStack(Material.HONEY_BOTTLE),
+                        new ItemStack(Material.SLIME_BALL), oilItem, new ItemStack(Material.BROWN_MUSHROOM)
+                },
                 null, true);
         registerDish(group, "SFU_DISH_ANGLER_BROTH", Material.SUSPICIOUS_STEW, "&6漁夫特調鮮湯", 10, 10.0f,
-                new ItemStack[]{new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.TROPICAL_FISH), oilItem, null, null, null, null, null, null},
+                new ItemStack[]{
+                        new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.GOLDEN_CARROT), new ItemStack(Material.TROPICAL_FISH),
+                        oilItem, new ItemStack(Material.BOWL), oilItem,
+                        scalesItem, new ItemStack(Material.EMERALD), scalesItem
+                },
                 List.of(new PotionEffect(PotionEffectType.LUCK, 6000, 0)), false);
+    }
+
+    private static ItemStack resolveModuleCoreMaterial(FishingRodModule mod) {
+        return switch (mod) {
+            case NIGHT -> new ItemStack(Material.PHANTOM_MEMBRANE);
+            case DEEP_WATER -> new ItemStack(Material.HEART_OF_THE_SEA);
+            case RAIN -> new ItemStack(Material.LIGHTNING_ROD);
+            case BIOME -> new ItemStack(Material.COMPASS);
+            case DOUBLE_CATCH -> new ItemStack(Material.ECHO_SHARD);
+            case CODEX -> new ItemStack(Material.WRITABLE_BOOK);
+            case GIANT -> new ItemStack(Material.GHAST_TEAR);
+            case SENSE_REEL -> new ItemStack(Material.SCULK_SENSOR);
+            case TREASURE -> new ItemStack(Material.EMERALD_BLOCK);
+            case BAIT_SAVER -> new ItemStack(Material.SLIME_BLOCK);
+            case EXP_BOOST -> new ItemStack(Material.EXPERIENCE_BOTTLE);
+            case PURIFY -> new ItemStack(Material.SPONGE);
+        };
     }
 
     private void registerDish(

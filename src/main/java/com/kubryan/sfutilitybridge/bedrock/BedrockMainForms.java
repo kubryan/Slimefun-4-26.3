@@ -371,6 +371,25 @@ final class BedrockMainForms {
                     });
                 }
 
+                var accessoryMgr = plugin.getAccessoryManager();
+                if (accessoryMgr != null && accessoryMgr.isFeatureEnabled()) {
+                    buttons.add("§d§l[飾品] 飾品欄 §7[/acc]§r\n§8管理藥水護符、戰鬥飾品與探索寶物（三大獨立子頁）");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        accessoryMgr.openHub(player);
+                    });
+                }
+
+                var fishingMgr = plugin.getFishingManager();
+                if (fishingMgr != null && fishingMgr.isFeatureEnabled()) {
+                    int unlockedFish = fishingMgr.getRepository().getUniqueUnlockedCount(player.getUniqueId());
+                    int totalFish = com.kubryan.sfutilitybridge.fishing.FishSpecies.getActiveSpecies().size();
+                    buttons.add("§3§l[釣魚] 生態釣魚圖鑑 §7(" + unlockedFish + "/" + totalFish + ")§r\n§8查看各生態域魚池、最大尺寸紀錄與稱號");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        fishingMgr.openCodex(player);
+                    });
+                }
                 // 3. 快捷工具與操作指南
                 var anvilManager = plugin.getAnvilPenaltyManager();
                 if (anvilManager != null && anvilManager.isFeatureEnabled()) {
@@ -478,6 +497,14 @@ final class BedrockMainForms {
                 }
             }
             case EXPLORATION -> {
+                var dngMgr = plugin.getDungeonManager();
+                if (dngMgr != null && dngMgr.isFeatureEnabled()) {
+                    buttons.add("§5§l[地牢] 虛空地牢實例 §7[/dungeon]§r\n§813 間主題房＋3 隻二階段特色王（假死保護不噴裝）");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openDungeonForm(player);
+                    });
+                }
                 QuestManager questManager = plugin.getQuestManager();
                 if (questManager != null && questManager.isFeatureEnabled()) {
                     int claimed = questManager.getClaimedCount(player.getUniqueId());
@@ -1116,7 +1143,12 @@ final class BedrockMainForms {
                 "§a§l5. 村民背包檢視與編輯§r\n§7對村民 Shift+右鍵開啟 8 格內部背包（非手持栓繩時）。",
                 "§d§l6. 栓繩優化§r\n§7可拴村民與更多友善生物，傳送時自動跟隨且有防拉斷保護。",
                 "§a§l7. 自動化農牧系統§r\n§7黏液指南「自動化農牧系統」可合成：農場管理器、農田管理器、溫室灑水器、牧場採集機、林業管理器、自動漁網。",
-                "§d§l8. SFU 特殊附魔卷軸§r\n§7黏液指南「SFU 特殊附魔卷軸」魔法工作台合成初階／高階卷軸抽書，支援鐵砧與砂輪。"
+                "§d§l8. SFU 特殊附魔卷軸§r\n§7黏液指南「SFU 特殊附魔卷軸」魔法工作台合成初階／高階卷軸抽書，支援鐵砧與砂輪。",
+                "§5§l9. 裝備詞綴與寶石粉§r\n§7合成「詞綴重鑄台」與「寶石鑲嵌台」。寶石粉來源：將詞綴寶石丟地用鐵砧砸碎，或至 /acc 分解重複探索寶物。",
+                "§c§l10. 菁英怪與世界階級§r\n§7自然生成怪物有機率強化為 1～3 星菁英怪，世界階級依主世界 < 地獄 < 終界 < Galactifun 星球遞增，依傷害貢獻掉落裝備與寶物。",
+                "§3§l11. 生態釣魚與圖鑑§r\n§736 種生態魚（分生態域、日夜、雨天與深水），可於釣魚工作台升階 T1→T5 與安裝 12 種模組。提示：自動漁網僅產原版魚獲。",
+                "§d§l12. 飾品欄與藥水護符§r\n§7輸入 /acc 管理護符／戰鬥／探索三大分頁。藥水護符充能：原版工作台放「SF 護符 + 正面藥水」。",
+                "§b§l13. 靈魂火焰世界內轉化§r\n§7將純原版沙子／紅沙→靈魂沙、泥土→靈魂土、火把／燈籠／營火→靈魂版丟入藍色靈魂火焰即可分批轉化（每批 15% 熄火，支援投擲器自動化）。"
         );
         return support.sendSimpleForm(
                 player,

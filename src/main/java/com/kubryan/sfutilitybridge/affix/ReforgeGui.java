@@ -42,7 +42,8 @@ public final class ReforgeGui extends BaseMenu {
                     List.of(
                             "&7支援原版武器、護甲、工具、盾牌",
                             "&7以及白名單中的 Slimefun 裝備",
-                            "&8▸ 裝備全程鎖定於原背包槽位，斷線不遺失"
+                            "&8▸ 裝備全程鎖定於原背包槽位，斷線不遺失",
+                            "&8▸ 寶石粉取得：寶石丟地以鐵砧砸碎，或至 /acc 分解重複寶物"
                     )
             ));
             for (int i = 0; i < 3; i++) {
@@ -89,6 +90,9 @@ public final class ReforgeGui extends BaseMenu {
                 lore.add("&a消耗經驗等級：" + (levelOwned >= levelCost ? "&a" : "&c") + levelCost + " 級 &7（目前 " + levelOwned + " 級）");
                 if (dustCost > 0) {
                     lore.add("&d消耗寶石粉：" + (dustOwned >= dustCost ? "&a" : "&c") + dustCost + " &7（持有 " + dustOwned + "）");
+                    if (dustOwned < dustCost) {
+                        lore.add("&8  ▸ 寶石丟地用鐵砧砸碎，或 /acc 分解重複寶物");
+                    }
                 }
                 if (worldTier > 0) {
                     lore.add("&d世界階級加成：&fTier +" + worldTier);

@@ -28,6 +28,9 @@ import java.util.logging.Level;
 
 public class EssentialsWarpService extends EssentialsServiceSupport implements WarpService {
 
+    private static final java.util.regex.Pattern ESSENTIALS_SAFE_KEY = java.util.regex.Pattern.compile("^[A-Za-z0-9_-]{1,16}$");
+    private static final String GENERATED_KEY_PREFIX = "sfuw_";
+
     private final File warpsFile;
     private final YamlConfiguration warpsConfig;
 
@@ -119,22 +122,23 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
                 );
             }
             String clean = warpName.trim();
-            String matched = getAccessibleWarps(player).stream()
-                    .filter(w -> w.equalsIgnoreCase(clean))
+            String matchedKey = getAccessibleWarpKeys(player).stream()
+                    .filter(k -> getDisplayName(k).equalsIgnoreCase(clean) || k.equalsIgnoreCase(clean))
                     .findFirst()
                     .orElse(null);
 
-            if (matched == null) {
+            if (matchedKey == null) {
                 return CompletableFuture.completedFuture(ServiceResult.fail(
                         "messages.warp-not-found",
                         "&c找不到地標 &f%warp% &c或你沒有前往權限。",
                         Map.of("%warp%", clean)
                 ));
             }
+            String matched = getDisplayName(matchedKey);
 
             Location warpLocation;
             try {
-                warpLocation = ess.getWarps().getWarp(matched);
+                warpLocation = ess.getWarps().getWarp(matchedKey);
             } catch (WarpNotFoundException e) {
                 return CompletableFuture.completedFuture(ServiceResult.fail(
                         "messages.warp-not-found",
@@ -190,7 +194,7 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
         try {
             User user = ess.getUser(player);
             if (user != null) {
-                if (user.isAuthorized("essentials.back.onteleport")) {
+                if ((plugin.getDungeonManager() == null || !plugin.getDungeonManager().isDungeonWorld(origin.getWorld())) && user.isAuthorized("essentials.back.onteleport")) {
                     user.setLastLocation(origin);
                 }
                 user.setLastTeleportTimestamp(System.currentTimeMillis());
@@ -222,11 +226,18 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
         });
     }
 
-    private List<String> getAccessibleWarps(Player player) {
+    private List<String> getAccessibleWarpKeys(Player player) {
         boolean perWarpPerm = ess.getSettings().getPerWarpPermission();
         return ess.getWarps().getList().stream()
                 .filter(warp -> !perWarpPerm
                         || player.hasPermission("essentials.warps." + warp.toLowerCase(Locale.ROOT)))
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+    }
+
+    private List<String> getAccessibleWarps(Player player) {
+        return getAccessibleWarpKeys(player).stream()
+                .map(this::getDisplayName)
                 .sorted(String.CASE_INSENSITIVE_ORDER)
                 .toList();
     }
@@ -328,13 +339,14 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
 
     @Override
     public List<WarpEntry> getWarpEntries(Player viewer) {
-        List<String> accessible = getAccessibleWarps(viewer);
-        List<WarpEntry> entries = new ArrayList<>(accessible.size());
+        List<String> accessibleKeys = getAccessibleWarpKeys(viewer);
+        List<WarpEntry> entries = new ArrayList<>(accessibleKeys.size());
         boolean admin = isWarpAdmin(viewer);
 
-        for (String warpName : accessible) {
-            UUID ownerUuid = getWarpOwnerUuid(warpName);
-            String ownerName = getWarpOwnerName(warpName);
+        for (String warpKey : accessibleKeys) {
+            String displayName = getDisplayName(warpKey);
+            UUID ownerUuid = getWarpOwnerUuid(warpKey);
+            String ownerName = getWarpOwnerName(warpKey);
             boolean canDelete = admin || (ownerUuid != null && ownerUuid.equals(viewer.getUniqueId()));
 
             String worldName = "unknown";
@@ -344,7 +356,7 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
             boolean validWorld = false;
 
             try {
-                Location loc = ess.getWarps().getWarp(warpName);
+                Location loc = ess.getWarps().getWarp(warpKey);
                 if (loc != null && loc.getWorld() != null) {
                     worldName = loc.getWorld().getName();
                     x = loc.getBlockX();
@@ -355,7 +367,7 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
             } catch (Exception ignored) {
             }
 
-            entries.add(new WarpEntry(warpName, ownerUuid, ownerName, canDelete, worldName, x, y, z, validWorld));
+            entries.add(new WarpEntry(displayName, ownerUuid, ownerName, canDelete, worldName, x, y, z, validWorld));
         }
         return entries;
     }
@@ -369,6 +381,9 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
     @Override
     public CompletableFuture<ServiceResult> createWarp(Player player, String warpName) {
         return supplyOnMainThread(() -> {
+            if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(player.getWorld())) {
+                return ServiceResult.fail("messages.dungeon-teleport-blocked", "&c[地牢] 地牢實例內禁止建立公開地標。");
+            }
             if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
                 return ServiceResult.fail("messages.soul-action-blocked", "&e靈魂出竅期間無法建立公開地標，請先回魂！");
             }
@@ -380,9 +395,7 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
             }
 
             String clean = warpName.trim();
-            boolean exists = ess.getWarps().getList().stream()
-                    .anyMatch(existing -> existing.equalsIgnoreCase(clean));
-            if (exists) {
+            if (resolveEssKey(clean) != null) {
                 return ServiceResult.fail(
                         "messages.warp-already-exists",
                         "&c地標 &f%warp% &c已存在，請使用其他名稱（或先刪除舊地標）。",
@@ -402,14 +415,22 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
                 );
             }
 
+            String essKey = allocateEssKey(clean);
             try {
-                ess.getWarps().setWarp(clean, player.getLocation());
+                ess.getWarps().setWarp(essKey, player.getLocation());
             } catch (Exception e) {
-                plugin.getLogger().log(Level.SEVERE, "建立地標時發生錯誤: " + clean, e);
+                if (isEssentialsDuplicateWarpError(e)) {
+                    return ServiceResult.fail(
+                            "messages.warp-already-exists",
+                            "&c地標 &f%warp% &c已存在，請使用其他名稱（或先刪除舊地標）。",
+                            Map.of("%warp%", clean)
+                    );
+                }
+                plugin.getLogger().log(Level.SEVERE, "建立地標時發生錯誤: " + clean + " (key=" + essKey + ")", e);
                 return ServiceResult.fail("messages.internal-error", "&c建立地標時發生內部錯誤，請聯繫管理員。");
             }
 
-            String key = "warps." + clean.toLowerCase(Locale.ROOT);
+            String key = "warps." + essKey.toLowerCase(Locale.ROOT);
             warpsConfig.set(key + ".display-name", clean);
             warpsConfig.set(key + ".owner-uuid", player.getUniqueId().toString());
             warpsConfig.set(key + ".owner-name", player.getName());
@@ -449,40 +470,36 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
             String cleanOld = oldWarpName.trim();
             String cleanNew = newWarpName.trim();
 
-            String matchedOld = ess.getWarps().getList().stream()
-                    .filter(w -> w.equalsIgnoreCase(cleanOld))
-                    .findFirst()
-                    .orElse(null);
-
-            if (matchedOld == null) {
+            String matchedOldKey = resolveEssKey(cleanOld);
+            if (matchedOldKey == null) {
                 return ServiceResult.fail(
                         "messages.warp-not-found",
                         "&c找不到地標 &f%warp%&c。",
                         Map.of("%warp%", cleanOld)
                 );
             }
+            String oldDisplay = getDisplayName(matchedOldKey);
 
-            UUID ownerUuid = getWarpOwnerUuid(matchedOld);
+            UUID ownerUuid = getWarpOwnerUuid(matchedOldKey);
             boolean isOwner = ownerUuid != null && ownerUuid.equals(player.getUniqueId());
             if (!isOwner && !isWarpAdmin(player)) {
                 return ServiceResult.fail(
                         "messages.warp-rename-not-owner",
                         "&c你只能重新命名自己創建的地標（此地標由 &f%owner% &c創建）。",
-                        Map.of("%owner%", getWarpOwnerName(matchedOld))
+                        Map.of("%owner%", getWarpOwnerName(matchedOldKey))
                 );
             }
 
-            if (matchedOld.equals(cleanNew)) {
+            if (oldDisplay.equals(cleanNew)) {
                 return ServiceResult.ok(
                         "messages.warp-renamed",
                         "&a已將地標 &f%old% &a重新命名為 &f%new%&a。",
-                        Map.of("%old%", matchedOld, "%new%", cleanNew)
+                        Map.of("%old%", oldDisplay, "%new%", cleanNew)
                 );
             }
 
-            boolean duplicate = ess.getWarps().getList().stream()
-                    .anyMatch(existing -> !existing.equalsIgnoreCase(matchedOld) && existing.equalsIgnoreCase(cleanNew));
-            if (duplicate) {
+            String dupKey = resolveEssKey(cleanNew);
+            if (dupKey != null && !dupKey.equalsIgnoreCase(matchedOldKey)) {
                 return ServiceResult.fail(
                         "messages.warp-already-exists",
                         "&c地標 &f%warp% &c已存在，請使用其他名稱。",
@@ -490,32 +507,37 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
                 );
             }
 
-            Location warpLocation;
-            try {
-                warpLocation = ess.getWarps().getWarp(matchedOld);
-                if (warpLocation == null) {
-                    return ServiceResult.fail(
-                            "messages.warp-not-found",
-                            "&c找不到地標 &f%warp%&c。",
-                            Map.of("%warp%", matchedOld)
-                    );
+            String newEssKey = isEssentialsSafeKey(cleanNew)
+                    ? cleanNew.toLowerCase(Locale.ROOT)
+                    : (matchedOldKey.toLowerCase(Locale.ROOT).startsWith(GENERATED_KEY_PREFIX)
+                            ? matchedOldKey
+                            : allocateEssKey(cleanNew));
+
+            if (!matchedOldKey.equalsIgnoreCase(newEssKey)) {
+                Location warpLocation;
+                try {
+                    warpLocation = ess.getWarps().getWarp(matchedOldKey);
+                    if (warpLocation == null) {
+                        return ServiceResult.fail(
+                                "messages.warp-not-found",
+                                "&c找不到地標 &f%warp%&c。",
+                                Map.of("%warp%", oldDisplay)
+                        );
+                    }
+                    ess.getWarps().setWarp(newEssKey, warpLocation);
+                    ess.getWarps().removeWarp(matchedOldKey);
+                } catch (Exception e) {
+                    plugin.getLogger().log(Level.SEVERE, "重新命名地標時發生錯誤: " + oldDisplay + " -> " + cleanNew, e);
+                    return ServiceResult.fail("messages.internal-error", "&c重新命名地標時發生內部錯誤，請聯繫管理員。");
                 }
-                // 先寫入新地標再移除舊地標（若僅大小寫不同則覆寫後不誤刪）
-                ess.getWarps().setWarp(cleanNew, warpLocation);
-                if (!matchedOld.equalsIgnoreCase(cleanNew)) {
-                    ess.getWarps().removeWarp(matchedOld);
-                }
-            } catch (Exception e) {
-                plugin.getLogger().log(Level.SEVERE, "重新命名地標時發生錯誤: " + matchedOld + " -> " + cleanNew, e);
-                return ServiceResult.fail("messages.internal-error", "&c重新命名地標時發生內部錯誤，請聯繫管理員。");
             }
 
-            String oldKey = "warps." + matchedOld.toLowerCase(Locale.ROOT);
-            String newKey = "warps." + cleanNew.toLowerCase(Locale.ROOT);
+            String oldKey = "warps." + matchedOldKey.toLowerCase(Locale.ROOT);
+            String newKey = "warps." + newEssKey.toLowerCase(Locale.ROOT);
             String preservedOwnerUuid = warpsConfig.getString(oldKey + ".owner-uuid",
                     ownerUuid != null ? ownerUuid.toString() : player.getUniqueId().toString());
             String preservedOwnerName = warpsConfig.getString(oldKey + ".owner-name",
-                    getWarpOwnerName(matchedOld));
+                    getWarpOwnerName(matchedOldKey));
 
             if (!oldKey.equals(newKey)) {
                 warpsConfig.set(oldKey, null);
@@ -528,7 +550,7 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
             return ServiceResult.ok(
                     "messages.warp-renamed",
                     "&a已將地標 &f%old% &a重新命名為 &f%new%&a。",
-                    Map.of("%old%", matchedOld, "%new%", cleanNew)
+                    Map.of("%old%", oldDisplay, "%new%", cleanNew)
             );
         });
     }
@@ -541,43 +563,40 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
             }
 
             String clean = warpName.trim();
-            String matched = ess.getWarps().getList().stream()
-                    .filter(w -> w.equalsIgnoreCase(clean))
-                    .findFirst()
-                    .orElse(null);
-
-            if (matched == null) {
+            String matchedKey = resolveEssKey(clean);
+            if (matchedKey == null) {
                 return ServiceResult.fail(
                         "messages.warp-not-found",
                         "&c找不到地標 &f%warp%&c。",
                         Map.of("%warp%", clean)
                 );
             }
+            String displayName = getDisplayName(matchedKey);
 
-            UUID ownerUuid = getWarpOwnerUuid(matched);
+            UUID ownerUuid = getWarpOwnerUuid(matchedKey);
             boolean isOwner = ownerUuid != null && ownerUuid.equals(player.getUniqueId());
             if (!isOwner && !isWarpAdmin(player)) {
                 return ServiceResult.fail(
                         "messages.warp-delete-not-owner",
                         "&c你只能刪除自己創建的地標（此地標由 &f%owner% &c創建）。",
-                        Map.of("%owner%", getWarpOwnerName(matched))
+                        Map.of("%owner%", getWarpOwnerName(matchedKey))
                 );
             }
 
             try {
-                ess.getWarps().removeWarp(matched);
+                ess.getWarps().removeWarp(matchedKey);
             } catch (Exception e) {
-                plugin.getLogger().log(Level.SEVERE, "刪除地標時發生錯誤: " + matched, e);
+                plugin.getLogger().log(Level.SEVERE, "刪除地標時發生錯誤: " + displayName, e);
                 return ServiceResult.fail("messages.internal-error", "&c刪除地標時發生內部錯誤，請聯繫管理員。");
             }
 
-            warpsConfig.set("warps." + matched.toLowerCase(Locale.ROOT), null);
+            warpsConfig.set("warps." + matchedKey.toLowerCase(Locale.ROOT), null);
             saveWarpsConfig();
 
             return ServiceResult.ok(
                     "messages.warp-deleted",
                     "&a已成功刪除地標：&f%warp%",
-                    Map.of("%warp%", matched)
+                    Map.of("%warp%", displayName)
             );
         });
     }
@@ -597,6 +616,70 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
     private String getWarpOwnerName(String warpName) {
         String name = warpsConfig.getString("warps." + warpName.toLowerCase(Locale.ROOT) + ".owner-name");
         return (name != null && !name.isBlank()) ? name : "系統 / 管理員";
+    }
+
+        private boolean isEssentialsSafeKey(String name) {
+        return name != null
+                && ESSENTIALS_SAFE_KEY.matcher(name).matches()
+                && !name.toLowerCase(Locale.ROOT).startsWith(GENERATED_KEY_PREFIX);
+    }
+
+    private String allocateEssKey(String displayName) {
+        if (isEssentialsSafeKey(displayName)) {
+            return displayName.toLowerCase(Locale.ROOT);
+        }
+        String candidate;
+        do {
+            candidate = GENERATED_KEY_PREFIX + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+            String check = candidate;
+            boolean exists = ess.getWarps().getList().stream().anyMatch(w -> w.equalsIgnoreCase(check));
+            if (!exists) {
+                return candidate;
+            }
+        } while (true);
+    }
+
+    private String getDisplayName(String essKey) {
+        if (essKey == null || essKey.isBlank()) {
+            return "";
+        }
+        String mapped = warpsConfig.getString("warps." + essKey.toLowerCase(Locale.ROOT) + ".display-name");
+        return (mapped != null && !mapped.isBlank()) ? mapped : essKey;
+    }
+
+    private String resolveEssKey(String inputName) {
+        if (inputName == null || inputName.isBlank()) {
+            return null;
+        }
+        String target = inputName.trim();
+        for (String essKey : ess.getWarps().getList()) {
+            if (getDisplayName(essKey).equalsIgnoreCase(target)) {
+                return essKey;
+            }
+        }
+        for (String essKey : ess.getWarps().getList()) {
+            if (essKey.equalsIgnoreCase(target)) {
+                return essKey;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isEssentialsDuplicateWarpError(Throwable e) {
+        if (e == null) return false;
+        String cls = e.getClass().getSimpleName();
+        String msg = e.getMessage() != null ? e.getMessage() : "";
+        return "TranslatableException".equals(cls)
+                || msg.contains("已存在")
+                || msg.toLowerCase(Locale.ROOT).contains("already exists");
+    }
+
+    private static boolean hasNonAscii(String text) {
+        if (text == null) return false;
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) > 127) return true;
+        }
+        return false;
     }
 
     private void saveWarpsConfig() {

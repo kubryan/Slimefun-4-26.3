@@ -27,6 +27,25 @@ research-sync:
 
 research:
   enabled: true
+  # SFU 自訂機器／裝備的 Slimefun 經驗研究解鎖（修改後需重啟伺服器生效，單項設為 0 即免研究）
+  sfu-researches:
+    enabled: true
+    costs:
+      multiblock_tools: 10
+      debug_stick: 12
+      basic_special_enchant: 12
+      fishing_workshop: 12
+      storage_network_basic: 15
+      agro_basic: 15
+      storage_network_advanced: 22
+      agro_advanced: 22
+      advanced_special_enchant: 22
+      affix_forging: 25
+      fishing_modules: 25
+      chunk_loader_basic: 25
+      combat_accessories: 30
+      utility_accessories: 30
+      chunk_loader_advanced: 35
 
 xp-bank:
   enabled: true
@@ -243,3 +262,15 @@ mcmmo-bridge:
   yield-vein-miner: true
   # 以 ActionBar 顯示 mcMMO 技能經驗進度條（建議同時於 plugins/mcMMO/experience.yml 關閉 Experience_Bars）
   actionbar-xp: true
+
+# 靈魂火焰世界內轉化（丟入藍色靈魂火焰分批轉化：沙子/紅沙→靈魂沙、泥土→靈魂土、火把/燈籠/營火→靈魂版）
+soul-fire-alchemy:
+  enabled: true
+  # 每批最多轉化顆數
+  batch-size: 8
+  # 轉化間隔（ticks，10 = 0.5 秒）
+  interval-ticks: 10
+  # 每轉化 1 批後靈魂火焰熄滅的機率（0.15 = 15%）
+  extinguish-chance: 0.15
+  # 剛產出的靈魂物品防火保護時間（ticks，100 = 5 秒）
+  output-fireproof-ticks: 100

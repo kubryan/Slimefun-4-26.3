@@ -498,6 +498,8 @@ final class BedrockTeleportForms {
         List<String> buttons = List.of(
                 "§2§l[傳送] 立即傳送至此家園",
                 "§e§l[改名] 重新命名此家園",
+                "§b§l[圖示] 更換家園圖示",
+                "§6§l[位置] 更新為目前腳下位置",
                 "§c§l[刪除] 刪除此家園",
                 "§7返回家園清單"
         );
@@ -520,6 +522,14 @@ final class BedrockTeleportForms {
                         }
                         case 2 -> {
                             support.playClickSound(player);
+                            openHomeIconPickerForm(player, homeName, searchQuery, sortMode);
+                        }
+                        case 3 -> {
+                            support.playClickSound(player);
+                            openHomeRelocateConfirmForm(player, homeName, searchQuery, sortMode);
+                        }
+                        case 4 -> {
+                            support.playClickSound(player);
                             support.openConfirmDeleteModal(
                                     player,
                                     "家園",
@@ -540,6 +550,73 @@ final class BedrockTeleportForms {
                     }
                 },
                 () -> openHomeForm(player, searchQuery, sortMode)
+        );
+    }
+
+    private void openHomeIconPickerForm(Player player, String homeName, String searchQuery, HomeMenu.SortMode sortMode) {
+        HomeService homeService = plugin.getServiceManager().getHomeService();
+        List<String> labels = new ArrayList<>();
+        List<Material> mats = new ArrayList<>();
+        ItemStack hand = player.getInventory().getItemInMainHand();
+        if (!hand.getType().isAir() && hand.getType().isItem()) {
+            labels.add("§e§l[主手] 使用目前主手物品 (" + hand.getType().name() + ")");
+            mats.add(hand.getType());
+        }
+        labels.add("§f§l[預設] 恢復預設床鋪圖示");
+        mats.add(null);
+        for (var preset : com.kubryan.sfutilitybridge.gui.HomeIconPickerMenu.PRESET_ICONS) {
+            labels.add("§a" + preset.label());
+            mats.add(preset.material());
+        }
+        support.sendSimpleForm(
+                player,
+                "§b§l更換家園圖示 §7| §f" + BedrockFormSupport.toBedrockSafeText(homeName),
+                "§7請選擇要套用的圖示：",
+                labels,
+                idx -> {
+                    if (idx != null && idx >= 0 && idx < mats.size()) {
+                        Material chosen = mats.get(idx);
+                        support.executeServiceAction(
+                                player,
+                                null,
+                                () -> homeService.setHomeIcon(player, homeName, chosen),
+                                () -> openHomeForm(player, searchQuery, sortMode)
+                        );
+                    }
+                },
+                () -> openHomeActionForm(player, homeName, searchQuery, sortMode)
+        );
+    }
+
+    private void openHomeRelocateConfirmForm(Player player, String homeName, String searchQuery, HomeMenu.SortMode sortMode) {
+        HomeService homeService = plugin.getServiceManager().getHomeService();
+        HomeService.HomeEntry oldEntry = homeService.getHomeEntries(player).stream()
+                .filter(e -> e.name().equalsIgnoreCase(homeName))
+                .findFirst()
+                .orElse(new HomeService.HomeEntry(homeName, "unknown", 0, 0, 0, false));
+        Location cur = player.getLocation();
+        String content = "§7家園：§f" + BedrockFormSupport.toBedrockSafeText(homeName)
+                + "\n§7舊位置：§c" + oldEntry.worldName() + " (" + oldEntry.formatCoords() + ")"
+                + "\n§7新位置：§a" + cur.getWorld().getName() + " (" + cur.getBlockX() + ", " + cur.getBlockY() + ", " + cur.getBlockZ() + ")"
+                + "\n\n§8更新後保留名稱與自訂圖示。";
+        support.sendSimpleForm(
+                player,
+                "§6§l確認更新家園位置",
+                content,
+                List.of("§a§l✔ 確認更新至目前腳下位置", "§c§l✖ 取消返回"),
+                idx -> {
+                    if (idx != null && idx == 0) {
+                        support.executeServiceAction(
+                                player,
+                                null,
+                                () -> homeService.relocateHome(player, homeName),
+                                () -> openHomeForm(player, searchQuery, sortMode)
+                        );
+                    } else {
+                        openHomeActionForm(player, homeName, searchQuery, sortMode);
+                    }
+                },
+                () -> openHomeActionForm(player, homeName, searchQuery, sortMode)
         );
     }
 

@@ -26,15 +26,15 @@ public enum AffixType {
     SWIFT_STRIKE("swift_strike", "迅擊", "+%s%% 攻擊速度", true, true, 6.0, 24.0, "attack_speed",
             EnumSet.of(EquipCategory.MELEE)),
     VITALITY("vitality", "生機", "+%s 最大生命", false, true, 2.0, 6.0, "max_health",
-            EnumSet.of(EquipCategory.ARMOR, EquipCategory.SHIELD)),
+            EnumSet.of(EquipCategory.ARMOR, EquipCategory.SHIELD, EquipCategory.ACCESSORY)),
     IRONCLAD("ironclad", "鐵壁", "+%s 護甲值", false, true, 1.0, 4.0, "armor",
             EnumSet.of(EquipCategory.ARMOR, EquipCategory.SHIELD)),
     TOUGH_SKIN("tough_skin", "堅韌", "+%s 護甲韌性", false, true, 1.0, 3.0, "armor_toughness",
-            EnumSet.of(EquipCategory.ARMOR)),
+            EnumSet.of(EquipCategory.ARMOR, EquipCategory.ACCESSORY)),
     KNOCKBACK_RESIST("knockback_resist", "穩重", "+%s%% 抗擊退", true, true, 8.0, 25.0, "knockback_resistance",
             EnumSet.of(EquipCategory.ARMOR, EquipCategory.SHIELD)),
     STRIDE("stride", "疾步", "+%s%% 移動速度", true, true, 5.0, 18.0, "movement_speed",
-            EnumSet.of(EquipCategory.ARMOR)),
+            EnumSet.of(EquipCategory.ARMOR, EquipCategory.ACCESSORY)),
     HASTE_MINE("haste_mine", "神速掘進", "+%s%% 挖掘效率", true, true, 12.0, 45.0, "mining_efficiency",
             EnumSet.of(EquipCategory.TOOL)),
     REACH_BOOST("reach_boost", "長臂", "+%s 交互距離", false, true, 0.5, 2.0, "block_reach",
@@ -42,7 +42,7 @@ public enum AffixType {
 
     // ===== 事件觸發類（由 AffixCombatListener 與快取處理） =====
     CRIT_CHANCE("crit_chance", "致命一擊", "+%s%% 爆擊機率", true, false, 6.0, 22.0, "crit_chance",
-            EnumSet.of(EquipCategory.MELEE, EquipCategory.RANGED)),
+            EnumSet.of(EquipCategory.MELEE, EquipCategory.RANGED, EquipCategory.ACCESSORY)),
     LIFESTEAL("lifesteal", "嗜血", "+%s%% 攻擊吸血", true, false, 3.0, 12.0, "lifesteal",
             EnumSet.of(EquipCategory.MELEE)),
     EXECUTE("execute", "處決", "對低血量目標 +%s%% 傷害", true, false, 10.0, 32.0, "execute_bonus",
@@ -66,7 +66,7 @@ public enum AffixType {
     AEGIS_WARD("aegis_ward", "神盾庇護", "+%s%% 格擋減傷與回血", true, false, 8.0, 24.0, "aegis_ward",
             EnumSet.of(EquipCategory.SHIELD)),
     EXP_HUNTER("exp_hunter", "博學", "+%s%% 採礦／擊殺經驗", true, false, 10.0, 35.0, "exp_bonus",
-            EnumSet.of(EquipCategory.TOOL)),
+            EnumSet.of(EquipCategory.TOOL, EquipCategory.ACCESSORY)),
     FORTUNE_TOUCH("fortune_touch", "幸運之手", "+%s%% 機率額外產出礦物", true, false, 6.0, 20.0, "fortune_touch",
             EnumSet.of(EquipCategory.TOOL)),
     DURABLE_EDGE("durable_edge", "不朽鋒刃", "+%s%% 機率不消耗耐久", true, false, 10.0, 30.0, "durable_edge",
@@ -143,7 +143,7 @@ public enum AffixType {
         if (category == null || !categories.contains(category)) {
             return false;
         }
-        if (this == STRIDE && material != null && !EquipCategory.isBoots(material)) {
+        if (this == STRIDE && category == EquipCategory.ARMOR && material != null && !EquipCategory.isBoots(material)) {
             return false;
         }
         return true;

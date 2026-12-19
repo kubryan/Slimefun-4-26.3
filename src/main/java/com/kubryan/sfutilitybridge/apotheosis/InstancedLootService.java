@@ -412,6 +412,15 @@ public final class InstancedLootService implements Listener {
                         : (rng.nextDouble() < 0.55 ? GemPurity.FLAWED : GemPurity.CRACKED);
                 inv.addItem(affixMgr.getGemCodec().createGem(chosenType, purity, 1));
             }
+            // 小機率產出 1 件探索寶物（不可合成）
+            if (rng.nextDouble() < 0.12) {
+                var relics = com.kubryan.sfutilitybridge.accessory.AccessoryType.explorationRelics();
+                var chosen = relics.get(rng.nextInt(relics.size()));
+                var sfItem = io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem.getById(chosen.getSlimefunId());
+                if (sfItem != null) {
+                    inv.addItem(sfItem.getItem().clone());
+                }
+            }
         }
     }
 

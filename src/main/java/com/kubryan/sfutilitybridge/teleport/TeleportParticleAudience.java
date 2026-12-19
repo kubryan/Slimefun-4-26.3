@@ -70,12 +70,27 @@ final class TeleportParticleAudience {
             double speed,
             boolean includeBedrock
     ) {
+        Object data = defaultDataFor(particle);
         for (Player p : viewers.javaViewers()) {
-            p.spawnParticle(particle, loc, 0, vx, vy, vz, speed);
+            try {
+                if (data != null) {
+                    p.spawnParticle(particle, loc, 0, vx, vy, vz, speed, data);
+                } else {
+                    p.spawnParticle(particle, loc, 0, vx, vy, vz, speed);
+                }
+            } catch (IllegalArgumentException ignored) {
+            }
         }
         if (includeBedrock) {
             for (Player p : viewers.bedrockViewers()) {
-                p.spawnParticle(particle, loc, 0, vx, vy, vz, speed);
+                try {
+                    if (data != null) {
+                        p.spawnParticle(particle, loc, 0, vx, vy, vz, speed, data);
+                    } else {
+                        p.spawnParticle(particle, loc, 0, vx, vy, vz, speed);
+                    }
+                } catch (IllegalArgumentException ignored) {
+                }
             }
         }
     }
@@ -91,15 +106,41 @@ final class TeleportParticleAudience {
             double extra,
             boolean includeBedrock
     ) {
+        Object data = defaultDataFor(particle);
         for (Player p : viewers.javaViewers()) {
-            p.spawnParticle(particle, loc, count, ox, oy, oz, extra);
+            try {
+                if (data != null) {
+                    p.spawnParticle(particle, loc, count, ox, oy, oz, extra, data);
+                } else {
+                    p.spawnParticle(particle, loc, count, ox, oy, oz, extra);
+                }
+            } catch (IllegalArgumentException ignored) {
+            }
         }
         if (includeBedrock) {
             int brCount = Math.max(1, count / 2);
             for (Player p : viewers.bedrockViewers()) {
-                p.spawnParticle(particle, loc, brCount, ox, oy, oz, extra);
+                try {
+                    if (data != null) {
+                        p.spawnParticle(particle, loc, brCount, ox, oy, oz, extra, data);
+                    } else {
+                        p.spawnParticle(particle, loc, brCount, ox, oy, oz, extra);
+                    }
+                } catch (IllegalArgumentException ignored) {
+                }
             }
         }
+    }
+
+    private static @Nullable Object defaultDataFor(Particle particle) {
+        Class<?> dataType = particle.getDataType();
+        if (dataType == Float.class) {
+            return 1.0f;
+        }
+        if (dataType == Integer.class) {
+            return 0;
+        }
+        return null;
     }
 
     static void playSound(Viewers viewers, Location loc, Sound sound, float volume, float pitch) {

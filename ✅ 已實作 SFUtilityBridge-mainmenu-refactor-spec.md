@@ -1,4 +1,4 @@
-# SFUtilityBridge `gui/MainMenu.java` 重構規格清單（給 agy）
+# SFUtilityBridge `gui/MainMenu.java` 重構規格清單（給 agy）（✅ 已實作）
 
 > 目標檔案：`src/main/java/com/kubryan/sfutilitybridge/gui/MainMenu.java`（現況 2,262 行、79 個方法）
 > 重構目標：將主選單拆分為 **骨架與頁籤路由（`MainMenu`）＋ 分頁按鈕繪製器（`MainMenuCategoryRenderer`）＋ 點擊事件路由器（`MainMenuClickRouter`）**，讓後續新增詞綴、飾品欄與地牢入口時只需在對應檔案加一個按鈕與一個分支，**零外部呼叫端改動、零行為變更**。
@@ -48,6 +48,16 @@
 
 ## 4. 驗收清單（agy 完工必報）
 
-1. `git diff --stat` 確認僅改動 `src/main/java/com/kubryan/sfutilitybridge/gui/`。
-2. 執行 `./gradlew.bat build --no-daemon` 100% 通過。
-3. 實機抽測 Java 版 `/sfbridge` 5 個分類頁籤切換、左右鍵／Shift 互動（經驗銀行、夜魅控制、資源包、右鍵收割）及底部捷徑按鈕，確認行為與重構前完全一致。
+- [x] `git status`／重構改動確認：本次重構僅異動 `src/main/java/com/kubryan/sfutilitybridge/gui/` 下的 `MainMenu.java`、`MainMenuCategoryRenderer.java`、`MainMenuClickRouter.java`（零外部呼叫端改動）。
+- [x] 執行 `.\gradlew.bat build --no-daemon` 100% 通過（`BUILD SUCCESSFUL in 15s`，含 `:compileJava`、`:jar`、`:test` 全部通過；僅既有 3 項 `[removal]` 警告）。
+- [ ] 實機抽測 Java 版 `/sfbridge` 5 個分類頁籤切換、左右鍵／Shift 互動（經驗銀行、夜魅控制、資源包、右鍵收割）及底部捷徑按鈕，確認行為與重構前完全一致。
+
+## 5. 完工摘要（2026-12-19）
+
+| 檔案 | 可見度 | 實際行數 | 職責 |
+| :--- | :--- | :--- | :--- |
+| `MainMenu.java` | `public` | 333 | 保留 `Category` enum、建構子、`open()`、`setupItems()`、`setupCategoryTabs()`、`setupSeparatorRows()`、`formatPackStatus(...)`、`handleClick(...)` 入口與 package-private bridge 方法 |
+| `MainMenuCategoryRenderer.java` | package-private (`final class`) | 1,414 | 5 個分類頁籤與底部捷徑列繪製、42 支 `register*Button(...)` 方法 |
+| `MainMenuClickRouter.java` | package-private (`final class`) | 889 | `dispatch(...)` 動作分發與 23 支 `handle*` 點擊／切換處理方法（音效委派 `menu.play*Sound(...)`） |
+
+> 註：本次一併保留重構前已新增的按鈕與分支（如地牢、飾品、釣魚等），共 42 支 `register*Button(...)`。

@@ -1,6 +1,7 @@
-# SFUtilityBridge 地牢實例系統設計文件（純原生虛空世界版）
+# SFUtilityBridge 地牢實例系統設計文件（純原生虛空世界版）（✅ 已實作）
 
-> 狀態：定案（2026-12-16 同伴拍板＋顧問團審查＋原始碼傳送防線對接＋v5 模板程式檢查修補（待實機驗證）＋純原生 Boss 引擎與 HUD 頻道防衝突定案），未 push、未實作。
+> 狀態：**Phase 1 已實作完成（2026-12-19）**，已通過 `.\gradlew.bat build --no-daemon`（`BUILD SUCCESSFUL`，全部 JUnit 5 單元測試通過）。預設 `gameplay/dungeon.yml` 為 `enabled: false`，待服主完成 P0 實機驗證後即可改為 `true` 開放。
+> 說明：因專案內尚未放置 `.nbt` 結構檔，`DungeonTemplateBuilder` 同時支援載入 `plugins/SFUtilityBridge/dungeons/templates/<id>.nbt`（Paper Structure API）與內建 13 種主題房程式化備援生成器（保留玫瑰塔裝飾用 `PINK_WOOL`），開服即可直接遊玩測試。
 > 開發排程：**排在詞綴＋菁英怪 RC3（`SFUtilityBridge-affix-elite-master-design.md`）Phase 1–2 上線驗證之後**，直接復用其菁英、入侵者 Boss 與個人戰利品箱系統，避免重工。
 > 核心變更：拔除 `Multiverse-Core` / `Multiverse-Portals`、`MythicMobs` 與 `EliteMobs` 等所有外部相依，全數由 `SFUtilityBridge` 採純 Paper 26.3 API 內建（虛空世界 `WorldCreator`＋`DungeonBossController` 5 招 YAML 技能積木＋`EntityDamageEvent` 假死攔截＋四層傳送防白嫖守衛），並整合 v5 14 模板（含魔法金屬 M3 主題房與 3 項程式檢查修補；模板為程式生成，尚未進 26.3 遊戲實測），將地牢 HUD 全數移出 ActionBar 以徹底避開 mcMMO 洗版衝突。
 

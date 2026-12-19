@@ -1,5 +1,6 @@
 package com.kubryan.sfutilitybridge.service;
 
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 import java.util.List;
@@ -25,7 +26,7 @@ public interface HomeService {
 
     default List<HomeEntry> getHomeEntries(Player player) {
         return listHomes(player).getNow(List.of()).stream()
-                .map(name -> new HomeEntry(name, "unknown", 0, 0, 0, false))
+                .map(name -> new HomeEntry(name, "unknown", 0, 0, 0, false, null))
                 .toList();
     }
 
@@ -33,7 +34,19 @@ public interface HomeService {
         return CompletableFuture.completedFuture(ServiceResult.notEnabled());
     }
 
-    record HomeEntry(String name, String worldName, int x, int y, int z, boolean validWorld) {
+    default CompletableFuture<ServiceResult> setHomeIcon(Player player, String homeName, Material icon) {
+        return CompletableFuture.completedFuture(ServiceResult.notEnabled());
+    }
+
+    default CompletableFuture<ServiceResult> relocateHome(Player player, String homeName) {
+        return CompletableFuture.completedFuture(ServiceResult.notEnabled());
+    }
+
+    record HomeEntry(String name, String worldName, int x, int y, int z, boolean validWorld, Material icon) {
+        public HomeEntry(String name, String worldName, int x, int y, int z, boolean validWorld) {
+            this(name, worldName, x, y, z, validWorld, null);
+        }
+
         public String formatCoords() {
             return validWorld ? (x + ", " + y + ", " + z) : "無法取得";
         }

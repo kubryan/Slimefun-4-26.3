@@ -51,6 +51,11 @@ public class EssentialsBackService extends EssentialsServiceSupport implements B
             if (plugin.getSoulProjectionManager() != null) {
                 plugin.getSoulProjectionManager().forceReturnBeforeTeleport(player);
             }
+            if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(lastLocation.getWorld())) {
+                return CompletableFuture.completedFuture(
+                        ServiceResult.fail("messages.dungeon-teleport-blocked", "&c[地牢] 無法透過 /back 返回地牢實例。")
+                );
+            }
             HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
             if (animManager != null && animManager.isAnimationEnabledFor(player)) {
                 Location origin = player.getLocation().clone();
@@ -82,7 +87,9 @@ public class EssentialsBackService extends EssentialsServiceSupport implements B
             if (liveUser == null) {
                 return;
             }
-            if (origin != null && origin.getWorld() != null && liveUser.isAuthorized("essentials.back.onteleport")) {
+            if (origin != null && origin.getWorld() != null
+                    && (plugin.getDungeonManager() == null || !plugin.getDungeonManager().isDungeonWorld(origin.getWorld()))
+                    && liveUser.isAuthorized("essentials.back.onteleport")) {
                 liveUser.setLastLocation(origin);
             }
             liveUser.setLastTeleportTimestamp(System.currentTimeMillis());

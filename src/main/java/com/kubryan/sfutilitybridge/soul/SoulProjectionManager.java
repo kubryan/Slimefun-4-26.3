@@ -180,6 +180,11 @@ public final class SoulProjectionManager implements Listener {
                 && plugin.getAffixManager().getLockedSlots().hasActiveLock(player.getUniqueId())) {
             return false;
         }
+        if (plugin.getDungeonManager() != null
+                && plugin.getDungeonManager().isDungeonWorld(player.getWorld())) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c[地牢] 地牢實例內禁止使用靈魂出竅。"));
+            return false;
+        }
         if (!enabled) {
             BaseMenu.sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
             return false;
@@ -547,7 +552,10 @@ public final class SoulProjectionManager implements Listener {
         if (to.getY() < minAllowedY) {
             Location safeY = to.clone();
             safeY.setY(minAllowedY);
-            event.setTo(safeY);
+            // 使用 cancel + internalTeleport（加入 internalTeleports 保護），
+            // 避免 Paper 把 event.setTo() 當作外部 PlayerTeleportEvent 誤觸發「偵測到傳送操作」而把玩家切回生存掉進虛空！
+            event.setCancelled(true);
+            internalTeleport(player, safeY);
             player.setVelocity(new Vector(0.0, 0.0, 0.0));
             return;
         }
@@ -713,8 +721,12 @@ public final class SoulProjectionManager implements Listener {
         if (!isProjecting(player) || internalTeleports.contains(player.getUniqueId())) {
             return;
         }
-        // 禁止透過旁觀者快捷傳送繞過最遠距離限制
-        if (event.getCause() == PlayerTeleportEvent.TeleportCause.SPECTATE) {
+        // 禁止透過旁觀者快捷傳送或誤觸傳送門繞過靈魂出竅安全邊界
+        PlayerTeleportEvent.TeleportCause cause = event.getCause();
+        if (cause == PlayerTeleportEvent.TeleportCause.SPECTATE
+                || cause == PlayerTeleportEvent.TeleportCause.END_PORTAL
+                || cause == PlayerTeleportEvent.TeleportCause.NETHER_PORTAL
+                || cause == PlayerTeleportEvent.TeleportCause.END_GATEWAY) {
             event.setCancelled(true);
         }
     }
@@ -725,7 +737,19 @@ public final class SoulProjectionManager implements Listener {
         if (!isProjecting(player) || internalTeleports.contains(player.getUniqueId())) {
             return;
         }
-        if (event.getCause() == PlayerTeleportEvent.TeleportCause.SPECTATE) {
+        PlayerTeleportEvent.TeleportCause cause = event.getCause();
+        if (cause == PlayerTeleportEvent.TeleportCause.SPECTATE
+                || cause == PlayerTeleportEvent.TeleportCause.END_PORTAL
+                || cause == PlayerTeleportEvent.TeleportCause.NETHER_PORTAL
+                || cause == PlayerTeleportEvent.TeleportCause.END_GATEWAY) {
+            return;
+        }
+        // 雙重保險：若目的地為世界底部虛空邊界（如 UNKNOWN 校正封包），強制送回真身而非原地解除切回生存
+        Location to = event.getTo();
+        if (cause == PlayerTeleportEvent.TeleportCause.UNKNOWN
+                && to != null && to.getWorld() != null
+                && to.getY() <= to.getWorld().getMinHeight() + 2.0) {
+            returnToBody(player, ReturnReason.TELEPORT);
             return;
         }
         // 僅在外部傳送確定未被其他插件取消時，才解除靈魂出竅狀態，防止穿牆落地

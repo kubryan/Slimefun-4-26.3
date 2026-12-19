@@ -69,6 +69,12 @@ public final class AffixCombatListener implements Listener {
         for (ItemStack armor : eq.getArmorContents()) {
             accumulateSlot(totals, armor, true);
         }
+        // 納入戰鬥飾品頁已裝備的項鍊與戒指詞綴（受同一份全域 caps 總量上限管制）
+        if (plugin.getAccessoryManager() != null && plugin.getAccessoryManager().getConfig().isEnabled()) {
+            for (ItemStack acc : plugin.getAccessoryManager().getActiveCombatAccessories(player)) {
+                accumulateSlot(totals, acc, false);
+            }
+        }
         for (Map.Entry<AffixType, Double> entry : totals.entrySet()) {
             entry.setValue(config.clampToCap(entry.getKey(), entry.getValue()));
         }

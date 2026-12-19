@@ -13,13 +13,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 世界便利功能與互動技巧總覽選單（27 格唯讀介面）：
- * 集中展示沒有獨立開關按鈕的世界互動類新功能，讓玩家在終端內一眼看懂所有玩法。
+ * 世界便利功能與互動技巧總覽選單（45 格唯讀介面）：
+ * 集中展示世界互動類便利功能與近期五大核心新系統，讓玩家在終端內一眼看懂所有玩法。
  */
 public final class ConvenienceGuideMenu extends BaseMenu {
 
     public ConvenienceGuideMenu(SFUtilityBridge plugin, Player viewer) {
-        super(plugin, viewer, "gui.convenience-guide-menu", "&b&l世界便利功能與操作指南", 27);
+        super(plugin, viewer, "gui.convenience-guide-menu", "&b&l世界便利功能與操作指南", 45);
     }
 
     @Override
@@ -30,7 +30,7 @@ public final class ConvenienceGuideMenu extends BaseMenu {
             pm.displayName(Component.text(" "));
             pane.setItemMeta(pm);
         }
-        for (int i = 0; i < 27; i++) {
+        for (int i = 0; i < inventory.getSize(); i++) {
             inventory.setItem(i, pane);
         }
 
@@ -42,6 +42,11 @@ public final class ConvenienceGuideMenu extends BaseMenu {
         boolean leashOn = plugin.getLeashEnhancementManager() != null && plugin.getLeashEnhancementManager().isFeatureEnabled();
         boolean agroOn = plugin.getAgroMachineService() != null && plugin.getAgroMachineService().isFeatureEnabled();
         boolean enchantOn = plugin.getSpecialEnchantManager() != null && plugin.getSpecialEnchantManager().isFeatureEnabled();
+        boolean affixOn = plugin.getAffixManager() != null && plugin.getAffixManager().getConfig().isEnabled();
+        boolean eliteOn = plugin.getEliteManager() != null && plugin.getEliteManager().getConfig().isEnabled();
+        boolean fishingOn = plugin.getFishingManager() != null && plugin.getFishingManager().isFeatureEnabled();
+        boolean accOn = plugin.getAccessoryManager() != null && plugin.getAccessoryManager().isFeatureEnabled();
+        boolean alchemyOn = plugin.getSoulFireAlchemyManager() != null && plugin.getSoulFireAlchemyManager().isFeatureEnabled();
 
         // 第 2 排左到右展示 8 大便利功能（槽位 10..16 + 4）
         placeCard(10, Material.NAME_TAG,
@@ -115,6 +120,52 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                         "&8另支援 /rct 查詢鐵砧懲罰與解除 40 級太貴了上限"
                 ));
 
+        // 第 3 排（槽位 20, 21, 22, 23, 24）：近期 5 大核心系統
+        placeCard(20, Material.SMITHING_TABLE,
+                "&5&l裝備詞綴與寶石粉 " + statusBadge(affixOn),
+                List.of(
+                        "&7於黏液指南合成「詞綴重鑄台」與「寶石鑲嵌台」",
+                        "&f▪ 重鑄台 &7：3 選 1 決定性預覽，保留既有寶石",
+                        "&f▪ 寶石粉取得 &7：將詞綴寶石丟地用&e鐵砧砸碎",
+                        "&8  或至 /acc 分解重複的探索寶物獲得寶石粉"
+                ));
+
+        placeCard(21, Material.NETHERITE_SWORD,
+                "&c&l菁英怪與世界階級 " + statusBadge(eliteOn),
+                List.of(
+                        "&7自然生成怪物有機率強化為 1～3 星菁英怪",
+                        "&f▪ 世界階級 &7：主世界 < 地獄 < 終界 < Galactifun 星球",
+                        "&f▪ 獎勵 &7：依傷害貢獻掉落詞綴裝備、寶石與探索寶物",
+                        "&8領地內遵守 MONSTER_SPAWN 旗標，召喚小怪不掉物"
+                ));
+
+        placeCard(22, Material.FISHING_ROD,
+                "&3&l生態釣魚與圖鑑 " + statusBadge(fishingOn),
+                List.of(
+                        "&7手持釣竿至不同生態域、日夜、雨天與深水垂釣",
+                        "&f▪ 36 種生態魚 &7（5 階釣竿升階＋12 種功能模組）",
+                        "&f▪ 釣魚工作台 &7：右鍵升階（保留附魔與模組）與裝卸模組",
+                        "&8提示：自動漁網僅產原版魚獲，收集魚需手動垂釣"
+                ));
+
+        placeCard(23, Material.TOTEM_OF_UNDYING,
+                "&d&l飾品欄與藥水護符 " + statusBadge(accOn),
+                List.of(
+                        "&7指令 &e/acc &7開啟三大獨立子頁（護符／戰鬥／探索）",
+                        "&f▪ 藥水護符充能 &7：原版工作台放「SF 護符 + 正面藥水」",
+                        "&f▪ 機能手鐲 &7：經驗共鳴（分流 25%）與補給強化（冷卻 -25%）",
+                        "&8戰鬥中自動鎖定飾品頁，探索寶物可分解換寶石粉"
+                ));
+
+        placeCard(24, Material.SOUL_CAMPFIRE,
+                "&b&l靈魂火焰世界內轉化 " + statusBadge(alchemyOn),
+                List.of(
+                        "&7將純原版物品丟入藍色&b靈魂火焰&7分批轉化（每次 8 顆）：",
+                        "&f▪ 沙子／紅沙 → 靈魂沙 &8| &f泥土 → 靈魂土",
+                        "&f▪ 火把／燈籠／營火 → 對應靈魂版",
+                        "&8每批 15% 機率熄火；投擲器丟入可於領地內自動化"
+                ));
+
         // 返回主選單
         ItemStack back = new ItemStack(Material.ARROW);
         ItemMeta bm = back.getItemMeta();
@@ -122,8 +173,8 @@ public final class ConvenienceGuideMenu extends BaseMenu {
             bm.displayName(colorizeItemText("&e◀ 返回實用橋接終端"));
             back.setItemMeta(bm);
         }
-        inventory.setItem(22, back);
-        slotActions.put(22, "back");
+        inventory.setItem(40, back);
+        slotActions.put(40, "back");
     }
 
     private void placeCard(int slot, Material mat, String name, List<String> loreLines) {

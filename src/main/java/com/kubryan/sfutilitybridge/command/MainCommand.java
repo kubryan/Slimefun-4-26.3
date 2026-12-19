@@ -117,6 +117,12 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args.length > 0 && args[0].equalsIgnoreCase("acc")) {
+            String[] forwarded = (args.length > 1) ? java.util.Arrays.copyOfRange(args, 1, args.length) : new String[0];
+            new com.kubryan.sfutilitybridge.accessory.AccessoryCommand(plugin).onCommand(sender, command, label, forwarded);
+            return true;
+        }
+
         if (!(sender instanceof Player player)) {
             BaseMenu.sendConfigMessage(
                     plugin,
@@ -601,6 +607,9 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             }
             if ("fish".startsWith(prefix)) {
                 suggestions.add("fish");
+            }
+            if ("acc".startsWith(prefix)) {
+                suggestions.add("acc");
             }
             if (sender.hasPermission(PERMISSION_ADMIN) && "reload".startsWith(prefix)) {
                 suggestions.add("reload");

@@ -194,6 +194,10 @@ public class WaypointManager implements Listener {
         if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
             return null;
         }
+        if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(player.getWorld())) {
+            player.sendMessage(com.kubryan.sfutilitybridge.gui.BaseMenu.colorizeItemText("&c[地牢] 地牢實例內禁止建立個人路徑點。"));
+            return null;
+        }
         UUID uuid = player.getUniqueId();
         List<Waypoint> list = playerWaypoints.computeIfAbsent(uuid, k -> new ArrayList<>());
         if (list.size() >= maxWaypointsPerPlayer) {

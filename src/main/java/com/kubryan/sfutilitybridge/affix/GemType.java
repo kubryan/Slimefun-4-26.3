@@ -64,25 +64,25 @@ public enum GemType {
             case RUBY -> switch (category) {
                 case MELEE -> AffixType.SHARP;
                 case RANGED -> AffixType.POWER_DRAW;
-                case ARMOR, SHIELD -> AffixType.VITALITY;
+                case ARMOR, SHIELD, ACCESSORY -> AffixType.VITALITY;
                 case TOOL -> AffixType.HASTE_MINE;
             };
             case SAPPHIRE -> switch (category) {
-                case MELEE, RANGED -> AffixType.CRIT_CHANCE;
+                case MELEE, RANGED, ACCESSORY -> AffixType.CRIT_CHANCE;
                 case ARMOR, SHIELD -> AffixType.IRONCLAD;
                 case TOOL -> AffixType.EXP_HUNTER;
             };
             case TOPAZ -> switch (category) {
                 case MELEE -> AffixType.SWIFT_STRIKE;
                 case RANGED -> AffixType.ARMOR_PIERCE;
-                case ARMOR -> AffixType.TOUGH_SKIN;
+                case ARMOR, ACCESSORY -> AffixType.TOUGH_SKIN;
                 case SHIELD -> AffixType.SHIELD_BASH;
                 case TOOL -> AffixType.FORTUNE_TOUCH;
             };
             case AMETHYST_GEM -> switch (category) {
                 case MELEE -> AffixType.LIFESTEAL;
                 case RANGED -> AffixType.SNIPER;
-                case ARMOR -> AffixType.DODGE;
+                case ARMOR, ACCESSORY -> AffixType.DODGE;
                 case SHIELD -> AffixType.AEGIS_WARD;
                 case TOOL -> AffixType.DURABLE_EDGE;
             };

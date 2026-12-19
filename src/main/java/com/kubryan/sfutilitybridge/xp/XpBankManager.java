@@ -172,6 +172,24 @@ public class XpBankManager {
     }
 
     /**
+     * 供「經驗共鳴手鐲」使用：直接將指定點數存入玩家經驗存摺（不從玩家身上扣經驗，回傳實際存入點數）。
+     */
+    public int depositRawExperience(Player player, int amount) {
+        if (!isFeatureEnabled() || player == null || amount <= 0) {
+            return 0;
+        }
+        int currentBalance = getBalance(player.getUniqueId());
+        int capacity = Math.max(0, getMaxStorage() - currentBalance);
+        if (capacity <= 0) {
+            return 0;
+        }
+        int actual = Math.min(amount, capacity);
+        balances.put(player.getUniqueId(), currentBalance + actual);
+        savePlayerBalance(player.getUniqueId());
+        return actual;
+    }
+
+    /**
      * 提領存摺內全部經驗值
      */
     public boolean withdrawAll(Player player) {

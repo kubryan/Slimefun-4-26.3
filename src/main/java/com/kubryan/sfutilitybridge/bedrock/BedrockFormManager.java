@@ -37,6 +37,8 @@ public class BedrockFormManager {
     private final BedrockAffixForms affixForms;
     private final BedrockApotheosisForms apotheosisForms;
     private final BedrockFishingForms fishingForms;
+    private final BedrockAccessoryForms accessoryForms;
+    private final BedrockDungeonForms dungeonForms;
 
     public BedrockFormManager(SFUtilityBridge plugin) {
         this.support = new BedrockFormSupport(plugin);
@@ -51,6 +53,8 @@ public class BedrockFormManager {
         this.affixForms = new BedrockAffixForms(support);
         this.apotheosisForms = new BedrockApotheosisForms(support);
         this.fishingForms = new BedrockFishingForms(support);
+        this.accessoryForms = new BedrockAccessoryForms(support);
+        this.dungeonForms = new BedrockDungeonForms(support);
     }
 
     // ==================== 生命週期與可用性 ====================
@@ -111,6 +115,14 @@ public class BedrockFormManager {
 
     public boolean openFishingCodexForm(Player player) {
         return fishingForms.openFishingCodexForm(player);
+    }
+
+    public boolean openAccessoryHubForm(Player player) {
+        return accessoryForms.openHubForm(player);
+    }
+
+    public boolean openAccessoryPageForm(Player player, com.kubryan.sfutilitybridge.accessory.AccessoryPage page) {
+        return accessoryForms.openPageForm(player, page);
     }
 
     // ==================== 傳送、家園、地標、TPA 與傳送動畫 ====================
@@ -298,5 +310,9 @@ public class BedrockFormManager {
 
     public boolean openItemFrameEditorForm(Player player, ItemFrame frame) {
         return toolDecorForms.openItemFrameEditorForm(player, frame);
+    }
+
+    public boolean openDungeonForm(Player player) {
+        return dungeonForms.openDungeonForm(player);
     }
 }

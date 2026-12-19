@@ -75,6 +75,16 @@ public final class AffixEliteLootProvider implements EliteLootProvider {
             }
         }
 
+        // 3. 高星菁英怪機率掉落 1 件不可合成探索寶物
+        if (tier.getStars() >= 2 && rng.nextDouble() < (0.06 + tier.getStars() * 0.04)) {
+            var relics = com.kubryan.sfutilitybridge.accessory.AccessoryType.explorationRelics();
+            var chosen = relics.get(rng.nextInt(relics.size()));
+            var sfItem = io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem.getById(chosen.getSlimefunId());
+            if (sfItem != null) {
+                drops.add(sfItem.getItem().clone());
+            }
+        }
+
         return drops;
     }
 

@@ -1,0 +1,248 @@
+package com.kubryan.sfutilitybridge.research;
+
+import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.accessory.AccessoryType;
+import com.kubryan.sfutilitybridge.affix.AffixSlimefunRegistry;
+import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager;
+import com.kubryan.sfutilitybridge.debugstick.DebugStickManager;
+import com.kubryan.sfutilitybridge.enchant.SpecialEnchantManager;
+import com.kubryan.sfutilitybridge.farm.AgroMachineType;
+import com.kubryan.sfutilitybridge.farm.FarmManagerService;
+import com.kubryan.sfutilitybridge.fishing.FishingRodModule;
+import com.kubryan.sfutilitybridge.fishing.FishingSlimefunRegistry;
+import com.kubryan.sfutilitybridge.multiblock.MultiblockWrenchItem;
+import com.kubryan.sfutilitybridge.storage.StorageNodeType;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import io.github.thebusybiscuit.slimefun4.api.researches.Research;
+import org.bukkit.Bukkit;
+import org.bukkit.NamespacedKey;
+import org.bukkit.configuration.file.FileConfiguration;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Level;
+
+/**
+ * 集中註冊 SFUtilityBridge 自訂 Slimefun 機器與裝備的經驗研究（Research）。
+ * <p>
+ * 固定使用專屬研究 ID 區段 {@code 850001..850015}，避免與原版 Slimefun 或其他擴充衝突；
+ * 不可合成之探索寶物、稀有魚餌與基礎魚鱗／魚油／魚料理刻意保留免研究。
+ * 可透過 {@code gameplay/survival.yml} 的 {@code research.sfu-researches} 調整總開關或各研究等級消耗
+ * （單項設為 {@code 0} 即免研究，重啟伺服器後生效）。
+ */
+public final class SfuResearchRegistry {
+
+    public static final int BASE_RESEARCH_ID = 850001;
+
+    private SfuResearchRegistry() {
+    }
+
+    public record ResearchSpec(
+            String configKey,
+            int researchId,
+            String displayName,
+            int defaultCost,
+            List<String> itemIds
+    ) {
+    }
+
+    /**
+     * 回傳全部 15 項 SFU 主題研究定義（純資料、無 Bukkit 依賴，便於單元測試驗證）。
+     */
+    public static List<ResearchSpec> defaultSpecs() {
+        List<String> allFishingModuleIds = new ArrayList<>();
+        for (FishingRodModule mod : FishingRodModule.values()) {
+            allFishingModuleIds.add(mod.slimefunId());
+        }
+
+        return List.of(
+                // ===== 入門級（10～15 級） =====
+                new ResearchSpec(
+                        "multiblock_tools",
+                        850001,
+                        "多方塊建築藍圖",
+                        10,
+                        List.of(
+                                MultiblockWrenchItem.SFU_WRENCH_ID,
+                                MultiblockWrenchItem.SFU_DISMANTLE_WRENCH_ID
+                        )
+                ),
+                new ResearchSpec(
+                        "debug_stick",
+                        850002,
+                        "生存建築除錯",
+                        12,
+                        List.of(DebugStickManager.DEBUG_STICK_ID)
+                ),
+                new ResearchSpec(
+                        "basic_special_enchant",
+                        850003,
+                        "初階特殊附魔",
+                        12,
+                        List.of(SpecialEnchantManager.BASIC_SCROLL_ID)
+                ),
+                new ResearchSpec(
+                        "fishing_workshop",
+                        850004,
+                        "生態釣魚工坊",
+                        12,
+                        List.of(
+                                FishingSlimefunRegistry.WORKBENCH_ID,
+                                "SFU_FISHING_ROD_T1"
+                        )
+                ),
+                new ResearchSpec(
+                        "storage_network_basic",
+                        850005,
+                        "簡易儲物網路：基礎",
+                        15,
+                        List.of(
+                                StorageNodeType.CONNECTOR_ID,
+                                StorageNodeType.CABLE_ID,
+                                StorageNodeType.STORAGE_TERMINAL_ID
+                        )
+                ),
+                new ResearchSpec(
+                        "agro_basic",
+                        850006,
+                        "自動化農牧：基礎",
+                        15,
+                        List.of(
+                                AgroMachineType.CROP_HARVESTER.getSlimefunId(),
+                                AgroMachineType.GREENHOUSE_SPRINKLER.getSlimefunId(),
+                                AgroMachineType.AUTO_FISHER.getSlimefunId()
+                        )
+                ),
+
+                // ===== 中階級（20～25 級） =====
+                new ResearchSpec(
+                        "storage_network_advanced",
+                        850007,
+                        "簡易儲物網路：進階",
+                        22,
+                        List.of(
+                                StorageNodeType.WIRELESS_TRANSCEIVER_ID,
+                                StorageNodeType.CRAFTING_TERMINAL_ID,
+                                StorageNodeType.WIRELESS_STORAGE_TERMINAL_ID,
+                                StorageNodeType.WIRELESS_CRAFTING_TERMINAL_ID
+                        )
+                ),
+                new ResearchSpec(
+                        "agro_advanced",
+                        850008,
+                        "自動化農牧：進階",
+                        22,
+                        List.of(
+                                FarmManagerService.FARM_MANAGER_ID,
+                                AgroMachineType.RANCH_COLLECTOR.getSlimefunId(),
+                                AgroMachineType.TREE_FORESTER.getSlimefunId()
+                        )
+                ),
+                new ResearchSpec(
+                        "advanced_special_enchant",
+                        850009,
+                        "高階特殊附魔",
+                        22,
+                        List.of(SpecialEnchantManager.ADVANCED_SCROLL_ID)
+                ),
+                new ResearchSpec(
+                        "affix_forging",
+                        850010,
+                        "裝備詞綴與寶石鍛造",
+                        25,
+                        List.of(
+                                AffixSlimefunRegistry.REFORGE_TABLE_ID,
+                                AffixSlimefunRegistry.SOCKET_TABLE_ID
+                        )
+                ),
+                new ResearchSpec(
+                        "fishing_modules",
+                        850011,
+                        "生態釣魚：改裝模組",
+                        25,
+                        List.copyOf(allFishingModuleIds)
+                ),
+                new ResearchSpec(
+                        "chunk_loader_basic",
+                        850012,
+                        "基礎區塊加載",
+                        25,
+                        List.of(ChunkLoaderManager.BASIC_LOADER_ID)
+                ),
+
+                // ===== 高階級（30～35 級） =====
+                new ResearchSpec(
+                        "combat_accessories",
+                        850013,
+                        "戰鬥飾品鍛造",
+                        30,
+                        List.of(
+                                AccessoryType.MITHRIL_RING.getSlimefunId(),
+                                AccessoryType.OBSIDIAN_NECKLACE.getSlimefunId()
+                        )
+                ),
+                new ResearchSpec(
+                        "utility_accessories",
+                        850014,
+                        "機能飾品鍛造",
+                        30,
+                        List.of(
+                                AccessoryType.XP_RESONANCE_BRACELET.getSlimefunId(),
+                                AccessoryType.RESTOCK_AMP_BRACELET.getSlimefunId()
+                        )
+                ),
+                new ResearchSpec(
+                        "chunk_loader_advanced",
+                        850015,
+                        "進階區塊加載",
+                        35,
+                        List.of(ChunkLoaderManager.ADVANCED_LOADER_ID)
+                )
+        );
+    }
+
+    /**
+     * 於所有 SFU Slimefun 物品註冊完成後統一綁定並向 Slimefun4 註冊研究。
+     */
+    public static void registerAll(SFUtilityBridge plugin) {
+        if (plugin == null || !Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+            return;
+        }
+        FileConfiguration cfg = plugin.getConfig();
+        if (!cfg.getBoolean("research.sfu-researches.enabled", true)) {
+            plugin.getLogger().info("已依設定停用 SFU 自訂物品 Slimefun 經驗研究解鎖。");
+            return;
+        }
+
+        int registeredCount = 0;
+        int linkedItemCount = 0;
+        for (ResearchSpec spec : defaultSpecs()) {
+            int cost = cfg.getInt("research.sfu-researches.costs." + spec.configKey(), spec.defaultCost());
+            if (cost <= 0) {
+                continue;
+            }
+            List<SlimefunItem> matched = new ArrayList<>();
+            for (String itemId : spec.itemIds()) {
+                SlimefunItem sfItem = SlimefunItem.getById(itemId);
+                if (sfItem != null && !sfItem.isDisabled()) {
+                    matched.add(sfItem);
+                }
+            }
+            if (matched.isEmpty()) {
+                continue;
+            }
+            try {
+                NamespacedKey key = new NamespacedKey(plugin, "sfu_research_" + spec.configKey());
+                Research research = new Research(key, spec.researchId(), spec.displayName(), cost);
+                research.addItems(matched.toArray(new SlimefunItem[0]));
+                research.register();
+                registeredCount++;
+                linkedItemCount += matched.size();
+            } catch (Throwable ex) {
+                plugin.getLogger().log(Level.WARNING,
+                        "註冊 SFU 研究 [" + spec.configKey() + " / #" + spec.researchId() + "] 失敗", ex);
+            }
+        }
+        plugin.getLogger().info("已向 Slimefun4 註冊 " + registeredCount + " 項 SFU 主題研究（涵蓋 " + linkedItemCount + " 件機器／裝備）。");
+    }
+}

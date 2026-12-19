@@ -499,6 +499,24 @@ public class HomeTeleportAnimationManager implements Listener {
                     buildTargetPlaceholders(safeKind, targetDisplayName)
             ));
         }
+        if (plugin.getDungeonManager() != null
+                && plugin.getDungeonManager().isDungeonWorld(destinationLocation.getWorld())
+                && !player.hasPermission(com.kubryan.sfutilitybridge.dungeon.DungeonTeleportGuard.PERMISSION_BYPASS)) {
+            return CompletableFuture.completedFuture(ServiceResult.fail(
+                    "messages.dungeon-teleport-blocked",
+                    "&c[地牢] 無法以傳送動畫進入地牢實例。"
+            ));
+        }
+        if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(player.getWorld())) {
+            player.teleport(destinationLocation);
+            if (onArrivalRecorder != null) {
+                onArrivalRecorder.run();
+            }
+            return CompletableFuture.completedFuture(ServiceResult.ok(
+                    "messages.home-teleported",
+                    "&a已離開地牢並傳送至目的地。"
+            ));
+        }
 
         player.closeInventory();
 
@@ -1504,6 +1522,36 @@ public class HomeTeleportAnimationManager implements Listener {
             return;
         }
 
+        // 1.5 無論是否開啟動畫，攔截 /home（多個家園時）與 /homes、/warps 避免 EssentialsX 顯示內部鍵名（sfuh_*/sfuw_*）
+        if ((normalizedLabel.equals("homes") || normalizedLabel.equals("ehomes")) && parts.length == 1) {
+            HomeService hs = plugin.getServiceManager().getHomeService();
+            if (hs != null && hs.isEnabled()) {
+                event.setCancelled(true);
+                sendHomeDisplayList(player, hs.getHomeEntries(player));
+                return;
+            }
+        }
+        if ((normalizedLabel.equals("warps") || normalizedLabel.equals("ewarps")
+                || (isWarpTeleportCommandLabel(parts[0]) && parts.length == 1))) {
+            WarpService ws = plugin.getServiceManager().getWarpService();
+            if (ws != null && ws.isEnabled()) {
+                event.setCancelled(true);
+                sendWarpDisplayList(player, ws.getWarpEntries(player));
+                return;
+            }
+        }
+        if (isHomeTeleportCommandLabel(parts[0]) && parts.length == 1) {
+            HomeService hs = plugin.getServiceManager().getHomeService();
+            if (hs != null && hs.isEnabled()) {
+                List<HomeService.HomeEntry> entries = hs.getHomeEntries(player);
+                if (entries.size() > 1) {
+                    event.setCancelled(true);
+                    sendHomeDisplayList(player, entries);
+                    return;
+                }
+            }
+        }
+
         // 2. 非動畫期間：若啟用指令動畫且玩家個人開關開啟，將 /home 與 /back 導向無縫傳送流程
         if (!applyToHomeCommand || !isAnimationEnabledFor(player)) {
             return;
@@ -1594,6 +1642,52 @@ public class HomeTeleportAnimationManager implements Listener {
 
         event.setCancelled(true);
         executeCommandServiceTeleport(player, "home-teleport", () -> homeService.teleportHome(player, targetHome));
+    }
+
+    private void sendHomeDisplayList(Player player, List<HomeService.HomeEntry> entries) {
+        if (entries == null || entries.isEmpty()) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.home-list-empty", "&e你目前還沒有設定任何家園。");
+            return;
+        }
+        net.kyori.adventure.text.TextComponent.Builder builder = net.kyori.adventure.text.Component.text()
+                .append(BaseMenu.colorizeItemText("&e你的家園（&f" + entries.size() + "&e 個）："));
+        for (int i = 0; i < entries.size(); i++) {
+            if (i > 0) {
+                builder.append(BaseMenu.colorizeItemText("&7、"));
+            }
+            String name = entries.get(i).name();
+            builder.append(
+                    BaseMenu.colorizeItemText("&a" + name)
+                            .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/home " + name))
+                            .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(
+                                    BaseMenu.colorizeItemText("&e點擊傳送至家園：&f" + name)
+                            ))
+            );
+        }
+        player.sendMessage(builder.build());
+    }
+
+    private void sendWarpDisplayList(Player player, List<WarpService.WarpEntry> entries) {
+        if (entries == null || entries.isEmpty()) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.warp-list-empty", "&e目前沒有可用的傳送地標。");
+            return;
+        }
+        net.kyori.adventure.text.TextComponent.Builder builder = net.kyori.adventure.text.Component.text()
+                .append(BaseMenu.colorizeItemText("&e可用地標（&f" + entries.size() + "&e 個）："));
+        for (int i = 0; i < entries.size(); i++) {
+            if (i > 0) {
+                builder.append(BaseMenu.colorizeItemText("&7、"));
+            }
+            String name = entries.get(i).name();
+            builder.append(
+                    BaseMenu.colorizeItemText("&b" + name)
+                            .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/warp " + name))
+                            .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(
+                                    BaseMenu.colorizeItemText("&e點擊傳送至地標：&f" + name)
+                            ))
+            );
+        }
+        player.sendMessage(builder.build());
     }
 
     private static String stripNamespace(String rawLabel) {

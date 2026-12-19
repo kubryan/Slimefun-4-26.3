@@ -16,7 +16,8 @@ public enum EquipCategory {
     RANGED("遠程武器"),
     ARMOR("護甲"),
     TOOL("工具"),
-    SHIELD("盾牌");
+    SHIELD("盾牌"),
+    ACCESSORY("戰鬥飾品");
 
     private final String label;
 
@@ -69,6 +70,11 @@ public enum EquipCategory {
         try {
             SlimefunItem sfItem = SlimefunItem.getByItem(item);
             if (sfItem != null) {
+                com.kubryan.sfutilitybridge.accessory.AccessoryType accType =
+                        com.kubryan.sfutilitybridge.accessory.AccessoryType.fromSlimefunId(sfItem.getId());
+                if (accType != null && accType.isCombatAccessory()) {
+                    return ACCESSORY;
+                }
                 String id = sfItem.getId().toUpperCase(Locale.ROOT);
                 if (slimefunWhitelist == null || !slimefunWhitelist.contains(id)) {
                     return null;

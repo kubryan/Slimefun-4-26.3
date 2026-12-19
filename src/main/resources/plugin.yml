@@ -65,6 +65,14 @@ commands:
     description: 快速交換主手與副手物品（基岩版快捷切換）
     usage: /offhand
     aliases: [ oh ]
+  acc:
+    description: 開啟飾品欄三獨立子頁（藥水護符／戰鬥飾品／探索機能）
+    usage: /acc [charm|combat|relic]
+    aliases: [ accessory, accessories ]
+  dungeon:
+    description: 開啟純原生虛空地牢實例入口
+    usage: /dungeon [start <難度>|return|leave]
+    aliases: [ dng ]
 
 permissions:
   sfutilitybridge.use:
@@ -97,3 +105,6 @@ permissions:
   sfutilitybridge.soul:
     description: 允許使用靈魂出竅／回魂功能
     default: true
+  sfutilitybridge.dungeon.bypass:
+    description: 允許管理員繞過地牢傳送守衛與方塊鎖定
+    default: op

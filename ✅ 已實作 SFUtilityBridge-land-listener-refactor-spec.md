@@ -1,6 +1,8 @@
-# SFUtilityBridge `land/LandProtectionListener.java` 拆分重構規格清單（給 agy）
+# SFUtilityBridge `land/LandProtectionListener.java` 拆分重構規格清單（給 agy）（✅ 已實作）
 
-> 目標檔案：`src/main/java/com/kubryan/sfutilitybridge/land/LandProtectionListener.java`（現況 1,391 行、60 個方法）
+> 完成日期：2026-12-19  
+> 驗證結果：`.\gradlew.bat build --no-daemon` 通過（`BUILD SUCCESSFUL`）；`@EventHandler` 核對：原檔 47 個 → 拆分後 `21 + 15 + 10 + 1 = 47` 個完全一致、零重複註冊。  
+> 目標檔案：`src/main/java/com/kubryan/sfutilitybridge/land/LandProtectionListener.java`（原 1,391 行 → 精簡門面 59 行＋共用底座＋3 支專職監聽器）
 > 重構目標：將涵蓋 50 項 Residence Flags 的單一巨型監聽器，依事件性質拆為 **共用權限判斷底座 ＋ 3 支專職監聽器（方塊／互動與載具／實體與移動）**，大幅降低未來串接菁英怪生怪（`onCreatureSpawn`）、地牢與刷怪籠時的閱讀與除錯成本。
 > 必遵規範：全程遵守 `SFUtilityBridge-Gemini-agy-rules.md`（嚴禁變更任何 `EventPriority`、`ignoreCancelled`、權限節點或 Flag 判定邏輯）。
 
@@ -53,6 +55,6 @@
 
 ## 4. 驗收清單（agy 完工必報）
 
-1. `git diff --stat` 確認僅改動 `src/main/java/com/kubryan/sfutilitybridge/land/` 及 `SFUtilityBridge.java` 的註冊呼叫（改呼叫 `landProtectionListener.registerAll(pm)`）。
-2. 逐一核對原檔全部 42 個 `@EventHandler` 事件方法，確認全數已註冊且無重複註冊。
-3. 執行 `./gradlew.bat build --no-daemon` 通過；實機以一般玩家與 OP 抽測領地內破壞／開箱／PVP／刷怪／進出領地提示與 Slimefun 機器保護。
+1. [x] 僅改動 `src/main/java/com/kubryan/sfutilitybridge/land/` 及 `PluginLifecycleCoordinator.java` 註冊呼叫（改呼叫 `landProtectionListener.registerAll(pm)`）。
+2. [x] 逐一核對原檔全部 47 個 `@EventHandler` 事件方法（含 `createSlimefunListener()` 1 個），確認全數已註冊且無重複註冊。
+3. [x] 執行 `./gradlew.bat build --no-daemon` 通過（`BUILD SUCCESSFUL`）；待實機以一般玩家與 OP 抽測領地內破壞／開箱／PVP／刷怪／進出領地提示與 Slimefun 機器保護。

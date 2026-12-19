@@ -27,12 +27,16 @@ public class HomeMenu extends BaseMenu {
     public enum ClickMode {
         TELEPORT,
         RENAME,
+        ICON,
+        RELOCATE,
         DELETE;
 
         public ClickMode next() {
             return switch (this) {
                 case TELEPORT -> RENAME;
-                case RENAME -> DELETE;
+                case RENAME -> ICON;
+                case ICON -> RELOCATE;
+                case RELOCATE -> DELETE;
                 case DELETE -> TELEPORT;
             };
         }
@@ -205,13 +209,38 @@ public class HomeMenu extends BaseMenu {
                                 lore
                         );
                     }
-                    case TELEPORT -> {
-                        lore.add("&a▸ 點擊：&7傳送至此家園");
-                        lore.add("&8（如需改名或刪除，請點擊下方切換模式）");
+                    case ICON -> {
+                        lore.add("&b▸ 點擊：&7更換此家園的圖示（精選面板／主手物品）");
+                        lore.add("&8（保留名稱與座標）");
+                        Material iconMat = (entry.icon() != null) ? entry.icon() : (entry.validWorld() ? Material.RED_BED : Material.GRAY_BED);
                         placeBedrockSafeHomeItem(
                                 slot,
                                 "home-item:" + entry.name(),
-                                entry.validWorld() ? Material.RED_BED : Material.GRAY_BED,
+                                iconMat,
+                                "&b&l[圖示] &f" + displayHomeName,
+                                lore
+                        );
+                    }
+                    case RELOCATE -> {
+                        lore.add("&6▸ 點擊：&7重新記錄為目前腳下位置（含確認視窗）");
+                        lore.add("&8（保留名稱與自訂圖示，免刪重設）");
+                        Material iconMat = (entry.icon() != null) ? entry.icon() : Material.COMPASS;
+                        placeBedrockSafeHomeItem(
+                                slot,
+                                "home-item:" + entry.name(),
+                                iconMat,
+                                "&6&l[重設位置] &f" + displayHomeName,
+                                lore
+                        );
+                    }
+                    case TELEPORT -> {
+                        lore.add("&a▸ 點擊：&7傳送至此家園");
+                        lore.add("&8（如需改名、換圖示、更新位置或刪除，請切換下方模式）");
+                        Material iconMat = (entry.icon() != null) ? entry.icon() : (entry.validWorld() ? Material.RED_BED : Material.GRAY_BED);
+                        placeBedrockSafeHomeItem(
+                                slot,
+                                "home-item:" + entry.name(),
+                                iconMat,
                                 "&a&l" + displayHomeName,
                                 lore
                         );
@@ -231,20 +260,26 @@ public class HomeMenu extends BaseMenu {
             );
         }
 
-        // 三段單擊模式切換：傳送 → 改名 → 刪除
+        // 五段單擊模式切換：傳送 → 改名 → 換圖示 → 更新位置 → 刪除
         Material modeMat = switch (clickMode) {
             case TELEPORT -> Material.LIME_DYE;
             case RENAME -> Material.YELLOW_DYE;
+            case ICON -> Material.CYAN_DYE;
+            case RELOCATE -> Material.ORANGE_DYE;
             case DELETE -> Material.RED_DYE;
         };
         String modeTitle = switch (clickMode) {
             case TELEPORT -> "&a&l目前模式：傳送模式";
             case RENAME -> "&e&l目前模式：重新命名模式";
+            case ICON -> "&b&l目前模式：更換圖示模式";
+            case RELOCATE -> "&6&l目前模式：更新位置模式";
             case DELETE -> "&c&l目前模式：刪除模式";
         };
         List<String> modeLore = switch (clickMode) {
             case TELEPORT -> List.of("&7目前點擊家園將會&a直接傳送", "&e▸ 點擊切換為「重新命名模式」");
-            case RENAME -> List.of("&7目前點擊家園將會&e輸入新名稱（保留原座標）", "&e▸ 點擊切換為「刪除模式」");
+            case RENAME -> List.of("&7目前點擊家園將會&e輸入新名稱（保留原座標）", "&e▸ 點擊切換為「更換圖示模式」");
+            case ICON -> List.of("&7目前點擊家園將會&b開啟圖示選擇面板", "&e▸ 點擊切換為「更新位置模式」");
+            case RELOCATE -> List.of("&7目前點擊家園將會&6更新為目前腳下位置", "&e▸ 點擊切換為「刪除模式」");
             case DELETE -> List.of("&7目前點擊家園將會&c進入刪除確認", "&e▸ 點擊切換回「傳送模式」");
         };
         registerButton(itemsSection, "toggle-mode", 46, modeMat, modeTitle, modeLore);
@@ -405,6 +440,20 @@ public class HomeMenu extends BaseMenu {
             if (clickMode == ClickMode.RENAME) {
                 playClickSound(player);
                 handleRenameHome(player, homeService, homeName);
+                return;
+            }
+            if (clickMode == ClickMode.ICON) {
+                playClickSound(player);
+                new HomeIconPickerMenu(plugin, player, homeName, page, clickMode, searchQuery, sortMode).open();
+                return;
+            }
+            if (clickMode == ClickMode.RELOCATE) {
+                playClickSound(player);
+                HomeService.HomeEntry targetEntry = homeService.getHomeEntries(player).stream()
+                        .filter(e -> e.name().equalsIgnoreCase(homeName))
+                        .findFirst()
+                        .orElse(new HomeService.HomeEntry(homeName, "unknown", 0, 0, 0, false));
+                new HomeRelocateConfirmMenu(plugin, player, targetEntry, page, clickMode, searchQuery, sortMode).open();
                 return;
             }
             boolean shouldDelete = (clickMode == ClickMode.DELETE) || event.isRightClick();

@@ -42,6 +42,7 @@ public final class GemDustCodec {
         ));
         meta.setEnchantmentGlintOverride(true);
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+        meta.setItemModel(new NamespacedKey("sfutilitybridge", "gem/gem_dust"));
         int cmd = config.getGemDustCustomModelData();
         if (cmd > 0) {
             meta.setCustomModelData(cmd);
