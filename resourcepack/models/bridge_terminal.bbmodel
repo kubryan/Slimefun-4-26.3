@@ -741,7 +741,7 @@
     "textures":  [
                      {
                          "frame_interpolate":  false,
-                         "path":  "c:\\SF Utility Bridge\\untitled\\resourcepack\\java\\assets\\sfutilitybridge\\textures\\item\\bridge_terminal.png",
+                         "path":  "c:\\SF Utility Bridge\\SFUtilityBridge\\resourcepack\\java\\assets\\sfutilitybridge\\textures\\item\\bridge_terminal.png",
                          "relative_path":  "../java/assets/sfutilitybridge/textures/item/bridge_terminal.png",
                          "particle":  true,
                          "visible":  true,

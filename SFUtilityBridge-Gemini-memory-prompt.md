@@ -5,7 +5,7 @@
 ## 1. 專案基本資訊
 
 - 專案名稱：SFUtilityBridge（主類別 `com.kubryan.sfutilitybridge.SFUtilityBridge`）
-- 工作區：`c:\SF Utility Bridge\untitled`（**注意**：外層 `c:\SF Utility Bridge` 無 Gradle 原始碼根目錄，建置與測試一律在 `untitled` 內執行；GitHub repo：`kubryan/Slimefun-4-26.3`）
+- 工作區：`c:\SF Utility Bridge\SFUtilityBridge`（**注意**：外層 `c:\SF Utility Bridge` 無 Gradle 原始碼根目錄，建置與測試一律在 `SFUtilityBridge` 內執行；GitHub repo：`kubryan/Slimefun-4-26.3`）
 - 最後更新：2026-12-19
 - 伺服器核心：Purpur 26.3（支援 Geyser / Floodgate 基岩版跨平台連線，託管面板為 Crafty Controller）
 - Java：25；建置工具：Gradle Kotlin DSL（`build.gradle.kts`，已整合 JUnit 5 自動化測試）
@@ -103,7 +103,7 @@
 
 ## 7. 待實作／進行中清單（開新對話可接續）
 
-- **Land System 2.0 Phase 2**（[SFUtilityBridge-land-v2-residence-spec.md](file:///c:/SF%20Utility%20Bridge/untitled/SFUtilityBridge-land-v2-residence-spec.md)）：領地轉讓、公開列表搜尋、1 層子領地（`subzone`）。
-- **音樂系統基底 Phase 1**（[SFUtilityBridge-music-system-design.md](file:///c:/SF%20Utility%20Bridge/untitled/SFUtilityBridge-music-system-design.md)）：規格書已完成，待通知動工（混合 `.ogg`/`.nbs`/原版唱片引擎、預設靜默、預設開啟）。
+- **Land System 2.0 Phase 2**（[SFUtilityBridge-land-v2-residence-spec.md](file:///c:/SF%20Utility%20Bridge/SFUtilityBridge/SFUtilityBridge-land-v2-residence-spec.md)）：領地轉讓、公開列表搜尋、1 層子領地（`subzone`）。
+- **音樂系統基底 Phase 1**（[SFUtilityBridge-music-system-design.md](file:///c:/SF%20Utility%20Bridge/SFUtilityBridge/SFUtilityBridge-music-system-design.md)）：規格書已完成，待通知動工（混合 `.ogg`/`.nbs`/原版唱片引擎、預設靜默、預設開啟）。
 - **野外結構**（`SFUtilityBridge-wild-structures-design.md` / `SFUtilityBridge-wild-structures-agy-tasks.md`）：尚未實作。
 - **實機待確認**：正式服 `config.yml` `resource-pack` 更新至 `pack-v4`；`gameplay/portal.yml` 切換 `enabled: true` 跑 P0 實測。
