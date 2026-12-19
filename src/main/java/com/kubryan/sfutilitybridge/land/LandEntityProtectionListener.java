@@ -1,5 +1,6 @@
 package com.kubryan.sfutilitybridge.land;
 
+import com.destroystokyo.paper.event.entity.EntityPathfindEvent;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -7,7 +8,9 @@ import org.bukkit.entity.Ambient;
 import org.bukkit.entity.Animals;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.EnderCrystal;
+import org.bukkit.entity.EnderPearl;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.FishHook;
 import org.bukkit.entity.Hanging;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Monster;
@@ -22,9 +25,15 @@ import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
+import org.bukkit.event.entity.EntityTeleportEvent;
+import org.bukkit.event.entity.EntityToggleGlideEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.PotionSplashEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
@@ -32,7 +41,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import java.util.Objects;
 
 /**
- * 領地實體傷害、藥水、飢餓死亡、生物生成與玩家移動進出提示監聽器（10 支事件）。
+ * 領地實體傷害、投射物、鞘翅、藥水、飢餓死亡、生物生成與玩家移動進出提示監聽器。
  */
 final class LandEntityProtectionListener implements Listener {
 
@@ -102,6 +111,15 @@ final class LandEntityProtectionListener implements Listener {
             return;
         }
 
+        // 投射物傷害受 SHOOT 旗標控制（排除魚鉤，避免與 HOOK 衝突）
+        if (byEntity.getDamager() instanceof Projectile proj
+                && !(proj instanceof FishHook)
+                && !resolver.isAllowed(attacker, claim, LandFlag.SHOOT)) {
+            event.setCancelled(true);
+            support.notifyDenied(attacker, "messages.land-deny-shoot", "&c此領地禁止使用弓箭、三叉戟或投擲武器。");
+            return;
+        }
+
         // PvP 保護
         if (victim instanceof Player && !victim.equals(attacker)) {
             if (!resolver.isAdminBypass(attacker) && !resolver.resolveEnvironmentFlag(claim, LandFlag.PVP)) {
@@ -117,6 +135,13 @@ final class LandEntityProtectionListener implements Listener {
                 event.setCancelled(true);
                 support.notifyDenied(attacker, "messages.land-deny-animal", "&c你沒有權限攻擊此領地內的友善生物。");
             }
+            return;
+        }
+
+        // 敵對怪物攻擊控制（關閉可保護展示怪）
+        if (victim instanceof Monster && !resolver.isAllowed(attacker, claim, LandFlag.MOB_KILLING)) {
+            event.setCancelled(true);
+            support.notifyDenied(attacker, "messages.land-deny-mob-killing", "&c此領地禁止攻擊怪物。");
             return;
         }
 
@@ -161,6 +186,17 @@ final class LandEntityProtectionListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlayerItemDamage(PlayerItemDamageEvent event) {
+        if (!claimManager.settings().isEnabled()) {
+            return;
+        }
+        Claim claim = claimManager.getClaimAt(event.getPlayer().getLocation());
+        if (claim != null && !claimManager.flagResolver().resolveEnvironmentFlag(claim, LandFlag.ITEM_DURABILITY)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onFoodLevelChange(FoodLevelChangeEvent event) {
         if (!claimManager.settings().isEnabled() || !(event.getEntity() instanceof Player player)) {
             return;
@@ -196,15 +232,81 @@ final class LandEntityProtectionListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onProjectileLaunch(ProjectileLaunchEvent event) {
+        if (!claimManager.settings().isEnabled()) {
+            return;
+        }
+        Projectile projectile = event.getEntity();
+        if (isExemptFromShootFlag(projectile) || !(projectile.getShooter() instanceof Player shooter)) {
+            return;
+        }
+        Claim claim = claimManager.getClaimAt(projectile.getLocation());
+        if (claim == null) {
+            claim = claimManager.getClaimAt(shooter.getLocation());
+        }
+        if (claim != null && !claimManager.flagResolver().isAllowed(shooter, claim, LandFlag.SHOOT)) {
+            event.setCancelled(true);
+            support.notifyDenied(shooter, "messages.land-deny-shoot", "&c此領地禁止使用弓箭、三叉戟或投擲武器。");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onProjectileHit(ProjectileHitEvent event) {
+        if (!claimManager.settings().isEnabled()) {
+            return;
+        }
+        Projectile projectile = event.getEntity();
+        if (isExemptFromShootFlag(projectile) || !(projectile.getShooter() instanceof Player shooter)) {
+            return;
+        }
+        Location hitLoc = event.getHitEntity() != null
+                ? event.getHitEntity().getLocation()
+                : (event.getHitBlock() != null ? event.getHitBlock().getLocation() : projectile.getLocation());
+        Claim claim = claimManager.getClaimAt(hitLoc);
+        if (claim != null && !claimManager.flagResolver().isAllowed(shooter, claim, LandFlag.SHOOT)) {
+            event.setCancelled(true);
+            support.notifyDenied(shooter, "messages.land-deny-shoot", "&c此領地禁止使用弓箭、三叉戟或投擲武器。");
+        }
+    }
+
+    private static boolean isExemptFromShootFlag(Projectile projectile) {
+        // 終界珍珠與魚鉤各自有獨立旗標（ENDER_PEARL / HOOK），不重複被 SHOOT 攔截
+        return projectile instanceof EnderPearl || projectile instanceof FishHook;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityToggleGlide(EntityToggleGlideEvent event) {
+        if (!claimManager.settings().isEnabled() || !event.isGliding()) {
+            return;
+        }
+        if (!(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        Claim claim = claimManager.getClaimAt(player.getLocation());
+        if (claim != null && !claimManager.flagResolver().isAllowed(player, claim, LandFlag.ELYTRA)) {
+            event.setCancelled(true);
+            support.notifyDenied(player, "messages.land-deny-elytra", "&c此領地禁止使用鞘翅滑翔。");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPotionSplash(PotionSplashEvent event) {
-        if (!claimManager.settings().isEnabled() || !LandProtectionSupport.hasHarmfulEffect(event.getPotion().getEffects())) {
+        if (!claimManager.settings().isEnabled()) {
             return;
         }
         Player thrower = (event.getPotion().getShooter() instanceof Player p) ? p : null;
+        boolean harmful = LandProtectionSupport.hasHarmfulEffect(event.getPotion().getEffects());
         FlagResolver resolver = claimManager.flagResolver();
         for (LivingEntity target : event.getAffectedEntities()) {
             Claim claim = claimManager.getClaimAt(target.getLocation());
             if (claim == null) {
+                continue;
+            }
+            if (thrower != null && !resolver.isAllowed(thrower, claim, LandFlag.SHOOT)) {
+                event.setIntensity(target, 0.0);
+                continue;
+            }
+            if (!harmful) {
                 continue;
             }
             if (target instanceof Player && !target.equals(thrower)) {
@@ -219,6 +321,9 @@ final class LandEntityProtectionListener implements Listener {
                 if (!allowed) {
                     event.setIntensity(target, 0.0);
                 }
+            } else if (target instanceof Monster && thrower != null
+                    && !resolver.isAllowed(thrower, claim, LandFlag.MOB_KILLING)) {
+                event.setIntensity(target, 0.0);
             }
         }
     }
@@ -251,15 +356,22 @@ final class LandEntityProtectionListener implements Listener {
                         ? !resolver.isAllowed(source, claim, LandFlag.ANIMAL_DAMAGE)
                         : !resolver.resolveEnvironmentFlag(claim, LandFlag.ANIMAL_DAMAGE);
             }
+            if (target instanceof Monster && source != null) {
+                return !resolver.isAllowed(source, claim, LandFlag.MOB_KILLING);
+            }
             return false;
         });
     }
 
     static boolean isSpawnReasonBypassed(CreatureSpawnEvent.SpawnReason reason) {
         return reason == CreatureSpawnEvent.SpawnReason.CUSTOM
-                || reason == CreatureSpawnEvent.SpawnReason.COMMAND
-                || reason == CreatureSpawnEvent.SpawnReason.SPAWNER
-                || reason == CreatureSpawnEvent.SpawnReason.TRIAL_SPAWNER;
+                || reason == CreatureSpawnEvent.SpawnReason.COMMAND;
+    }
+
+    static boolean isSpecialSpawnReason(CreatureSpawnEvent.SpawnReason reason) {
+        return reason == CreatureSpawnEvent.SpawnReason.SPAWNER
+                || reason == CreatureSpawnEvent.SpawnReason.TRIAL_SPAWNER
+                || reason == CreatureSpawnEvent.SpawnReason.ENDER_PEARL;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -275,8 +387,20 @@ final class LandEntityProtectionListener implements Listener {
         if (claim == null) {
             return;
         }
-        Entity entity = event.getEntity();
         FlagResolver resolver = claimManager.flagResolver();
+        if (reason == CreatureSpawnEvent.SpawnReason.BUILD_WITHER) {
+            if (!resolver.resolveEnvironmentFlag(claim, LandFlag.WITHER_SPAWN)) {
+                event.setCancelled(true);
+            }
+            return;
+        }
+        if (isSpecialSpawnReason(reason)) {
+            if (!resolver.resolveEnvironmentFlag(claim, LandFlag.SPECIAL_SPAWN)) {
+                event.setCancelled(true);
+            }
+            return;
+        }
+        Entity entity = event.getEntity();
         if (entity instanceof Monster) {
             if (!resolver.resolveEnvironmentFlag(claim, LandFlag.MONSTER_SPAWN)) {
                 event.setCancelled(true);
@@ -285,6 +409,67 @@ final class LandEntityProtectionListener implements Listener {
             if (!resolver.resolveEnvironmentFlag(claim, LandFlag.ANIMAL_SPAWN)) {
                 event.setCancelled(true);
             }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityPathfind(EntityPathfindEvent event) {
+        if (!claimManager.settings().isEnabled() || !(event.getEntity() instanceof Monster monster)) {
+            return;
+        }
+        Claim toClaim = claimManager.getClaimAt(event.getLoc());
+        if (toClaim == null) {
+            return;
+        }
+        Claim fromClaim = claimManager.getClaimAt(monster.getLocation());
+        if (support.isSameClaim(fromClaim, toClaim)) {
+            return;
+        }
+        if (!claimManager.flagResolver().resolveEnvironmentFlag(toClaim, LandFlag.MOB_ENTRY)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityTarget(EntityTargetLivingEntityEvent event) {
+        if (!claimManager.settings().isEnabled() || !(event.getEntity() instanceof Monster monster)) {
+            return;
+        }
+        if (!(event.getTarget() instanceof Player target)) {
+            return;
+        }
+        Claim targetClaim = claimManager.getClaimAt(target.getLocation());
+        if (targetClaim == null) {
+            return;
+        }
+        Claim monsterClaim = claimManager.getClaimAt(monster.getLocation());
+        if (support.isSameClaim(monsterClaim, targetClaim)) {
+            return;
+        }
+        if (!claimManager.flagResolver().resolveEnvironmentFlag(targetClaim, LandFlag.MOB_ENTRY)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityTeleport(EntityTeleportEvent event) {
+        if (!claimManager.settings().isEnabled() || !(event.getEntity() instanceof Monster monster)) {
+            return;
+        }
+        Location to = event.getTo();
+        if (to == null) {
+            return;
+        }
+        Claim toClaim = claimManager.getClaimAt(to);
+        if (toClaim == null) {
+            return;
+        }
+        Claim fromClaim = claimManager.getClaimAt(monster.getLocation());
+        if (support.isSameClaim(fromClaim, toClaim)) {
+            return;
+        }
+        if (!claimManager.flagResolver().resolveEnvironmentFlag(toClaim, LandFlag.MOB_ENTRY)) {
+            event.setCancelled(true);
         }
     }
 
@@ -322,6 +507,10 @@ final class LandEntityProtectionListener implements Listener {
             event.setCancelled(true);
             support.notifyDenied(player, "messages.land-deny-move", "&c你沒有權限進入領地 &f" + toClaim.name() + "&c。");
             return;
+        }
+        if (toClaim != null && player.isGliding() && !claimManager.flagResolver().isAllowed(player, toClaim, LandFlag.ELYTRA)) {
+            player.setGliding(false);
+            support.notifyDenied(player, "messages.land-deny-elytra", "&c此領地禁止使用鞘翅滑翔。");
         }
 
         if (fromClaim != null && fromClaim.leaveMessage() != null) {

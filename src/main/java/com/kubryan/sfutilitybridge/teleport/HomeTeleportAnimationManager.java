@@ -95,6 +95,7 @@ public class HomeTeleportAnimationManager implements Listener {
     private final DimensionalRiftAnimator dimensionalRiftAnimator;
     private final BlossomShadowAnimator blossomShadowAnimator;
     private final QuantumBeamAnimator quantumBeamAnimator;
+    private final CinematicThemeAnimator cinematicThemeAnimator;
     private final Map<HomeTeleportAnimationSession.TeleportKind, Boolean> sourceEnabledMap =
             new java.util.EnumMap<>(HomeTeleportAnimationSession.TeleportKind.class);
 
@@ -133,6 +134,7 @@ public class HomeTeleportAnimationManager implements Listener {
         this.dimensionalRiftAnimator = new DimensionalRiftAnimator(plugin, this);
         this.blossomShadowAnimator = new BlossomShadowAnimator(plugin, this);
         this.quantumBeamAnimator = new QuantumBeamAnimator(plugin, this);
+        this.cinematicThemeAnimator = new CinematicThemeAnimator(plugin, this);
         reload();
     }
 
@@ -354,6 +356,8 @@ public class HomeTeleportAnimationManager implements Listener {
             case DIMENSIONAL_RIFT -> dimensionalRiftAnimator.start(player, session);
             case BLOSSOM_SHADOW_STEP -> blossomShadowAnimator.start(player, session);
             case QUANTUM_BEAM -> quantumBeamAnimator.start(player, session);
+            case THUNDER_STRIKE_TP, METEOR_FALL, FROST_CRYSTAL, ARCANE_CIRCLE, VOID_ECLIPSE, ABYSS_TIDE ->
+                    cinematicThemeAnimator.start(player, session);
             default -> abortCustomSession(session, null);
         }
     }

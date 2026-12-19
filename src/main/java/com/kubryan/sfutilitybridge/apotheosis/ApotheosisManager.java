@@ -17,6 +17,7 @@ public final class ApotheosisManager implements BridgeModule {
     private final GemCrushingListener gemCrushingListener;
     private final SpawnerModService spawnerModService;
     private final EnchantingStatsService enchantingStatsService;
+    private final OverCapAnvilListener overCapAnvilListener;
     private final InstancedLootRepository instancedLootRepository;
     private final InstancedLootService instancedLootService;
     private final RogueSpawnerService rogueSpawnerService;
@@ -29,6 +30,7 @@ public final class ApotheosisManager implements BridgeModule {
         this.gemCrushingListener = new GemCrushingListener(plugin, config, gemDustCodec);
         this.spawnerModService = new SpawnerModService(plugin, config);
         this.enchantingStatsService = new EnchantingStatsService(plugin, config);
+        this.overCapAnvilListener = new OverCapAnvilListener(config);
         this.instancedLootRepository = new InstancedLootRepository(plugin);
         this.instancedLootService = new InstancedLootService(plugin, config, instancedLootRepository);
         this.rogueSpawnerService = new RogueSpawnerService(plugin, config);
@@ -48,6 +50,7 @@ public final class ApotheosisManager implements BridgeModule {
         pm.registerEvents(gemCrushingListener, plugin);
         pm.registerEvents(spawnerModService, plugin);
         pm.registerEvents(enchantingStatsService, plugin);
+        pm.registerEvents(overCapAnvilListener, plugin);
         pm.registerEvents(instancedLootService, plugin);
         pm.registerEvents(rogueSpawnerService, plugin);
     }

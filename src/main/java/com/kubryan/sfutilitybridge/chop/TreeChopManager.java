@@ -205,6 +205,11 @@ public class TreeChopManager implements Listener {
             return;
         }
 
+        var sem = plugin.getSpecialEnchantManager();
+        var enchantUtil = (sem != null && sem.isFeatureEnabled()) ? sem.getUtil() : null;
+        if (enchantUtil != null && enchantUtil.isInsuredBroken(axe)) {
+            return;
+        }
         // 刀數達標：放行目標方塊自然破壞，並一次砍倒整棵樹
         progressMap.remove(anchor);
         fellWholeTree(player, startBlock, scan, axe);
@@ -247,12 +252,30 @@ public class TreeChopManager implements Listener {
                     durabilityDebt = 0;
                 }
 
-                logBlock.breakNaturally(axe);
+                var sem = plugin.getSpecialEnchantManager();
+                var enchantUtil = (sem != null && sem.isFeatureEnabled()) ? sem.getUtil() : null;
+                if (enchantUtil != null && enchantUtil.hasEnchant(axe, com.kubryan.sfutilitybridge.enchant.SpecialEnchantment.MAGNET)) {
+                    java.util.Collection<ItemStack> rawDrops = logBlock.getDrops(axe, player);
+                    Location dropLoc = logBlock.getLocation().add(0.5, 0.5, 0.5);
+                    List<ItemStack> groundDrops = enchantUtil.processHarvestedDrops(player, axe, dropLoc, rawDrops);
+                    logBlock.setType(Material.AIR);
+                    for (ItemStack d : groundDrops) {
+                        logBlock.getWorld().dropItemNaturally(dropLoc, d);
+                    }
+                } else {
+                    logBlock.breakNaturally(axe);
+                }
                 felledLogs.add(logBlock);
                 felledExtra++;
             }
         } finally {
             activeFellingPlayers.remove(uuid);
+        }
+
+        var sem = plugin.getSpecialEnchantManager();
+        var enchantUtil = (sem != null && sem.isFeatureEnabled()) ? sem.getUtil() : null;
+        if (enchantUtil != null) {
+            enchantUtil.applyBluntCurseIfPresent(player, axe);
         }
 
         int totalFelled = felledExtra + 1;
@@ -404,9 +427,13 @@ public class TreeChopManager implements Listener {
             return false;
         }
 
+        var sem = plugin.getSpecialEnchantManager();
+        var enchantUtil = (sem != null && sem.isFeatureEnabled()) ? sem.getUtil() : null;
+        int adjustedRaw = (enchantUtil != null) ? enchantUtil.adjustRawToolDamageForCurse(item, rawDamage) : rawDamage;
+
         int unbreakingLevel = item.getEnchantmentLevel(Enchantment.UNBREAKING);
         int actualDamage = 0;
-        for (int i = 0; i < rawDamage; i++) {
+        for (int i = 0; i < adjustedRaw; i++) {
             if (unbreakingLevel > 0 && ThreadLocalRandom.current().nextInt(unbreakingLevel + 1) > 0) {
                 continue;
             }
@@ -425,6 +452,9 @@ public class TreeChopManager implements Listener {
         }
 
         int nextDamage = Math.min(maxDurability, damageable.getDamage() + actualDamage);
+        if (enchantUtil != null && enchantUtil.tryTriggerInsuranceLock(player, item, nextDamage, maxDurability)) {
+            return false;
+        }
         if (!guardActive && nextDamage >= maxDurability) {
             ItemStack brokenClone = item.clone();
             player.getInventory().setItemInMainHand(null);

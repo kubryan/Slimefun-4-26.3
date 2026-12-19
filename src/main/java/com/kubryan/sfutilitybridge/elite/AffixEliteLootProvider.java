@@ -31,9 +31,14 @@ public final class AffixEliteLootProvider implements EliteLootProvider {
     };
 
     private final AffixManager affixManager;
+    private volatile com.kubryan.sfutilitybridge.enchant.SpecialEnchantManager specialEnchantManager;
 
     public AffixEliteLootProvider(AffixManager affixManager) {
         this.affixManager = affixManager;
+    }
+
+    public void setSpecialEnchantManager(com.kubryan.sfutilitybridge.enchant.SpecialEnchantManager specialEnchantManager) {
+        this.specialEnchantManager = specialEnchantManager;
     }
 
     @Override
@@ -82,6 +87,19 @@ public final class AffixEliteLootProvider implements EliteLootProvider {
             var sfItem = io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem.getById(chosen.getSlimefunId());
             if (sfItem != null) {
                 drops.add(sfItem.getItem().clone());
+            }
+        }
+
+        // 4. ★2 以上菁英怪機率掉落 1 本 SFU 特殊附魔書（★4 產出高階書）
+        var sem = this.specialEnchantManager;
+        if (sem != null && sem.isFeatureEnabled() && tier.getStars() >= 2) {
+            double bookChance = switch (tier.getStars()) {
+                case 2 -> 0.12;
+                case 3 -> 0.22;
+                default -> 0.35;
+            };
+            if (rng.nextDouble() < bookChance) {
+                drops.add(sem.rollSpecialBook(tier.getStars() >= 4, true, false));
             }
         }
 

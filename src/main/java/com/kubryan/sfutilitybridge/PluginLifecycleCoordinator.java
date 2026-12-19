@@ -93,6 +93,7 @@ import com.kubryan.sfutilitybridge.tutorial.TutorialManager;
 import com.kubryan.sfutilitybridge.villager.VillagerInventoryManager;
 import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
 import com.kubryan.sfutilitybridge.xp.XpBankManager;
+import com.kubryan.sfutilitybridge.xp.XpOrbManager;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.PluginManager;
 
@@ -231,11 +232,15 @@ final class PluginLifecycleCoordinator {
         plugin.mcMmoBridgeManager = new McMmoBridgeManager(plugin);
         plugin.affixManager = new AffixManager(plugin);
         plugin.eliteManager = new EliteManager(plugin);
-        plugin.eliteManager.setLootProvider(new AffixEliteLootProvider(plugin.affixManager));
+        AffixEliteLootProvider eliteLootProvider = new AffixEliteLootProvider(plugin.affixManager);
+        eliteLootProvider.setSpecialEnchantManager(plugin.specialEnchantManager);
+        plugin.eliteManager.setLootProvider(eliteLootProvider);
         plugin.apotheosisManager = new ApotheosisManager(plugin);
         plugin.fishingManager = new FishingManager(plugin);
         plugin.accessoryManager = new AccessoryManager(plugin);
         plugin.soulFireAlchemyManager = new SoulFireAlchemyManager(plugin);
+        plugin.xpOrbManager = new XpOrbManager(plugin);
+        plugin.terminalShortcutStore = new com.kubryan.sfutilitybridge.gui.TerminalShortcutStore(plugin);
         plugin.dungeonManager = new DungeonManager(plugin);
         plugin.portalModule = new PortalModule(plugin);
         plugin.portalModule.initializeDatabase();
@@ -299,6 +304,7 @@ final class PluginLifecycleCoordinator {
         plugin.fishingManager.registerEvents(pm);
         plugin.accessoryManager.registerEvents(pm);
         pm.registerEvents(plugin.soulFireAlchemyManager, plugin);
+        pm.registerEvents(plugin.xpOrbManager, plugin);
         plugin.dungeonManager.registerEvents(pm);
         if (pm.isPluginEnabled("Slimefun")) {
             plugin.affixManager.registerSlimefunItems();
@@ -500,6 +506,7 @@ final class PluginLifecycleCoordinator {
             if (plugin.poseManager != null) plugin.poseManager.reload();
             if (plugin.mcMmoBridgeManager != null) plugin.mcMmoBridgeManager.reload();
             if (plugin.soulFireAlchemyManager != null) plugin.soulFireAlchemyManager.reload();
+            if (plugin.xpOrbManager != null) plugin.xpOrbManager.reload();
         if (plugin.dungeonManager != null) plugin.dungeonManager.reload();
         });
         plugin.moduleRegistry.registerSimple("tutorial", "新手教學系統", () -> {
@@ -605,6 +612,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.fishingManager != null) plugin.fishingManager.reload();
         if (plugin.accessoryManager != null) plugin.accessoryManager.reload();
         if (plugin.soulFireAlchemyManager != null) plugin.soulFireAlchemyManager.reload();
+        if (plugin.xpOrbManager != null) plugin.xpOrbManager.reload();
         if (plugin.dungeonManager != null) plugin.dungeonManager.reload();
         if (plugin.portalModule != null) plugin.portalModule.reload();
     }
@@ -644,6 +652,9 @@ final class PluginLifecycleCoordinator {
         }
 
         // 階段 3：逐一安全關閉與同步落盤所有模組（單一模組例外不會中斷後續模組與連線池關閉）
+        if (plugin.terminalShortcutStore != null) {
+            runShutdownSafely("TerminalShortcutStore", plugin.terminalShortcutStore::shutdown);
+        }
         if (plugin.linkedInventoryManager != null) {
             runShutdownSafely("LinkedInventoryManager", plugin.linkedInventoryManager::shutdown);
         }

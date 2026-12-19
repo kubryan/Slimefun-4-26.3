@@ -112,13 +112,16 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                 ));
 
         placeCard(4, Material.ENCHANTED_BOOK,
-                "&d&lSFU 特殊附魔卷軸 " + statusBadge(enchantOn),
+                "&d&lSFU 特殊附魔圖鑑 " + statusBadge(enchantOn),
                 List.of(
-                        "&7於黏液科技指南「&dSFU 特殊附魔卷軸&7」魔法工作台合成：",
-                        "&f▪ 初階／高階附魔卷軸 &7右鍵抽取 13 種原創特殊附魔書",
+                        "&7於黏液科技指南「&d裝備與強化&7」魔法工作台合成卷軸：",
+                        "&f▪ 初階／高階附魔卷軸 &7右鍵抽取 &e" + com.kubryan.sfutilitybridge.enchant.SpecialEnchantment.values().length + " 種&7原創特殊附魔書",
                         "&f▪ &7支援鐵砧敲裝、同階合書升等，砂輪洗魔保留紅字詛咒",
-                        "&8另支援 /rct 查詢鐵砧懲罰與解除 40 級太貴了上限"
+                        "&f▪ &7另支援 /rct 查詢鐵砧懲罰與「SFU 祛魔機」安全提取",
+                        "",
+                        "&e▸ 點擊開啟完整「特殊附魔圖鑑」（可篩選與查互斥）"
                 ));
+        slotActions.put(4, "enchant-codex");
 
         // 第 3 排（槽位 20, 21, 22, 23, 24）：近期 5 大核心系統
         placeCard(20, Material.SMITHING_TABLE,
@@ -131,13 +134,16 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                 ));
 
         placeCard(21, Material.NETHERITE_SWORD,
-                "&c&l菁英怪與世界階級 " + statusBadge(eliteOn),
+                "&c&l菁英怪詞條圖鑑 " + statusBadge(eliteOn),
                 List.of(
-                        "&7自然生成怪物有機率強化為 1～3 星菁英怪",
-                        "&f▪ 世界階級 &7：主世界 < 地獄 < 終界 < Galactifun 星球",
-                        "&f▪ 獎勵 &7：依傷害貢獻掉落詞綴裝備、寶石與探索寶物",
-                        "&8領地內不會生成菁英怪，召喚小怪不掉物"
+                        "&7自然生成怪物有機率強化為 &e★1～★4 菁英怪&7（共 &f" + com.kubryan.sfutilitybridge.elite.EliteAffix.values().length + " 種&7詞條）",
+                        "&f▪ 世界階級 &7：個人 5 階自由切換（/sfbridge tier）",
+                        "&f▪ 獎勵 &7：詞綴裝備、寶石、探索寶物與特殊附魔書",
+                        "&8領地內不會生成菁英怪；僕從／分裂體無掉落無經驗",
+                        "",
+                        "&e▸ 點擊開啟完整「菁英怪詞條圖鑑」（含反制技巧）"
                 ));
+        slotActions.put(21, "elite-codex");
 
         placeCard(22, Material.FISHING_ROD,
                 "&3&l生態釣魚與圖鑑 " + statusBadge(fishingOn),
@@ -204,6 +210,12 @@ public final class ConvenienceGuideMenu extends BaseMenu {
         if ("back".equals(action)) {
             playClickSound(viewer);
             new MainMenu(plugin, viewer, MainMenu.Category.SURVIVAL).open();
+        } else if ("enchant-codex".equals(action)) {
+            playClickSound(viewer);
+            new com.kubryan.sfutilitybridge.enchant.SpecialEnchantCodexMenu(plugin, viewer).open();
+        } else if ("elite-codex".equals(action)) {
+            playClickSound(viewer);
+            new com.kubryan.sfutilitybridge.elite.EliteAffixCodexMenu(plugin, viewer).open();
         }
     }
 }

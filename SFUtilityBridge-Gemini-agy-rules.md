@@ -10,10 +10,10 @@
 - 設計取向：減少前期跑圖、找東西、背包塞滿、工具爆掉、繁瑣農牧與多方塊建造等挫折；不要破壞遊戲平衡、研究進度或伺服器管理規則。
 - **不引入金錢／Vault 經濟機制**（「談錢傷感情」）：所有功能以遊戲時間、原版／Slimefun 材料、經驗點數或冷卻作為成本，不新增金錢收費。
 - 主要功能群組：
-  - **傳送與探索**：家園、TPA、公開地標（Warp）、返回（Back）、隨機傳送（RTP）、歸航無縫傳送動畫、個人探索路徑點（含跨世界／好友分享）、地獄上層基岩穿透、靈魂出竅。
-  - **生存與領地**：領地系統（完整對齊 Residence 50 項 Flags、好友額度協助擴充、圈地工具防免費挖礦）、連鎖砍樹、連鎖挖礦、樹葉快速腐爛、右鍵收割（含不掉種子）、自動補貨、自動整理、自動切換最佳工具（`/bt`）、雜物過濾、耐久防爆、頭飾防誤戴、栓繩優化、村民背包檢視／編輯、生物特化命名、銅塊氧還（原版斧頭）、蜂箱資訊、夜魅控制（`/pt`）、鐵砧懲罰查詢與解除 40 級上限（`/rct`）。
-  - **Slimefun 整合與自訂機器**：實用橋接終端（Java GUI + 基岩原生表單）、個人功能總控面板（單頁 14 項開關＋DB 持久化）、世界便利功能總覽、SFU 任務書、遊戲內 Slimefun 新手教學（Paper Dialog + 基岩表單）、製作材料規劃器與進度 HUD、快速開啟黏液背包、多方塊批次合成、多方塊結構基底框架＋診斷／拆卸板手＋3D `BlockDisplay` 投影、SFU 生存調試棒、簡易儲物網路（仿 Tom's Storage，免電力）、區塊加載器／進階區塊加載器、自動化農牧系統（農場管理器＋農田／牧場／林業／灑水器／自動漁網 6 台機器）、SFU 特殊附魔卷軸（13 種特殊附魔＋鐵砧／砂輪整合）。
-  - **介面、社交與系統**：Jade 頂部 HUD、模組化側邊欄資訊板（含材料規劃進度、基岩版真實 Ping 解析）、食物飽食度 Lore、聊天室 `[item]`/`[inv]` 展示、Discord 雙向橋接與事件通知、定時重啟管理、軍械題庫快問快答、附加資源包推送、SQLite／MySQL／MariaDB 統一資料庫與遷移系統、`BridgeModule` 分模組熱重載。
+  - **傳送與探索**：家園、TPA、公開地標（Warp）、返回（Back）、隨機傳送（RTP）、`/top` 直達頂層、跨維度傳送門網路（`portal/`）、歸航無縫傳送動畫（含多主題特效）、個人探索路徑點（含跨世界／好友分享／自訂圖示與重設位置同步至家園／地標／領地）、地獄上層基岩穿透、靈魂出竅（支援雙擊潛行與點擊假人回魂）。
+  - **生存與領地**：領地系統（完整對齊 Residence **63 項 Flags**，含 `SPECIAL_SPAWN`／`SHOOT`／`ELYTRA`／`PRESSURE`／`DIODE`／`MOB_ENTRY`／`WITHER_SPAWN`／`DRY_UP`／`MOB_KILLING`／`ANVIL_BREAK`／`HEALING`／`FEED`／`ITEM_DURABILITY`、Land v2 Phase 1 進出訊息／範本／自訂傳送點／踢人黑名單、好友額度協助擴充、圈地工具防免費挖礦）、連鎖砍樹、連鎖挖礦、樹葉快速腐爛（支援 Slimefun／ExoticGarden 樹葉、26 鄰格種子 BFS 與距離重試）、右鍵收割（含不掉種子）、自動補貨、自動整理、自動切換最佳工具（`/bt`）、雜物過濾、耐久防爆、頭飾防誤戴、栓繩優化、村民背包檢視／編輯、生物特化命名、銅塊氧還（原版斧頭）、蜂箱資訊、夜魅控制（`/pt`）、鐵砧懲罰查詢與解除 40 級上限（`/rct`）、靈魂火焰世界內轉化（`alchemy/`）。
+  - **Slimefun 整合、裝備養成與自訂機器**：實用橋接終端、SFU 任務書、統一擴充總覽分類（`SfuGuideCategoryRegistry`，指南書首頁僅保留 3 格：`-100`／`-99`／`-98`）、個人功能總控面板（單頁開關＋DB 持久化）、世界便利功能總覽、遊戲內 Slimefun 新手教學（Paper Dialog + 基岩表單）、製作材料規劃器與進度 HUD、快速開啟黏液背包、多方塊批次合成、多方塊結構基底框架＋診斷／拆卸板手＋3D `BlockDisplay` 投影、SFU 生存調試棒、簡易儲物網路（仿 Tom's Storage，免電力）、區塊加載器／進階區塊加載器、自動化農牧系統（6 台機器）、SFU 特殊附魔卷軸（13 種特殊附魔＋鐵砧／砂輪整合）、**裝備詞綴／寶石／拆解台（`affix/`，含 3 階詞綴材料與 4 合 1 升階、附魔／鍛造／一般怪／釣魚多來源取得）**、**Apotheosis 擴充（`apotheosis/`，含刷怪籠改造、寶石粉、附魔台三屬性與突破原版附魔上限、個人化戰利品箱、野外流氓刷怪籠）**、**菁英怪與世界階級（`elite/`，領地內禁止生成）**、**地牢副本系統（`dungeon/`）**、**生態釣魚與圖鑑（`fishing/`）**、**飾品欄系統（`accessory/`）**。
+  - **介面、社交與系統**：Jade 頂部 HUD、模組化側邊欄資訊板（含材料規劃進度、掃地倒數時間窗追蹤、基岩版真實 Ping 解析）、食物飽食度 Lore、聊天室 `[item]`/`[inv]` 展示、Discord 雙向橋接與事件通知、定時重啟管理、軍械題庫快問快答、附加資源包推送（Java + Bedrock，目前 Release `pack-v4`）、SQLite／MySQL／MariaDB 統一資料庫與遷移系統、`BridgeModule` 分模組熱重載。
 
 ## 2. 技術棧與相容性
 
@@ -35,11 +35,11 @@
 - 主類別：`com.kubryan.sfutilitybridge.SFUtilityBridge`
 - `config/`（`ConfigManager`）：設定檔分為根目錄核心 `config.yml` 與 4 大分類資料夾（`system/`、`ui/`、`gameplay/`、`content/`），透過 `SFUtilityBridge#getConfig()` 提供合併檢視並自動遷移舊版根目錄設定。新增可設定項目時請放進對應分類檔（例如生存與機器放 `gameplay/survival.yml`），不要再把所有項目堆回根目錄 `config.yml`。
 - `database/`（`DatabaseManager`、`AbstractRepository`、`MigrationRunner`、`SqlDialect`）：統一支援 SQLite / MySQL / MariaDB 與版號遷移，資料庫不可用時降級為本地 YAML。
-- `module/`（`BridgeModule`、`ModuleRegistry`）：支援 `/sfbridge reload <模組>` 單獨熱重載指定子系統（`land`、`storage`、`farm`、`enchant`、`chat`、`hud`、`discord`、`survival`、`tutorial`、`planner`、`chunkloader`）。
+- `module/`（`BridgeModule`、`ModuleRegistry`）：支援 `/sfbridge reload <模組>` 單獨熱重載指定子系統（`land`、`storage`、`farm`、`enchant`、`affix`、`apotheosis`、`elite`、`dungeon`、`fishing`、`accessory`、`portal`、`chat`、`hud`、`discord`、`survival`、`tutorial`、`planner`、`chunkloader` 等）。
 - `service/` + `provider/essentials/` + `provider/luckperms/` + `provider/noop/`：功能介面、實作與無插件降級。
-- `gui/`（含 `BaseMenu`、`MainMenu`、`ConvenienceGuideMenu` 等）：Java 版箱子 GUI。
-- `bedrock/`（`BedrockFormManager`）：基岩版 Floodgate / Cumulus 表單。改 Java GUI 功能時，必須檢查基岩版是否也需要同步修改，反之亦然。
-- 各獨立業務套件：`land/`、`storage/`、`farm/`、`multiblock/`、`enchant/`、`preferences/`、`chat/`、`planner/`、`tutorial/`、`chunkloader/`、`backpack/`、`debugstick/`、`leash/`、`villager/`、`naming/`、`copper/`、`beehive/`、`tool/`、`nether/`、`phantom/`、`anvil/`、`soul/`、`discord/`、`hud/`、`quest/`、`waypoint/`、`sort/`、`filter/`、`durability/`、`chop/`、`mining/`、`restock/`、`harvest/`、`food/`、`pack/`、`quiz/`、`system/`、`slimefun/`。不要把所有邏輯塞回主類別或 GUI 類別。
+- `gui/`（含 `BaseMenu`、`MainMenu`／`MainMenuCategoryRenderer`／`MainMenuClickRouter`、`GenericIconPickerMenu`、`GenericRelocateConfirmMenu`、`ConvenienceGuideMenu` 等）：Java 版箱子 GUI。
+- `bedrock/`（`BedrockFormManager`、`BedrockFormSupport` 及各系統表單）：基岩版 Floodgate / Cumulus 表單。改 Java GUI 功能時，必須檢查基岩版是否也需要同步修改，反之亦然。
+- 各獨立業務套件：`accessory/`、`affix/`、`alchemy/`、`anvil/`、`apotheosis/`、`backpack/`、`beehive/`、`chat/`、`chop/`、`chunkloader/`、`combat/`、`command/`、`cooldown/`、`copper/`、`debugstick/`、`decor/`、`discord/`、`dungeon/`、`durability/`、`elite/`、`enchant/`、`farm/`、`filter/`、`fishing/`、`food/`、`harvest/`、`hud/`、`land/`、`leafdecay/`、`leash/`、`lore/`、`mcmmo/`、`mining/`、`multiblock/`、`naming/`、`nether/`、`phantom/`、`planner/`、`portal/`、`pose/`、`preferences/`、`quest/`、`quiz/`、`research/`、`resourcepack/`、`restock/`、`slimefun/`（含 `SfuGuideCategoryRegistry`）、`sort/`、`soul/`、`storage/`、`system/`、`teleport/`、`tool/`、`tpa/`、`tutorial/`、`villager/`、`waypoint/`、`xp/`。不要把所有邏輯塞回主類別或 GUI 類別。
 - 新增指令或權限時，必須同步更新 `plugin.yml`。
 
 ## 4. 玩家體驗與遊戲平衡
@@ -88,7 +88,8 @@
 ## 8. 測試要求
 
 - 修改後至少執行 `./gradlew.bat build --no-daemon`（會自動執行 `src/test/java` 內的 JUnit 5 測試）。
-- 新增核心純邏輯、解析器、權限判定、數學計算或資料庫遷移時，優先補上對應的 JUnit 5 單元測試。
+- 新增核心純邏輯、解析器、權限判定、數學計算或資料庫遷移時，優先補上對應的 JUnit 5 單元測試；**純邏輯測試禁止直接呼叫 Paper `Registry` 相關方法（如 `Material.isSolid()`、`Tag.*.isTagged()`），否則會拋出 `ExceptionInInitializerError`**，請改用參數化 boolean 或純靜態 helper。
+- Windows 環境使用 PowerShell 5.1（用 `;` 串接指令，勿用 `&&`/`||`）；打包資源包執行 `powershell -ExecutionPolicy Bypass -File "resourcepack\build-pack.ps1"`。
 - 涉及 GUI 時，Java 版與基岩版都要驗證。
 - 涉及設定時，驗證 `/sfbridge reload`（或 `/sfbridge reload <模組>`）生效，且舊設定缺新欄位時仍可正常啟動。
 - 涉及權限、領地、容器存取與刪除時，驗證一般玩家、OP、無權限、背包滿、離線與斷線等邊界情況。

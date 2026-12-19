@@ -88,14 +88,91 @@ class LandV2Phase1Test {
     }
 
     @Test
-    void bypassesSpawnerAndTrialSpawnerInLandClaims() {
+    void separatesSpecialSpawnFromNaturalAndCommandSpawns() {
         assertTrue(LandEntityProtectionListener.isSpawnReasonBypassed(CreatureSpawnEvent.SpawnReason.CUSTOM));
         assertTrue(LandEntityProtectionListener.isSpawnReasonBypassed(CreatureSpawnEvent.SpawnReason.COMMAND));
-        assertTrue(LandEntityProtectionListener.isSpawnReasonBypassed(CreatureSpawnEvent.SpawnReason.SPAWNER));
-        assertTrue(LandEntityProtectionListener.isSpawnReasonBypassed(CreatureSpawnEvent.SpawnReason.TRIAL_SPAWNER));
-
-        assertFalse(LandEntityProtectionListener.isSpawnReasonBypassed(CreatureSpawnEvent.SpawnReason.NATURAL));
+        assertFalse(LandEntityProtectionListener.isSpawnReasonBypassed(CreatureSpawnEvent.SpawnReason.SPAWNER));
+        assertFalse(LandEntityProtectionListener.isSpawnReasonBypassed(CreatureSpawnEvent.SpawnReason.TRIAL_SPAWNER));
         assertFalse(LandEntityProtectionListener.isSpawnReasonBypassed(CreatureSpawnEvent.SpawnReason.ENDER_PEARL));
-        assertFalse(LandEntityProtectionListener.isSpawnReasonBypassed(CreatureSpawnEvent.SpawnReason.SPAWNER_EGG));
+
+        assertTrue(LandEntityProtectionListener.isSpecialSpawnReason(CreatureSpawnEvent.SpawnReason.SPAWNER));
+        assertTrue(LandEntityProtectionListener.isSpecialSpawnReason(CreatureSpawnEvent.SpawnReason.TRIAL_SPAWNER));
+        assertTrue(LandEntityProtectionListener.isSpecialSpawnReason(CreatureSpawnEvent.SpawnReason.ENDER_PEARL));
+        assertFalse(LandEntityProtectionListener.isSpecialSpawnReason(CreatureSpawnEvent.SpawnReason.NATURAL));
+        assertFalse(LandEntityProtectionListener.isSpecialSpawnReason(CreatureSpawnEvent.SpawnReason.SPAWNER_EGG));
+
+        assertTrue(LandFlag.SPECIAL_SPAWN.fallbackDefault());
+        assertFalse(LandFlag.SHOOT.fallbackDefault());
+        assertTrue(LandFlag.ELYTRA.fallbackDefault());
+        assertTrue(LandFlag.TRUSTED_FRIEND_FLAGS.contains(LandFlag.SHOOT));
+        assertTrue(LandFlag.TRUSTED_FRIEND_FLAGS.contains(LandFlag.ELYTRA));
+
+        UUID owner = UUID.randomUUID();
+        Claim claim = new Claim(UUID.randomUUID(), owner, "Shop", "world", null, 0, 10, 0, 10, null, 1L, 1L);
+        LandFlagPreset.PUBLIC_SHOP.applyTo(claim);
+        assertEquals(FlagState.DENY, claim.getClaimFlag(LandFlag.MONSTER_SPAWN));
+        assertEquals(FlagState.DENY, claim.getClaimFlag(LandFlag.ELYTRA));
+        assertEquals(FlagState.DENY, claim.getClaimFlag(LandFlag.SHOOT));
+        assertEquals(FlagState.INHERIT, claim.getClaimFlag(LandFlag.SPECIAL_SPAWN));
+
+        LandFlagPreset.AFK_SAFE_ZONE.applyTo(claim);
+        assertEquals(FlagState.DENY, claim.getClaimFlag(LandFlag.SPECIAL_SPAWN));
+        assertEquals(FlagState.DENY, claim.getClaimFlag(LandFlag.MOB_ENTRY));
+        assertEquals(FlagState.DENY, claim.getClaimFlag(LandFlag.WITHER_SPAWN));
+    }
+
+    @Test
+    void verifiesResidenceTier1FlagsAndPresets() {
+        assertTrue(LandFlag.MOB_ENTRY.fallbackDefault());
+        assertFalse(LandFlag.WITHER_SPAWN.fallbackDefault());
+        assertTrue(LandFlag.DRY_UP.fallbackDefault());
+        assertFalse(LandFlag.PRESSURE.fallbackDefault());
+        assertFalse(LandFlag.DIODE.fallbackDefault());
+
+        assertTrue(LandFlag.TRUSTED_FRIEND_FLAGS.contains(LandFlag.PRESSURE));
+        assertTrue(LandFlag.TRUSTED_FRIEND_FLAGS.contains(LandFlag.DIODE));
+
+        assertEquals(LandFlag.MOB_ENTRY, LandFlag.fromKey("mob-entry"));
+        assertEquals(LandFlag.WITHER_SPAWN, LandFlag.fromKey("wither-spawn"));
+        assertEquals(LandFlag.DRY_UP, LandFlag.fromKey("dry-up"));
+        assertEquals(LandFlag.PRESSURE, LandFlag.fromKey("pressure"));
+        assertEquals(LandFlag.DIODE, LandFlag.fromKey("diode"));
+
+        Claim claim = new Claim(UUID.randomUUID(), UUID.randomUUID(), "Base", "world", null, 0, 10, 0, 10, null, 1L, 1L);
+        LandFlagPreset.PRIVATE_HOME.applyTo(claim);
+        assertEquals(FlagState.DENY, claim.getClaimFlag(LandFlag.PRESSURE));
+        assertEquals(FlagState.DENY, claim.getClaimFlag(LandFlag.DIODE));
+        assertEquals(FlagState.DENY, claim.getClaimFlag(LandFlag.WITHER_SPAWN));
+
+        LandFlagPreset.PUBLIC_SHOP.applyTo(claim);
+        assertEquals(FlagState.ALLOW, claim.getClaimFlag(LandFlag.PRESSURE));
+        assertEquals(FlagState.DENY, claim.getClaimFlag(LandFlag.MOB_ENTRY));
+    }
+
+    @Test
+    void verifiesResidenceTier2FlagsAndPresets() {
+        assertTrue(LandFlag.MOB_KILLING.fallbackDefault());
+        assertTrue(LandFlag.ANVIL_BREAK.fallbackDefault());
+        assertFalse(LandFlag.HEALING.fallbackDefault());
+        assertFalse(LandFlag.FEED.fallbackDefault());
+
+        assertTrue(LandFlag.TRUSTED_FRIEND_FLAGS.contains(LandFlag.MOB_KILLING));
+
+        assertEquals(LandFlag.MOB_KILLING, LandFlag.fromKey("mob-killing"));
+        assertEquals(LandFlag.ANVIL_BREAK, LandFlag.fromKey("anvil-break"));
+        assertEquals(LandFlag.HEALING, LandFlag.fromKey("healing"));
+        assertEquals(LandFlag.FEED, LandFlag.fromKey("feed"));
+
+        Claim claim = new Claim(UUID.randomUUID(), UUID.randomUUID(), "AFK", "world", null, 0, 10, 0, 10, null, 1L, 1L);
+        LandFlagPreset.PUBLIC_SHOP.applyTo(claim);
+        assertEquals(FlagState.DENY, claim.getClaimFlag(LandFlag.ANVIL_BREAK));
+
+        LandFlagPreset.AFK_SAFE_ZONE.applyTo(claim);
+        assertEquals(FlagState.ALLOW, claim.getClaimFlag(LandFlag.HEALING));
+        assertEquals(FlagState.ALLOW, claim.getClaimFlag(LandFlag.FEED));
+        assertEquals(FlagState.DENY, claim.getClaimFlag(LandFlag.ANVIL_BREAK));
+
+        assertTrue(LandFlag.ITEM_DURABILITY.fallbackDefault());
+        assertEquals(LandFlag.ITEM_DURABILITY, LandFlag.fromKey("item-durability"));
     }
 }

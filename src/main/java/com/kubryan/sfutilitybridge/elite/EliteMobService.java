@@ -34,6 +34,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -83,9 +84,9 @@ public final class EliteMobService implements Listener {
     private final Map<ChunkGroupKey, Long> chunkGroupCooldowns = new ConcurrentHashMap<>();
     private final Map<UUID, BossBar> activeBossBars = new ConcurrentHashMap<>();
     private final Map<UUID, Map<UUID, Double>> damageTracker = new ConcurrentHashMap<>();
-    private final Map<UUID, Long> summonerCooldowns = new ConcurrentHashMap<>();
     private final Map<UUID, Double> mcmmoXpEarnedOnElite = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> lastCombatTargetByPlayer = new ConcurrentHashMap<>();
+    private final EliteAffixHandler affixHandler;
 
     private BukkitTask bossBarTask;
 
@@ -101,6 +102,7 @@ public final class EliteMobService implements Listener {
         this.eliteAffixesKey = new NamespacedKey(plugin, "sfu_elite_affixes");
         this.eliteWorldTierKey = new NamespacedKey(plugin, "sfu_elite_world_tier");
         this.eliteMinionKey = new NamespacedKey(plugin, "sfu_elite_minion");
+        this.affixHandler = new EliteAffixHandler(plugin, this.eliteMinionKey);
     }
 
     public void setLootProvider(EliteLootProvider lootProvider) {
@@ -121,7 +123,7 @@ public final class EliteMobService implements Listener {
         }
         activeBossBars.clear();
         damageTracker.clear();
-        summonerCooldowns.clear();
+        affixHandler.clearAll();
         mcmmoXpEarnedOnElite.clear();
         lastCombatTargetByPlayer.clear();
         chunkGroupCooldowns.clear();
@@ -169,20 +171,34 @@ public final class EliteMobService implements Listener {
     }
 
     /**
-     * 將指定生物轉換為菁英怪（冪等，支援管理員手動生成與自然轉換）。
+     * 將指定生物轉換為菁英怪（冪等，依互斥規則自動抽選無衝突詞條）。
      */
     public void convertToElite(LivingEntity entity, EliteTier tier, int worldTier, boolean initialHeal) {
         if (entity == null || tier == null) {
             return;
         }
-        List<EliteAffix> pool = new ArrayList<>(List.of(EliteAffix.values()));
-        Collections.shuffle(pool, ThreadLocalRandom.current());
-        int count = Math.min(tier.getAffixCount(), pool.size());
-        Set<EliteAffix> chosen = EnumSet.noneOf(EliteAffix.class);
+        Set<EliteAffix> chosen = EliteAffixHandler.rollCompatibleAffixes(tier.getAffixCount(), ThreadLocalRandom.current());
+        convertToEliteWithAffixes(entity, tier, worldTier, chosen, initialHeal);
+    }
+
+    /**
+     * 將指定生物轉換為帶有指定詞條組合的菁英怪（供管理員指令實測用）。
+     */
+    public void convertToEliteWithAffixes(
+            LivingEntity entity,
+            EliteTier tier,
+            int worldTier,
+            Set<EliteAffix> chosen,
+            boolean initialHeal
+    ) {
+        if (entity == null || tier == null) {
+            return;
+        }
+        Set<EliteAffix> safeAffixes = (chosen == null || chosen.isEmpty())
+                ? EliteAffixHandler.rollCompatibleAffixes(tier.getAffixCount(), ThreadLocalRandom.current())
+                : EnumSet.copyOf(chosen);
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < count; i++) {
-            EliteAffix a = pool.get(i);
-            chosen.add(a);
+        for (EliteAffix a : safeAffixes) {
             if (!sb.isEmpty()) {
                 sb.append(',');
             }
@@ -194,8 +210,8 @@ public final class EliteMobService implements Listener {
         pdc.set(eliteAffixesKey, PersistentDataType.STRING, sb.toString());
         pdc.set(eliteWorldTierKey, PersistentDataType.INTEGER, Math.max(0, worldTier));
 
-        applyEliteAttributesIdempotent(entity, tier, worldTier, chosen, initialHeal);
-        updateEliteNameAndBar(entity, tier, chosen);
+        applyEliteAttributesIdempotent(entity, tier, worldTier, safeAffixes, initialHeal);
+        updateEliteNameAndBar(entity, tier, safeAffixes);
     }
 
     private void applyEliteAttributesIdempotent(
@@ -276,7 +292,7 @@ public final class EliteMobService implements Listener {
         }
         Component title = BaseMenu.colorizeItemText(
                 tier.getColorCode() + "&l" + tier.getTitlePrefix() + " &f"
-                        + entity.getType().name().toLowerCase().replace('_', ' ') + affixTags
+                        + localizedMobName(entity.getType()) + affixTags
         );
         entity.customName(title);
         entity.setCustomNameVisible(true);
@@ -302,6 +318,7 @@ public final class EliteMobService implements Listener {
         }
         double rangeSq = config.getBossBarRange() * config.getBossBarRange();
         Iterator<Map.Entry<UUID, BossBar>> it = activeBossBars.entrySet().iterator();
+        int tickCounter = 0;
         while (it.hasNext()) {
             Map.Entry<UUID, BossBar> entry = it.next();
             Entity ent = Bukkit.getEntity(entry.getKey());
@@ -310,9 +327,11 @@ public final class EliteMobService implements Listener {
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     p.hideBossBar(bar);
                 }
+                affixHandler.cleanupEntity(entry.getKey());
                 it.remove();
                 continue;
             }
+            affixHandler.tickRegenerating(living, getEliteAffixes(living), (tickCounter++ % 2) == 0);
             updateBarProgress(living, bar);
             Location loc = living.getLocation();
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -401,6 +420,7 @@ public final class EliteMobService implements Listener {
     @EventHandler
     public void onEntitiesUnload(EntitiesUnloadEvent event) {
         for (Entity entity : event.getEntities()) {
+            affixHandler.cleanupEntity(entity.getUniqueId());
             BossBar bar = activeBossBars.remove(entity.getUniqueId());
             if (bar != null) {
                 for (Player p : Bukkit.getOnlinePlayers()) {
@@ -426,78 +446,28 @@ public final class EliteMobService implements Listener {
             return;
         }
 
-        // 1. 菁英怪攻擊目標：統一在此套用傷害倍率縮放（含箭矢／藥水）＋嗜血／劇毒／狂暴
+        // 1. 菁英怪攻擊目標：非玩家目標直接套用倍率；玩家目標交由 PersonalWorldTierManager (HIGHEST) 統一合併防疊乘
         LivingEntity eliteAttacker = resolveEliteDamager(event.getDamager());
         if (eliteAttacker != null) {
-            EliteTier tier = EliteTier.fromStars(getEliteStars(eliteAttacker));
             Set<EliteAffix> affixes = getEliteAffixes(eliteAttacker);
-            int worldTier = eliteAttacker.getPersistentDataContainer().getOrDefault(eliteWorldTierKey, PersistentDataType.INTEGER, 0);
-
-            double rawMult = tier.getRawDamageMultiplier() * (1.0 + worldTier * 0.15);
-            if (affixes.contains(EliteAffix.BERSERK)) {
-                AttributeInstance maxHpAttr = eliteAttacker.getAttribute(Attribute.MAX_HEALTH);
-                double maxHp = maxHpAttr != null ? maxHpAttr.getValue() : 20.0;
-                if (maxHp > 0.0 && (eliteAttacker.getHealth() / maxHp) <= 0.45) {
-                    rawMult *= 1.35;
-                }
-            }
-            double scaledMult = config.scaleDamageMultiplier(rawMult);
+            double scaledMult = computeEliteScaledDamageMult(eliteAttacker);
+            boolean handledByPersonalTier = event.getEntity() instanceof Player
+                    && plugin.getEliteManager() != null
+                    && plugin.getEliteManager().getPersonalTierManager() != null;
             double finalDmg = event.getDamage() * scaledMult;
-            event.setDamage(finalDmg);
-
-            if (affixes.contains(EliteAffix.LIFESTEAL)) {
-                AttributeInstance maxHpAttr = eliteAttacker.getAttribute(Attribute.MAX_HEALTH);
-                double maxHp = maxHpAttr != null ? maxHpAttr.getValue() : 20.0;
-                eliteAttacker.setHealth(Math.min(maxHp, eliteAttacker.getHealth() + Math.min(finalDmg * 0.25, 6.0)));
+            if (!handledByPersonalTier) {
+                event.setDamage(finalDmg);
             }
-            if (affixes.contains(EliteAffix.VENOM) && event.getEntity() instanceof LivingEntity victim) {
-                victim.addPotionEffect(new PotionEffect(PotionEffectType.POISON, 60, 0, true, true));
-            }
+            affixHandler.onEliteAttack(event, eliteAttacker, affixes, finalDmg);
         }
 
-        // 2. 菁英怪受擊：追蹤玩家傷害歸屬＋反傷／召喚詞綴
+        // 2. 菁英怪受擊：追蹤玩家傷害歸屬＋委派全部詞條防禦／機動／反擊效果
         if (event.getEntity() instanceof LivingEntity eliteVictim && isElite(eliteVictim)) {
-            if (attackerPlayer != null) {
+            Set<EliteAffix> affixes = getEliteAffixes(eliteVictim);
+            boolean dodged = affixHandler.onEliteDamaged(event, eliteVictim, affixes, attackerPlayer);
+            if (!dodged && attackerPlayer != null) {
                 damageTracker.computeIfAbsent(eliteVictim.getUniqueId(), k -> new ConcurrentHashMap<>())
                         .merge(attackerPlayer.getUniqueId(), event.getFinalDamage(), Double::sum);
-            }
-            Set<EliteAffix> affixes = getEliteAffixes(eliteVictim);
-            if (affixes.contains(EliteAffix.THORNS) && attackerPlayer != null) {
-                double reflect = Math.min(event.getDamage() * 0.15, 5.0);
-                if (reflect > 0.2) {
-                    CombatRecursionGuard.runOnce(() -> attackerPlayer.damage(reflect, eliteVictim));
-                }
-            }
-            if (affixes.contains(EliteAffix.SUMMONER) && attackerPlayer != null) {
-                trySummonMinions(eliteVictim);
-            }
-        }
-    }
-
-    private void trySummonMinions(LivingEntity elite) {
-        long now = System.currentTimeMillis();
-        Long last = summonerCooldowns.get(elite.getUniqueId());
-        if (last != null && (now - last) < 15_000L) {
-            return;
-        }
-        summonerCooldowns.put(elite.getUniqueId(), now);
-        Location base = elite.getLocation();
-        for (int i = 0; i < 2; i++) {
-            Location spawnLoc = base.clone().add(
-                    ThreadLocalRandom.current().nextDouble(-2.0, 2.0),
-                    0.2,
-                    ThreadLocalRandom.current().nextDouble(-2.0, 2.0)
-            );
-            Entity spawned = base.getWorld().spawnEntity(spawnLoc, EntityType.ZOMBIE);
-            if (spawned instanceof LivingEntity minion) {
-                minion.getPersistentDataContainer().set(eliteMinionKey, PersistentDataType.BYTE, (byte) 1);
-                minion.customName(BaseMenu.colorizeItemText("&d[召喚僕從]"));
-                minion.setCustomNameVisible(true);
-                AttributeInstance maxHp = minion.getAttribute(Attribute.MAX_HEALTH);
-                if (maxHp != null) {
-                    maxHp.setBaseValue(10.0);
-                    minion.setHealth(10.0);
-                }
             }
         }
     }
@@ -524,26 +494,14 @@ public final class EliteMobService implements Listener {
                 p.hideBossBar(bar);
             }
         }
-        summonerCooldowns.remove(id);
+        affixHandler.cleanupEntity(id);
         mcmmoXpEarnedOnElite.remove(id);
 
         EliteTier tier = EliteTier.fromStars(getEliteStars(entity));
         Set<EliteAffix> affixes = getEliteAffixes(entity);
         int worldTier = entity.getPersistentDataContainer().getOrDefault(eliteWorldTierKey, PersistentDataType.INTEGER, 0);
 
-        // 爆裂詞綴：死亡純傷害爆炸（絕不破壞方塊）
-        if (affixes.contains(EliteAffix.VOLATILE)) {
-            Location loc = entity.getLocation();
-            loc.getWorld().spawnParticle(Particle.EXPLOSION_EMITTER, loc, 1);
-            loc.getWorld().playSound(loc, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 1.0f);
-            CombatRecursionGuard.runOnce(() -> {
-                for (Entity near : entity.getNearbyEntities(4.0, 3.0, 4.0)) {
-                    if (near instanceof Player p && p.isValid() && !p.isDead()) {
-                        p.damage(Math.min(10.0, 4.0 + tier.getStars() * 1.5), entity);
-                    }
-                }
-            });
-        }
+        affixHandler.onEliteDeath(entity, tier, affixes);
 
         // 驗算傷害歸屬（單一共享掉落池，不依人數倍增）
         Map<UUID, Double> contrib = damageTracker.remove(id);
@@ -570,7 +528,44 @@ public final class EliteMobService implements Listener {
             }
             List<ItemStack> sharedDrops = lootProvider.generateSharedDrops(tier, worldTier, entity.getLocation(), contributors);
             event.getDrops().addAll(sharedDrops);
+        } else if (contrib != null && !contrib.isEmpty()) {
+            for (UUID uid : contrib.keySet()) {
+                Player p = Bukkit.getPlayer(uid);
+                if (p != null && p.isOnline()) {
+                    p.sendMessage(BaseMenu.colorizeItemText("&7[菁英] 玩家對本隻傷害未達門檻，本次未觸發額外共享掉落池。"));
+                }
+            }
         }
+    }
+
+    public static String localizedMobName(EntityType type) {
+        if (type == null) {
+            return "怪物";
+        }
+        return switch (type) {
+            case ZOMBIE -> "殭屍";
+            case SKELETON -> "骷髏";
+            case SPIDER -> "蜘蛛";
+            case CAVE_SPIDER -> "洞穴蜘蛛";
+            case CREEPER -> "苦力怕";
+            case HUSK -> "屍殼";
+            case STRAY -> "流髑";
+            case DROWNED -> "沉屍";
+            case WITHER_SKELETON -> "凋零骷髏";
+            case BLAZE -> "烈焰使者";
+            case PIGLIN_BRUTE -> "豬布林蠻兵";
+            case ENDERMAN -> "終界使者";
+            case PILLAGER -> "掠奪者";
+            case VINDICATOR -> "衛道士";
+            case BOGGED -> "沼澤骷髏";
+            case BREEZE -> "旋風使者";
+            case SLIME -> "史萊姆";
+            case MAGMA_CUBE -> "岩漿怪";
+            case WITCH -> "女巫";
+            case PHANTOM -> "夜魅";
+            case ZOMBIFIED_PIGLIN -> "殭屍化豬布林";
+            default -> type.name().toLowerCase().replace('_', ' ');
+        };
     }
 
     /**
@@ -644,6 +639,28 @@ public final class EliteMobService implements Listener {
         double allowed = Math.min(rawXp, remaining);
         mcmmoXpEarnedOnElite.put(targetId, already + allowed);
         return (float) allowed;
+    }
+
+    /**
+     * 計算指定菁英怪經縮放後的傷害倍率（含星級、世界階級與狂暴狀態）。
+     */
+    public double computeEliteScaledDamageMult(LivingEntity eliteAttacker) {
+        if (eliteAttacker == null || !isElite(eliteAttacker)) {
+            return 1.0;
+        }
+        EliteTier tier = EliteTier.fromStars(getEliteStars(eliteAttacker));
+        Set<EliteAffix> affixes = getEliteAffixes(eliteAttacker);
+        int worldTier = eliteAttacker.getPersistentDataContainer().getOrDefault(eliteWorldTierKey, PersistentDataType.INTEGER, 0);
+
+        double rawMult = tier.getRawDamageMultiplier() * (1.0 + worldTier * 0.15);
+        if (affixes.contains(EliteAffix.BERSERK)) {
+            AttributeInstance maxHpAttr = eliteAttacker.getAttribute(Attribute.MAX_HEALTH);
+            double maxHp = maxHpAttr != null ? maxHpAttr.getValue() : 20.0;
+            if (maxHp > 0.0 && (eliteAttacker.getHealth() / maxHp) <= 0.45) {
+                rawMult *= 1.35;
+            }
+        }
+        return config.scaleDamageMultiplier(rawMult);
     }
 
     private Player resolveAttackingPlayer(Entity damager) {

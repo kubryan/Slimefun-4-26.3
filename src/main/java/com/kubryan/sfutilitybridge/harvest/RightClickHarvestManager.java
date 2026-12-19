@@ -223,6 +223,7 @@ public class RightClickHarvestManager implements Listener {
         boolean skipSeeds = isSkipSeedsEnabledFor(player);
         World world = block.getWorld();
         Location dropLocation = block.getLocation().add(0.5, 0.5, 0.5);
+        List<ItemStack> filteredDrops = new ArrayList<>();
         for (ItemStack drop : drops) {
             if (drop == null || drop.getType().isAir() || drop.getAmount() <= 0) {
                 continue;
@@ -230,6 +231,14 @@ public class RightClickHarvestManager implements Listener {
             if (skipSeeds && isSeedDrop(drop, sfEnabled)) {
                 continue;
             }
+            filteredDrops.add(drop);
+        }
+        var sem = plugin.getSpecialEnchantManager();
+        var enchantUtil = (sem != null && sem.isFeatureEnabled()) ? sem.getUtil() : null;
+        List<ItemStack> groundDrops = (holdingHoe && enchantUtil != null)
+                ? enchantUtil.processHarvestedDrops(player, mainHand, dropLocation, filteredDrops)
+                : filteredDrops;
+        for (ItemStack drop : groundDrops) {
             world.dropItemNaturally(dropLocation, drop);
         }
 
@@ -325,11 +334,27 @@ public class RightClickHarvestManager implements Listener {
         if (guardActive && remaining <= 1) {
             return;
         }
-        int unbreaking = hoe.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.UNBREAKING);
-        if (unbreaking > 0 && java.util.concurrent.ThreadLocalRandom.current().nextInt(unbreaking + 1) > 0) {
+        var sem = plugin.getSpecialEnchantManager();
+        var enchantUtil = (sem != null && sem.isFeatureEnabled()) ? sem.getUtil() : null;
+        if (enchantUtil != null && enchantUtil.isInsuredBroken(hoe)) {
             return;
         }
-        int nextDamage = damageable.getDamage() + 1;
+        int adjustedRaw = (enchantUtil != null) ? enchantUtil.adjustRawToolDamageForCurse(hoe, 1) : 1;
+        int unbreaking = hoe.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.UNBREAKING);
+        int actualDamage = 0;
+        for (int i = 0; i < adjustedRaw; i++) {
+            if (unbreaking > 0 && java.util.concurrent.ThreadLocalRandom.current().nextInt(unbreaking + 1) > 0) {
+                continue;
+            }
+            actualDamage++;
+        }
+        if (actualDamage <= 0) {
+            return;
+        }
+        int nextDamage = damageable.getDamage() + actualDamage;
+        if (enchantUtil != null && enchantUtil.tryTriggerInsuranceLock(player, hoe, nextDamage, maxDurability)) {
+            return;
+        }
         if (nextDamage >= maxDurability) {
             if (guardActive) {
                 damageable.setDamage(Math.max(0, maxDurability - 1));

@@ -94,6 +94,17 @@ public class PlayerInfoMenu extends BaseMenu {
 
         List<String> survivalLore = new ArrayList<>();
         survivalLore.add("&7生命值：&c❤ " + String.format(Locale.ROOT, "%.1f", hp) + " &7/ &c" + String.format(Locale.ROOT, "%.1f", maxHp));
+        if (viewer.isHealthScaled()) {
+            survivalLore.add("&8  （愛心條已縮放顯示為 " + String.format(Locale.ROOT, "%.0f", viewer.getHealthScale() / 2.0) + " 顆心，實際上限以數值為準）");
+        }
+        if (plugin.getAffixManager() != null && plugin.getAffixManager().getConfig().isEnabled()) {
+            var affixTotals = plugin.getAffixManager().getAttributeManager().computeEquippedAffixTotals(viewer);
+            double vit = affixTotals.getOrDefault(com.kubryan.sfutilitybridge.affix.AffixType.VITALITY, 0.0);
+            if (vit > 0.0) {
+                survivalLore.add("&d  ▸ 詞綴生機加成：&f+" + String.format(Locale.ROOT, "%.1f", vit) + " 生命上限");
+            }
+            survivalLore.add("&8  ▸ 輸入 &f/sfbridge stats &8查看完整屬性明細");
+        }
         survivalLore.add("&7飽食度：&6" + viewer.getFoodLevel() + " &7/ 20 &8(飽和度 " + String.format(Locale.ROOT, "%.1f", viewer.getSaturation()) + ")");
         survivalLore.add("&7目前等級：&aLv." + viewer.getLevel() + " &8(" + Math.round(viewer.getExp() * 100f) + "%)");
         if (storedXp >= 0) {
@@ -102,7 +113,9 @@ public class PlayerInfoMenu extends BaseMenu {
         survivalLore.add("");
         survivalLore.add("&7擊殺怪物：&f" + String.format(Locale.ROOT, "%,d", mobKills) + " &8| &7死亡：&c" + deaths);
         survivalLore.add("&7步行里程：&b" + walkKm + " km");
-        placeCard(19, "survival", Material.GOLDEN_APPLE, "&a&l生存與經驗統計", survivalLore);
+        survivalLore.add("");
+        survivalLore.add("&e▸ 點擊開啟完整屬性加成總覽");
+        placeCard(19, "open-stats", Material.GOLDEN_APPLE, "&a&l生存與經驗統計", survivalLore);
 
         // Slot 21: 位置、世界與連線狀態
         Location loc = viewer.getLocation();
@@ -217,6 +230,10 @@ public class PlayerInfoMenu extends BaseMenu {
             case "refresh" -> {
                 playClickSound(player);
                 new PlayerInfoMenu(plugin, player).open();
+            }
+            case "open-stats" -> {
+                playClickSound(player);
+                new StatsOverviewMenu(plugin, player).open();
             }
             case "print-chat" -> {
                 playClickSound(player);

@@ -2,6 +2,7 @@ package com.kubryan.sfutilitybridge;
 
 import com.kubryan.sfutilitybridge.accessory.AccessoryManager;
 import com.kubryan.sfutilitybridge.alchemy.SoulFireAlchemyManager;
+import com.kubryan.sfutilitybridge.xp.XpOrbManager;
 import com.kubryan.sfutilitybridge.dungeon.DungeonManager;
 import com.kubryan.sfutilitybridge.portal.PortalModule;
 import com.kubryan.sfutilitybridge.affix.AffixManager;
@@ -156,6 +157,8 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     FishingManager fishingManager;
     AccessoryManager accessoryManager;
     SoulFireAlchemyManager soulFireAlchemyManager;
+    XpOrbManager xpOrbManager;
+    com.kubryan.sfutilitybridge.gui.TerminalShortcutStore terminalShortcutStore;
     DungeonManager dungeonManager;
     PortalModule portalModule;
 
@@ -268,6 +271,8 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public FishingManager getFishingManager() { return fishingManager; }
     public AccessoryManager getAccessoryManager() { return accessoryManager; }
     public SoulFireAlchemyManager getSoulFireAlchemyManager() { return soulFireAlchemyManager; }
+    public XpOrbManager getXpOrbManager() { return xpOrbManager; }
+    public com.kubryan.sfutilitybridge.gui.TerminalShortcutStore getTerminalShortcutStore() { return terminalShortcutStore; }
     public DungeonManager getDungeonManager() { return dungeonManager; }
     public PortalModule getPortalModule() { return portalModule; }
 

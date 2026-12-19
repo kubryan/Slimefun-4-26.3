@@ -39,7 +39,12 @@ public final class FastLeafDecayManager {
     private final Map<Long, List<LeafCoord>> scheduledBuckets = new HashMap<>();
     private final ArrayDeque<LeafCoord> readyQueue = new ArrayDeque<>();
     private final Map<LeafCoord, Integer> retryCounts = new HashMap<>();
+    private final Map<LeafCoord, Integer> leafTreeIds = new HashMap<>();
+    private final Map<Integer, Integer> treePendingCounts = new HashMap<>();
+    private final Map<Integer, Integer> treeSaplingDrops = new HashMap<>();
+    private int nextTreeId = 1;
     private volatile double slimefunSaplingDropChance;
+    private volatile int slimefunMaxSaplingsPerTree;
 
     private BukkitTask tickTask;
     private long currentTick = 0L;
@@ -48,6 +53,7 @@ public final class FastLeafDecayManager {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.config = FastLeafDecayConfig.fromConfig(plugin.getConfig());
         this.slimefunSaplingDropChance = loadSlimefunSaplingDropChance();
+        this.slimefunMaxSaplingsPerTree = loadSlimefunMaxSaplingsPerTree();
     }
 
     /**
@@ -61,6 +67,7 @@ public final class FastLeafDecayManager {
         FastLeafDecayConfig newConfig = FastLeafDecayConfig.fromConfig(plugin.getConfig());
         this.config = newConfig;
         this.slimefunSaplingDropChance = loadSlimefunSaplingDropChance();
+        this.slimefunMaxSaplingsPerTree = loadSlimefunMaxSaplingsPerTree();
         if (!newConfig.enabled()) {
             shutdown();
         }
@@ -75,14 +82,25 @@ public final class FastLeafDecayManager {
         readyQueue.clear();
         queuedCoords.clear();
         retryCounts.clear();
+        leafTreeIds.clear();
+        treePendingCounts.clear();
+        treeSaplingDrops.clear();
         currentTick = 0L;
     }
 
     private double loadSlimefunSaplingDropChance() {
         return Math.clamp(
-                plugin.getConfig().getDouble("fast-leaf-decay.slimefun-sapling-drop-chance", 0.15),
+                plugin.getConfig().getDouble("fast-leaf-decay.slimefun-sapling-drop-chance", 0.04),
                 0.0,
                 1.0
+        );
+    }
+
+    private int loadSlimefunMaxSaplingsPerTree() {
+        return Math.clamp(
+                plugin.getConfig().getInt("fast-leaf-decay.slimefun-max-saplings-per-tree", 4),
+                0,
+                64
         );
     }
 
@@ -360,7 +378,11 @@ public final class FastLeafDecayManager {
         int span = (maxDelay - minDelay) + 1;
         ThreadLocalRandom random = ThreadLocalRandom.current();
 
+        int treeId = nextTreeId++;
+        treePendingCounts.put(treeId, candidates.size());
+        treeSaplingDrops.put(treeId, 0);
         for (LeafCoord coord : candidates) {
+            leafTreeIds.put(coord, treeId);
             long targetTick = currentTick + minDelay + random.nextInt(span);
             scheduledBuckets.computeIfAbsent(targetTick, ignored -> new ArrayList<>()).add(coord);
         }
@@ -409,30 +431,49 @@ public final class FastLeafDecayManager {
         }
     }
 
+    private void releaseLeafTracking(LeafCoord coord) {
+        retryCounts.remove(coord);
+        Integer treeId = leafTreeIds.remove(coord);
+        if (treeId == null) {
+            return;
+        }
+        int remaining = treePendingCounts.getOrDefault(treeId, 1) - 1;
+        if (remaining <= 0) {
+            treePendingCounts.remove(treeId);
+            treeSaplingDrops.remove(treeId);
+        } else {
+            treePendingCounts.put(treeId, remaining);
+        }
+    }
+
+    static boolean canDropAnotherSapling(int droppedSoFar, int maxPerTree) {
+        return maxPerTree > 0 && droppedSoFar < maxPerTree;
+    }
+
     private void processLeafDecay(LeafCoord coord) {
         World world = Bukkit.getWorld(coord.worldId());
         if (world == null) {
-            retryCounts.remove(coord);
+            releaseLeafTracking(coord);
             return;
         }
         if (!world.isChunkLoaded(coord.x() >> 4, coord.z() >> 4)) {
-            retryCounts.remove(coord);
+            releaseLeafTracking(coord);
             return;
         }
 
         Block block = world.getBlockAt(coord.x(), coord.y(), coord.z());
         if (!Tag.LEAVES.isTagged(block.getType())) {
-            retryCounts.remove(coord);
+            releaseLeafTracking(coord);
             return;
         }
         if (!(block.getBlockData() instanceof Leaves leaves)) {
-            retryCounts.remove(coord);
+            releaseLeafTracking(coord);
             return;
         }
 
         SlimefunItem sfItem = getSlimefunBlock(block);
         if (sfItem != null && !isDecayableSlimefunLeaf(sfItem)) {
-            retryCounts.remove(coord);
+            releaseLeafTracking(coord);
             return;
         }
 
@@ -440,7 +481,7 @@ public final class FastLeafDecayManager {
             // 僅對 Slimefun 樹苗樹葉（如 ExoticGarden 果樹）於周圍無原木時放行腐爛；保留玩家手放樹葉
             if (sfItem == null || !isSaplingTaggedSlimefunLeaf(sfItem)
                     || hasNearbyLog(block, PERSISTENT_SAPLING_LOG_CHECK_RADIUS)) {
-                retryCounts.remove(coord);
+                releaseLeafTracking(coord);
                 return;
             }
         } else if (leaves.getDistance() < 7) {
@@ -449,11 +490,12 @@ public final class FastLeafDecayManager {
                 scheduleRetry(coord, retries + 1);
                 return;
             }
-            retryCounts.remove(coord);
+            releaseLeafTracking(coord);
             return;
         }
 
-        retryCounts.remove(coord);
+        Integer treeId = leafTreeIds.get(coord);
+        releaseLeafTracking(coord);
         if (!canDecayInRegion.test(block)) {
             return;
         }
@@ -476,8 +518,15 @@ public final class FastLeafDecayManager {
             BlockStorage.clearBlockInfo(block);
             block.setType(Material.AIR);
 
-            if (slimefunSaplingDropChance > 0.0
+            int dropped = (treeId != null) ? treeSaplingDrops.getOrDefault(treeId, 0) : 0;
+            if (isSaplingTaggedSlimefunLeaf(postEventSf)
+                    && postEventSf.getItem() != null
+                    && slimefunSaplingDropChance > 0.0
+                    && canDropAnotherSapling(dropped, slimefunMaxSaplingsPerTree)
                     && ThreadLocalRandom.current().nextDouble() < slimefunSaplingDropChance) {
+                if (treeId != null && treePendingCounts.containsKey(treeId)) {
+                    treeSaplingDrops.put(treeId, dropped + 1);
+                }
                 ItemStack saplingDrop = postEventSf.getItem().clone();
                 saplingDrop.setAmount(1);
                 world.dropItemNaturally(block.getLocation().add(0.5, 0.5, 0.5), saplingDrop);

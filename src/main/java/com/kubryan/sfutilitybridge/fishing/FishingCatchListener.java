@@ -181,6 +181,54 @@ public final class FishingCatchListener implements Listener {
         AfkTrack track = updateAfkTrack(player, true);
         ThreadLocalRandom rng = ThreadLocalRandom.current();
 
+        // 釣魚額外詞綴寶藏（非垃圾且非重度原地掛機時，機率額外獲得詞綴裝或詞綴寶石）
+        var affixMgr = plugin.getAffixManager();
+        if (!isJunk && affixMgr != null && affixMgr.getConfig().isEnabled() && track.sameSpotCasts < 25) {
+            double fishAffixChance = affixMgr.getConfig().getSourceFishingAffixChance();
+            if (fishAffixChance > 0.0 && rng.nextDouble() < fishAffixChance) {
+                if (rng.nextBoolean()) {
+                    Material eqMat = com.kubryan.sfutilitybridge.affix.AffixSourceListener.pickRandomFishingGear(rng);
+                    ItemStack gear = new ItemStack(eqMat, 1);
+                    var cat = com.kubryan.sfutilitybridge.affix.EquipCategory.classify(
+                            gear, affixMgr.getConfig().getSlimefunWhitelist()
+                    );
+                    if (cat != null) {
+                        int worldTier = (plugin.getEliteManager() != null)
+                                ? plugin.getEliteManager().resolveEffectiveTier(player)
+                                : 0;
+                        double tierBias = com.kubryan.sfutilitybridge.elite.PersonalWorldTier.fromLevel(worldTier).getRarityBiasBonus();
+                        var data = com.kubryan.sfutilitybridge.affix.AffixItemCodec.rollDeterministic(
+                                rng.nextLong(), cat, eqMat, affixMgr.getConfig(), 1.0 + tierBias, worldTier
+                        );
+                        affixMgr.getCodec().write(gear, data);
+                        affixMgr.syncItemAttributesAndLore(gear);
+                        player.getWorld().dropItemNaturally(player.getLocation(), gear);
+                        player.sendMessage(BaseMenu.colorizeItemText(
+                                "&b[釣魚] 釣獲秘寶！額外獲得 " + data.rarity().getColoredName() + " &b詞綴裝備！"
+                        ));
+                    }
+                } else {
+                    var gemTypes = com.kubryan.sfutilitybridge.affix.GemType.values();
+                    var gemPurities = com.kubryan.sfutilitybridge.affix.GemPurity.values();
+                    var gType = gemTypes[rng.nextInt(gemTypes.length)];
+                    var gPurity = gemPurities[rng.nextInt(Math.min(gemPurities.length, 3))];
+                    ItemStack gem = affixMgr.getGemCodec().createGem(gType, gPurity, 1);
+                    player.getWorld().dropItemNaturally(player.getLocation(), gem);
+                    player.sendMessage(BaseMenu.colorizeItemText("&b[釣魚] 釣獲秘寶！額外獲得一顆詞綴寶石！"));
+                }
+            }
+        }
+
+        // 釣魚額外特殊附魔書寶藏（非垃圾且非原地掛機時，3% 機率釣獲 1 本初階特殊附魔書）
+        var sem = plugin.getSpecialEnchantManager();
+        if (!isJunk && sem != null && sem.isFeatureEnabled() && track.sameSpotCasts < 25 && rng.nextDouble() < 0.03) {
+            boolean bedrockCompact = plugin.getBedrockFormManager() != null
+                    && plugin.getBedrockFormManager().isAvailableFor(player);
+            ItemStack book = sem.rollSpecialBook(false, true, bedrockCompact);
+            player.getWorld().dropItemNaturally(player.getLocation(), book);
+            player.sendMessage(BaseMenu.colorizeItemText("&d[釣魚] 釣獲失落典籍！獲得一本「特殊附魔書」！"));
+        }
+
         double triggerChance = (rodTier > 0)
                 ? config.getCustomRodTriggerChance(rodTier)
                 : config.getVanillaTriggerChance();

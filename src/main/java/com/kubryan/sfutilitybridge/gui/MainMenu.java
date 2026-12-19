@@ -61,20 +61,22 @@ import java.util.concurrent.ConcurrentHashMap;
 public class MainMenu extends BaseMenu {
 
     public enum Category {
-        TELEPORT(2, Material.ENDER_PEARL, "&b&l傳送與導航", "家園、TPA、公開地標、返回、RTP、路徑點與動畫"),
-        SURVIVAL(3, Material.IRON_PICKAXE, "&a&l生存與背包", "砍樹、挖礦、補貨、收割、整理、雜物、防護與領地"),
-        SLIMEFUN(4, Material.SLIME_BALL, "&d&l黏液科技", "指南書、研究助手、經驗銀行與多方塊批次合成"),
-        EXPLORATION(5, Material.FILLED_MAP, "&3&l探索與資訊", "任務書、計分板、準心 HUD、玩家資訊、靈魂與重啟"),
-        ACCOUNT(6, Material.ENDER_EYE, "&5&l帳號與跨平台", "研究同步、跨帳號背包、Discord 綁定與附加材質包");
+        TELEPORT(2, Material.ENDER_PEARL, Material.LIGHT_BLUE_STAINED_GLASS_PANE, "&b&l傳送與導航", "家園、TPA、公開地標、返回、RTP、路徑點與動畫"),
+        SURVIVAL(3, Material.IRON_PICKAXE, Material.LIME_STAINED_GLASS_PANE, "&a&l生存與領地", "個人總控、領地、飾品、mcMMO、釣魚、整理與工具"),
+        SLIMEFUN(4, Material.SLIME_BALL, Material.MAGENTA_STAINED_GLASS_PANE, "&d&l黏液科技", "指南書、研究助手、經驗銀行、背包與材料規劃"),
+        EXPLORATION(5, Material.FILLED_MAP, Material.CYAN_STAINED_GLASS_PANE, "&3&l戰鬥與圖鑑", "總屬性、世界階級、任務、地牢、雙圖鑑與 HUD"),
+        ACCOUNT(6, Material.ENDER_EYE, Material.PURPLE_STAINED_GLASS_PANE, "&5&l帳號與系統", "研究同步、跨帳號背包、Discord、材質包與重啟");
 
         private final int tabSlot;
         private final Material icon;
+        private final Material accentPane;
         private final String title;
         private final String description;
 
-        Category(int tabSlot, Material icon, String title, String description) {
+        Category(int tabSlot, Material icon, Material accentPane, String title, String description) {
             this.tabSlot = tabSlot;
             this.icon = icon;
+            this.accentPane = accentPane;
             this.title = title;
             this.description = description;
         }
@@ -85,6 +87,10 @@ public class MainMenu extends BaseMenu {
 
         public Material icon() {
             return icon;
+        }
+
+        public Material accentPane() {
+            return accentPane;
         }
 
         public String title() {
@@ -108,7 +114,7 @@ public class MainMenu extends BaseMenu {
     }
 
     public MainMenu(SFUtilityBridge plugin, Player viewer, Category category) {
-        super(plugin, viewer, MENU_PATH, "&8&lSFUtilityBridge &7| &f主選單", 54);
+        super(plugin, viewer, MENU_PATH, "&8&l「&bSFU 終端&8&l」 &8▸ " + ((category != null) ? category : Category.TELEPORT).title(), 54);
         this.currentCategory = (category != null) ? category : Category.TELEPORT;
         LAST_CATEGORY.put(viewer.getUniqueId(), this.currentCategory);
         this.categoryRenderer = new MainMenuCategoryRenderer(this, plugin, viewer);
@@ -152,6 +158,39 @@ public class MainMenu extends BaseMenu {
                 ? tpaManager.getPendingRequests(viewer.getUniqueId()).size()
                 : 0;
 
+        // Slot 0: 玩家迷你狀態頭顱（點擊直接看角色總屬性）
+        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+        if (head.getItemMeta() instanceof SkullMeta sm) {
+            sm.setOwningPlayer(viewer);
+            sm.displayName(colorizeItemText("&e&l" + viewer.getName()));
+            List<Component> hLore = new ArrayList<>();
+            var hpAttr = viewer.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+            double maxHp = hpAttr != null ? hpAttr.getValue() : 20.0;
+            hLore.add(colorizeItemText("&c❤ 生命：&f" + String.format(java.util.Locale.ROOT, "%.1f / %.1f", viewer.getHealth(), maxHp)));
+            if (plugin.getEliteManager() != null) {
+                var tier = plugin.getEliteManager().getPersonalTierManager().getEffectiveTierEnum(viewer);
+                hLore.add(colorizeItemText("&6✦ 世界階級：&f" + tier.getColoredName()));
+            }
+            hLore.add(colorizeItemText("&7目前頁籤：" + currentCategory.title()));
+            hLore.add(Component.empty());
+            hLore.add(colorizeItemText("&e▸ 點擊開啟「角色總屬性總覽」"));
+            sm.lore(hLore);
+            sm.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            head.setItemMeta(sm);
+        }
+        getInventory().setItem(0, head);
+        slotActions.put(0, "stats-overview");
+
+        // Slot 8: 常駐便利功能指南入口
+        placeCustomIcon(
+                8,
+                "convenience-guide",
+                Material.COMPASS,
+                "&b&l世界便利功能指南",
+                List.of("&7隨時查看本服所有特色功能與操作教學", "", "&e▸ 點擊開啟指南"),
+                false
+        );
+
         for (Category cat : Category.values()) {
             boolean active = (cat == currentCategory);
             List<String> lore = new ArrayList<>();
@@ -163,7 +202,7 @@ public class MainMenu extends BaseMenu {
             lore.add(active ? "&a✔ 目前所在分類" : "&e▸ 點擊切換至此分類");
 
             String displayTitle = active
-                    ? cat.title() + " &a[目前頁面]"
+                    ? cat.title() + " &f●"
                     : cat.title();
 
             placeCustomIcon(
@@ -179,14 +218,24 @@ public class MainMenu extends BaseMenu {
 
     private void setupSeparatorRows() {
         ItemStack darkPane = createPlainPane(Material.BLACK_STAINED_GLASS_PANE, " ");
-        ItemStack activeIndicator = createPlainPane(Material.LIME_STAINED_GLASS_PANE, "&a▲ 目前分類");
+        ItemStack accentPane = createPlainPane(currentCategory.accentPane(), " ");
+        ItemStack activeIndicator = createPlainPane(Material.WHITE_STAINED_GLASS_PANE, "&f▲ " + currentCategory.title());
 
+        // 頂排兩側與左右邊框修飾
+        getInventory().setItem(1, darkPane);
+        getInventory().setItem(7, darkPane);
+        getInventory().setItem(18, darkPane);
+        getInventory().setItem(26, darkPane);
+        getInventory().setItem(27, darkPane);
+        getInventory().setItem(35, darkPane);
+
+        // 主題色分隔線（隨目前分類自動變色）
         int indicatorSlot = currentCategory.tabSlot() + 9;
         for (int slot = 9; slot <= 17; slot++) {
-            getInventory().setItem(slot, slot == indicatorSlot ? activeIndicator : darkPane);
+            getInventory().setItem(slot, slot == indicatorSlot ? activeIndicator : accentPane);
         }
         for (int slot = 36; slot <= 44; slot++) {
-            getInventory().setItem(slot, darkPane);
+            getInventory().setItem(slot, accentPane);
         }
     }
 
@@ -209,12 +258,21 @@ public class MainMenu extends BaseMenu {
 
     @Override
     public void handleClick(InventoryClickEvent event) {
+        Player player = (Player) event.getWhoClicked();
+        int rawSlot = event.getRawSlot();
+
+        // 右鍵底部任一可自訂捷徑槽位（含留空槽位）直接開啟該格選取器
+        int shortcutIdx = TerminalShortcut.guiSlotToIndex(rawSlot);
+        if (shortcutIdx >= 0 && event.isRightClick() && plugin.getTerminalShortcutStore() != null) {
+            playClickSound(player);
+            openSubMenu(player, () -> new TerminalShortcutEditorMenu(plugin, player, shortcutIdx).open());
+            return;
+        }
+
         String action = slotActions.get(event.getSlot());
         if (action == null) {
             return;
         }
-
-        Player player = (Player) event.getWhoClicked();
 
         if (action.startsWith("tab:")) {
             try {

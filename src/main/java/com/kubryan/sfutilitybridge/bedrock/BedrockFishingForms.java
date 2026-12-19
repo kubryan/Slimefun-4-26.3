@@ -62,6 +62,156 @@ final class BedrockFishingForms {
         );
     }
 
+    boolean openWorkbenchForm(Player player) {
+        var plugin = support.getPlugin();
+        if (!support.isAvailableFor(player)) {
+            return false;
+        }
+        var rod = player.getInventory().getItemInMainHand();
+        int tier = com.kubryan.sfutilitybridge.fishing.FishingRodModule.readRodTier(plugin, rod);
+        if (tier <= 0) {
+            return support.sendSimpleForm(
+                    player,
+                    "⚓ SFU 釣魚工作台",
+                    "請先手持 SFU 生態釣竿（T1～T5）再開啟釣魚工作台。\n可在 Slimefun 指南「生態釣魚與料理」合成 T1 生態釣竿。",
+                    List.of("關閉"),
+                    idx -> {},
+                    null
+            );
+        }
+        int maxSlots = com.kubryan.sfutilitybridge.fishing.FishingRodModule.slotsForRodTier(tier);
+        var installed = com.kubryan.sfutilitybridge.fishing.FishingRodModule.readRodModules(plugin, rod);
+
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        StringBuilder sb = new StringBuilder();
+        sb.append("目前釣竿：T").append(tier).append(" 生態釣竿（模組槽 ")
+                .append(installed.size()).append("/").append(maxSlots).append("）\n");
+
+        if (tier < 5) {
+            int nextTier = tier + 1;
+            int scaleCost = nextTier * 4;
+            int oilCost = nextTier * 2;
+            int lvlCost = nextTier * 5;
+            sb.append("升階消耗：魚鱗 x").append(scaleCost).append(" ＋ 精煉魚油 x").append(oilCost)
+                    .append(" ＋ ").append(lvlCost).append(" 級經驗\n");
+            buttons.add("⬆ 升階至 T" + nextTier + " 生態釣竿");
+            actions.add(() -> {
+                if (player.getLevel() < lvlCost
+                        || countSfItem(player, com.kubryan.sfutilitybridge.fishing.FishingSlimefunRegistry.FISH_SCALES_ID) < scaleCost
+                        || countSfItem(player, com.kubryan.sfutilitybridge.fishing.FishingSlimefunRegistry.FISH_OIL_ID) < oilCost) {
+                    player.sendMessage(BaseMenu.colorizeItemText("&c[釣魚] 材料或經驗等級不足（需魚鱗x" + scaleCost + "、精煉魚油x" + oilCost + "、" + lvlCost + "級）。"));
+                } else {
+                    consumeSfItem(player, com.kubryan.sfutilitybridge.fishing.FishingSlimefunRegistry.FISH_SCALES_ID, scaleCost);
+                    consumeSfItem(player, com.kubryan.sfutilitybridge.fishing.FishingSlimefunRegistry.FISH_OIL_ID, oilCost);
+                    player.setLevel(Math.max(0, player.getLevel() - lvlCost));
+                    var curMods = com.kubryan.sfutilitybridge.fishing.FishingRodModule.readRodModules(plugin, rod);
+                    com.kubryan.sfutilitybridge.fishing.FishingRodModule.writeRodData(plugin, rod, nextTier, curMods);
+                    com.kubryan.sfutilitybridge.fishing.FishingSlimefunRegistry.refreshRodLoreAndName(plugin, rod, nextTier, curMods);
+                    player.getInventory().setItemInMainHand(rod);
+                    player.playSound(player.getLocation(), org.bukkit.Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.2f);
+                    player.sendMessage(BaseMenu.colorizeItemText("&a[釣魚] 釣竿已升階至 T" + nextTier + "（保留所有附魔與模組）！"));
+                }
+                openWorkbenchForm(player);
+            });
+        } else {
+            sb.append("✔ 已達最高階 T5 傳說生態釣竿！\n");
+        }
+
+        // 拆下已安裝模組
+        for (int i = 0; i < installed.size(); i++) {
+            int idxMod = i;
+            var mod = installed.get(i);
+            buttons.add("拆下模組：" + mod.getDisplayName());
+            actions.add(() -> {
+                var curMods = com.kubryan.sfutilitybridge.fishing.FishingRodModule.readRodModules(plugin, rod);
+                if (idxMod < curMods.size()) {
+                    var removed = curMods.remove(idxMod);
+                    com.kubryan.sfutilitybridge.fishing.FishingRodModule.writeRodData(plugin, rod, tier, curMods);
+                    com.kubryan.sfutilitybridge.fishing.FishingSlimefunRegistry.refreshRodLoreAndName(plugin, rod, tier, curMods);
+                    player.getInventory().setItemInMainHand(rod);
+                    var modSf = io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem.getById(removed.slimefunId());
+                    if (modSf != null) player.getInventory().addItem(modSf.getItem().clone());
+                    player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_GRINDSTONE_USE, 0.8f, 1.2f);
+                    player.sendMessage(BaseMenu.colorizeItemText("&a[釣魚] 已拆下模組：" + removed.getDisplayName() + "。"));
+                }
+                openWorkbenchForm(player);
+            });
+        }
+
+        // 安裝背包內模組
+        if (installed.size() < maxSlots) {
+            for (int s = 0; s < 36; s++) {
+                var item = player.getInventory().getItem(s);
+                if (item == null || item.getType().isAir()) continue;
+                var sf = io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem.getByItem(item);
+                if (sf == null || !sf.getId().startsWith("SFU_ROD_MODULE_")) continue;
+                var mod = com.kubryan.sfutilitybridge.fishing.FishingRodModule.fromId(sf.getId().substring("SFU_ROD_MODULE_".length()));
+                if (mod == null || installed.contains(mod)) continue;
+                int slotIdx = s;
+                buttons.add("安裝模組：" + mod.getDisplayName());
+                actions.add(() -> {
+                    var src = player.getInventory().getItem(slotIdx);
+                    if (src != null && !src.getType().isAir()) {
+                        if (src.getAmount() <= 1) player.getInventory().setItem(slotIdx, null);
+                        else { src.setAmount(src.getAmount() - 1); player.getInventory().setItem(slotIdx, src); }
+                        var curMods = com.kubryan.sfutilitybridge.fishing.FishingRodModule.readRodModules(plugin, rod);
+                        curMods.add(mod);
+                        com.kubryan.sfutilitybridge.fishing.FishingRodModule.writeRodData(plugin, rod, tier, curMods);
+                        com.kubryan.sfutilitybridge.fishing.FishingSlimefunRegistry.refreshRodLoreAndName(plugin, rod, tier, curMods);
+                        player.getInventory().setItemInMainHand(rod);
+                        player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, 1.3f);
+                        player.sendMessage(BaseMenu.colorizeItemText("&a[釣魚] 已安裝模組：" + mod.getDisplayName() + "！"));
+                    }
+                    openWorkbenchForm(player);
+                });
+            }
+        }
+
+        buttons.add("關閉");
+        return support.sendSimpleForm(
+                player,
+                "⚓ SFU 釣魚工作台",
+                sb.toString().trim(),
+                buttons,
+                idx -> {
+                    if (idx != null && idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                null
+        );
+    }
+
+    private static int countSfItem(Player player, String sfId) {
+        int total = 0;
+        for (var s : player.getInventory().getStorageContents()) {
+            if (s != null && !s.getType().isAir()) {
+                var sf = io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem.getByItem(s);
+                if (sf != null && sfId.equals(sf.getId())) total += s.getAmount();
+            }
+        }
+        return total;
+    }
+
+    private static void consumeSfItem(Player player, String sfId, int amount) {
+        int remain = amount;
+        var contents = player.getInventory().getStorageContents();
+        for (int i = 0; i < contents.length && remain > 0; i++) {
+            var s = contents[i];
+            if (s != null && !s.getType().isAir()) {
+                var sf = io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem.getByItem(s);
+                if (sf != null && sfId.equals(sf.getId())) {
+                    int take = Math.min(remain, s.getAmount());
+                    remain -= take;
+                    if (s.getAmount() <= take) contents[i] = null;
+                    else s.setAmount(s.getAmount() - take);
+                }
+            }
+        }
+        player.getInventory().setStorageContents(contents);
+    }
+
     private void openPoolDetailForm(Player player, FishingManager mgr, FishBiomePool pool) {
         Map<FishSpecies, FishingCodexRepository.CodexEntry> codex = mgr.getRepository().getPlayerCodex(player.getUniqueId());
         StringBuilder sb = new StringBuilder();

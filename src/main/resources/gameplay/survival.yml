@@ -77,7 +77,10 @@ fast-leaf-decay:
   max-leaves-per-tree: 512
   search-depth: 6
   play-break-effect: false
-  slimefun-sapling-drop-chance: 0.15
+  # 黏液科技／ExoticGarden 樹葉每片掉落樹苗機率（原版樹葉約 0.05；預設 0.04 避免巨樹爆噴）
+  slimefun-sapling-drop-chance: 0.04
+  # 單棵黏液科技樹最多掉落樹苗數量上限（硬性防爆噴）
+  slimefun-max-saplings-per-tree: 4
 
 vein-miner:
   enabled: true
@@ -274,3 +277,15 @@ soul-fire-alchemy:
   extinguish-chance: 0.15
   # 剛產出的靈魂物品防火保護時間（ticks，100 = 5 秒）
   output-fireproof-ticks: 100
+
+# 經驗球自動合併與智慧經驗修補
+xp-orb:
+  enabled: true
+  # 自動合併半徑（格）
+  merge-radius: 3.0
+  # 單顆合併後上限（XP）
+  max-experience: 2000
+  # 在合併後的經驗球上方顯示總經驗值浮字（例：✦ 120 XP）
+  show-label: true
+  # 智慧經驗修補（優先修耐久比例最低的裝備，修滿後剩餘 XP 全數進經驗條）
+  smart-mending: true

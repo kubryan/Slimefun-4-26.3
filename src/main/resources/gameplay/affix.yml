@@ -40,22 +40,28 @@ affix:
     epic: 7
     mythic: 2
 
-  # 重鑄台三檔消耗（免貨幣，消耗青金石、經驗等級與高階寶石粉）
+  # 重鑄台三檔消耗（免貨幣；檔位 1 僅需青金石與經驗方便原版裝起步，檔位 2/3 搭配拆解材料）
   reforge:
     tier1:
       lapis: 2
       levels: 3
       gem-dust: 0
+      essence-tier: none
+      essence-cost: 0
       rarity-bias: 1.0
     tier2:
       lapis: 5
       levels: 8
       gem-dust: 2
+      essence-tier: low
+      essence-cost: 2
       rarity-bias: 1.8
     tier3:
       lapis: 10
       levels: 16
       gem-dust: 5
+      essence-tier: mid
+      essence-cost: 2
       rarity-bias: 3.0
 
   # 寶石鑲嵌台消耗
@@ -89,16 +95,55 @@ affix:
     exp_bonus: 60.0
     fortune_touch: 30.0
     durable_edge: 45.0
+    attack_reach: 1.5
+    swim_speed: 75.0
+    oxygen_bonus: 5.0
+    step_height: 0.6
+    jump_power: 35.0
+    boss_slayer: 35.0
+    first_strike: 40.0
+    arrow_velocity: 35.0
+    soul_harvest: 6.0
+    fire_ward: 50.0
+    projectile_ward: 45.0
+    blast_ward: 50.0
+    regen_aura: 2.0
+    debuff_resist: 60.0
+
+  # 戰鬥數值平衡上限
+  balance:
+    max-outgoing-multiplier: 2.50
+    max-lifesteal-heal: 6.0
+    lifesteal-cooldown-ms: 400
 
   # 材質包 CustomModelData 預留欄位（0 代表使用原版材質）
   custom-model-data:
     reforge_table: 0
     socket_table: 0
+    salvage_table: 0
     gem_ruby: 0
     gem_sapphire: 0
     gem_topaz: 0
     gem_amethyst_gem: 0
 
-  # [Phase 2 預留] 裝備分解與詞綴精華閉環
+  # 裝備分解與 3 階詞綴材料閉環（4 合 1 升階）
   salvage:
-    enabled: false
+    enabled: true
+    yield-by-rarity:
+      common: 1
+      uncommon: 2
+      rare: 1
+      epic: 2
+      mythic: 1
+
+  # 額外詞綴裝／材料取得來源（降低前期農度，讓日常玩法自然出裝）
+  sources:
+    # 1. 附魔台與工作台／鍛造台覺醒
+    enchant-table-chance: 0.20
+    enchant-table-max-chance: 0.50
+    craft-chance: 0.12
+    # 2. 一般敵對怪物掉落（排除刷怪籠、菁英怪與召喚小怪）
+    mob-drop-gear-chance: 0.03
+    mob-drop-essence-chance: 0.05
+    # 4. 釣魚額外寶藏機率（地牢通關寶箱已內建必掉 1 件詞綴裝 + 1 顆寶石）
+    fishing-affix-chance: 0.05

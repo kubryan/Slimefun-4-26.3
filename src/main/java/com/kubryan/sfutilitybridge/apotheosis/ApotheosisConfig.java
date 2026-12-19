@@ -42,6 +42,14 @@ public final class ApotheosisConfig {
     // 2. 附魔台屬性化參數
     private int enchantingMaxPower = 50;
     private int enchantingSpecialUnlockPower = 30;
+    private boolean overCapEnabled = true;
+    private int overCapExtraLevels = 2;
+    private int overCapHardMaxLevel = 8;
+    private int overCapTableMinPower = 40;
+    private int overCapTableMinCost = 35;
+    private double overCapTableBaseChance = 0.10;
+    private double overCapTableMaxChance = 0.35;
+    private int overCapAnvilExtraCostPerLevel = 10;
 
     // 4. 個人化戰利品箱參數
     private double instancedLootAffixChance = 0.25;
@@ -131,6 +139,20 @@ public final class ApotheosisConfig {
         this.enchantingMaxPower = Math.clamp(cfg.getInt(root + ".enchanting.max-power", 50), 30, 60);
         this.enchantingSpecialUnlockPower = Math.clamp(cfg.getInt(root + ".enchanting.special-unlock-power", 30), 15, 50);
 
+        String overCap = root + ".enchanting.over-cap";
+        this.overCapEnabled = cfg.getBoolean(overCap + ".enabled", true);
+        this.overCapExtraLevels = Math.clamp(cfg.getInt(overCap + ".extra-levels", 2), 0, 10);
+        this.overCapHardMaxLevel = Math.clamp(cfg.getInt(overCap + ".hard-max-level", 8), 2, 10);
+        this.overCapTableMinPower = Math.clamp(cfg.getInt(overCap + ".table-min-power", 40), 30, 60);
+        this.overCapTableMinCost = Math.clamp(cfg.getInt(overCap + ".table-min-cost", 35), 1, 60);
+        this.overCapTableBaseChance = Math.clamp(cfg.getDouble(overCap + ".table-base-chance", 0.10), 0.0, 1.0);
+        this.overCapTableMaxChance = Math.clamp(
+                cfg.getDouble(overCap + ".table-max-chance", 0.35),
+                this.overCapTableBaseChance,
+                1.0
+        );
+        this.overCapAnvilExtraCostPerLevel = Math.clamp(cfg.getInt(overCap + ".anvil-extra-cost-per-over-level", 10), 0, 100);
+
         this.instancedLootAffixChance = Math.clamp(cfg.getDouble(root + ".instanced-loot-options.affix-chance", 0.25), 0.0, 1.0);
         this.instancedLootGemChance = Math.clamp(cfg.getDouble(root + ".instanced-loot-options.gem-chance", 0.30), 0.0, 1.0);
         this.instancedLootParticleRange = Math.clamp(cfg.getDouble(root + ".instanced-loot-options.particle-range", 16.0), 4.0, 32.0);
@@ -179,6 +201,14 @@ public final class ApotheosisConfig {
 
     public int getEnchantingMaxPower() { return enchantingMaxPower; }
     public int getEnchantingSpecialUnlockPower() { return enchantingSpecialUnlockPower; }
+    public boolean isOverCapEnabled() { return enabled && overCapEnabled; }
+    public int getOverCapExtraLevels() { return overCapExtraLevels; }
+    public int getOverCapHardMaxLevel() { return overCapHardMaxLevel; }
+    public int getOverCapTableMinPower() { return overCapTableMinPower; }
+    public int getOverCapTableMinCost() { return overCapTableMinCost; }
+    public double getOverCapTableBaseChance() { return overCapTableBaseChance; }
+    public double getOverCapTableMaxChance() { return overCapTableMaxChance; }
+    public int getOverCapAnvilExtraCostPerLevel() { return overCapAnvilExtraCostPerLevel; }
 
     public double getInstancedLootAffixChance() { return instancedLootAffixChance; }
     public double getInstancedLootGemChance() { return instancedLootGemChance; }

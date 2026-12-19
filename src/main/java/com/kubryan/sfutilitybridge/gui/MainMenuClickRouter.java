@@ -163,6 +163,22 @@ final class MainMenuClickRouter {
                 playClickSound(player);
                 openSubMenu(player, () -> new ConvenienceGuideMenu(plugin, player).open());
             }
+            case "stats-overview" -> {
+                playClickSound(player);
+                openSubMenu(player, () -> new StatsOverviewMenu(plugin, player).open());
+            }
+            case "world-tier" -> {
+                playClickSound(player);
+                openSubMenu(player, () -> new WorldTierMenu(plugin, player).open());
+            }
+            case "enchant-codex" -> {
+                playClickSound(player);
+                openSubMenu(player, () -> new com.kubryan.sfutilitybridge.enchant.SpecialEnchantCodexMenu(plugin, player).open());
+            }
+            case "elite-codex" -> {
+                playClickSound(player);
+                openSubMenu(player, () -> new com.kubryan.sfutilitybridge.elite.EliteAffixCodexMenu(plugin, player).open());
+            }
             case "mcmmo-skills" -> {
                 var mgr = plugin.getMcMmoBridgeManager();
                 if (mgr != null && mgr.isAvailable()) {

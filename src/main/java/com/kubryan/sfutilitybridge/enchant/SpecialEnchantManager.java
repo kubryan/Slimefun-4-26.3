@@ -1,15 +1,21 @@
 package com.kubryan.sfutilitybridge.enchant;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.affix.LockedSlotSession;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import com.kubryan.sfutilitybridge.land.Claim;
+import com.kubryan.sfutilitybridge.land.ClaimManager;
+import com.kubryan.sfutilitybridge.land.LandFlag;
 import com.kubryan.sfutilitybridge.storage.StorageNetworkManager;
 import io.github.thebusybiscuit.slimefun4.api.events.PlayerRightClickEvent;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
+import io.github.thebusybiscuit.slimefun4.core.handlers.BlockUseHandler;
 import io.github.thebusybiscuit.slimefun4.core.handlers.ItemUseHandler;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
+import io.github.thebusybiscuit.slimefun4.implementation.items.SimpleSlimefunItem;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.items.CustomItemStack;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -30,11 +36,13 @@ public final class SpecialEnchantManager {
 
     public static final String BASIC_SCROLL_ID = "SFU_ENCHANT_SCROLL_BASIC";
     public static final String ADVANCED_SCROLL_ID = "SFU_ENCHANT_SCROLL_ADVANCED";
+    public static final String DISENCHANTER_ID = "SFU_DISENCHANTER";
 
     private final SFUtilityBridge plugin;
     private final SpecialEnchantUtil util;
     private final SpecialEnchantAnvilListener anvilListener;
     private final SpecialEnchantEffectListener effectListener;
+    private final LockedSlotSession disenchanterLockedSlots;
 
     private boolean enabled;
     private double basicCurseChance;
@@ -45,6 +53,7 @@ public final class SpecialEnchantManager {
         this.util = new SpecialEnchantUtil(plugin);
         this.anvilListener = new SpecialEnchantAnvilListener(plugin, util);
         this.effectListener = new SpecialEnchantEffectListener(plugin, util);
+        this.disenchanterLockedSlots = new LockedSlotSession();
         reload();
     }
 
@@ -65,6 +74,7 @@ public final class SpecialEnchantManager {
     public void registerListeners(PluginManager pm) {
         pm.registerEvents(anvilListener, plugin);
         pm.registerEvents(effectListener, plugin);
+        pm.registerEvents(disenchanterLockedSlots, plugin);
     }
 
     public void start() {
@@ -72,7 +82,17 @@ public final class SpecialEnchantManager {
     }
 
     public void shutdown() {
+        disenchanterLockedSlots.clearAll();
         effectListener.shutdown();
+    }
+
+    public void openDisenchanter(Player player) {
+        if (plugin.getBedrockFormManager() != null && plugin.getBedrockFormManager().isAvailableFor(player)) {
+            if (plugin.getBedrockFormManager().openDisenchanterForm(player)) {
+                return;
+            }
+        }
+        new DisenchanterGui(plugin, player, this, disenchanterLockedSlots).open();
     }
 
     /**
@@ -135,6 +155,53 @@ public final class SpecialEnchantManager {
             }
         };
         advancedScroll.register(plugin);
+
+        SlimefunItemStack disenchanterStack = new SlimefunItemStack(
+                DISENCHANTER_ID,
+                Material.LECTERN,
+                "&3&lSFU 祛魔機",
+                "",
+                "&7精準剝離裝備上的單條附魔，或一鍵全抽",
+                "&7完整保留原裝備（詞綴、寶石、耐久、自訂名）",
+                "&7保留突破原版上限等級（如保護 VI）",
+                "&7支援原版附魔、特殊附魔與負面詛咒",
+                "&8消耗：每條 1 本普通書 + 經驗等級（免電力）",
+                "",
+                "&e▸ 放置後右鍵開啟祛魔介面"
+        );
+        ItemStack[] disenchanterRecipe = new ItemStack[]{
+                new ItemStack(Material.BOOK), SlimefunItems.MAGIC_LUMP_2, new ItemStack(Material.BOOK),
+                new ItemStack(Material.AMETHYST_SHARD), new ItemStack(Material.GRINDSTONE), new ItemStack(Material.AMETHYST_SHARD),
+                new ItemStack(Material.OBSIDIAN), new ItemStack(Material.LECTERN), new ItemStack(Material.OBSIDIAN)
+        };
+        new SimpleSlimefunItem<BlockUseHandler>(group, disenchanterStack, RecipeType.ENHANCED_CRAFTING_TABLE, disenchanterRecipe) {
+            @Override
+            public @org.jetbrains.annotations.NotNull BlockUseHandler getItemHandler() {
+                return event -> {
+                    Player player = event.getPlayer();
+                    if (player.isSneaking()) {
+                        return;
+                    }
+                    event.cancel();
+                    if (!enabled) {
+                        player.sendMessage(BaseMenu.colorizeItemText("&c[祛魔] 特殊附魔／祛魔系統目前已停用。"));
+                        return;
+                    }
+                    var optBlock = event.getClickedBlock();
+                    if (optBlock.isPresent()) {
+                        ClaimManager cm = plugin.getClaimManager();
+                        if (cm != null && cm.settings().isEnabled()) {
+                            Claim claim = cm.getClaimAt(optBlock.get().getLocation());
+                            if (claim != null && !cm.flagResolver().isAllowed(player, claim, LandFlag.USE)) {
+                                player.sendMessage(BaseMenu.colorizeItemText("&c[領地] 你沒有權限使用此領地內的祛魔機。"));
+                                return;
+                            }
+                        }
+                    }
+                    openDisenchanter(player);
+                };
+            }
+        }.register(plugin);
     }
 
     private void handleScrollUse(PlayerRightClickEvent event, boolean advanced) {
@@ -193,6 +260,25 @@ public final class SpecialEnchantManager {
                     "&d&l[特殊附魔] &a恭喜抽中特殊附魔書：&f" + chosen.formatDisplayLine(level)
                             + " &8（適用：" + chosen.getTargetGroup().getLabel() + "）"));
         }
+    }
+
+    /**
+     * 供地牢寶箱、菁英怪與釣魚寶藏共用的隨機特殊附魔書產生器。
+     */
+    public ItemStack rollSpecialBook(boolean advanced, boolean allowCurses, boolean compactForBedrock) {
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        double curseProb = allowCurses ? (advanced ? advancedCurseChance : basicCurseChance) : 0.0;
+        boolean rollCurse = curseProb > 0.0 && rng.nextDouble() < curseProb;
+
+        List<SpecialEnchantment> pool = rollCurse
+                ? SpecialEnchantment.curseEnchants()
+                : SpecialEnchantment.positiveEnchants();
+        if (pool.isEmpty()) {
+            pool = List.of(SpecialEnchantment.values());
+        }
+        SpecialEnchantment chosen = pool.get(rng.nextInt(pool.size()));
+        int level = rollLevel(chosen.getMaxLevel(), advanced, rng);
+        return util.createSingleBook(chosen, level, compactForBedrock);
     }
 
     private static int rollLevel(int maxLevel, boolean advanced, ThreadLocalRandom rng) {

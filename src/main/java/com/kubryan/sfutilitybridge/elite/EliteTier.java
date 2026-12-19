@@ -6,10 +6,10 @@ import net.kyori.adventure.bossbar.BossBar;
  * 菁英怪星級（★1～★4）。
  */
 public enum EliteTier {
-    STAR_1(1, "★ 菁英", "&a", 1.8, 1.25, 1, 2, BossBar.Color.GREEN),
-    STAR_2(2, "★★ 精銳", "&9", 2.8, 1.50, 2, 3, BossBar.Color.BLUE),
-    STAR_3(3, "★★★ 霸主", "&5", 4.2, 1.85, 2, 4, BossBar.Color.PURPLE),
-    STAR_4(4, "★★★★ 災厄", "&6", 6.0, 2.25, 3, 5, BossBar.Color.YELLOW);
+    STAR_1(1, "★ 菁英", "&a", 1.7, 1.25, 1, 2, BossBar.Color.GREEN),
+    STAR_2(2, "★★ 精銳", "&9", 2.5, 1.50, 2, 3, BossBar.Color.BLUE),
+    STAR_3(3, "★★★ 霸主", "&5", 3.8, 1.85, 2, 4, BossBar.Color.PURPLE),
+    STAR_4(4, "★★★★ 災厄", "&6", 5.2, 2.25, 3, 5, BossBar.Color.YELLOW);
 
     private final int stars;
     private final String titlePrefix;

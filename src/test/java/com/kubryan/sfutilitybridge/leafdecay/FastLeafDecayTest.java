@@ -40,4 +40,12 @@ class FastLeafDecayTest {
             assertTrue(Math.abs(o[0]) <= 1 && Math.abs(o[1]) <= 1 && Math.abs(o[2]) <= 1);
         }
     }
+
+    @Test
+    void capsSlimefunSaplingDropsPerTree() {
+        assertTrue(FastLeafDecayManager.canDropAnotherSapling(0, 4));
+        assertTrue(FastLeafDecayManager.canDropAnotherSapling(3, 4));
+        assertFalse(FastLeafDecayManager.canDropAnotherSapling(4, 4));
+        assertFalse(FastLeafDecayManager.canDropAnotherSapling(0, 0));
+    }
 }

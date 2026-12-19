@@ -9,14 +9,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * 21 種裝備詞綴定義（確保 5 類裝備各有至少 5 種可用詞綴）：
- * <ul>
- *     <li>MELEE（近戰）：SHARP, SWIFT_STRIKE, CRIT_CHANCE, LIFESTEAL, EXECUTE, CLEAVE, ARMOR_PIERCE</li>
- *     <li>RANGED（遠程）：POWER_DRAW, CRIT_CHANCE, ARMOR_PIERCE, MULTISHOT_CHANCE, SNIPER</li>
- *     <li>ARMOR（護甲）：VITALITY, IRONCLAD, TOUGH_SKIN, DODGE, THORNS_AFFIX, STRIDE（靴子）, AQUA_BREATH（頭盔）, KNOCKBACK_RESIST</li>
- *     <li>TOOL（工具）：HASTE_MINE, REACH_BOOST, EXP_HUNTER, FORTUNE_TOUCH, DURABLE_EDGE</li>
- *     <li>SHIELD（盾牌）：VITALITY, IRONCLAD, KNOCKBACK_RESIST, SHIELD_BASH, AEGIS_WARD</li>
- * </ul>
+ * 38 種裝備詞綴定義（確保各類裝備與戰鬥飾品皆具備豐富且受 caps 管制的屬性組合）。
  */
 public enum AffixType {
 
@@ -39,6 +32,16 @@ public enum AffixType {
             EnumSet.of(EquipCategory.TOOL)),
     REACH_BOOST("reach_boost", "長臂", "+%s 交互距離", false, true, 0.5, 2.0, "block_reach",
             EnumSet.of(EquipCategory.TOOL)),
+    ATTACK_REACH("attack_reach", "長槍突刺", "+%s 攻擊距離", false, true, 0.3, 1.0, "attack_reach",
+            EnumSet.of(EquipCategory.MELEE)),
+    SWIM_SPEED("swim_speed", "順流疾泳", "+%s%% 水中速度", true, true, 15.0, 45.0, "swim_speed",
+            EnumSet.of(EquipCategory.ARMOR)),
+    OXYGEN_BONUS("oxygen_bonus", "深海肺活", "+%s 水下閉氣", false, true, 1.0, 3.0, "oxygen_bonus",
+            EnumSet.of(EquipCategory.ARMOR)),
+    STEP_HEIGHT("step_height", "踏山如履", "+%s 跨階高度", false, true, 0.4, 0.5, "step_height",
+            EnumSet.of(EquipCategory.ARMOR)),
+    JUMP_POWER("jump_power", "凌空飛躍", "+%s%% 跳躍高度", true, true, 8.0, 20.0, "jump_power",
+            EnumSet.of(EquipCategory.ARMOR)),
 
     // ===== 事件觸發類（由 AffixCombatListener 與快取處理） =====
     CRIT_CHANCE("crit_chance", "致命一擊", "+%s%% 爆擊機率", true, false, 6.0, 22.0, "crit_chance",
@@ -70,7 +73,25 @@ public enum AffixType {
     FORTUNE_TOUCH("fortune_touch", "幸運之手", "+%s%% 機率額外產出礦物", true, false, 6.0, 20.0, "fortune_touch",
             EnumSet.of(EquipCategory.TOOL)),
     DURABLE_EDGE("durable_edge", "不朽鋒刃", "+%s%% 機率不消耗耐久", true, false, 10.0, 30.0, "durable_edge",
-            EnumSet.of(EquipCategory.TOOL));
+            EnumSet.of(EquipCategory.TOOL)),
+    BOSS_SLAYER("boss_slayer", "屠王殺意", "對高階菁英與王怪 +%s%% 傷害", true, false, 8.0, 25.0, "boss_slayer",
+            EnumSet.of(EquipCategory.MELEE, EquipCategory.RANGED, EquipCategory.ACCESSORY)),
+    FIRST_STRIKE("first_strike", "先聲奪人", "對滿血目標 +%s%% 傷害", true, false, 12.0, 30.0, "first_strike",
+            EnumSet.of(EquipCategory.MELEE, EquipCategory.RANGED)),
+    ARROW_VELOCITY("arrow_velocity", "破空之矢", "+%s%% 箭矢初速", true, false, 10.0, 25.0, "arrow_velocity",
+            EnumSet.of(EquipCategory.RANGED)),
+    SOUL_HARVEST("soul_harvest", "汲魂者", "擊殺敵對怪回復 %s 生命", false, false, 1.5, 4.0, "soul_harvest",
+            EnumSet.of(EquipCategory.MELEE, EquipCategory.ACCESSORY)),
+    FIRE_WARD("fire_ward", "烈焰護佑", "減少 %s%% 火焰／岩漿傷害", true, false, 10.0, 25.0, "fire_ward",
+            EnumSet.of(EquipCategory.ARMOR, EquipCategory.SHIELD)),
+    PROJECTILE_WARD("projectile_ward", "矢盾防護", "減少 %s%% 投射物傷害", true, false, 8.0, 22.0, "projectile_ward",
+            EnumSet.of(EquipCategory.ARMOR, EquipCategory.SHIELD)),
+    BLAST_WARD("blast_ward", "防爆裝甲", "減少 %s%% 爆炸傷害", true, false, 10.0, 24.0, "blast_ward",
+            EnumSet.of(EquipCategory.ARMOR, EquipCategory.SHIELD)),
+    REGEN_AURA("regen_aura", "生生不息", "每 2 秒回復 %s 生命", false, false, 0.3, 1.0, "regen_aura",
+            EnumSet.of(EquipCategory.ARMOR, EquipCategory.ACCESSORY)),
+    DEBUFF_RESIST("debuff_resist", "淨化體質", "%s%% 機率抵銷負面狀態", true, false, 12.0, 30.0, "debuff_resist",
+            EnumSet.of(EquipCategory.ARMOR, EquipCategory.ACCESSORY));
 
     private final String id;
     private final String displayName;
@@ -143,7 +164,11 @@ public enum AffixType {
         if (category == null || !categories.contains(category)) {
             return false;
         }
-        if (this == STRIDE && category == EquipCategory.ARMOR && material != null && !EquipCategory.isBoots(material)) {
+        if ((this == STRIDE || this == SWIM_SPEED || this == STEP_HEIGHT || this == JUMP_POWER)
+                && category == EquipCategory.ARMOR && material != null && !EquipCategory.isBoots(material)) {
+            return false;
+        }
+        if (this == OXYGEN_BONUS && category == EquipCategory.ARMOR && material != null && !EquipCategory.isHelmet(material)) {
             return false;
         }
         return true;

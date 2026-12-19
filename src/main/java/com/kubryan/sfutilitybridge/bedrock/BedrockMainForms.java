@@ -107,97 +107,42 @@ final class BedrockMainForms {
         List<String> buttons = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
 
-        // 1. 傳送與導航
-        String tpBadge = pendingTpa > 0 ? " §6[§e" + pendingTpa + " 筆待回應§6]" : "";
-        buttons.add("§b§l[分類] 傳送與導航" + tpBadge + "§r\n§8家園、TPA、地標、返回、RTP、路徑點與動畫開關");
-        actions.add(() -> {
-            support.playClickSound(player);
-            openCategoryForm(player, MainMenu.Category.TELEPORT);
-        });
-
-        // 2. 生存與背包
-        buttons.add("§a§l[分類] 生存與背包§r\n§8砍樹、挖礦、補貨、收割、整理、雜物、防護與領地");
-        actions.add(() -> {
-            support.playClickSound(player);
-            openCategoryForm(player, MainMenu.Category.SURVIVAL);
-        });
-
-        // 3. 黏液科技
-        buttons.add("§d§l[分類] 黏液科技§r\n§8指南書、研究助手、經驗銀行與批次合成");
-        actions.add(() -> {
-            support.playClickSound(player);
-            openCategoryForm(player, MainMenu.Category.SLIMEFUN);
-        });
-
-        // 4. 探索與資訊
-        buttons.add("§3§l[分類] 探索與資訊§r\n§8任務書、計分板、準心 HUD、玩家資訊、靈魂與重啟");
-        actions.add(() -> {
-            support.playClickSound(player);
-            openCategoryForm(player, MainMenu.Category.EXPLORATION);
-        });
-
-        // 5. 帳號與跨平台
-        buttons.add("§5§l[分類] 帳號與跨平台§r\n§8研究同步、跨帳號背包、Discord 綁定與材質包資訊");
-        actions.add(() -> {
-            support.playClickSound(player);
-            openCategoryForm(player, MainMenu.Category.ACCOUNT);
-        });
-
-        // 快捷：靈魂出竅／立即回魂（單擊切換）
-        var soulManager = plugin.getSoulProjectionManager();
-        if (soulManager != null && soulManager.isFeatureEnabled() && player.hasPermission("sfutilitybridge.soul")) {
-            boolean projecting = soulManager.isProjecting(player);
-            buttons.add(projecting
-                    ? "§b§l[立即回魂] 結束靈魂出竅§r\n§8點擊立即返回真身位置"
-                    : "§3§l[捷徑] 靈魂出竅§r\n§8離體自由飛行查看（最遠 " + (int) Math.round(soulManager.getMaxDistance()) + " 格）");
+        for (MainMenu.Category cat : MainMenu.Category.values()) {
+            String badge = (cat == MainMenu.Category.TELEPORT && pendingTpa > 0)
+                    ? " §6[§e" + pendingTpa + " 筆待回應§6]" : "";
+            String title = BedrockFormSupport.toBedrockSafeText(cat.title().replace("&", "§"));
+            buttons.add(title + badge + "§r\n§8" + cat.description());
             actions.add(() -> {
                 support.playClickSound(player);
-                soulManager.toggle(player);
+                openCategoryForm(player, cat);
             });
         }
 
-        // 快捷：返回上個位置
-        if (services.getBackService().isEnabled()) {
-            buttons.add("§d§l[捷徑] 返回上個位置§r\n§8立即回到上一次傳送或死亡地點");
-            actions.add(() -> support.executeServiceAction(
-                    player,
-                    "back",
-                    () -> services.getBackService().teleportBack(player)
-            ));
+        // 動態渲染玩家個人自訂的 8 格終端底部捷徑
+        var scStore = plugin.getTerminalShortcutStore();
+        var layout = (scStore != null)
+                ? scStore.getLayout(player.getUniqueId())
+                : com.kubryan.sfutilitybridge.gui.TerminalShortcut.copyDefaultLayout();
+        for (var sc : layout) {
+            if (sc == null || sc.isEmpty()) {
+                continue;
+            }
+            buttons.add("§7[捷徑] " + BedrockFormSupport.toBedrockSafeText(sc.getDisplayName().replace("&", "§")));
+            actions.add(() -> dispatchTerminalShortcut(player, services, sc));
         }
 
-        // 快捷：一鍵整理主背包
-        AutoSortManager sortManager = plugin.getAutoSortManager();
-        if (sortManager != null && sortManager.isFeatureEnabled()) {
-            buttons.add("§e§l[捷徑] 一鍵整理主背包§r\n§8依個人大分類規則整理主背包（不動快捷欄）");
-            actions.add(() -> {
-                if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
-                    support.playErrorSound(player);
-                    BaseMenu.sendConfigMessage(plugin, player, "messages.soul-action-blocked", "&e靈魂出竅期間無法整理背包，請先回魂！");
-                    return;
-                }
-                boolean changed = sortManager.sortPlayerMainInventory(player);
-                if (changed) {
-                    support.playSuccessSound(player);
-                } else {
-                    support.playClickSound(player);
-                }
-                BaseMenu.sendConfigMessage(
-                        plugin,
-                        player,
-                        changed ? "messages.auto-sort-manual-done" : "messages.auto-sort-manual-unchanged",
-                        changed ? "&a已完成主背包整理！" : "&7你的主背包目前已經是整齊狀態。"
-                );
-            });
-        }
-
+        buttons.add("§6§l[設定] 自訂終端底部捷徑§r\n§8自由更換 8 格捷徑（與 Java 版同步）");
+        actions.add(() -> {
+            support.playClickSound(player);
+            openShortcutEditorForm(player);
+        });
         // 關閉選單
         buttons.add("§c§l[關閉] 關閉選單");
         actions.add(() -> support.playClickSound(player));
 
         return support.sendSimpleForm(
                 player,
-                "§8§lSFUtilityBridge §7| §f主選單",
+                "§8§l「§bSFU 終端§8§l」 §8▸ §f主選單",
                 "§7請選擇要開啟的功能分類，或直接使用下方常用捷徑：",
                 buttons,
                 clickedIndex -> {
@@ -497,6 +442,31 @@ final class BedrockMainForms {
                 }
             }
             case EXPLORATION -> {
+                buttons.add("§6§l[屬性] 角色總屬性加成總覽§r\n§8彙總詞綴、寶石與生效中特殊附魔");
+                actions.add(() -> {
+                    support.playClickSound(player);
+                    manager.openStatsOverviewForm(player);
+                });
+                if (plugin.getEliteManager() != null) {
+                    var effTier = plugin.getEliteManager().getPersonalTierManager().getEffectiveTierEnum(player);
+                    buttons.add("§6§l[階級] 個人世界階級 §7[" + effTier.getDisplayName() + "]§r\n§8自由切換 T0～T4 難度與戰利品稀有度加成");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openWorldTierForm(player);
+                    });
+                }
+                if (plugin.getSpecialEnchantManager() != null) {
+                    buttons.add("§d§l[圖鑑] 特殊附魔圖鑑 §7(" + com.kubryan.sfutilitybridge.enchant.SpecialEnchantment.values().length + " 種)§r\n§8查詢效果、部位、互斥與詛咒提取方式");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openSpecialEnchantCodexForm(player);
+                    });
+                }
+                buttons.add("§c§l[圖鑑] 菁英怪詞條圖鑑 §7(" + com.kubryan.sfutilitybridge.elite.EliteAffix.values().length + " 種)§r\n§8查詢 ★1～★4 詞條效果與反制技巧");
+                actions.add(() -> {
+                    support.playClickSound(player);
+                    manager.openEliteAffixCodexForm(player);
+                });
                 var dngMgr = plugin.getDungeonManager();
                 if (dngMgr != null && dngMgr.isFeatureEnabled()) {
                     buttons.add("§5§l[地牢] 虛空地牢實例 §7[/dungeon]§r\n§813 間主題房＋3 隻二階段特色王（假死保護不噴裝）");
@@ -1131,6 +1101,134 @@ final class BedrockMainForms {
         }
     }
 
+    private void dispatchTerminalShortcut(
+            Player player,
+            ServiceManager services,
+            com.kubryan.sfutilitybridge.gui.TerminalShortcut sc
+    ) {
+        support.playClickSound(player);
+        switch (sc) {
+            case HOME -> manager.openHomeForm(player);
+            case BACK -> support.executeServiceAction(player, "back", () -> services.getBackService().teleportBack(player));
+            case SOUL_PROJECTION -> {
+                var sm = plugin.getSoulProjectionManager();
+                if (sm != null && sm.isFeatureEnabled()) sm.toggle(player);
+            }
+            case STATS_OVERVIEW -> manager.openStatsOverviewForm(player);
+            case WORLD_TIER -> manager.openWorldTierForm(player);
+            case SF_GUIDE -> {
+                if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+                    SlimefunGuide.openGuide(player, SlimefunGuideMode.SURVIVAL_MODE);
+                }
+            }
+            case QUICK_SORT -> {
+                var sortMgr = plugin.getAutoSortManager();
+                if (sortMgr != null && sortMgr.isFeatureEnabled()) {
+                    if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+                        support.playErrorSound(player);
+                        BaseMenu.sendConfigMessage(plugin, player, "messages.soul-action-blocked", "&e靈魂出竅期間無法整理背包，請先回魂！");
+                        return;
+                    }
+                    boolean changed = sortMgr.sortPlayerMainInventory(player);
+                    BaseMenu.sendConfigMessage(plugin, player,
+                            changed ? "messages.auto-sort-manual-done" : "messages.auto-sort-manual-unchanged",
+                            changed ? "&a已完成主背包整理！" : "&7你的主背包目前已經是整齊狀態。");
+                }
+            }
+            case ENCHANT_CODEX -> manager.openSpecialEnchantCodexForm(player);
+            case ELITE_CODEX -> manager.openEliteAffixCodexForm(player);
+            case TELEPORT -> manager.openTeleportForm(player);
+            case WARP -> manager.openWarpForm(player);
+            case RTP -> support.executeServiceAction(player, "rtp", () -> services.getRtpService().randomTeleport(player));
+            case WAYPOINTS -> manager.openWaypointForm(player);
+            case LAND -> manager.openLandForm(player);
+            case ACCESSORY -> manager.openAccessoryHubForm(player);
+            case MCMMO -> openMcMmoForm(player);
+            case FISHING -> manager.openFishingCodexForm(player);
+            case QUESTS -> new QuestMenu(plugin, player).open();
+            case DUNGEON -> manager.openDungeonForm(player);
+            case PREFERENCES -> openPreferencesHubForm(player);
+            case AUTO_SORT -> openAutoSortForm(player);
+            case TRASH_FILTER -> new TrashFilterMenu(plugin, player).open();
+            case CONVENIENCE_GUIDE -> openConvenienceGuideForm(player);
+            default -> {}
+        }
+    }
+    boolean openShortcutEditorForm(Player player) {
+        if (!support.isAvailableFor(player)) {
+            return false;
+        }
+        var store = plugin.getTerminalShortcutStore();
+        if (store == null) {
+            return false;
+        }
+        var layout = store.getLayout(player.getUniqueId());
+        List<String> buttons = new ArrayList<>();
+        for (int i = 0; i < com.kubryan.sfutilitybridge.gui.TerminalShortcut.SLOT_COUNT; i++) {
+            var sc = layout[i];
+            buttons.add("#" + (i + 1) + "：" + BedrockFormSupport.toBedrockSafeText(sc.getDisplayName().replace("&", "§")));
+        }
+        buttons.add("§c一鍵還原預設捷徑");
+        buttons.add("§e返回終端主選單");
+        return support.sendSimpleForm(
+                player,
+                "§6§l✦ 自訂終端底部捷徑",
+                "選擇要修改的捷徑槽位（若選到已在別格的功能會自動互換）：",
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < com.kubryan.sfutilitybridge.gui.TerminalShortcut.SLOT_COUNT) {
+                        openShortcutPickerForm(player, idx);
+                    } else if (idx == com.kubryan.sfutilitybridge.gui.TerminalShortcut.SLOT_COUNT) {
+                        store.reset(player.getUniqueId());
+                        support.playClickSound(player);
+                        player.sendMessage(com.kubryan.sfutilitybridge.gui.BaseMenu.colorizeItemText("&a[終端捷徑] 已還原為預設底部捷徑！"));
+                        openShortcutEditorForm(player);
+                    } else {
+                        openMainForm(player);
+                    }
+                },
+                () -> openMainForm(player)
+        );
+    }
+
+    private void openShortcutPickerForm(Player player, int slotIndex) {
+        var store = plugin.getTerminalShortcutStore();
+        if (store == null) {
+            return;
+        }
+        var candidates = com.kubryan.sfutilitybridge.gui.TerminalShortcut.selectableCandidates();
+        List<String> buttons = new ArrayList<>();
+        for (var sc : candidates) {
+            buttons.add(BedrockFormSupport.toBedrockSafeText(sc.getDisplayName().replace("&", "§")));
+        }
+        buttons.add("§7清空此格（留白）");
+        buttons.add("§f返回 8 格總覽");
+        support.sendSimpleForm(
+                player,
+                "§6§l更換第 " + (slotIndex + 1) + " 格捷徑",
+                "點擊選擇要放進此槽位的功能：",
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < candidates.size()) {
+                        var chosen = candidates.get(idx);
+                        int swapped = store.assign(player.getUniqueId(), slotIndex, chosen);
+                        support.playClickSound(player);
+                        player.sendMessage(com.kubryan.sfutilitybridge.gui.BaseMenu.colorizeItemText(
+                                swapped >= 0
+                                        ? "&a[終端捷徑] 已移至第 " + (slotIndex + 1) + " 格（並與第 " + (swapped + 1) + " 格互換）。"
+                                        : "&a[終端捷徑] 已更新第 " + (slotIndex + 1) + " 格捷徑。"
+                        ));
+                        openShortcutEditorForm(player);
+                    } else if (idx == candidates.size()) {
+                        store.assign(player.getUniqueId(), slotIndex, com.kubryan.sfutilitybridge.gui.TerminalShortcut.EMPTY);
+                        openShortcutEditorForm(player);
+                    } else {
+                        openShortcutEditorForm(player);
+                    }
+                },
+                () -> openShortcutEditorForm(player)
+        );
+    }
     boolean openConvenienceGuideForm(Player player) {
         if (!support.isAvailableFor(player)) {
             return false;
@@ -1143,9 +1241,9 @@ final class BedrockMainForms {
                 "§a§l5. 村民背包檢視與編輯§r\n§7對村民 Shift+右鍵開啟 8 格內部背包（非手持栓繩時）。",
                 "§d§l6. 栓繩優化§r\n§7可拴村民與更多友善生物，傳送時自動跟隨且有防拉斷保護。",
                 "§a§l7. 自動化農牧系統§r\n§7黏液指南「自動化農牧系統」可合成：農場管理器、農田管理器、溫室灑水器、牧場採集機、林業管理器、自動漁網。",
-                "§d§l8. SFU 特殊附魔卷軸§r\n§7黏液指南「SFU 特殊附魔卷軸」魔法工作台合成初階／高階卷軸抽書，支援鐵砧與砂輪。",
+                "§d§l8. SFU 特殊附魔圖鑑§r\n§7黏液指南「裝備與強化」魔法工作台合成初階／高階卷軸抽書，共 " + com.kubryan.sfutilitybridge.enchant.SpecialEnchantment.values().length + " 種特殊附魔；紅字詛咒請用「SFU 祛魔機」安全提取。",
                 "§5§l9. 裝備詞綴與寶石粉§r\n§7合成「詞綴重鑄台」與「寶石鑲嵌台」。寶石粉來源：將詞綴寶石丟地用鐵砧砸碎，或至 /acc 分解重複探索寶物。",
-                "§c§l10. 菁英怪與世界階級§r\n§7自然生成怪物有機率強化為 1～3 星菁英怪，世界階級依主世界 < 地獄 < 終界 < Galactifun 星球遞增，依傷害貢獻掉落裝備與寶物。",
+                "§c§l10. 菁英怪詞條圖鑑§r\n§7自然生成怪物有機率強化為 ★1～★4 菁英怪（共 " + com.kubryan.sfutilitybridge.elite.EliteAffix.values().length + " 種詞條）；領地內不會生成，僕從／分裂體無掉落無經驗。",
                 "§3§l11. 生態釣魚與圖鑑§r\n§736 種生態魚（分生態域、日夜、雨天與深水），可於釣魚工作台升階 T1→T5 與安裝 12 種模組。提示：自動漁網僅產原版魚獲。",
                 "§d§l12. 飾品欄與藥水護符§r\n§7輸入 /acc 管理護符／戰鬥／探索三大分頁。藥水護符充能：原版工作台放「SF 護符 + 正面藥水」。",
                 "§b§l13. 靈魂火焰世界內轉化§r\n§7將純原版沙子／紅沙→靈魂沙、泥土→靈魂土、火把／燈籠／營火→靈魂版丟入藍色靈魂火焰即可分批轉化（每批 15% 熄火，支援投擲器自動化）。"
@@ -1154,10 +1252,16 @@ final class BedrockMainForms {
                 player,
                 "§b§l世界便利功能總覽",
                 content,
-                List.of("§e◀ 返回生存與領地選單"),
+                List.of("§d✦ 開啟特殊附魔圖鑑", "§c✦ 開啟菁英怪詞條圖鑑", "§e◀ 返回生存與領地選單"),
                 idx -> {
                     support.playClickSound(player);
-                    openCategoryForm(player, MainMenu.Category.SURVIVAL);
+                    if (idx == 0) {
+                        support.getPlugin().getBedrockFormManager().openSpecialEnchantCodexForm(player);
+                    } else if (idx == 1) {
+                        support.getPlugin().getBedrockFormManager().openEliteAffixCodexForm(player);
+                    } else {
+                        openCategoryForm(player, MainMenu.Category.SURVIVAL);
+                    }
                 },
                 () -> openCategoryForm(player, MainMenu.Category.SURVIVAL)
         );

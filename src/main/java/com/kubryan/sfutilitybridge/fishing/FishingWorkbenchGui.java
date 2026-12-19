@@ -33,6 +33,15 @@ public final class FishingWorkbenchGui extends BaseMenu {
     }
 
     @Override
+    public void open() {
+        var bedrock = plugin.getBedrockFormManager();
+        if (bedrock != null && bedrock.isAvailableFor(viewer) && bedrock.openFishingWorkbenchForm(viewer)) {
+            return;
+        }
+        super.open();
+    }
+
+    @Override
     protected void setupItems() {
         ItemStack bg = makeItem(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
         for (int i = 0; i < inventory.getSize(); i++) {

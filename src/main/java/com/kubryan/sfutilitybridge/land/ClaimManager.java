@@ -8,6 +8,8 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.Nullable;
@@ -53,6 +55,7 @@ public final class ClaimManager {
     private volatile boolean dirty = false;
     private final AtomicLong dirtyVersion = new AtomicLong(0L);
     private BukkitTask autoSaveTask;
+    private BukkitTask auraTask;
 
     public ClaimManager(SFUtilityBridge plugin) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
@@ -78,6 +81,39 @@ public final class ClaimManager {
                 AUTO_SAVE_INTERVAL_TICKS,
                 AUTO_SAVE_INTERVAL_TICKS
         );
+        if (auraTask != null) {
+            auraTask.cancel();
+        }
+        auraTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickClaimAuras, 40L, 40L);
+    }
+
+    private void tickClaimAuras() {
+        if (!settings.isEnabled()) {
+            return;
+        }
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (!player.isOnline() || player.isDead()) {
+                continue;
+            }
+            Claim claim = getClaimAt(player.getLocation());
+            if (claim == null) {
+                continue;
+            }
+            if (flagResolver.resolveEnvironmentFlag(claim, LandFlag.HEALING)) {
+                AttributeInstance maxHpAttr = player.getAttribute(Attribute.MAX_HEALTH);
+                double maxHp = (maxHpAttr != null) ? maxHpAttr.getValue() : 20.0;
+                double hp = player.getHealth();
+                if (hp > 0.0 && hp < maxHp) {
+                    player.setHealth(Math.min(maxHp, hp + 1.0));
+                }
+            }
+            if (flagResolver.resolveEnvironmentFlag(claim, LandFlag.FEED)) {
+                int food = player.getFoodLevel();
+                if (food < 20) {
+                    player.setFoodLevel(Math.min(20, food + 1));
+                }
+            }
+        }
     }
 
     public void reload() {
@@ -91,6 +127,10 @@ public final class ClaimManager {
 
     public void shutdown() {
         playtimeManager.stop();
+        if (auraTask != null) {
+            auraTask.cancel();
+            auraTask = null;
+        }
         if (autoSaveTask != null) {
             autoSaveTask.cancel();
             autoSaveTask = null;

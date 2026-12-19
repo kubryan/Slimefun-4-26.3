@@ -19,6 +19,7 @@ public final class EliteManager implements BridgeModule {
     private final EliteConfig config;
     private final GalactifunWorldTierBridge galactifunBridge;
     private final WorldTierResolver worldTierResolver;
+    private final PersonalWorldTierManager personalTierManager;
     private final EliteMobService mobService;
 
     public EliteManager(SFUtilityBridge plugin) {
@@ -27,6 +28,7 @@ public final class EliteManager implements BridgeModule {
         this.config.load(plugin.getConfig());
         this.galactifunBridge = new GalactifunWorldTierBridge();
         this.worldTierResolver = new WorldTierResolver(config, galactifunBridge);
+        this.personalTierManager = new PersonalWorldTierManager(plugin, worldTierResolver);
         this.mobService = new EliteMobService(plugin, config, worldTierResolver);
     }
 
@@ -54,6 +56,7 @@ public final class EliteManager implements BridgeModule {
 
     public void registerEvents(PluginManager pm) {
         pm.registerEvents(mobService, plugin);
+        pm.registerEvents(personalTierManager, plugin);
     }
 
     @Override
@@ -62,6 +65,7 @@ public final class EliteManager implements BridgeModule {
     }
 
     public void shutdown() {
+        personalTierManager.shutdown();
         mobService.shutdown();
     }
 
@@ -73,8 +77,16 @@ public final class EliteManager implements BridgeModule {
         return mobService;
     }
 
+    public PersonalWorldTierManager getPersonalTierManager() {
+        return personalTierManager;
+    }
+
     public int resolveWorldTier(World world) {
         return worldTierResolver.resolve(world);
+    }
+
+    public int resolveEffectiveTier(Player player) {
+        return personalTierManager.getEffectiveTier(player);
     }
 
     public float filterMcMmoXp(Player player, float rawXp) {
@@ -85,6 +97,13 @@ public final class EliteManager implements BridgeModule {
      * 管理員指令用：在指定位置生成一隻指定星級的菁英怪。
      */
     public LivingEntity spawnEliteAt(Location loc, EntityType type, int stars) {
+        return spawnEliteAt(loc, type, stars, null);
+    }
+
+    /**
+     * 管理員指令用：在指定位置生成帶有指定詞條組合的菁英怪。
+     */
+    public LivingEntity spawnEliteAt(Location loc, EntityType type, int stars, java.util.Set<EliteAffix> explicitAffixes) {
         if (loc == null || loc.getWorld() == null || type == null) {
             return null;
         }
@@ -94,7 +113,7 @@ public final class EliteManager implements BridgeModule {
             return null;
         }
         int worldTier = resolveWorldTier(loc.getWorld());
-        mobService.convertToElite(living, EliteTier.fromStars(stars), worldTier, true);
+        mobService.convertToEliteWithAffixes(living, EliteTier.fromStars(stars), worldTier, explicitAffixes, true);
         return living;
     }
 }

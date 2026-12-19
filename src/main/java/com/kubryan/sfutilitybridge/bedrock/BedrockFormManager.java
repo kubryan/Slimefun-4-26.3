@@ -111,8 +111,40 @@ public class BedrockFormManager {
         return affixForms.openSocketForm(player);
     }
 
+    public boolean openAffixSalvageForm(Player player) {
+        return affixForms.openSalvageForm(player);
+    }
+
+    public boolean openDisenchanterForm(Player player) {
+        return apotheosisForms.openDisenchanterForm(player);
+    }
+
+    public boolean openFishingWorkbenchForm(Player player) {
+        return fishingForms.openWorkbenchForm(player);
+    }
+
     public boolean openEnchantingStatsForm(Player player, com.kubryan.sfutilitybridge.apotheosis.EnchantingTableStats stats) {
         return apotheosisForms.openEnchantingStatsForm(player, stats);
+    }
+
+    public boolean openStatsOverviewForm(Player player) {
+        return apotheosisForms.openStatsOverviewForm(player);
+    }
+
+    public boolean openWorldTierForm(Player player) {
+        return apotheosisForms.openWorldTierForm(player);
+    }
+
+    public boolean openSpecialEnchantCodexForm(Player player) {
+        return apotheosisForms.openSpecialEnchantCodexForm(player);
+    }
+
+    public boolean openEliteAffixCodexForm(Player player) {
+        return apotheosisForms.openEliteAffixCodexForm(player);
+    }
+
+    public boolean openShortcutEditorForm(Player player) {
+        return mainForms.openShortcutEditorForm(player);
     }
 
     public boolean openFishingCodexForm(Player player) {

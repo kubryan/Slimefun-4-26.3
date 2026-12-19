@@ -424,13 +424,19 @@ final class MainMenuCategoryRenderer {
     }
 
     void setupExplorationTab(ServiceManager services) {
-        registerQuestsButton(19);
-        registerSidebarInfoButton(21);
-        registerHudToggleButton(23);
+        // 第 3 排（角色數值與挑戰，5 格對稱置中）
+        registerStatsOverviewButton(19);
+        registerWorldTierButton(20);
+        registerQuestsButton(22);
+        registerDungeonButton(24);
         registerPlayerInfoButton(25, services);
-        registerSoulProjectionButton(29, false);
-        registerDungeonButton(31);
-        registerAutoRestartStatusButton(33);
+
+        // 第 4 排（雙圖鑑與 HUD 工具，5 格對稱置中）
+        registerEnchantCodexButton(28);
+        registerEliteCodexButton(29);
+        registerSidebarInfoButton(31);
+        registerHudToggleButton(33);
+        registerSoulProjectionButton(34, false);
     }
 
     void setupAccountTab() {
@@ -438,70 +444,132 @@ final class MainMenuCategoryRenderer {
         registerLinkedInventoryButton(21);
         registerDiscordLinkButton(23);
         registerResourcePackButton(25);
+        registerAutoRestartStatusButton(31);
+    }
+
+    private void registerStatsOverviewButton(int slot) {
+        registerButton(
+                null,
+                "stats-overview",
+                slot,
+                Material.NETHER_STAR,
+                "&6&l✦ 角色總屬性加成總覽",
+                List.of(
+                        "&7一次檢視實際生命／護甲／攻擊／移速",
+                        "&7並彙總全身 6 部位詞綴＋寶石與生效中特殊附魔",
+                        "",
+                        "&e▸ 點擊開啟總屬性總覽"
+                )
+        );
+    }
+
+    private void registerWorldTierButton(int slot) {
+        var eliteMgr = plugin.getEliteManager();
+        if (eliteMgr == null) {
+            return;
+        }
+        var tier = eliteMgr.getPersonalTierManager().getEffectiveTierEnum(viewer);
+        registerButton(
+                null,
+                "world-tier",
+                slot,
+                Material.AMETHYST_SHARD,
+                "&6&l✦ 個人世界階級 &7[" + tier.getColoredName() + "&7]",
+                List.of(
+                        "&7自由切換 T0～T4 難度與戰利品稀有度加成",
+                        "&7僅影響自身受擊與個人掉落，不連累隊友",
+                        "",
+                        "&e▸ 點擊切換個人世界階級"
+                )
+        );
+    }
+
+    private void registerEnchantCodexButton(int slot) {
+        var sem = plugin.getSpecialEnchantManager();
+        if (sem == null) {
+            return;
+        }
+        int total = com.kubryan.sfutilitybridge.enchant.SpecialEnchantment.values().length;
+        registerButton(
+                null,
+                "enchant-codex",
+                slot,
+                Material.ENCHANTED_BOOK,
+                "&d&l✦ 特殊附魔圖鑑 &8(" + total + " 種)",
+                List.of(
+                        "&7依分類瀏覽全部特殊附魔與紅字詛咒",
+                        "&7支援手持裝備相容高亮、互斥與取得／解咒說明",
+                        "",
+                        "&e▸ 點擊開啟特殊附魔圖鑑"
+                )
+        );
+    }
+
+    private void registerEliteCodexButton(int slot) {
+        int total = com.kubryan.sfutilitybridge.elite.EliteAffix.values().length;
+        registerButton(
+                null,
+                "elite-codex",
+                slot,
+                Material.WITHER_SKELETON_SKULL,
+                "&c&l✦ 菁英怪詞條圖鑑 &8(" + total + " 種)",
+                List.of(
+                        "&7依分類查詢 ★1～★4 菁英詞條效果與反制技巧",
+                        "&7含互斥規則、領地保護與僕從無掉落說明",
+                        "",
+                        "&e▸ 點擊開啟菁英怪詞條圖鑑"
+                )
+        );
     }
 
     void setupBottomShortcuts(ServiceManager services) {
-        // Slot 46: 快捷開啟家園系統
-        registerButton(
-                null,
-                "home",
-                46,
-                Material.RED_BED,
-                "&a&l[捷徑] 家園系統",
-                services.getHomeService().isEnabled()
-                        ? List.of("&7快速開啟個人家園清單", "&e▸ 點擊開啟家園系統")
-                        : List.of("&c（家園系統尚未啟用）")
-        );
+        var store = plugin.getTerminalShortcutStore();
+        TerminalShortcut[] layout = (store != null)
+                ? store.getLayout(viewer.getUniqueId())
+                : TerminalShortcut.copyDefaultLayout();
 
-        // Slot 47: 快捷返回上個位置
-        registerButton(
-                null,
-                "back",
-                47,
-                Material.RECOVERY_COMPASS,
-                "&d&l[捷徑] 返回上個位置",
-                services.getBackService().isEnabled()
-                        ? List.of("&7立即回到上一次傳送或死亡地點", "&e▸ 點擊立即返回")
-                        : List.of("&c（返回系統尚未啟用）")
-        );
+        for (int i = 0; i < TerminalShortcut.SLOT_COUNT; i++) {
+            int guiSlot = TerminalShortcut.SHORTCUT_GUI_SLOTS[i];
+            TerminalShortcut sc = layout[i];
+            if (sc == null || sc.isEmpty()) {
+                getInventory().setItem(guiSlot, MainMenu.createPlainPane(Material.BLACK_STAINED_GLASS_PANE, "&8[留空捷徑槽 #" + (i + 1) + "]"));
+                slotActions.remove(guiSlot);
+                continue;
+            }
+            if (sc == TerminalShortcut.SOUL_PROJECTION) {
+                registerSoulProjectionButton(guiSlot, true);
+                ItemStack existing = getInventory().getItem(guiSlot);
+                if (existing != null && existing.getItemMeta() != null) {
+                    ItemMeta meta = existing.getItemMeta();
+                    List<Component> lore = meta.lore() != null ? new ArrayList<>(meta.lore()) : new ArrayList<>();
+                    lore.add(colorizeItemText("&8▸ 右鍵：更換此格捷徑"));
+                    meta.lore(lore);
+                    existing.setItemMeta(meta);
+                }
+                continue;
+            }
+            registerButton(
+                    null,
+                    sc.getActionKey(),
+                    guiSlot,
+                    sc.getIcon(),
+                    sc.getDisplayName(),
+                    List.of(
+                            "&7" + sc.getDescription(),
+                            "&e▸ 左鍵：立即開啟",
+                            "&8▸ 右鍵：更換此格捷徑"
+                    )
+            );
+        }
 
-        // Slot 48: 快捷切換靈魂出竅／立即回魂
-        registerSoulProjectionButton(48, true);
-
-        // Slot 49: 關閉選單
+        // Slot 49 固定保留為「關閉終端」防卡死
         registerButton(
                 null,
                 "close",
                 49,
                 Material.BARRIER,
-                "&c&l關閉選單",
-                List.of("&7點擊關閉介面")
-        );
-
-        // Slot 51: 快捷開啟黏液科技指南書
-        registerButton(
-                null,
-                "sf-guide",
-                51,
-                Material.KNOWLEDGE_BOOK,
-                "&a&l[捷徑] 黏液科技指南書",
-                Bukkit.getPluginManager().isPluginEnabled("Slimefun")
-                        ? List.of("&7免攜帶實體書，一鍵開啟指南書", "&e▸ 點擊開啟指南書")
-                        : List.of("&c（未啟用 Slimefun）")
-        );
-
-        // Slot 52: 一鍵整理主背包
-        AutoSortManager sortManager = plugin.getAutoSortManager();
-        boolean sortAvailable = sortManager != null && sortManager.isFeatureEnabled();
-        registerButton(
-                null,
-                "quick-sort-now",
-                52,
-                sortAvailable ? Material.HOPPER : Material.GRAY_DYE,
-                "&e&l[捷徑] 一鍵整理主背包",
-                sortAvailable
-                        ? List.of("&7立即依個人大分類規則整理主背包（9～35 格）", "&8（不動快捷欄、裝備欄與副手）", "&e▸ 點擊立即整理")
-                        : List.of("&c（自動整理功能已停用）")
+                "&c&l關閉終端",
+                List.of("&7點擊關閉介面", "&8▸ /sfbridge shortcuts 可開啟 8 格編輯總覽")
         );
     }
 

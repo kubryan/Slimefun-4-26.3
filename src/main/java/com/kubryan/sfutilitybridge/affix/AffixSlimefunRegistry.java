@@ -34,6 +34,7 @@ public final class AffixSlimefunRegistry {
 
     public static final String REFORGE_TABLE_ID = "SFU_AFFIX_REFORGE_TABLE";
     public static final String SOCKET_TABLE_ID = "SFU_AFFIX_SOCKET_TABLE";
+    public static final String SALVAGE_TABLE_ID = "SFU_AFFIX_SALVAGE_TABLE";
 
     private final SFUtilityBridge plugin;
     private final AffixManager affixManager;
@@ -72,6 +73,17 @@ public final class AffixSlimefunRegistry {
         );
         applyCustomModelData(socketItem, "socket_table");
 
+        SlimefunItemStack salvageItem = new SlimefunItemStack(
+                SALVAGE_TABLE_ID,
+                Material.STONECUTTER,
+                "&6&lSFU 詞綴拆解台",
+                "&7分解不需要的詞綴裝備換取 3 階詞綴材料",
+                "&7自動安全退回已鑲嵌寶石，支援寶石拆粉與 4 合 1 升階",
+                "",
+                "&e▸ 放置後右鍵開啟詞綴拆解介面"
+        );
+        applyCustomModelData(salvageItem, "salvage_table");
+
         ItemStack[] reforgeRecipe = new ItemStack[]{
                 new ItemStack(Material.LAPIS_BLOCK), SlimefunItems.MAGIC_LUMP_2, new ItemStack(Material.LAPIS_BLOCK),
                 new ItemStack(Material.AMETHYST_SHARD), new ItemStack(Material.SMITHING_TABLE), new ItemStack(Material.AMETHYST_SHARD),
@@ -84,9 +96,17 @@ public final class AffixSlimefunRegistry {
                 new ItemStack(Material.POLISHED_DEEPSLATE), new ItemStack(Material.AMETHYST_BLOCK), new ItemStack(Material.POLISHED_DEEPSLATE)
         };
 
-        new AffixTableItem(affixGroup, reforgeItem, RecipeType.ENHANCED_CRAFTING_TABLE, reforgeRecipe, true)
+        ItemStack[] salvageRecipe = new ItemStack[]{
+                new ItemStack(Material.IRON_INGOT), SlimefunItems.MAGIC_LUMP_1, new ItemStack(Material.IRON_INGOT),
+                new ItemStack(Material.FLINT), new ItemStack(Material.STONECUTTER), new ItemStack(Material.FLINT),
+                new ItemStack(Material.POLISHED_DEEPSLATE), new ItemStack(Material.LAPIS_BLOCK), new ItemStack(Material.POLISHED_DEEPSLATE)
+        };
+
+        new AffixTableItem(affixGroup, reforgeItem, RecipeType.ENHANCED_CRAFTING_TABLE, reforgeRecipe, TableKind.REFORGE)
                 .register(plugin);
-        new AffixTableItem(affixGroup, socketItem, RecipeType.ENHANCED_CRAFTING_TABLE, socketRecipe, false)
+        new AffixTableItem(affixGroup, socketItem, RecipeType.ENHANCED_CRAFTING_TABLE, socketRecipe, TableKind.SOCKET)
+                .register(plugin);
+        new AffixTableItem(affixGroup, salvageItem, RecipeType.ENHANCED_CRAFTING_TABLE, salvageRecipe, TableKind.SALVAGE)
                 .register(plugin);
     }
 
@@ -102,19 +122,25 @@ public final class AffixSlimefunRegistry {
         }
     }
 
+    private enum TableKind {
+        REFORGE,
+        SOCKET,
+        SALVAGE
+    }
+
     private final class AffixTableItem extends SimpleSlimefunItem<BlockUseHandler> {
 
-        private final boolean isReforge;
+        private final TableKind kind;
 
         AffixTableItem(
                 ItemGroup group,
                 SlimefunItemStack item,
                 RecipeType recipeType,
                 ItemStack[] recipe,
-                boolean isReforge
+                TableKind kind
         ) {
             super(group, item, recipeType, recipe);
-            this.isReforge = isReforge;
+            this.kind = kind;
         }
 
         @Override
@@ -138,10 +164,10 @@ public final class AffixSlimefunRegistry {
                 player.sendMessage(BaseMenu.colorizeItemText("&c[領地] 你沒有權限使用此領地內的詞綴工作台。"));
                 return;
             }
-            if (isReforge) {
-                affixManager.openReforgeTable(player);
-            } else {
-                affixManager.openSocketTable(player);
+            switch (kind) {
+                case REFORGE -> affixManager.openReforgeTable(player);
+                case SOCKET -> affixManager.openSocketTable(player);
+                case SALVAGE -> affixManager.openSalvageTable(player);
             }
         }
 

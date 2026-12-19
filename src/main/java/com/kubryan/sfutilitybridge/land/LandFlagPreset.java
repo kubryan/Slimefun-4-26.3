@@ -96,9 +96,12 @@ public enum LandFlagPreset {
         m.put(LandFlag.USE, FlagState.DENY);
         m.put(LandFlag.DOOR, FlagState.DENY);
         m.put(LandFlag.BUTTON, FlagState.DENY);
+        m.put(LandFlag.PRESSURE, FlagState.DENY);
         m.put(LandFlag.LEVER, FlagState.DENY);
+        m.put(LandFlag.DIODE, FlagState.DENY);
         m.put(LandFlag.BED, FlagState.DENY);
         m.put(LandFlag.ANIMAL_DAMAGE, FlagState.DENY);
+        m.put(LandFlag.SHOOT, FlagState.DENY);
         m.put(LandFlag.PVP, FlagState.DENY);
         m.put(LandFlag.EXPLOSION_DAMAGE, FlagState.DENY);
         m.put(LandFlag.FIRE_SPREAD, FlagState.DENY);
@@ -107,6 +110,7 @@ public enum LandFlagPreset {
         m.put(LandFlag.PISTON_PUSH, FlagState.DENY);
         m.put(LandFlag.CROP_TRAMPLE, FlagState.DENY);
         m.put(LandFlag.PHANTOM_SPAWN, FlagState.DENY);
+        m.put(LandFlag.WITHER_SPAWN, FlagState.DENY);
         m.put(LandFlag.SF_MACHINE_USE, FlagState.DENY);
         m.put(LandFlag.SF_MACHINE_BREAK, FlagState.DENY);
         m.put(LandFlag.SF_CARGO, FlagState.DENY);
@@ -119,12 +123,16 @@ public enum LandFlagPreset {
         m.put(LandFlag.USE, FlagState.ALLOW);
         m.put(LandFlag.DOOR, FlagState.ALLOW);
         m.put(LandFlag.BUTTON, FlagState.ALLOW);
+        m.put(LandFlag.PRESSURE, FlagState.ALLOW);
         m.put(LandFlag.TRADE, FlagState.ALLOW);
         m.put(LandFlag.ANVIL, FlagState.ALLOW);
+        m.put(LandFlag.ANVIL_BREAK, FlagState.DENY);
         m.put(LandFlag.BEACON, FlagState.ALLOW);
         m.put(LandFlag.ITEM_PICKUP, FlagState.ALLOW);
         m.put(LandFlag.ITEM_DROP, FlagState.ALLOW);
         m.put(LandFlag.MONSTER_SPAWN, FlagState.DENY);
+        m.put(LandFlag.MOB_ENTRY, FlagState.DENY);
+        m.put(LandFlag.ELYTRA, FlagState.DENY);
         return m;
     }
 
@@ -132,6 +140,7 @@ public enum LandFlagPreset {
         EnumMap<LandFlag, FlagState> m = new EnumMap<>(buildPrivateHome());
         m.put(LandFlag.DOOR, FlagState.ALLOW);
         m.put(LandFlag.BUTTON, FlagState.ALLOW);
+        m.put(LandFlag.PRESSURE, FlagState.ALLOW);
         m.put(LandFlag.LEVER, FlagState.ALLOW);
         m.put(LandFlag.BED, FlagState.ALLOW);
         m.put(LandFlag.RIDING, FlagState.ALLOW);
@@ -143,7 +152,12 @@ public enum LandFlagPreset {
         m.put(LandFlag.DAMAGE, FlagState.DENY);
         m.put(LandFlag.FALL_DAMAGE, FlagState.DENY);
         m.put(LandFlag.HUNGER, FlagState.DENY);
+        m.put(LandFlag.HEALING, FlagState.ALLOW);
+        m.put(LandFlag.FEED, FlagState.ALLOW);
+        m.put(LandFlag.ANVIL_BREAK, FlagState.DENY);
         m.put(LandFlag.MONSTER_SPAWN, FlagState.DENY);
+        m.put(LandFlag.SPECIAL_SPAWN, FlagState.DENY);
+        m.put(LandFlag.MOB_ENTRY, FlagState.DENY);
         m.put(LandFlag.PHANTOM_SPAWN, FlagState.DENY);
         m.put(LandFlag.KEEP_INVENTORY, FlagState.ALLOW);
         m.put(LandFlag.KEEP_EXP, FlagState.ALLOW);

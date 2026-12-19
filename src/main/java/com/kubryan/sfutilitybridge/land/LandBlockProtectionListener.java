@@ -1,6 +1,9 @@
 package com.kubryan.sfutilitybridge.land;
 
+import com.destroystokyo.paper.event.block.AnvilDamagedEvent;
+import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.data.Directional;
@@ -188,17 +191,43 @@ final class LandBlockProtectionListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onAnvilDamaged(AnvilDamagedEvent event) {
+        if (!claimManager.settings().isEnabled()) {
+            return;
+        }
+        Location loc = event.getInventory().getLocation();
+        if (loc == null) {
+            return;
+        }
+        Claim claim = claimManager.getClaimAt(loc);
+        if (claim != null && !claimManager.flagResolver().resolveEnvironmentFlag(claim, LandFlag.ANVIL_BREAK)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBlockFade(BlockFadeEvent event) {
         if (!claimManager.settings().isEnabled()) {
             return;
         }
         Material mat = event.getBlock().getType();
-        if (mat != Material.ICE && mat != Material.FROSTED_ICE && mat != Material.SNOW && mat != Material.SNOW_BLOCK) {
+        Claim claim = claimManager.getClaimAt(event.getBlock().getLocation());
+        if (claim == null) {
             return;
         }
-        Claim claim = claimManager.getClaimAt(event.getBlock().getLocation());
-        if (claim != null && !claimManager.flagResolver().resolveEnvironmentFlag(claim, LandFlag.ICE_MELT)) {
-            event.setCancelled(true);
+        if (mat == Material.ICE || mat == Material.FROSTED_ICE || mat == Material.SNOW || mat == Material.SNOW_BLOCK) {
+            if (!claimManager.flagResolver().resolveEnvironmentFlag(claim, LandFlag.ICE_MELT)) {
+                event.setCancelled(true);
+            }
+            return;
+        }
+        if (mat == Material.FARMLAND
+                || Tag.CORAL_BLOCKS.isTagged(mat)
+                || Tag.CORALS.isTagged(mat)
+                || Tag.WALL_CORALS.isTagged(mat)) {
+            if (!claimManager.flagResolver().resolveEnvironmentFlag(claim, LandFlag.DRY_UP)) {
+                event.setCancelled(true);
+            }
         }
     }
 

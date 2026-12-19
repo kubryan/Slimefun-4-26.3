@@ -163,6 +163,30 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                     }
                     return true;
                 }
+                case "stats", "stat", "attr" -> {
+                    if (args.length >= 2 && "chat".equalsIgnoreCase(args[1])) {
+                        com.kubryan.sfutilitybridge.gui.StatsOverviewMenu.sendChatSummary(plugin, player);
+                    } else {
+                        new com.kubryan.sfutilitybridge.gui.StatsOverviewMenu(plugin, player).open();
+                    }
+                    return true;
+                }
+                case "tier", "tiers", "worldtier" -> {
+                    handleWorldTierSubcommand(player, args);
+                    return true;
+                }
+                case "enchants", "enchant", "enchantcodex" -> {
+                    new com.kubryan.sfutilitybridge.enchant.SpecialEnchantCodexMenu(plugin, player).open();
+                    return true;
+                }
+                case "elites", "elitecodex", "mobaffix" -> {
+                    new com.kubryan.sfutilitybridge.elite.EliteAffixCodexMenu(plugin, player).open();
+                    return true;
+                }
+                case "shortcuts", "shortcut" -> {
+                    new com.kubryan.sfutilitybridge.gui.TerminalShortcutEditorMenu(plugin, player, -1).open();
+                    return true;
+                }
                 case "prefs", "preferences" -> {
                     if (plugin.getPlayerPreferencesManager() != null) {
                         var bedrock = plugin.getBedrockFormManager();
@@ -611,6 +635,21 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             if ("acc".startsWith(prefix)) {
                 suggestions.add("acc");
             }
+            if ("stats".startsWith(prefix)) {
+                suggestions.add("stats");
+            }
+            if ("tier".startsWith(prefix)) {
+                suggestions.add("tier");
+            }
+            if ("enchants".startsWith(prefix)) {
+                suggestions.add("enchants");
+            }
+            if ("elites".startsWith(prefix)) {
+                suggestions.add("elites");
+            }
+            if ("shortcuts".startsWith(prefix)) {
+                suggestions.add("shortcuts");
+            }
             if (sender.hasPermission(PERMISSION_ADMIN) && "reload".startsWith(prefix)) {
                 suggestions.add("reload");
             }
@@ -698,6 +737,18 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             String prefix = args[1].toLowerCase(Locale.ROOT);
             return List.of("spawn", "tier", "reload").stream()
                     .filter(s -> s.startsWith(prefix))
+                    .toList();
+        }
+        if (args.length == 5 && args[0].equalsIgnoreCase("elite") && args[1].equalsIgnoreCase("spawn")
+                && sender.hasPermission(PERMISSION_ADMIN)) {
+            String raw = args[4];
+            int comma = raw.lastIndexOf(',');
+            String before = comma >= 0 ? raw.substring(0, comma + 1) : "";
+            String prefix = (comma >= 0 ? raw.substring(comma + 1) : raw).toLowerCase(Locale.ROOT);
+            return java.util.Arrays.stream(com.kubryan.sfutilitybridge.elite.EliteAffix.values())
+                    .map(com.kubryan.sfutilitybridge.elite.EliteAffix::getId)
+                    .filter(id -> id.startsWith(prefix))
+                    .map(id -> before + id)
                     .toList();
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("apotheosis") && sender.hasPermission(PERMISSION_ADMIN)) {
@@ -858,11 +909,26 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                     } catch (NumberFormatException ignored) {
                     }
                 }
-                var spawned = mgr.spawnEliteAt(player.getLocation(), type, stars);
+                java.util.Set<com.kubryan.sfutilitybridge.elite.EliteAffix> explicit = null;
+                if (args.length >= 5) {
+                    explicit = java.util.EnumSet.noneOf(com.kubryan.sfutilitybridge.elite.EliteAffix.class);
+                    for (String token : args[4].split(",")) {
+                        var parsed = com.kubryan.sfutilitybridge.elite.EliteAffix.fromId(token);
+                        if (parsed != null) {
+                            explicit.add(parsed);
+                        }
+                    }
+                    if (explicit.isEmpty()) {
+                        player.sendMessage(BaseMenu.colorizeItemText("&c找不到有效的詞條 ID：" + args[4]));
+                        return;
+                    }
+                }
+                var spawned = mgr.spawnEliteAt(player.getLocation(), type, stars, explicit);
                 if (spawned == null) {
                     player.sendMessage(BaseMenu.colorizeItemText("&c生成失敗（該生物非 LivingEntity）。"));
                 } else {
-                    player.sendMessage(BaseMenu.colorizeItemText("&a[菁英] 已生成 ★" + stars + " " + type.name() + "！"));
+                    String extra = (explicit != null) ? "（指定詞條：" + args[4] + "）" : "";
+                    player.sendMessage(BaseMenu.colorizeItemText("&a[菁英] 已生成 ★" + stars + " " + type.name() + extra + "！"));
                 }
             }
             default -> sender.sendMessage(BaseMenu.colorizeItemText("&e用法：/sfbridge elite <spawn|tier|reload>"));
@@ -960,6 +1026,60 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 player.sendMessage(BaseMenu.colorizeItemText("&a[釣魚] 已發放並登錄圖鑑：" + sp.getColoredName()));
             }
             default -> sender.sendMessage(BaseMenu.colorizeItemText("&e用法：/sfbridge fish [codex|givefish <id>|reload]"));
+        }
+    }
+
+    private void handleWorldTierSubcommand(Player player, String[] args) {
+        var eliteMgr = plugin.getEliteManager();
+        if (eliteMgr == null) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c[世界階級] 菁英怪與世界階級系統目前未啟用。"));
+            return;
+        }
+        var tierMgr = eliteMgr.getPersonalTierManager();
+        if (args.length < 2 || "menu".equalsIgnoreCase(args[1])) {
+            new com.kubryan.sfutilitybridge.gui.WorldTierMenu(plugin, player).open();
+            return;
+        }
+        switch (args[1].toLowerCase(Locale.ROOT)) {
+            case "set" -> {
+                if (args.length < 3) {
+                    player.sendMessage(BaseMenu.colorizeItemText("&e用法：/sfbridge tier set <0-4>"));
+                    return;
+                }
+                try {
+                    int lvl = Integer.parseInt(args[2]);
+                    String err = tierMgr.selectTier(player, lvl);
+                    if (err != null) {
+                        player.sendMessage(BaseMenu.colorizeItemText("&c[世界階級] " + err));
+                    }
+                } catch (NumberFormatException ex) {
+                    player.sendMessage(BaseMenu.colorizeItemText("&c請輸入 0～4 的數字。"));
+                }
+            }
+            case "unlock" -> {
+                if (!player.hasPermission(PERMISSION_ADMIN)) {
+                    player.sendMessage(BaseMenu.colorizeItemText("&c你沒有權限執行此指令。"));
+                    return;
+                }
+                if (args.length < 4) {
+                    player.sendMessage(BaseMenu.colorizeItemText("&e用法：/sfbridge tier unlock <玩家> <0-4>"));
+                    return;
+                }
+                Player target = org.bukkit.Bukkit.getPlayerExact(args[2]);
+                if (target == null) {
+                    player.sendMessage(BaseMenu.colorizeItemText("&c找不到在線玩家：" + args[2]));
+                    return;
+                }
+                try {
+                    int lvl = Math.clamp(Integer.parseInt(args[3]), 0, 4);
+                    tierMgr.adminUnlockUpTo(target.getUniqueId(), lvl);
+                    player.sendMessage(BaseMenu.colorizeItemText("&a[世界階級] 已為 " + target.getName() + " 解鎖至 T" + lvl + "。"));
+                    target.sendMessage(BaseMenu.colorizeItemText("&6[世界階級] &a管理員已為你解鎖至 T" + lvl + "（輸入 /sfbridge tier 切換）。"));
+                } catch (NumberFormatException ex) {
+                    player.sendMessage(BaseMenu.colorizeItemText("&c請輸入 0～4 的數字。"));
+                }
+            }
+            default -> player.sendMessage(BaseMenu.colorizeItemText("&e用法：/sfbridge tier [menu|set <0-4>|unlock <玩家> <0-4>]"));
         }
     }
 }

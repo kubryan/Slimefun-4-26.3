@@ -227,6 +227,10 @@ public class DurabilityGuardManager implements Listener {
         if (info == null) {
             return;
         }
+        var sem = plugin.getSpecialEnchantManager();
+        if (sem != null && sem.isFeatureEnabled() && sem.getUtil().isInsuredBroken(event.getItem())) {
+            return;
+        }
 
         int remainingAfter = Math.max(0, info.remaining() - event.getDamage());
         if (remainingAfter <= 0) {

@@ -131,13 +131,93 @@ public final class EnchantingStatsService implements Listener {
             });
         }
 
-        // 2. 高力量＋奧秘：小機率讓既有原版附魔 +1 級（不超過上限）
-        if (stats.power() >= 36 && event.getExpLevelCost() >= 30
+        // 2. 高力量＋奧秘：突破原版上限 +1（僅限力量 ≥ tableMinPower、花費 ≥ tableMinCost、原版上限 ≥ 2 的附魔）
+        boolean overCapTriggered = false;
+        if (config.isOverCapEnabled()) {
+            double overChance = OverCapEnchantCalculator.computeTableOverCapChance(
+                    stats.power(),
+                    event.getExpLevelCost(),
+                    stats.arcana(),
+                    config.getOverCapTableMinPower(),
+                    config.getOverCapTableMinCost(),
+                    config.getOverCapTableBaseChance(),
+                    config.getOverCapTableMaxChance()
+            );
+            if (overChance > 0.0 && ThreadLocalRandom.current().nextDouble() < overChance) {
+                List<Map.Entry<Enchantment, Integer>> overCandidates = new ArrayList<>();
+                for (Map.Entry<Enchantment, Integer> e : event.getEnchantsToAdd().entrySet()) {
+                    int vanillaMax = e.getKey().getMaxLevel();
+                    int effectiveMax = OverCapEnchantCalculator.effectiveMaxLevel(
+                            vanillaMax,
+                            config.getOverCapExtraLevels(),
+                            config.getOverCapHardMaxLevel()
+                    );
+                    int tableCap = OverCapEnchantCalculator.tableBreakCapMaxLevel(vanillaMax, effectiveMax);
+                    if (vanillaMax >= 2 && e.getValue() >= vanillaMax && e.getValue() < tableCap) {
+                        overCandidates.add(e);
+                    }
+                }
+                if (!overCandidates.isEmpty()) {
+                    Map.Entry<Enchantment, Integer> chosen = overCandidates.get(
+                            ThreadLocalRandom.current().nextInt(overCandidates.size())
+                    );
+                    int newLevel = chosen.getValue() + 1;
+                    chosen.setValue(newLevel);
+                    overCapTriggered = true;
+                    event.getEnchanter().sendMessage(BaseMenu.colorizeItemText(
+                            "&d[附魔台] 高能共鳴！&e附魔突破原版上限（+" + (newLevel - chosen.getKey().getMaxLevel())
+                                    + " 級），可在鐵砧進一步向上合成。"
+                    ));
+                }
+            }
+        }
+
+        // 2b. 高力量＋奧秘：小機率讓既有未滿等原版附魔 +1 級（不超過原版上限）
+        if (!overCapTriggered && stats.power() >= 36 && event.getExpLevelCost() >= 30
                 && ThreadLocalRandom.current().nextDouble() < (stats.arcana() / 200.0)) {
             for (Map.Entry<Enchantment, Integer> e : event.getEnchantsToAdd().entrySet()) {
                 if (e.getValue() < e.getKey().getMaxLevel()) {
                     e.setValue(e.getValue() + 1);
                     break;
+                }
+            }
+        }
+
+        // 2c. 附魔台自然覺醒詞綴（無詞綴裝備依力量／奧秘機率直接賦予詞綴）
+        var affixMgr = plugin.getAffixManager();
+        if (affixMgr != null && affixMgr.getConfig().isEnabled()) {
+            ItemStack targetItem = event.getItem();
+            var equipCat = com.kubryan.sfutilitybridge.affix.EquipCategory.classify(
+                    targetItem, affixMgr.getConfig().getSlimefunWhitelist()
+            );
+            if (equipCat != null && affixMgr.getCodec().read(targetItem) == null) {
+                double awakenChance = com.kubryan.sfutilitybridge.affix.AffixSourceListener.computeEnchantAwakenChance(
+                        stats.power(),
+                        stats.arcana(),
+                        affixMgr.getConfig().getSourceEnchantTableChance(),
+                        affixMgr.getConfig().getSourceEnchantTableMaxChance()
+                );
+                if (awakenChance > 0.0 && ThreadLocalRandom.current().nextDouble() < awakenChance) {
+                    int worldTier = (plugin.getEliteManager() != null)
+                            ? plugin.getEliteManager().resolveEffectiveTier(event.getEnchanter())
+                            : 0;
+                    double tierBias = com.kubryan.sfutilitybridge.elite.PersonalWorldTier.fromLevel(worldTier).getRarityBiasBonus();
+                    double bias = 0.9 + (stats.arcana() / 100.0) + tierBias;
+                    long seed = ThreadLocalRandom.current().nextLong();
+                    Player enchanter = event.getEnchanter();
+                    plugin.getServer().getScheduler().runTask(plugin, () -> {
+                        if (affixMgr.getCodec().read(targetItem) != null) {
+                            return;
+                        }
+                        var data = com.kubryan.sfutilitybridge.affix.AffixItemCodec.rollDeterministic(
+                                seed, equipCat, targetItem.getType(), affixMgr.getConfig(), bias, worldTier
+                        );
+                        affixMgr.getCodec().write(targetItem, data);
+                        affixMgr.syncItemAttributesAndLore(targetItem);
+                        enchanter.sendMessage(BaseMenu.colorizeItemText(
+                                "&d[附魔台] 詞綴覺醒！裝備額外獲得 " + data.rarity().getColoredName() + " &d品質詞綴！"
+                        ));
+                    });
                 }
             }
         }
@@ -219,6 +299,9 @@ public final class EnchantingStatsService implements Listener {
                             "&7來源：書架 (+2)、雕紋書架 (+2.5)、講台 (+1.5)",
                             "&7偵測數量：&f" + stats.bookshelfCount() + " 個",
                             "&e▸ 目前等級上限：&f" + stats.effectiveLevelCap() + " 級",
+                            config.isOverCapEnabled() && stats.power() >= config.getOverCapTableMinPower()
+                                    ? "&d✦ 已達超上限共鳴門檻（可突破原版 +1 級；鐵砧最高 +" + config.getOverCapExtraLevels() + " / 硬上限 " + config.getOverCapHardMaxLevel() + "）"
+                                    : "&7▸ 力量達 " + config.getOverCapTableMinPower() + " 且花費 ≥ " + config.getOverCapTableMinCost() + " 級可機率突破原版上限",
                             stats.unlocksSpecialEnchants(config.getEnchantingSpecialUnlockPower())
                                     ? "&a✔ 已達門檻，特殊附魔已進入附魔池"
                                     : "&c✖ 力量達 " + config.getEnchantingSpecialUnlockPower() + " 即可解鎖特殊附魔進池"
@@ -246,12 +329,21 @@ public final class EnchantingStatsService implements Listener {
                     )
             ));
 
+            inventory.setItem(20, makeItem(
+                    Material.BOOK,
+                    "&d&l✦ 特殊附魔圖鑑",
+                    List.of("&7查看全部 " + SpecialEnchantment.values().length + " 種特殊附魔效果、互斥與部位", "&e▸ 點擊開啟圖鑑")
+            ));
             inventory.setItem(22, makeItem(Material.BARRIER, "&c關閉明細", List.of("&7普通右鍵附魔台即可進行附魔")));
         }
 
         @Override
         public void handleClick(InventoryClickEvent event) {
-            if (event.getRawSlot() == 22) {
+            int slot = event.getRawSlot();
+            if (slot == 20) {
+                playClickSound(viewer);
+                new com.kubryan.sfutilitybridge.enchant.SpecialEnchantCodexMenu(plugin, viewer).open();
+            } else if (slot == 22) {
                 viewer.closeInventory();
             }
         }

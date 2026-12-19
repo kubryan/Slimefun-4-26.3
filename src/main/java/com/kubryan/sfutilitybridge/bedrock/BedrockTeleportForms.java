@@ -1025,10 +1025,12 @@ final class BedrockTeleportForms {
         var curRift = mgr.getRiftColor(player);
         var curStep = mgr.getStepStyle(player);
 
-        String content = "§7目前主題：§b" + curTheme.displayName() + "\n"
-                + "§7裂隙配色：§e" + curRift.displayName() + "\n"
-                + "§7瞬身風格：§d" + curStep.displayName() + "\n"
-                + "§8點擊下方按鈕即可切換或原地預覽 3 秒";
+        String content = "§7目前主題：§b" + curTheme.displayName()
+                + (curTheme == com.kubryan.sfutilitybridge.teleport.TeleportAnimationTheme.DIMENSIONAL_RIFT
+                        ? "\n§7裂隙配色：§e" + curRift.displayName() : "")
+                + (curTheme == com.kubryan.sfutilitybridge.teleport.TeleportAnimationTheme.BLOSSOM_SHADOW_STEP
+                        ? "\n§7瞬身風格：§d" + curStep.displayName() : "")
+                + "\n§8點擊下方按鈕即可切換或原地預覽 3 秒";
 
         List<String> buttons = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
@@ -1050,25 +1052,27 @@ final class BedrockTeleportForms {
             });
         }
 
-        buttons.add("§6§l切換次元裂隙配色 §7(目前：" + curRift.displayName() + ")");
-        actions.add(() -> {
-            var all = com.kubryan.sfutilitybridge.teleport.RiftColorPreset.values();
-            var next = all[(curRift.ordinal() + 1) % all.length];
-            mgr.setRiftColor(player, next);
-            support.playClickSound(player);
-            player.sendMessage(BaseMenu.colorizeItemText("&6已切換次元裂隙配色為：&e" + next.displayName()));
-            openTeleportAnimationForm(player);
-        });
-
-        buttons.add("§d§l切換瞬身風格 §7(目前：" + curStep.displayName() + ")");
-        actions.add(() -> {
-            var all = com.kubryan.sfutilitybridge.teleport.StepStylePreset.values();
-            var next = all[(curStep.ordinal() + 1) % all.length];
-            mgr.setStepStyle(player, next);
-            support.playClickSound(player);
-            player.sendMessage(BaseMenu.colorizeItemText("&d已切換瞬身風格為：&f" + next.displayName()));
-            openTeleportAnimationForm(player);
-        });
+        if (curTheme == com.kubryan.sfutilitybridge.teleport.TeleportAnimationTheme.DIMENSIONAL_RIFT) {
+            buttons.add("§6§l切換次元裂隙配色 §7(目前：" + curRift.displayName() + ")");
+            actions.add(() -> {
+                var all = com.kubryan.sfutilitybridge.teleport.RiftColorPreset.values();
+                var next = all[(curRift.ordinal() + 1) % all.length];
+                mgr.setRiftColor(player, next);
+                support.playClickSound(player);
+                player.sendMessage(BaseMenu.colorizeItemText("&6已切換次元裂隙配色為：&e" + next.displayName()));
+                openTeleportAnimationForm(player);
+            });
+        } else if (curTheme == com.kubryan.sfutilitybridge.teleport.TeleportAnimationTheme.BLOSSOM_SHADOW_STEP) {
+            buttons.add("§d§l切換瞬身風格 §7(目前：" + curStep.displayName() + ")");
+            actions.add(() -> {
+                var all = com.kubryan.sfutilitybridge.teleport.StepStylePreset.values();
+                var next = all[(curStep.ordinal() + 1) % all.length];
+                mgr.setStepStyle(player, next);
+                support.playClickSound(player);
+                player.sendMessage(BaseMenu.colorizeItemText("&d已切換瞬身風格為：&f" + next.displayName()));
+                openTeleportAnimationForm(player);
+            });
+        }
 
         buttons.add("§7« 返回傳送分類");
         actions.add(() -> {
@@ -1076,7 +1080,7 @@ final class BedrockTeleportForms {
             manager.openCategoryForm(player, MainMenu.Category.TELEPORT);
         });
 
-        return support.sendSimpleForm(player, "§b§l✦ 傳送動畫主題與配色", content, buttons,
+        return support.sendSimpleForm(player, "§8§l「§3傳送動畫主題§8§l」", content, buttons,
                 idx -> {
                     if (idx >= 0 && idx < actions.size()) {
                         actions.get(idx).run();

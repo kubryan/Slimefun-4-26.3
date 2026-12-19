@@ -1,5 +1,7 @@
 package com.kubryan.sfutilitybridge.affix;
 
+import net.kyori.adventure.text.format.NamedTextColor;
+
 import java.util.Locale;
 
 /**
@@ -58,6 +60,39 @@ public enum AffixRarity {
 
     public String getColoredName() {
         return colorCode + displayName;
+    }
+
+    public NamedTextColor toAdventureColor() {
+        return switch (this) {
+            case COMMON -> NamedTextColor.GRAY;
+            case UNCOMMON -> NamedTextColor.GREEN;
+            case RARE -> NamedTextColor.BLUE;
+            case EPIC -> NamedTextColor.DARK_PURPLE;
+            case MYTHIC -> NamedTextColor.GOLD;
+        };
+    }
+
+    public int toRgbHex() {
+        return switch (this) {
+            case COMMON -> 0xAAAAAA;
+            case UNCOMMON -> 0x55FF55;
+            case RARE -> 0x5588FF;
+            case EPIC -> 0xAA44FF;
+            case MYTHIC -> 0xFFAA00;
+        };
+    }
+
+    public boolean hasLootBeam() {
+        return this == RARE || this == EPIC || this == MYTHIC;
+    }
+
+    public double getBeamHeight() {
+        return switch (this) {
+            case RARE -> 2.4;
+            case EPIC -> 3.2;
+            case MYTHIC -> 4.2;
+            default -> 0.0;
+        };
     }
 
     public int getMinAffixes() {

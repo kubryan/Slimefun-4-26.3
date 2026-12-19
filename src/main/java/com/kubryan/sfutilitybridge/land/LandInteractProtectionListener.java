@@ -138,10 +138,17 @@ final class LandInteractProtectionListener implements Listener {
             }
             return true;
         }
-        if (Tag.BUTTONS.isTagged(type) || Tag.PRESSURE_PLATES.isTagged(type)) {
+        if (Tag.BUTTONS.isTagged(type)) {
             if (!support.canUseSubFlag(player, claim, LandFlag.BUTTON)) {
                 event.setCancelled(true);
-                support.notifyDenied(player, "messages.land-deny-button", "&c你沒有權限操作此領地的按鈕或壓力板。");
+                support.notifyDenied(player, "messages.land-deny-button", "&c你沒有權限操作此領地的按鈕。");
+            }
+            return true;
+        }
+        if (Tag.PRESSURE_PLATES.isTagged(type)) {
+            if (!support.canUseSubFlag(player, claim, LandFlag.PRESSURE)) {
+                event.setCancelled(true);
+                support.notifyDenied(player, "messages.land-deny-pressure", "&c你沒有權限觸發此領地的壓力板。");
             }
             return true;
         }
@@ -149,6 +156,13 @@ final class LandInteractProtectionListener implements Listener {
             if (!support.canUseSubFlag(player, claim, LandFlag.LEVER)) {
                 event.setCancelled(true);
                 support.notifyDenied(player, "messages.land-deny-lever", "&c你沒有權限操作此領地的拉桿。");
+            }
+            return true;
+        }
+        if (type == Material.REPEATER || type == Material.COMPARATOR) {
+            if (!support.canUseSubFlag(player, claim, LandFlag.DIODE)) {
+                event.setCancelled(true);
+                support.notifyDenied(player, "messages.land-deny-diode", "&c你沒有權限調整此領地的紅石中繼器或比較器。");
             }
             return true;
         }

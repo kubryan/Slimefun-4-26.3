@@ -123,6 +123,11 @@ public class VeinMinerManager implements Listener {
         }
 
         ItemStack pickaxe = player.getInventory().getItemInMainHand();
+        var sem = plugin.getSpecialEnchantManager();
+        var enchantUtil = (sem != null && sem.isFeatureEnabled()) ? sem.getUtil() : null;
+        if (enchantUtil != null && enchantUtil.isInsuredBroken(pickaxe)) {
+            return;
+        }
         if (!isPickaxe(pickaxe) || origin.getDrops(pickaxe, player).isEmpty()) {
             return;
         }
@@ -175,7 +180,18 @@ public class VeinMinerManager implements Listener {
                     durabilityDebt = 0;
                 }
 
-                target.breakNaturally(pickaxe);
+                if (enchantUtil != null && (enchantUtil.hasEnchant(pickaxe, com.kubryan.sfutilitybridge.enchant.SpecialEnchantment.AUTO_SMELT)
+                        || enchantUtil.hasEnchant(pickaxe, com.kubryan.sfutilitybridge.enchant.SpecialEnchantment.MAGNET))) {
+                    java.util.Collection<ItemStack> rawDrops = target.getDrops(pickaxe, player);
+                    org.bukkit.Location dropLoc = target.getLocation().add(0.5, 0.5, 0.5);
+                    List<ItemStack> groundDrops = enchantUtil.processHarvestedDrops(player, pickaxe, dropLoc, rawDrops);
+                    target.setType(Material.AIR);
+                    for (ItemStack d : groundDrops) {
+                        target.getWorld().dropItemNaturally(dropLoc, d);
+                    }
+                } else {
+                    target.breakNaturally(pickaxe);
+                }
                 minedExtra++;
             }
         } finally {
@@ -183,6 +199,9 @@ public class VeinMinerManager implements Listener {
         }
 
         if (minedExtra > 0) {
+            if (enchantUtil != null) {
+                enchantUtil.applyBluntCurseIfPresent(player, pickaxe);
+            }
             int totalMined = minedExtra + 1;
             player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.45f, 1.35f);
             if (stoppedByDurability) {
@@ -270,9 +289,13 @@ public class VeinMinerManager implements Listener {
             return false;
         }
 
+        var sem = plugin.getSpecialEnchantManager();
+        var enchantUtil = (sem != null && sem.isFeatureEnabled()) ? sem.getUtil() : null;
+        int adjustedRaw = (enchantUtil != null) ? enchantUtil.adjustRawToolDamageForCurse(item, rawDamage) : rawDamage;
+
         int unbreakingLevel = item.getEnchantmentLevel(Enchantment.UNBREAKING);
         int actualDamage = 0;
-        for (int i = 0; i < rawDamage; i++) {
+        for (int i = 0; i < adjustedRaw; i++) {
             if (unbreakingLevel > 0 && ThreadLocalRandom.current().nextInt(unbreakingLevel + 1) > 0) {
                 continue;
             }
@@ -291,6 +314,9 @@ public class VeinMinerManager implements Listener {
         }
 
         int nextDamage = Math.min(maxDurability, damageable.getDamage() + actualDamage);
+        if (enchantUtil != null && enchantUtil.tryTriggerInsuranceLock(player, item, nextDamage, maxDurability)) {
+            return false;
+        }
         if (!guardActive && nextDamage >= maxDurability) {
             ItemStack brokenClone = item.clone();
             player.getInventory().setItemInMainHand(null);

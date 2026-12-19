@@ -512,7 +512,7 @@ public final class DungeonManager implements BridgeModule {
             EquipCategory cat = EquipCategory.classify(gear, affixMgr.getConfig().getSlimefunWhitelist());
             if (cat != null) {
                 AffixData data = AffixItemCodec.rollDeterministic(
-                        rng.nextLong(), cat, eqMat, affixMgr.getConfig(), 0.25 + bonus * 0.2, 1 + bonus
+                        rng.nextLong(), cat, eqMat, affixMgr.getConfig(), 1.2 + bonus * 0.6, 1 + bonus
                 );
                 affixMgr.getCodec().write(gear, data);
                 affixMgr.syncItemAttributesAndLore(gear);
@@ -521,6 +521,18 @@ public final class DungeonManager implements BridgeModule {
             GemType gemType = GemType.values()[rng.nextInt(GemType.values().length)];
             GemPurity purity = GemPurity.values()[Math.min(GemPurity.values().length - 1, 1 + rng.nextInt(2 + Math.min(2, bonus)))];
             chestInv.setItem(15, affixMgr.getGemCodec().createGem(gemType, purity, 1));
+        }
+
+        // 機率產出 SFU 特殊附魔書（隨難度提高機率，高難度直接出高階書）
+        var sem = plugin.getSpecialEnchantManager();
+        if (sem != null && sem.isFeatureEnabled()) {
+            double bookChance = Math.min(0.85, 0.35 + bonus * 0.15);
+            if (rng.nextDouble() < bookChance) {
+                boolean advanced = bonus >= 2;
+                boolean bedrockCompact = plugin.getBedrockFormManager() != null
+                        && plugin.getBedrockFormManager().isAvailableFor(player);
+                chestInv.setItem(16, sem.rollSpecialBook(advanced, false, bedrockCompact));
+            }
         }
 
         player.playSound(player.getLocation(), Sound.BLOCK_CHEST_OPEN, 0.8f, 1.1f);

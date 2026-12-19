@@ -33,6 +33,8 @@ public final class EliteConfig {
     private double naturalSpawnChance = 0.04;
     private long chunkGroupCooldownSeconds = 180L;
     private double entityDamageScale = 0.65;
+    private double maxCombinedDamageMult = 3.20;
+    private boolean oneShotGateEnabled = true;
     private double bossBarRange = 28.0;
     private int mcmmoXpCapPerElite = 500;
     private LootMode lootMode = LootMode.COOP_TOTAL;
@@ -96,6 +98,8 @@ public final class EliteConfig {
         this.naturalSpawnChance = Math.clamp(cfg.getDouble("elite.natural-spawn-chance", 0.04), 0.0, 1.0);
         this.chunkGroupCooldownSeconds = Math.max(0L, cfg.getLong("elite.chunk-group-cooldown-seconds", 180L));
         this.entityDamageScale = Math.clamp(cfg.getDouble("elite.entity-damage-scale", 0.65), 0.1, 2.0);
+        this.maxCombinedDamageMult = Math.clamp(cfg.getDouble("elite.max-combined-damage-mult", 3.20), 1.0, 10.0);
+        this.oneShotGateEnabled = cfg.getBoolean("elite.one-shot-gate", true);
         this.bossBarRange = Math.clamp(cfg.getDouble("elite.bossbar-range", 28.0), 8.0, 64.0);
         this.mcmmoXpCapPerElite = Math.max(0, cfg.getInt("elite.mcmmo-xp-cap", 500));
         this.lootMode = LootMode.parse(cfg.getString("elite.loot-attribution.mode", "COOP_TOTAL"));
@@ -150,6 +154,14 @@ public final class EliteConfig {
 
     public double getEntityDamageScale() {
         return entityDamageScale;
+    }
+
+    public double getMaxCombinedDamageMult() {
+        return maxCombinedDamageMult;
+    }
+
+    public boolean isOneShotGateEnabled() {
+        return oneShotGateEnabled;
     }
 
     public double getBossBarRange() {

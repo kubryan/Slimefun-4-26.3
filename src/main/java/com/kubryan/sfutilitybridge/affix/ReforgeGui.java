@@ -20,6 +20,7 @@ public final class ReforgeGui extends BaseMenu {
 
     private static final int PREVIEW_SLOT = 13;
     private static final int[] OPTION_SLOTS = {29, 31, 33};
+    private static final int OPEN_SALVAGE_SLOT = 45;
     private static final int CLOSE_SLOT = 49;
 
     private final AffixManager manager;
@@ -75,7 +76,17 @@ public final class ReforgeGui extends BaseMenu {
                 int lapisCost = manager.getConfig().getReforgeLapisCost(tier);
                 int levelCost = manager.getConfig().getReforgeLevelCost(tier);
                 int dustCost = dustActive ? manager.getConfig().getReforgeGemDustCost(tier) : 0;
-                boolean canAfford = lapisOwned >= lapisCost && levelOwned >= levelCost && dustOwned >= dustCost;
+                AffixEssenceTier essenceTier = manager.getConfig().getReforgeEssenceTier(tier);
+                int essenceCost = (manager.getConfig().isSalvageEnabled() && essenceTier != null)
+                        ? manager.getConfig().getReforgeEssenceCost(tier)
+                        : 0;
+                int essenceOwned = (essenceCost > 0)
+                        ? manager.getEssenceCodec().countInInventory(viewer, essenceTier)
+                        : 0;
+                boolean canAfford = lapisOwned >= lapisCost
+                        && levelOwned >= levelCost
+                        && dustOwned >= dustCost
+                        && essenceOwned >= essenceCost;
 
                 List<String> lore = new ArrayList<>();
                 lore.add("&7預期品質：" + preview.rarity().getColoredName());
@@ -91,7 +102,14 @@ public final class ReforgeGui extends BaseMenu {
                 if (dustCost > 0) {
                     lore.add("&d消耗寶石粉：" + (dustOwned >= dustCost ? "&a" : "&c") + dustCost + " &7（持有 " + dustOwned + "）");
                     if (dustOwned < dustCost) {
-                        lore.add("&8  ▸ 寶石丟地用鐵砧砸碎，或 /acc 分解重複寶物");
+                        lore.add("&8  ▸ 寶石丟地用鐵砧砸碎，或至拆解台分解寶石");
+                    }
+                }
+                if (essenceCost > 0) {
+                    lore.add("&e消耗詞綴材料：" + essenceTier.getDisplayName() + " "
+                            + (essenceOwned >= essenceCost ? "&a" : "&c") + "×" + essenceCost + " &7（持有 " + essenceOwned + "）");
+                    if (essenceOwned < essenceCost) {
+                        lore.add("&8  ▸ 點擊左下「前往拆解台」分解多餘詞綴裝或 4 合 1 升階");
                     }
                 }
                 if (worldTier > 0) {
@@ -113,6 +131,13 @@ public final class ReforgeGui extends BaseMenu {
             }
         }
 
+        if (manager.getConfig().isSalvageEnabled()) {
+            inventory.setItem(OPEN_SALVAGE_SLOT, createSimpleItem(
+                    Material.STONECUTTER,
+                    "&6前往詞綴拆解台",
+                    List.of("&7分解多餘詞綴裝／寶石換取材料，並支援 4 合 1 升階")
+            ));
+        }
         inventory.setItem(CLOSE_SLOT, createSimpleItem(Material.BARRIER, "&c關閉重鑄台", List.of("&7解鎖裝備並離開")));
     }
 
@@ -145,6 +170,12 @@ public final class ReforgeGui extends BaseMenu {
         int slot = event.getRawSlot();
         if (slot == CLOSE_SLOT) {
             viewer.closeInventory();
+            return;
+        }
+        if (slot == OPEN_SALVAGE_SLOT && manager.getConfig().isSalvageEnabled()) {
+            manager.getLockedSlots().unlock(viewer.getUniqueId());
+            this.lockedInventorySlot = -1;
+            manager.openSalvageTable(viewer);
             return;
         }
         for (int tier = 0; tier < 3; tier++) {
@@ -190,7 +221,7 @@ public final class ReforgeGui extends BaseMenu {
 
     private int resolveWorldTier() {
         if (plugin.getEliteManager() != null) {
-            return plugin.getEliteManager().resolveWorldTier(viewer.getWorld());
+            return plugin.getEliteManager().resolveEffectiveTier(viewer);
         }
         return 0;
     }

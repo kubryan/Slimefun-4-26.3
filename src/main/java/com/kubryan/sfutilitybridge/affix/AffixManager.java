@@ -22,9 +22,12 @@ public final class AffixManager implements BridgeModule {
     private final AffixConfig config;
     private final AffixItemCodec codec;
     private final GemItemCodec gemCodec;
+    private final AffixEssenceCodec essenceCodec;
     private final AffixAttributeManager attributeManager;
     private final AffixCombatListener combatListener;
     private final AffixProtectionListener protectionListener;
+    private final AffixSourceListener sourceListener;
+    private final AffixDropVisualService dropVisualService;
     private final LockedSlotSession lockedSlots;
     private final ReforgeSeedStore seedStore;
 
@@ -34,9 +37,12 @@ public final class AffixManager implements BridgeModule {
         this.config.load(plugin.getConfig());
         this.codec = new AffixItemCodec(plugin, config);
         this.gemCodec = new GemItemCodec(plugin, config);
+        this.essenceCodec = new AffixEssenceCodec(plugin);
         this.attributeManager = new AffixAttributeManager(plugin, config, codec);
         this.combatListener = new AffixCombatListener(plugin, config, codec, attributeManager);
         this.protectionListener = new AffixProtectionListener(plugin, config, codec, gemCodec, attributeManager);
+        this.sourceListener = new AffixSourceListener(plugin, config, codec, attributeManager, essenceCodec);
+        this.dropVisualService = new AffixDropVisualService(plugin, config, codec, attributeManager);
         this.lockedSlots = new LockedSlotSession();
         this.seedStore = new ReforgeSeedStore(plugin);
     }
@@ -57,11 +63,15 @@ public final class AffixManager implements BridgeModule {
 
     public void start() {
         seedStore.initialize();
+        dropVisualService.start();
+        combatListener.start();
     }
 
     public void registerEvents(PluginManager pm) {
         pm.registerEvents(combatListener, plugin);
         pm.registerEvents(protectionListener, plugin);
+        pm.registerEvents(sourceListener, plugin);
+        pm.registerEvents(dropVisualService, plugin);
         pm.registerEvents(lockedSlots, plugin);
     }
 
@@ -78,6 +88,8 @@ public final class AffixManager implements BridgeModule {
     }
 
     public void shutdown() {
+        combatListener.stop();
+        dropVisualService.shutdown();
         lockedSlots.clearAll();
         seedStore.shutdown();
     }
@@ -92,6 +104,10 @@ public final class AffixManager implements BridgeModule {
 
     public GemItemCodec getGemCodec() {
         return gemCodec;
+    }
+
+    public AffixEssenceCodec getEssenceCodec() {
+        return essenceCodec;
     }
 
     public AffixAttributeManager getAttributeManager() {
@@ -136,6 +152,15 @@ public final class AffixManager implements BridgeModule {
         new SocketGui(plugin, player, this).open();
     }
 
+    public void openSalvageTable(Player player) {
+        if (plugin.getBedrockFormManager() != null && plugin.getBedrockFormManager().isAvailableFor(player)) {
+            if (plugin.getBedrockFormManager().openAffixSalvageForm(player)) {
+                return;
+            }
+        }
+        new SalvageGui(plugin, player, this).open();
+    }
+
     /**
      * 執行指定檔位的詞綴重鑄（驗證材料、扣除青金石與經驗等級、寫入詞綴並推進種子、保留既有寶石）。
      *
@@ -156,6 +181,8 @@ public final class AffixManager implements BridgeModule {
         int lapisCost = config.getReforgeLapisCost(tierIndex);
         int levelCost = config.getReforgeLevelCost(tierIndex);
         int dustCost = config.getReforgeGemDustCost(tierIndex);
+        AffixEssenceTier essenceTier = config.getReforgeEssenceTier(tierIndex);
+        int essenceCost = config.isSalvageEnabled() && essenceTier != null ? config.getReforgeEssenceCost(tierIndex) : 0;
         if (player.getLevel() < levelCost) {
             return "經驗等級不足（需要 " + levelCost + " 級）。";
         }
@@ -166,14 +193,20 @@ public final class AffixManager implements BridgeModule {
         if (dustCost > 0 && apotheosis != null && apotheosis.getConfig().isGemCrushingEnabled()) {
             int ownedDust = apotheosis.getGemDustCodec().countInInventory(player);
             if (ownedDust < dustCost) {
-                return "詞綴寶石粉不足（需要 " + dustCost + " 份，可用鐵砧砸碎寶石取得）。";
+                return "詞綴寶石粉不足（需要 " + dustCost + " 份，可用鐵砧砸碎寶石或在拆解台分解取得）。";
             }
+        }
+        if (essenceCost > 0 && essenceCodec.countInInventory(player, essenceTier) < essenceCost) {
+            return "詞綴材料不足（需要 " + essenceTier.getDisplayName() + " &c×" + essenceCost + "，請至 SFU 拆解台分解詞綴裝或 4 合 1 升階）。";
         }
 
         // 扣除消耗
         consumePlainMaterial(player, Material.LAPIS_LAZULI, lapisCost);
         if (dustCost > 0 && apotheosis != null && apotheosis.getConfig().isGemCrushingEnabled()) {
             apotheosis.getGemDustCodec().consumeFromInventory(player, dustCost);
+        }
+        if (essenceCost > 0) {
+            essenceCodec.consumeFromInventory(player, essenceTier, essenceCost);
         }
         player.setLevel(Math.max(0, player.getLevel() - levelCost));
 
@@ -293,6 +326,98 @@ public final class AffixManager implements BridgeModule {
         attributeManager.syncAttributes(equip);
         player.getInventory().setItem(equipSlot, equip);
         return null;
+    }
+
+    /**
+     * 安全拆解詞綴裝備（自動退回已鑲嵌寶石）或整組詞綴寶石（轉為寶石粉）。
+     * 回傳以 {@code "ERR:"} 開頭表示失敗，否則為成功提示訊息。
+     */
+    public String performSalvage(Player player, int inventorySlot) {
+        if (!config.isSalvageEnabled()) {
+            return "ERR:詞綴拆解系統目前已停用。";
+        }
+        ItemStack target = player.getInventory().getItem(inventorySlot);
+        if (target == null || target.getType().isAir()) {
+            return "ERR:目標槽位物品已不存在。";
+        }
+        if (attributeManager.isInsuredBroken(target)) {
+            return "ERR:裝備處於耐久保險待修復狀態，無法拆解。";
+        }
+
+        // 分支 A：整組寶石 → 詞綴寶石粉
+        AffixData.SocketedGem gem = gemCodec.readGem(target);
+        if (gem != null) {
+            var apotheosis = plugin.getApotheosisManager();
+            int stackAmount = target.getAmount();
+            int totalYield = (apotheosis != null)
+                    ? com.kubryan.sfutilitybridge.apotheosis.GemDustCodec.computeTotalYield(gem.purity(), stackAmount, apotheosis.getConfig())
+                    : stackAmount;
+            player.getInventory().setItem(inventorySlot, null);
+            if (apotheosis != null) {
+                giveOrDrop(player, apotheosis.getGemDustCodec().createDust(totalYield), totalYield);
+            }
+            return "已拆解寶石 ×" + stackAmount + "，獲得 &d詞綴寶石粉 ×" + totalYield + "&a。";
+        }
+
+        // 分支 B：詞綴裝備 → 對應階級詞綴材料 + 安全退回已鑲嵌寶石
+        AffixData data = codec.read(target);
+        if (data == null) {
+            return "ERR:僅支援拆解帶有詞綴的裝備或詞綴寶石。";
+        }
+        AffixEssenceTier tier = AffixEssenceTier.forRarity(data.rarity());
+        int yield = config.getSalvageYield(data.rarity());
+        List<AffixData.SocketedGem> refundGems = new ArrayList<>(data.gems());
+
+        player.getInventory().setItem(inventorySlot, null);
+        for (AffixData.SocketedGem g : refundGems) {
+            giveOrDropSingle(player, gemCodec.createGem(g.type(), g.purity(), 1));
+        }
+        giveOrDrop(player, essenceCodec.createEssence(tier, 1), yield);
+
+        String msg = "已拆解 " + data.rarity().getColoredName() + " &a裝備，獲得 " + tier.getDisplayName() + " &f×" + yield;
+        if (!refundGems.isEmpty()) {
+            msg += " &b（已退回 " + refundGems.size() + " 顆寶石）";
+        }
+        return msg + "&a。";
+    }
+
+    /**
+     * 4 合 1 升階詞綴材料（LOW → MID、MID → HIGH）。
+     */
+    public String upgradeEssence(Player player, AffixEssenceTier from) {
+        if (!config.isSalvageEnabled()) {
+            return "詞綴拆解系統目前已停用。";
+        }
+        AffixEssenceTier next = (from != null) ? from.nextTier() : null;
+        if (next == null) {
+            return "已達最高階級，無法繼續升階。";
+        }
+        int ratio = AffixEssenceTier.UPGRADE_RATIO;
+        if (essenceCodec.countInInventory(player, from) < ratio) {
+            return "材料不足（需要 " + from.getDisplayName() + " &c×" + ratio + "）。";
+        }
+        essenceCodec.consumeFromInventory(player, from, ratio);
+        giveOrDropSingle(player, essenceCodec.createEssence(next, 1));
+        return null;
+    }
+
+    private static void giveOrDrop(Player player, ItemStack template, int totalAmount) {
+        int remaining = totalAmount;
+        int maxStack = Math.max(1, template.getMaxStackSize());
+        while (remaining > 0) {
+            int give = Math.min(remaining, maxStack);
+            ItemStack part = template.clone();
+            part.setAmount(give);
+            giveOrDropSingle(player, part);
+            remaining -= give;
+        }
+    }
+
+    private static void giveOrDropSingle(Player player, ItemStack stack) {
+        Map<Integer, ItemStack> overflow = player.getInventory().addItem(stack);
+        for (ItemStack leftover : overflow.values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+        }
     }
 
     private static void consumePlainMaterial(Player player, Material material, int amount) {

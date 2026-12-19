@@ -14,6 +14,12 @@ elite:
   # 菁英傷害縮放係數：最終倍率 = 1 + (原始倍率 - 1) * entity-damage-scale
   entity-damage-scale: 0.65
 
+  # 菁英怪 × 個人世界階級合併傷害硬上限
+  max-combined-damage-mult: 3.20
+
+  # 滿血防一擊秒殺保護（玩家 >= 90% 血量受單次致命怪傷保留半顆心，冷卻 60s）
+  one-shot-gate: true
+
   # BossBar 顯示距離（格）
   bossbar-range: 28.0
 
