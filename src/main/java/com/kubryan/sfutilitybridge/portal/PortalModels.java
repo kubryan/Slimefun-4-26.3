@@ -176,6 +176,20 @@ public final class PortalModels {
             return y == bottomY || y == topY || axisCoord == outerMinAxis || axisCoord == outerMaxAxis;
         }
 
+        /** 判斷指定方塊座標是否屬於本門必須存在的結構方塊（若 {@code allowMissingCorners} 為 true，則排除 4 個可選角落）。 */
+        public boolean isRequiredFrameOrCoreBlock(int x, int y, int z, boolean allowMissingCorners) {
+            if (!isFrameOrCoreBlock(x, y, z)) {
+                return false;
+            }
+            if (!allowMissingCorners) {
+                return true;
+            }
+            int axisCoord = (axis == PortalAxis.X) ? x : z;
+            boolean isCornerY = (y == bottomY || y == topY);
+            boolean isCornerAxis = (axisCoord == outerMinAxis || axisCoord == outerMaxAxis);
+            return !(isCornerY && isCornerAxis);
+        }
+
         /** 判斷指定方塊座標是否位於門洞空氣內徑中。 */
         public boolean isInnerAirBlock(int x, int y, int z) {
             int axisCoord = (axis == PortalAxis.X) ? x : z;

@@ -11,6 +11,7 @@ import com.kubryan.sfutilitybridge.farm.FarmManagerService;
 import com.kubryan.sfutilitybridge.fishing.FishingRodModule;
 import com.kubryan.sfutilitybridge.fishing.FishingSlimefunRegistry;
 import com.kubryan.sfutilitybridge.multiblock.MultiblockWrenchItem;
+import com.kubryan.sfutilitybridge.portal.PortalFrameValidator;
 import com.kubryan.sfutilitybridge.storage.StorageNodeType;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.researches.Research;
@@ -197,6 +198,16 @@ public final class SfuResearchRegistry {
                         "進階區塊加載",
                         35,
                         List.of(ChunkLoaderManager.ADVANCED_LOADER_ID)
+                ),
+                new ResearchSpec(
+                        "portal_network",
+                        850016,
+                        "科技傳送門網路",
+                        25,
+                        List.of(
+                                PortalFrameValidator.FRAME_ITEM_ID,
+                                PortalFrameValidator.CORE_ITEM_ID
+                        )
                 )
         );
     }

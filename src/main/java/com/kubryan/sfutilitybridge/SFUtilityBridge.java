@@ -3,6 +3,7 @@ package com.kubryan.sfutilitybridge;
 import com.kubryan.sfutilitybridge.accessory.AccessoryManager;
 import com.kubryan.sfutilitybridge.alchemy.SoulFireAlchemyManager;
 import com.kubryan.sfutilitybridge.dungeon.DungeonManager;
+import com.kubryan.sfutilitybridge.portal.PortalModule;
 import com.kubryan.sfutilitybridge.affix.AffixManager;
 import com.kubryan.sfutilitybridge.anvil.AnvilPenaltyManager;
 import com.kubryan.sfutilitybridge.apotheosis.ApotheosisManager;
@@ -156,6 +157,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     AccessoryManager accessoryManager;
     SoulFireAlchemyManager soulFireAlchemyManager;
     DungeonManager dungeonManager;
+    PortalModule portalModule;
 
     @Override
     public void onEnable() {
@@ -267,6 +269,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public AccessoryManager getAccessoryManager() { return accessoryManager; }
     public SoulFireAlchemyManager getSoulFireAlchemyManager() { return soulFireAlchemyManager; }
     public DungeonManager getDungeonManager() { return dungeonManager; }
+    public PortalModule getPortalModule() { return portalModule; }
 
     @Override
     public @NotNull JavaPlugin getJavaPlugin() { return this; }

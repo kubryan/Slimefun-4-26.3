@@ -5,6 +5,7 @@ import com.kubryan.sfutilitybridge.accessory.AccessoryManager;
 import com.kubryan.sfutilitybridge.alchemy.SoulFireAlchemyManager;
 import com.kubryan.sfutilitybridge.dungeon.DungeonCommand;
 import com.kubryan.sfutilitybridge.dungeon.DungeonManager;
+import com.kubryan.sfutilitybridge.portal.PortalModule;
 import com.kubryan.sfutilitybridge.affix.AffixManager;
 import com.kubryan.sfutilitybridge.anvil.AnvilPenaltyManager;
 import com.kubryan.sfutilitybridge.apotheosis.ApotheosisManager;
@@ -132,6 +133,9 @@ final class PluginLifecycleCoordinator {
 
         // 僅於開服時向 Slimefun4 註冊一次指南入口
         new SlimefunRegistry(plugin).register();
+        if (plugin.portalModule != null) {
+            plugin.portalModule.registerSlimefunItems();
+        }
         startScheduledModules();
         // 所有 SFU Slimefun 物品註冊完成後，統一掛載 Slimefun 經驗研究解鎖
         SfuResearchRegistry.registerAll(plugin);
@@ -232,6 +236,8 @@ final class PluginLifecycleCoordinator {
         plugin.accessoryManager = new AccessoryManager(plugin);
         plugin.soulFireAlchemyManager = new SoulFireAlchemyManager(plugin);
         plugin.dungeonManager = new DungeonManager(plugin);
+        plugin.portalModule = new PortalModule(plugin);
+        plugin.portalModule.initializeDatabase();
     }
 
     /** 階段 3：顯式註冊所有事件監聽器（維持既有優先順序） */
@@ -426,6 +432,7 @@ final class PluginLifecycleCoordinator {
         plugin.accessoryManager.start();
         plugin.soulFireAlchemyManager.start();
         plugin.dungeonManager.start();
+        plugin.portalModule.start();
     }
 
     /**
@@ -463,6 +470,7 @@ final class PluginLifecycleCoordinator {
         plugin.moduleRegistry.registerSimple("dungeon", "純原生虛空地牢實例系統", () -> {
             if (plugin.dungeonManager != null) plugin.dungeonManager.reload();
         });
+        plugin.moduleRegistry.register(plugin.portalModule);
         plugin.moduleRegistry.registerSimple("chat", "聊天物品展示", () -> {
             if (plugin.chatItemShowcaseManager != null) plugin.chatItemShowcaseManager.reload();
         });
@@ -593,6 +601,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.accessoryManager != null) plugin.accessoryManager.reload();
         if (plugin.soulFireAlchemyManager != null) plugin.soulFireAlchemyManager.reload();
         if (plugin.dungeonManager != null) plugin.dungeonManager.reload();
+        if (plugin.portalModule != null) plugin.portalModule.reload();
     }
 
     boolean reloadSingleModule(String moduleId) {
@@ -731,6 +740,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.dungeonManager != null) {
             runShutdownSafely("DungeonManager", plugin.dungeonManager::shutdown);
+        }
+        if (plugin.portalModule != null) {
+            runShutdownSafely("PortalModule", plugin.portalModule::shutdown);
         }
         if (plugin.discordBridgeManager != null) {
             runShutdownSafely("DiscordBridgeManager", plugin.discordBridgeManager::shutdown);
