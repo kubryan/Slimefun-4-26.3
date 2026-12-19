@@ -1522,31 +1522,26 @@ public class HomeTeleportAnimationManager implements Listener {
             return;
         }
 
-        // 1.5 無論是否開啟動畫，攔截 /home（多個家園時）與 /homes、/warps 避免 EssentialsX 顯示內部鍵名（sfuh_*/sfuw_*）
-        if ((normalizedLabel.equals("homes") || normalizedLabel.equals("ehomes")) && parts.length == 1) {
-            HomeService hs = plugin.getServiceManager().getHomeService();
-            if (hs != null && hs.isEnabled()) {
-                event.setCancelled(true);
-                sendHomeDisplayList(player, hs.getHomeEntries(player));
-                return;
-            }
-        }
-        if ((normalizedLabel.equals("warps") || normalizedLabel.equals("ewarps")
-                || (isWarpTeleportCommandLabel(parts[0]) && parts.length == 1))) {
-            WarpService ws = plugin.getServiceManager().getWarpService();
-            if (ws != null && ws.isEnabled()) {
-                event.setCancelled(true);
-                sendWarpDisplayList(player, ws.getWarpEntries(player));
-                return;
-            }
-        }
-        if (isHomeTeleportCommandLabel(parts[0]) && parts.length == 1) {
-            HomeService hs = plugin.getServiceManager().getHomeService();
-            if (hs != null && hs.isEnabled()) {
-                List<HomeService.HomeEntry> entries = hs.getHomeEntries(player);
-                if (entries.size() > 1) {
+        // 1.5 無參數輸入 /home、/homes、/warp、/warps 時直接開啟 GUI（基岩版自動導向原生表單），
+        // 有帶名稱（如 /home 家園名）時仍維持直接傳送；地牢世界內則放行交由 DungeonTeleportGuard 攔截。
+        boolean inDungeon = plugin.getDungeonManager() != null
+                && plugin.getDungeonManager().isDungeonWorld(player.getWorld());
+        if (!inDungeon && parts.length == 1) {
+            if (normalizedLabel.equals("homes") || normalizedLabel.equals("ehomes")
+                    || isHomeTeleportCommandLabel(parts[0])) {
+                HomeService hs = plugin.getServiceManager().getHomeService();
+                if (hs != null && hs.isEnabled()) {
                     event.setCancelled(true);
-                    sendHomeDisplayList(player, entries);
+                    new com.kubryan.sfutilitybridge.gui.HomeMenu(plugin, player).open();
+                    return;
+                }
+            }
+            if (normalizedLabel.equals("warps") || normalizedLabel.equals("ewarps")
+                    || isWarpTeleportCommandLabel(parts[0])) {
+                WarpService ws = plugin.getServiceManager().getWarpService();
+                if (ws != null && ws.isEnabled()) {
+                    event.setCancelled(true);
+                    new com.kubryan.sfutilitybridge.gui.WarpMenu(plugin, player).open();
                     return;
                 }
             }

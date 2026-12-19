@@ -243,11 +243,16 @@ final class BedrockLandForms {
         ClaimManager.ExpandDirection facing = ClaimManager.ExpandDirection.fromPlayerFacing(player);
         List<String> buttons = List.of(
                 "§b§l[邊界] 顯示粒子邊界§r\n§8在腳邊與四角顯示領地範圍粒子",
-                "§d§l[傳送] 傳送至此領地§r\n§8傳送至領地中心安全高度",
+                "§d§l[傳送] 傳送至此領地§r\n§8傳送至自訂傳送點或中心安全高度",
                 "§a§l[擴充] 擴充／縮減領地§r\n§8依面朝方向（" + facing.displayName() + "）快速擴充",
                 "§e§l[改名] 重新命名領地§r\n§8目前名稱：" + BedrockFormSupport.toBedrockSafeText(claim.name()),
                 "§6§l[權限] 整個領地權限 (Flags)§r\n§8已自訂 " + customFlagCount + " 項 · 支援分類瀏覽",
                 "§a§l[好友] 好友與指定玩家權限§r\n§8已設定 " + friendCount + " 人 · 支援一鍵信任好友",
+                "§3§l[傳送點] 設目前位置為傳送點§r\n§8須站在領地範圍內",
+                "§b§l[圖示] 更換領地圖示§r\n§821 種主題圖示或手中物品",
+                "§6§l[範本] 一鍵套用權限範本§r\n§8家園／商店／合住／安全掛機房",
+                "§a§l[訊息] 進出歡迎／離開訊息§r\n§8頻道：" + claim.messageChannel().label(),
+                "§c§l[黑名單] 黑名單與驅離管理§r\n§8目前黑名單：" + claim.getBannedUuidsView().size() + " 人",
                 "§c§l[刪除] 刪除此領地§r\n§8刪除後面積將歸還至可用額度",
                 "§7返回領地清單"
         );
@@ -334,6 +339,27 @@ final class BedrockLandForms {
                             openLandPlayerSelectForm(player, claimId);
                         }
                         case 6 -> {
+                            ServiceResult res = cm.setClaimSpawn(player, latest, player.getLocation());
+                            BaseMenu.sendResult(plugin, player, res);
+                            if (res.status() == ServiceResult.Status.SUCCESS) support.playSuccessSound(player); else support.playErrorSound(player);
+                            openLandDetailForm(player, claimId);
+                        }
+                        case 7 -> support.openIconPickerForm(
+                                player,
+                                BedrockFormSupport.toBedrockSafeText(latest.name()),
+                                mat -> {
+                                    Claim cur = cm.getClaimById(claimId);
+                                    if (cur != null) {
+                                        BaseMenu.sendResult(plugin, player, cm.setClaimIcon(player, cur, mat));
+                                    }
+                                    openLandDetailForm(player, claimId);
+                                },
+                                () -> openLandDetailForm(player, claimId)
+                        );
+                        case 8 -> openLandPresetForm(player, claimId);
+                        case 9 -> openLandMessageForm(player, claimId);
+                        case 10 -> openLandBanForm(player, claimId);
+                        case 11 -> {
                             support.playClickSound(player);
                             support.openConfirmDeleteModal(
                                     player,
@@ -362,6 +388,147 @@ final class BedrockLandForms {
         );
     }
 
+    private void openLandPresetForm(Player player, UUID claimId) {
+        ClaimManager cm = plugin.getClaimManager();
+        var presets = com.kubryan.sfutilitybridge.land.LandFlagPreset.values();
+        List<String> buttons = new ArrayList<>();
+        for (var p : presets) {
+            buttons.add("§e§l" + p.displayName() + "§r\n§8" + p.description());
+        }
+        buttons.add("§7返回領地詳情");
+        support.sendSimpleForm(
+                player,
+                "§8§l套用領地權限範本",
+                "選擇要套用的預設範本（保留個別好友信任名單）：",
+                buttons,
+                idx -> {
+                    Claim latest = (cm != null) ? cm.getClaimById(claimId) : null;
+                    if (latest != null && idx >= 0 && idx < presets.length) {
+                        ServiceResult res = cm.applyPreset(player, latest, presets[idx]);
+                        BaseMenu.sendResult(plugin, player, res);
+                        if (res.status() == ServiceResult.Status.SUCCESS) support.playSuccessSound(player); else support.playErrorSound(player);
+                    }
+                    openLandDetailForm(player, claimId);
+                },
+                () -> openLandDetailForm(player, claimId)
+        );
+    }
+
+    private void openLandMessageForm(Player player, UUID claimId) {
+        ClaimManager cm = plugin.getClaimManager();
+        Claim claim = (cm != null) ? cm.getClaimById(claimId) : null;
+        if (claim == null) {
+            openLandForm(player);
+            return;
+        }
+        if (!support.hasCustomDropdownSupport()) {
+            support.sendCustomInputForm(
+                    player,
+                    "設定進入歡迎訊息",
+                    "支援 %player% / %claim% / %owner%（輸入 clear 清除）",
+                    "例如：&a歡迎來到 %claim%！",
+                    claim.enterMessage() != null ? claim.enterMessage() : "",
+                    raw -> {
+                        Claim latest = cm.getClaimById(claimId);
+                        if (latest != null) {
+                            BaseMenu.sendResult(plugin, player, cm.setClaimMessage(player, latest, true, raw));
+                        }
+                        openLandDetailForm(player, claimId);
+                    },
+                    () -> openLandDetailForm(player, claimId)
+            );
+            return;
+        }
+        try {
+            Object builder = support.newCustomFormBuilder("領地進出訊息設定");
+            support.addCustomInput(builder, "進入歡迎訊息（clear 清除）", "&a歡迎來到 %claim%！", claim.enterMessage() != null ? claim.enterMessage() : "");
+            support.addCustomInput(builder, "離開訊息（clear 清除）", "&7已離開 %claim%", claim.leaveMessage() != null ? claim.leaveMessage() : "");
+            Claim.MessageChannel[] channels = Claim.MessageChannel.values();
+            List<String> labels = new ArrayList<>();
+            for (Claim.MessageChannel ch : channels) {
+                labels.add(ch.label());
+            }
+            support.addCustomDropdown(builder, "顯示位置", labels, claim.messageChannel().ordinal());
+            support.sendCustomForm(
+                    player,
+                    builder,
+                    resp -> {
+                        try {
+                            String enter = support.readCustomInput(resp, 0);
+                            String leave = support.readCustomInput(resp, 1);
+                            int chIdx = support.readCustomDropdown(resp, 2);
+                            Claim.MessageChannel ch = (chIdx >= 0 && chIdx < channels.length) ? channels[chIdx] : Claim.MessageChannel.ACTIONBAR;
+                            Bukkit.getScheduler().runTask(plugin, () -> {
+                                Claim latest = cm.getClaimById(claimId);
+                                if (latest != null && player.isOnline()) {
+                                    cm.setClaimMessage(player, latest, true, enter);
+                                    cm.setClaimMessage(player, latest, false, leave);
+                                    BaseMenu.sendResult(plugin, player, cm.setClaimMessageChannel(player, latest, ch));
+                                }
+                                openLandDetailForm(player, claimId);
+                            });
+                        } catch (Throwable ignored) {
+                        }
+                    },
+                    () -> Bukkit.getScheduler().runTask(plugin, () -> openLandDetailForm(player, claimId))
+            );
+        } catch (Throwable ignored) {
+            openLandDetailForm(player, claimId);
+        }
+    }
+
+    private void openLandBanForm(Player player, UUID claimId) {
+        ClaimManager cm = plugin.getClaimManager();
+        Claim claim = (cm != null) ? cm.getClaimById(claimId) : null;
+        if (claim == null) {
+            openLandForm(player);
+            return;
+        }
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        buttons.add("§c§l+ 新增黑名單玩家");
+        actions.add(() -> support.sendCustomInputForm(
+                player,
+                "新增領地黑名單",
+                "玩家 ID",
+                "輸入要封鎖的玩家名稱",
+                "",
+                raw -> {
+                    Claim latest = cm.getClaimById(claimId);
+                    if (latest != null && raw != null && !raw.isBlank()) {
+                        BaseMenu.sendResult(plugin, player, cm.banPlayerFromClaim(player, latest, Bukkit.getOfflinePlayer(raw.trim())));
+                    }
+                    openLandBanForm(player, claimId);
+                },
+                () -> openLandBanForm(player, claimId)
+        ));
+        for (UUID u : claim.getBannedUuidsView()) {
+            org.bukkit.OfflinePlayer off = Bukkit.getOfflinePlayer(u);
+            String name = off.getName() != null ? off.getName() : u.toString().substring(0, 8);
+            buttons.add("§e移除：" + name);
+            actions.add(() -> {
+                Claim latest = cm.getClaimById(claimId);
+                if (latest != null) {
+                    BaseMenu.sendResult(plugin, player, cm.unbanPlayerFromClaim(player, latest, u, name));
+                }
+                openLandBanForm(player, claimId);
+            });
+        }
+        buttons.add("§7返回領地詳情");
+        actions.add(() -> openLandDetailForm(player, claimId));
+        support.sendSimpleForm(
+                player,
+                "§c領地黑名單管理",
+                "領地「" + BedrockFormSupport.toBedrockSafeText(claim.name()) + "」目前的封鎖名單：",
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                () -> openLandDetailForm(player, claimId)
+        );
+    }
     private void openLandExpandForm(Player player, UUID claimId) {
         ClaimManager cm = plugin.getClaimManager();
         Claim claim = (cm != null) ? cm.getClaimById(claimId) : null;

@@ -367,7 +367,8 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
             } catch (Exception ignored) {
             }
 
-            entries.add(new WarpEntry(displayName, ownerUuid, ownerName, canDelete, worldName, x, y, z, validWorld));
+            String iconMat = warpsConfig.getString("warps." + warpKey.toLowerCase(Locale.ROOT) + ".icon");
+            entries.add(new WarpEntry(displayName, ownerUuid, ownerName, canDelete, worldName, x, y, z, validWorld, iconMat));
         }
         return entries;
     }
@@ -540,7 +541,11 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
                     getWarpOwnerName(matchedOldKey));
 
             if (!oldKey.equals(newKey)) {
+                String preservedIcon = warpsConfig.getString(oldKey + ".icon");
                 warpsConfig.set(oldKey, null);
+                if (preservedIcon != null && !preservedIcon.isBlank()) {
+                    warpsConfig.set(newKey + ".icon", preservedIcon);
+                }
             }
             warpsConfig.set(newKey + ".display-name", cleanNew);
             warpsConfig.set(newKey + ".owner-uuid", preservedOwnerUuid);
@@ -598,6 +603,63 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
                     "&a已成功刪除地標：&f%warp%",
                     Map.of("%warp%", displayName)
             );
+        });
+    }
+
+    @Override
+    public CompletableFuture<ServiceResult> setWarpIcon(
+            Player player,
+            String warpName,
+            @org.jetbrains.annotations.Nullable org.bukkit.Material icon
+    ) {
+        return supplyOnMainThread(() -> {
+            String clean = warpName == null ? "" : warpName.trim();
+            String matchedKey = resolveEssKey(clean);
+            if (matchedKey == null) {
+                return ServiceResult.fail("messages.warp-not-found", "&c找不到地標 &f%warp%&c。", Map.of("%warp%", clean));
+            }
+            String displayName = getDisplayName(matchedKey);
+            UUID ownerUuid = getWarpOwnerUuid(matchedKey);
+            boolean isOwner = ownerUuid != null && ownerUuid.equals(player.getUniqueId());
+            if (!isOwner && !isWarpAdmin(player)) {
+                return ServiceResult.fail("messages.warp-icon-not-owner", "&c你只能修改自己創建的地標圖示。");
+            }
+            String path = "warps." + matchedKey.toLowerCase(Locale.ROOT) + ".icon";
+            if (icon == null || icon.isAir() || !icon.isItem()) {
+                warpsConfig.set(path, null);
+                saveWarpsConfig();
+                return ServiceResult.ok("messages.warp-icon-reset", "&e已恢復地標 &f%warp% &e的預設圖示。", Map.of("%warp%", displayName));
+            }
+            warpsConfig.set(path, icon.name());
+            saveWarpsConfig();
+            return ServiceResult.ok("messages.warp-icon-updated", "&a已將地標 &f%warp% &a圖示更換為 &e" + icon.name() + "&a。", Map.of("%warp%", displayName));
+        });
+    }
+
+    @Override
+    public CompletableFuture<ServiceResult> relocateWarp(Player player, String warpName) {
+        return supplyOnMainThread(() -> {
+            if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(player.getWorld())) {
+                return ServiceResult.fail("messages.dungeon-teleport-blocked", "&c[地牢] 地牢實例內禁止重設地標位置。");
+            }
+            String clean = warpName == null ? "" : warpName.trim();
+            String matchedKey = resolveEssKey(clean);
+            if (matchedKey == null) {
+                return ServiceResult.fail("messages.warp-not-found", "&c找不到地標 &f%warp%&c。", Map.of("%warp%", clean));
+            }
+            String displayName = getDisplayName(matchedKey);
+            UUID ownerUuid = getWarpOwnerUuid(matchedKey);
+            boolean isOwner = ownerUuid != null && ownerUuid.equals(player.getUniqueId());
+            if (!isOwner && !isWarpAdmin(player)) {
+                return ServiceResult.fail("messages.warp-relocate-not-owner", "&c你只能重設自己創建的地標位置。");
+            }
+            try {
+                ess.getWarps().setWarp(matchedKey, player.getLocation());
+            } catch (Exception e) {
+                plugin.getLogger().log(Level.SEVERE, "重設地標位置時發生錯誤: " + displayName, e);
+                return ServiceResult.fail("messages.internal-error", "&c重設地標位置時發生內部錯誤。");
+            }
+            return ServiceResult.ok("messages.warp-relocated", "&a已將地標 &f%warp% &a更新為目前腳下位置。", Map.of("%warp%", displayName));
         });
     }
 

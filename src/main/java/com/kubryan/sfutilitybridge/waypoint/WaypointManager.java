@@ -310,6 +310,63 @@ public class WaypointManager implements Listener {
         return removed;
     }
 
+    public boolean setWaypointIcon(Player player, String waypointId, @org.jetbrains.annotations.Nullable Material icon) {
+        if (player == null || waypointId == null) {
+            return false;
+        }
+        UUID uuid = player.getUniqueId();
+        List<Waypoint> list = playerWaypoints.get(uuid);
+        if (list == null) {
+            return false;
+        }
+        for (int i = 0; i < list.size(); i++) {
+            Waypoint wp = list.get(i);
+            if (wp.id().equals(waypointId)) {
+                Material nextIcon = (icon != null && icon.isItem() && !icon.isAir()) ? icon : Material.CAMPFIRE;
+                list.set(i, new Waypoint(wp.id(), wp.name(), wp.worldName(), wp.x(), wp.y(), wp.z(), wp.biomeDisplay(), nextIcon));
+                save();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean relocateWaypoint(Player player, String waypointId) {
+        if (player == null || waypointId == null) {
+            return false;
+        }
+        if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(player.getWorld())) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c[地牢] 地牢實例內禁止重設路徑點位置。"));
+            return false;
+        }
+        UUID uuid = player.getUniqueId();
+        List<Waypoint> list = playerWaypoints.get(uuid);
+        if (list == null) {
+            return false;
+        }
+        Location loc = player.getLocation();
+        World world = loc.getWorld();
+        if (world == null) {
+            return false;
+        }
+        for (int i = 0; i < list.size(); i++) {
+            Waypoint wp = list.get(i);
+            if (wp.id().equals(waypointId)) {
+                String biomeKey = world.getBlockAt(loc).getBiome().getKey().getKey().toLowerCase(Locale.ROOT);
+                String biomeDisplay = SidebarInfoManager.translateBiomePublic(biomeKey);
+                list.set(i, new Waypoint(
+                        wp.id(), wp.name(), world.getName(),
+                        loc.getBlockX(), loc.getBlockY(), loc.getBlockZ(),
+                        biomeDisplay, wp.icon()
+                ));
+                save();
+                evaluateNavigationForPlayer(player, true);
+                return true;
+            }
+        }
+        return false;
+    }
+
     // ==================== 私密分享路徑點 ====================
 
     public boolean sendShareInvite(Player sender, String waypointId, Player target) {

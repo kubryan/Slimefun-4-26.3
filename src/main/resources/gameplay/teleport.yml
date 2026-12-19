@@ -9,6 +9,8 @@ cooldowns:
   tpa-send: 10
   back: 15
   rtp: 60
+  top: 5
+  land-tp: 5
 
 teleport-warmup:
   seconds: 3
@@ -86,3 +88,7 @@ soul-projection:
   max-distance: 64.0
   sounds: true
   particles: true
+  # 快捷回魂方式（跨平台相容 Java 與 Geyser 基岩版，預設不跳出擋畫面彈窗；基岩版亦可用 /sfbridge 主選單的 [立即回魂] 按鈕）
+  double-sneak-return: true
+  double-sneak-window-ms: 400
+  click-body-return: true

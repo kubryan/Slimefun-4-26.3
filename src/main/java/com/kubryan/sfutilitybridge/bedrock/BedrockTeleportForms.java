@@ -852,6 +852,8 @@ final class BedrockTeleportForms {
         String worldDisplay = BedrockFormSupport.toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, entry.worldName(), entry.validWorld()));
         List<String> buttons = List.of(
                 "§2§l[傳送] 傳送至此地標",
+                "§b§l[圖示] 更換地標圖示",
+                "§6§l[重設] 重新記錄腳下位置",
                 "§c§l[刪除] 刪除此地標",
                 "§7返回地標清單"
         );
@@ -870,7 +872,38 @@ final class BedrockTeleportForms {
                                 "warp-teleport",
                                 () -> warpService.teleportWarp(player, entry.name())
                         );
-                        case 1 -> {
+                        case 1 -> support.openIconPickerForm(
+                                player,
+                                safeWarpName,
+                                mat -> support.executeServiceAction(
+                                        player,
+                                        null,
+                                        () -> warpService.setWarpIcon(player, entry.name(), mat),
+                                        () -> openWarpForm(player, searchQuery, sortMode)
+                                ),
+                                () -> openWarpActionForm(player, entry, searchQuery, sortMode)
+                        );
+                        case 2 -> support.sendModalForm(
+                                player,
+                                "§6確認重設地標位置",
+                                "將地標「" + safeWarpName + "」更新為目前腳下位置嗎？\n原本位置：" + worldDisplay + " (" + entry.formatCoords() + ")",
+                                "§a確認更新",
+                                "§7取消",
+                                ok -> {
+                                    if (Boolean.TRUE.equals(ok)) {
+                                        support.executeServiceAction(
+                                                player,
+                                                null,
+                                                () -> warpService.relocateWarp(player, entry.name()),
+                                                () -> openWarpForm(player, searchQuery, sortMode)
+                                        );
+                                    } else {
+                                        openWarpActionForm(player, entry, searchQuery, sortMode);
+                                    }
+                                },
+                                () -> openWarpActionForm(player, entry, searchQuery, sortMode)
+                        );
+                        case 3 -> {
                             support.playClickSound(player);
                             support.openConfirmDeleteModal(
                                     player,

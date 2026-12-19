@@ -182,10 +182,17 @@ public class LandMenu extends BaseMenu {
                 lore.add("&a▸ 左鍵點擊：&7進入領地詳細管理");
                 lore.add("&b▸ 右鍵點擊：&7立即顯示粒子邊界");
 
+                Material claimIcon = isHere ? Material.BEACON : Material.GRASS_BLOCK;
+                if (claim.iconMaterial() != null && !claim.iconMaterial().isBlank()) {
+                    Material custom = Material.matchMaterial(claim.iconMaterial());
+                    if (custom != null && custom.isItem() && !custom.isAir()) {
+                        claimIcon = custom;
+                    }
+                }
                 placeIcon(
                         CLAIM_SLOTS[i],
                         "claim:" + claim.id(),
-                        isHere ? Material.BEACON : Material.GRASS_BLOCK,
+                        claimIcon,
                         (isHere ? "&a&l★ " : "&a&l") + claim.name() + (isHere ? " &7[目前所在]" : ""),
                         lore,
                         isHere

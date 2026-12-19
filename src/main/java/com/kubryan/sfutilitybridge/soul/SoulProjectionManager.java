@@ -35,6 +35,7 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.WorldUnloadEvent;
 import org.bukkit.inventory.EntityEquipment;
@@ -75,6 +76,7 @@ public final class SoulProjectionManager implements Listener {
     }
 
     private static final long BOUNDARY_WARN_COOLDOWN_MS = 1500L;
+    private static final long DOUBLE_SNEAK_STARTUP_GRACE_MS = 800L;
     private static final Particle.DustOptions SOUL_DUST =
             new Particle.DustOptions(Color.fromRGB(90, 230, 255), 1.15f);
 
@@ -82,7 +84,7 @@ public final class SoulProjectionManager implements Listener {
             "home", "ehome", "sethome", "esethome", "warp", "ewarp", "setwarp", "esetwarp", "createwarp",
             "tpa", "etpa", "tpahere", "etpahere", "tpaccept", "etpaccept", "tpyes", "etpyes",
             "back", "eback", "return", "ereturn",
-            "rtp", "wild", "tpr", "spawn", "espawn", "tp", "etp"
+            "rtp", "wild", "tpr", "spawn", "espawn", "tp", "etp", "top", "etop"
     );
 
     private final SFUtilityBridge plugin;
@@ -96,6 +98,9 @@ public final class SoulProjectionManager implements Listener {
     private double maxDistanceSquared;
     private boolean soundsEnabled;
     private boolean particlesEnabled;
+    private boolean doubleSneakReturnEnabled;
+    private long doubleSneakWindowMs;
+    private boolean clickBodyReturnEnabled;
     private BukkitTask monitorTask;
 
     public SoulProjectionManager(SFUtilityBridge plugin) {
@@ -120,6 +125,9 @@ public final class SoulProjectionManager implements Listener {
         this.maxDistanceSquared = maxDistance * maxDistance;
         this.soundsEnabled = cfg.getBoolean("soul-projection.sounds", true);
         this.particlesEnabled = cfg.getBoolean("soul-projection.particles", true);
+        this.doubleSneakReturnEnabled = cfg.getBoolean("soul-projection.double-sneak-return", true);
+        this.doubleSneakWindowMs = Math.clamp(cfg.getLong("soul-projection.double-sneak-window-ms", 400L), 150L, 1000L);
+        this.clickBodyReturnEnabled = cfg.getBoolean("soul-projection.click-body-return", true);
 
         if (!enabled) {
             returnAll(ReturnReason.SHUTDOWN);
@@ -258,7 +266,7 @@ public final class SoulProjectionManager implements Listener {
                 plugin,
                 player,
                 "messages.soul-started",
-                "&b已啟動靈魂出竅！&7靈魂最遠可離真身 &e%distance% &7格；再次點擊選單或輸入 &f/soul &7即可回魂。",
+                "&b已啟動靈魂出竅！&7靈魂最遠可離真身 &e%distance% &7格；&f連按兩下蹲下&7、&f點擊真身&7、&f/sfbridge 立即回魂&7 或輸入 &f/soul &7即可回魂。",
                 text -> text.replace("%distance%", String.valueOf((int) Math.round(maxDistance)))
         );
         return true;
@@ -502,7 +510,7 @@ public final class SoulProjectionManager implements Listener {
             } else if (!session.isBoundaryWarnActive(System.currentTimeMillis(), BOUNDARY_WARN_COOLDOWN_MS)) {
                 int dist = (int) Math.round(Math.sqrt(distSq));
                 player.sendActionBar(BaseMenu.colorizeItemText(
-                        "&b✦ 靈魂出竅中 &8| &7距離真身：&e" + dist + "&7/&f" + (int) Math.round(maxDistance) + " 格 &8| &7輸入 &f/soul &7回魂"
+                        "&b✦ 靈魂出竅中 &8| &7距離：&e" + dist + "&7/&f" + (int) Math.round(maxDistance) + " 格 &8| &7雙擊蹲下／點真身／&f/soul &7回魂"
                 ));
             }
         }
@@ -648,9 +656,42 @@ public final class SoulProjectionManager implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onStartSpectatingEntity(PlayerStartSpectatingEntityEvent event) {
-        if (isProjecting(event.getPlayer())) {
-            event.setCancelled(true);
+        Player player = event.getPlayer();
+        SoulProjectionSession session = sessions.get(player.getUniqueId());
+        if (session == null) {
+            return;
         }
+        event.setCancelled(true);
+        if (clickBodyReturnEnabled && isOwnFakeBody(session, event.getNewSpectatorTarget())) {
+            returnToBody(player, ReturnReason.MANUAL);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onToggleSneak(PlayerToggleSneakEvent event) {
+        if (!doubleSneakReturnEnabled || !event.isSneaking()) {
+            return;
+        }
+        Player player = event.getPlayer();
+        SoulProjectionSession session = sessions.get(player.getUniqueId());
+        if (session == null) {
+            return;
+        }
+        if (session.registerSneakPress(System.currentTimeMillis(), doubleSneakWindowMs, DOUBLE_SNEAK_STARTUP_GRACE_MS)) {
+            returnToBody(player, ReturnReason.MANUAL);
+        }
+    }
+
+    private boolean isOwnFakeBody(SoulProjectionSession session, Entity entity) {
+        if (session == null || entity == null) {
+            return false;
+        }
+        ArmorStand body = session.bodyEntity();
+        if (body != null && body.getUniqueId().equals(entity.getUniqueId())) {
+            return true;
+        }
+        String ownerStr = entity.getPersistentDataContainer().get(bodyOwnerKey, PersistentDataType.STRING);
+        return session.playerUuid().toString().equals(ownerStr);
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -676,8 +717,14 @@ public final class SoulProjectionManager implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onSoulInteractEntity(PlayerInteractEntityEvent event) {
-        if (isProjecting(event.getPlayer())) {
-            event.setCancelled(true);
+        Player player = event.getPlayer();
+        SoulProjectionSession session = sessions.get(player.getUniqueId());
+        if (session == null) {
+            return;
+        }
+        event.setCancelled(true);
+        if (clickBodyReturnEnabled && isOwnFakeBody(session, event.getRightClicked())) {
+            returnToBody(player, ReturnReason.MANUAL);
         }
     }
 

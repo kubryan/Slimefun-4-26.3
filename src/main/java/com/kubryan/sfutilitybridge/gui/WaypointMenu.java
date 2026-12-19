@@ -20,6 +20,8 @@ public class WaypointMenu extends BaseMenu {
 
     public enum Mode {
         NORMAL,
+        ICON,
+        RELOCATE,
         SHARE,
         DELETE
     }
@@ -42,6 +44,8 @@ public class WaypointMenu extends BaseMenu {
                 switch (mode) {
                     case DELETE -> "&8&lSFUtilityBridge &7| &c&l路徑點刪除模式";
                     case SHARE -> "&8&lSFUtilityBridge &7| &b&l路徑點分享模式";
+                    case ICON -> "&8&lSFUtilityBridge &7| &b&l路徑點圖示模式";
+                    case RELOCATE -> "&8&lSFUtilityBridge &7| &6&l路徑點重設位置";
                     case NORMAL -> "&8&lSFUtilityBridge &7| &b個人探索路徑點";
                 },
                 54
@@ -84,7 +88,8 @@ public class WaypointMenu extends BaseMenu {
                 Material displayMat = switch (mode) {
                     case DELETE -> Material.TNT;
                     case SHARE -> Material.ENDER_EYE;
-                    case NORMAL -> wp.icon();
+                    case RELOCATE -> Material.RECOVERY_COMPASS;
+                    case ICON, NORMAL -> wp.icon();
                 };
                 ItemStack icon = new ItemStack(displayMat);
                 ItemMeta meta = icon.getItemMeta();
@@ -92,6 +97,8 @@ public class WaypointMenu extends BaseMenu {
                     String title = switch (mode) {
                         case DELETE -> "&c&l[點擊刪除] &f" + wp.name();
                         case SHARE -> "&b&l[點擊分享] &f" + wp.name();
+                        case ICON -> "&b&l[更換圖示] &f" + wp.name();
+                        case RELOCATE -> "&6&l[重設位置] &f" + wp.name();
                         case NORMAL -> (tracking ? "&a&l[導航中] &f" : "&b&l") + wp.name();
                     };
                     meta.displayName(colorizeItemText(title));
@@ -105,6 +112,8 @@ public class WaypointMenu extends BaseMenu {
                     switch (mode) {
                         case DELETE -> lore.add(colorizeItemText("&c&l▸ 點擊立即刪除此路徑點！"));
                         case SHARE -> lore.add(colorizeItemText("&b&l▸ 點擊選擇在線玩家私密分享此路徑點"));
+                        case ICON -> lore.add(colorizeItemText("&b&l▸ 點擊開啟 21 種主題圖示選擇器"));
+                        case RELOCATE -> lore.add(colorizeItemText("&6&l▸ 點擊重新記錄為目前腳下位置"));
                         case NORMAL -> {
                             lore.add(colorizeItemText(tracking
                                     ? "&e▸ 左鍵：&7停止羅盤導航"
@@ -191,6 +200,24 @@ public class WaypointMenu extends BaseMenu {
 
         registerButton(
                 null,
+                "toggle-icon-mode",
+                47,
+                mode == Mode.ICON ? Material.LIGHT_BLUE_DYE : Material.PAINTING,
+                mode == Mode.ICON ? "&b&l圖示模式：&a&l開啟中" : "&b&l更換路徑點圖示",
+                List.of("&7點擊後再點上方路徑點即可自訂圖示")
+        );
+
+        registerButton(
+                null,
+                "toggle-relocate-mode",
+                52,
+                mode == Mode.RELOCATE ? Material.ORANGE_DYE : Material.RECOVERY_COMPASS,
+                mode == Mode.RELOCATE ? "&6&l重設位置：&a&l開啟中" : "&6&l重設路徑點位置",
+                List.of("&7點擊後再點上方路徑點即可更新為腳下座標")
+        );
+
+        registerButton(
+                null,
                 "toggle-delete-mode",
                 51,
                 mode == Mode.DELETE ? Material.RED_DYE : Material.SHEARS,
@@ -232,6 +259,45 @@ public class WaypointMenu extends BaseMenu {
             String id = action.substring("wp:".length());
             WaypointManager.Waypoint wp = wm.getWaypointById(player.getUniqueId(), id);
 
+            if (mode == Mode.ICON && wp != null) {
+                playClickSound(player);
+                new GenericIconPickerMenu(
+                        plugin,
+                        player,
+                        wp.name(),
+                        "恢復預設營火圖示",
+                        mat -> {
+                            wm.setWaypointIcon(player, wp.id(), mat);
+                            player.sendMessage(colorizeItemText(mat == null
+                                    ? "&e已恢復路徑點「&f" + wp.name() + "&e」預設圖示。"
+                                    : "&a已將路徑點「&f" + wp.name() + "&a」圖示更換為 &e" + mat.name() + "&a。"));
+                            new WaypointMenu(plugin, player, Mode.NORMAL).open();
+                        },
+                        () -> new WaypointMenu(plugin, player, Mode.ICON).open()
+                ).open();
+                return;
+            }
+
+            if (mode == Mode.RELOCATE && wp != null) {
+                playClickSound(player);
+                String oldCoords = formatWorldDisplay(plugin, wp.worldName(), true)
+                        + " (" + wp.x() + ", " + wp.y() + ", " + wp.z() + ")";
+                new GenericRelocateConfirmMenu(
+                        plugin,
+                        player,
+                        "路徑點：" + wp.name(),
+                        oldCoords,
+                        () -> {
+                            if (wm.relocateWaypoint(player, wp.id())) {
+                                player.sendMessage(colorizeItemText("&a已將路徑點「&f" + wp.name() + "&a」更新為目前腳下位置。"));
+                            }
+                            new WaypointMenu(plugin, player, Mode.NORMAL).open();
+                        },
+                        () -> new WaypointMenu(plugin, player, Mode.RELOCATE).open()
+                ).open();
+                return;
+            }
+
             if (mode == Mode.SHARE || (mode == Mode.NORMAL && event.isShiftClick())) {
                 if (wp != null) {
                     playClickSound(player);
@@ -266,6 +332,14 @@ public class WaypointMenu extends BaseMenu {
         }
 
         switch (action) {
+            case "toggle-icon-mode" -> {
+                playClickSound(player);
+                new WaypointMenu(plugin, player, mode == Mode.ICON ? Mode.NORMAL : Mode.ICON).open();
+            }
+            case "toggle-relocate-mode" -> {
+                playClickSound(player);
+                new WaypointMenu(plugin, player, mode == Mode.RELOCATE ? Mode.NORMAL : Mode.RELOCATE).open();
+            }
             case "create-wp" -> {
                 WaypointManager.Waypoint created = wm.createWaypointAtCurrentLocation(player, null);
                 if (created != null) {

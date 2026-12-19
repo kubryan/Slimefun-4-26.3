@@ -19,6 +19,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityCombustByBlockEvent;
+import org.bukkit.event.entity.EntityCombustEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
@@ -155,13 +156,24 @@ public final class SoulFireAlchemyManager implements Listener {
         return Math.min(stackAmount, configuredBatchSize);
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onItemCombustBySoulFire(EntityCombustByBlockEvent event) {
+    /**
+     * 判斷掉落物座標是否位於指定靈魂火焰格的有效轉化／防火判定範圍內。
+     * <p>
+     * 特別相容 {@link Material#SOUL_SAND}（高度僅 14/16 = 0.875）導致掉落物腳底座標落在 {@code fireY - 1}（即 {@code dy = +1} 才是火焰）的情境。
+     */
+    public static boolean isWithinSoulFireReach(
+            double itemX, double itemY, double itemZ,
+            int fireX, int fireY, int fireZ
+    ) {
+        double dx = itemX - (fireX + 0.5);
+        double dy = itemY - (fireY + 0.25);
+        double dz = itemZ - (fireZ + 0.5);
+        return (dx * dx + dy * dy + dz * dz) <= 2.25;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onItemCombust(EntityCombustEvent event) {
         if (!enabled || !(event.getEntity() instanceof Item item)) {
-            return;
-        }
-        Block combuster = event.getCombuster();
-        if (combuster == null || combuster.getType() != Material.SOUL_FIRE) {
             return;
         }
         UUID id = item.getUniqueId();
@@ -175,18 +187,35 @@ public final class SoulFireAlchemyManager implements Listener {
             }
             fireproofUntilMillis.remove(id);
         }
+        if (activeItems.containsKey(id)) {
+            event.setCancelled(true);
+            item.setFireTicks(0);
+            return;
+        }
         if (!isEligiblePlainItem(item.getItemStack())) {
             return;
         }
-        if (!canConvertAt(item, combuster.getLocation())) {
+
+        Block soulFireBlock = null;
+        if (event instanceof EntityCombustByBlockEvent byBlock
+                && byBlock.getCombuster() != null
+                && byBlock.getCombuster().getType() == Material.SOUL_FIRE) {
+            soulFireBlock = byBlock.getCombuster();
+        } else {
+            soulFireBlock = findSoulFireBlock(item.getLocation());
+        }
+        if (soulFireBlock == null) {
+            return;
+        }
+        if (!canConvertAt(item, soulFireBlock.getLocation())) {
             return;
         }
         event.setCancelled(true);
         item.setFireTicks(0);
-        activeItems.put(id, combuster.getLocation());
+        activeItems.put(id, soulFireBlock.getLocation());
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onItemFireDamage(EntityDamageEvent event) {
         if (!enabled) {
             return;
@@ -269,7 +298,9 @@ public final class SoulFireAlchemyManager implements Listener {
                     && recordedFireLoc.getBlock().getType() == Material.SOUL_FIRE
                     && item.getLocation().getWorld() != null
                     && item.getLocation().getWorld().equals(recordedFireLoc.getWorld())
-                    && item.getLocation().distanceSquared(recordedFireLoc.clone().add(0.5, 0.25, 0.5)) <= 2.25) {
+                    && isWithinSoulFireReach(
+                            item.getLocation().getX(), item.getLocation().getY(), item.getLocation().getZ(),
+                            recordedFireLoc.getBlockX(), recordedFireLoc.getBlockY(), recordedFireLoc.getBlockZ())) {
                 soulFireBlock = recordedFireLoc.getBlock();
             } else {
                 soulFireBlock = findSoulFireBlock(item.getLocation());
@@ -347,17 +378,21 @@ public final class SoulFireAlchemyManager implements Listener {
         if (at.getType() == Material.SOUL_FIRE) {
             return at;
         }
-        // 擴大搜尋至物品碰撞箱可能接觸的周圍 3x2x3 鄰格，防止物品貼著火焰邊緣滑開時漏判而燒毀
+        // 擴大搜尋至周圍 3x3x3 鄰格（含 dy=+1！關鍵：靈魂沙碰撞高度僅 14/16=0.875，
+        // 掉落在靈魂沙上時 item.getLocation().getBlock() 會指向靈魂沙而非正上方的靈魂火焰！）
         Block best = null;
         double bestDistSq = Double.MAX_VALUE;
         for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = -1; dy <= 0; dy++) {
+            for (int dy = -1; dy <= 1; dy++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     if (dx == 0 && dy == 0 && dz == 0) continue;
                     Block candidate = at.getRelative(dx, dy, dz);
-                    if (candidate.getType() == Material.SOUL_FIRE) {
+                    if (candidate.getType() == Material.SOUL_FIRE
+                            && isWithinSoulFireReach(
+                                    loc.getX(), loc.getY(), loc.getZ(),
+                                    candidate.getX(), candidate.getY(), candidate.getZ())) {
                         double d = loc.distanceSquared(candidate.getLocation().add(0.5, 0.25, 0.5));
-                        if (d <= 1.65 && d < bestDistSq) {
+                        if (d < bestDistSq) {
                             bestDistSq = d;
                             best = candidate;
                         }

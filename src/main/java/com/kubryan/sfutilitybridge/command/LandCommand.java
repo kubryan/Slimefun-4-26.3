@@ -68,9 +68,171 @@ public final class LandCommand implements CommandExecutor, TabCompleter {
             case "expand", "擴充", "擴張" -> handleResize(player, cm, args, true);
             case "contract", "shrink", "縮減", "縮小" -> handleResize(player, cm, args, false);
             case "info", "資訊" -> handleInfo(player, cm);
+            case "preset", "範本" -> handlePreset(player, cm, args);
+            case "setmsg", "訊息" -> handleSetMsg(player, cm, args);
+            case "setspawn", "設傳送點" -> handleSetSpawn(player, cm);
+            case "tp", "傳送" -> handleTp(player, cm, args);
+            case "public", "公開" -> handlePublic(player, cm, args);
+            case "kick", "踢出" -> handleKick(player, cm, args);
+            case "ban", "黑名單" -> handleBan(player, cm, args);
+            case "unban", "解除黑名單" -> handleUnban(player, cm, args);
+            case "banlist", "黑名單列表" -> handleBanList(player, cm);
             default -> sendUsage(player);
         }
         return true;
+    }
+
+    private void handlePreset(Player player, ClaimManager cm, String[] args) {
+        Claim standing = cm.getClaimAt(player.getLocation());
+        if (standing == null) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c請先站在要套用範本的領地內。"));
+            return;
+        }
+        if (args.length < 2) {
+            player.sendMessage(BaseMenu.colorizeItemText("&e用法：&f/land preset <home|shop|coop|afk>"));
+            return;
+        }
+        var preset = com.kubryan.sfutilitybridge.land.LandFlagPreset.fromId(args[1]);
+        BaseMenu.sendResult(plugin, player, cm.applyPreset(player, standing, preset));
+    }
+
+    private void handleSetMsg(Player player, ClaimManager cm, String[] args) {
+        Claim standing = cm.getClaimAt(player.getLocation());
+        if (standing == null) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c請先站在要設定訊息的領地內。"));
+            return;
+        }
+        if (args.length < 3) {
+            player.sendMessage(BaseMenu.colorizeItemText("&e用法：&f/land setmsg <enter|leave|channel> <訊息|clear|actionbar|chat|title>"));
+            return;
+        }
+        String kind = args[1].toLowerCase(Locale.ROOT);
+        if (kind.equals("channel")) {
+            Claim.MessageChannel ch = Claim.MessageChannel.fromString(args[2]);
+            BaseMenu.sendResult(plugin, player, cm.setClaimMessageChannel(player, standing, ch));
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 2; i < args.length; i++) {
+            if (i > 2) sb.append(' ');
+            sb.append(args[i]);
+        }
+        if (kind.equals("enter") || kind.equals("進入")) {
+            BaseMenu.sendResult(plugin, player, cm.setClaimMessage(player, standing, true, sb.toString()));
+        } else if (kind.equals("leave") || kind.equals("離開")) {
+            BaseMenu.sendResult(plugin, player, cm.setClaimMessage(player, standing, false, sb.toString()));
+        } else {
+            player.sendMessage(BaseMenu.colorizeItemText("&e用法：&f/land setmsg <enter|leave|channel> <內容>"));
+        }
+    }
+
+    private void handleSetSpawn(Player player, ClaimManager cm) {
+        Claim standing = cm.getClaimAt(player.getLocation());
+        if (standing == null) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c請先站在領地內再設定傳送點。"));
+            return;
+        }
+        BaseMenu.sendResult(plugin, player, cm.setClaimSpawn(player, standing, player.getLocation()));
+    }
+
+    private void handleTp(Player player, ClaimManager cm, String[] args) {
+        if (args.length < 2) {
+            player.sendMessage(BaseMenu.colorizeItemText("&e用法：&f/land tp <領地名稱> &7或 &f/land tp <玩家>:<領地名稱>"));
+            return;
+        }
+        Claim target = cm.findClaimByNameForPlayer(player, args[1]);
+        if (target == null) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c找不到名稱為「&f" + args[1] + "&c」的可傳送領地。"));
+            return;
+        }
+        BaseMenu.sendResult(plugin, player, cm.teleportPlayerToClaim(player, target));
+    }
+
+    private void handlePublic(Player player, ClaimManager cm, String[] args) {
+        Claim standing = cm.getClaimAt(player.getLocation());
+        if (standing == null) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c請先站在要設定的領地內。"));
+            return;
+        }
+        if (args.length < 2) {
+            player.sendMessage(BaseMenu.colorizeItemText("&e用法：&f/land public <on|off> [簡短介紹]"));
+            return;
+        }
+        boolean pub = args[1].equalsIgnoreCase("on") || args[1].equalsIgnoreCase("true") || args[1].equals("開");
+        String desc = null;
+        if (args.length >= 3) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 2; i < args.length; i++) {
+                if (i > 2) sb.append(' ');
+                sb.append(args[i]);
+            }
+            desc = sb.toString();
+        }
+        BaseMenu.sendResult(plugin, player, cm.setClaimPublic(player, standing, pub, desc));
+    }
+
+    private void handleKick(Player player, ClaimManager cm, String[] args) {
+        Claim standing = cm.getClaimAt(player.getLocation());
+        if (standing == null) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c請先站在要管理的領地內。"));
+            return;
+        }
+        if (args.length < 2) {
+            player.sendMessage(BaseMenu.colorizeItemText("&e用法：&f/land kick <玩家>"));
+            return;
+        }
+        Player target = org.bukkit.Bukkit.getPlayerExact(args[1]);
+        BaseMenu.sendResult(plugin, player, cm.kickPlayerFromClaim(player, standing, target));
+    }
+
+    private void handleBan(Player player, ClaimManager cm, String[] args) {
+        Claim standing = cm.getClaimAt(player.getLocation());
+        if (standing == null) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c請先站在要管理的領地內。"));
+            return;
+        }
+        if (args.length < 2) {
+            player.sendMessage(BaseMenu.colorizeItemText("&e用法：&f/land ban <玩家>"));
+            return;
+        }
+        org.bukkit.OfflinePlayer target = org.bukkit.Bukkit.getOfflinePlayer(args[1]);
+        BaseMenu.sendResult(plugin, player, cm.banPlayerFromClaim(player, standing, target));
+    }
+
+    private void handleUnban(Player player, ClaimManager cm, String[] args) {
+        Claim standing = cm.getClaimAt(player.getLocation());
+        if (standing == null) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c請先站在要管理的領地內。"));
+            return;
+        }
+        if (args.length < 2) {
+            player.sendMessage(BaseMenu.colorizeItemText("&e用法：&f/land unban <玩家>"));
+            return;
+        }
+        org.bukkit.OfflinePlayer target = org.bukkit.Bukkit.getOfflinePlayer(args[1]);
+        String name = target.getName() != null ? target.getName() : args[1];
+        BaseMenu.sendResult(plugin, player, cm.unbanPlayerFromClaim(player, standing, target.getUniqueId(), name));
+    }
+
+    private void handleBanList(Player player, ClaimManager cm) {
+        Claim standing = cm.getClaimAt(player.getLocation());
+        if (standing == null) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c請先站在要查看的領地內。"));
+            return;
+        }
+        var banned = standing.getBannedUuidsView();
+        if (banned.isEmpty()) {
+            player.sendMessage(BaseMenu.colorizeItemText("&7領地 &f" + standing.name() + " &7目前沒有黑名單玩家。"));
+            return;
+        }
+        List<String> names = new ArrayList<>();
+        for (java.util.UUID u : banned) {
+            org.bukkit.OfflinePlayer off = org.bukkit.Bukkit.getOfflinePlayer(u);
+            names.add(off.getName() != null ? off.getName() : u.toString().substring(0, 8));
+        }
+        player.sendMessage(BaseMenu.colorizeItemText(
+                "&c[領地黑名單] &f" + standing.name() + " &7(" + names.size() + ")：&f" + String.join(", ", names)
+        ));
     }
 
     private void handleResize(Player player, ClaimManager cm, String[] args, boolean expand) {
@@ -132,10 +294,13 @@ public final class LandCommand implements CommandExecutor, TabCompleter {
     private void sendUsage(Player player) {
         player.sendMessage(BaseMenu.colorizeItemText("&6[領地指令用法]"));
         player.sendMessage(BaseMenu.colorizeItemText("  &f/land &7— 開啟領地管理選單"));
-        player.sendMessage(BaseMenu.colorizeItemText("  &f/land expand <格數> &7— 依目前面朝方向擴充腳下領地（如 Residence）"));
-        player.sendMessage(BaseMenu.colorizeItemText("  &f/land expand <north|south|east|west|all> <格數> &7— 往指定方向擴充"));
-        player.sendMessage(BaseMenu.colorizeItemText("  &f/land contract [方向] <格數> &7— 縮減腳下領地並歸還額度"));
+        player.sendMessage(BaseMenu.colorizeItemText("  &f/land expand|contract [方向] <格數> &7— 擴縮腳下領地"));
         player.sendMessage(BaseMenu.colorizeItemText("  &f/land info &7— 顯示腳下領地資訊與粒子邊界"));
+        player.sendMessage(BaseMenu.colorizeItemText("  &f/land preset <home|shop|coop|afk> &7— 一鍵套用權限範本"));
+        player.sendMessage(BaseMenu.colorizeItemText("  &f/land setmsg <enter|leave|channel> <內容> &7— 設定進出提示"));
+        player.sendMessage(BaseMenu.colorizeItemText("  &f/land setspawn &7／ &f/land tp <領地名稱> &7— 領地傳送點"));
+        player.sendMessage(BaseMenu.colorizeItemText("  &f/land public <on|off> [簡介] &7— 設定公開展示"));
+        player.sendMessage(BaseMenu.colorizeItemText("  &f/land kick|ban|unban|banlist &7— 驅離與黑名單管理"));
     }
 
     private static int parsePositiveInt(String raw) {
@@ -156,12 +321,24 @@ public final class LandCommand implements CommandExecutor, TabCompleter {
         if (args.length == 1) {
             String prefix = args[0].toLowerCase(Locale.ROOT);
             List<String> out = new ArrayList<>();
-            for (String s : List.of("expand", "contract", "info")) {
+            for (String s : List.of("expand", "contract", "info", "preset", "setmsg", "setspawn", "tp", "public", "kick", "ban", "unban", "banlist")) {
                 if (s.startsWith(prefix)) {
                     out.add(s);
                 }
             }
             return out;
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("preset")) {
+            return List.of("home", "shop", "coop", "afk");
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("setmsg")) {
+            return List.of("enter", "leave", "channel");
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("public")) {
+            return List.of("on", "off");
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("setmsg") && args[1].equalsIgnoreCase("channel")) {
+            return List.of("actionbar", "chat", "title");
         }
         if (args.length == 2 && (args[0].equalsIgnoreCase("expand") || args[0].equalsIgnoreCase("contract"))) {
             String prefix = args[1].toLowerCase(Locale.ROOT);

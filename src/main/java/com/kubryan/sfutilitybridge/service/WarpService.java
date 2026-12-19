@@ -29,8 +29,23 @@ public interface WarpService {
             int x,
             int y,
             int z,
-            boolean validWorld
+            boolean validWorld,
+            @org.jetbrains.annotations.Nullable String iconMaterial
     ) {
+        public WarpEntry(
+                String name,
+                UUID ownerUuid,
+                String ownerName,
+                boolean canDelete,
+                String worldName,
+                int x,
+                int y,
+                int z,
+                boolean validWorld
+        ) {
+            this(name, ownerUuid, ownerName, canDelete, worldName, x, y, z, validWorld, null);
+        }
+
         public String formatCoords() {
             return validWorld ? (x + ", " + y + ", " + z) : "無法取得";
         }
@@ -67,6 +82,18 @@ public interface WarpService {
     }
 
     default CompletableFuture<ServiceResult> deleteWarp(Player player, String warpName) {
+        return CompletableFuture.completedFuture(ServiceResult.notEnabled());
+    }
+
+    default CompletableFuture<ServiceResult> setWarpIcon(
+            Player player,
+            String warpName,
+            @org.jetbrains.annotations.Nullable org.bukkit.Material icon
+    ) {
+        return CompletableFuture.completedFuture(ServiceResult.notEnabled());
+    }
+
+    default CompletableFuture<ServiceResult> relocateWarp(Player player, String warpName) {
         return CompletableFuture.completedFuture(ServiceResult.notEnabled());
     }
 }

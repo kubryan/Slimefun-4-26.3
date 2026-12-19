@@ -21,6 +21,7 @@ import com.kubryan.sfutilitybridge.command.MainCommand;
 import com.kubryan.sfutilitybridge.command.MenuCommand;
 import com.kubryan.sfutilitybridge.command.OffhandCommand;
 import com.kubryan.sfutilitybridge.command.SoulCommand;
+import com.kubryan.sfutilitybridge.command.TopCommand;
 import com.kubryan.sfutilitybridge.config.CommentPreservingYamlMerger;
 import com.kubryan.sfutilitybridge.config.ConfigManager;
 import com.kubryan.sfutilitybridge.cooldown.CooldownManager;
@@ -405,6 +406,10 @@ final class PluginLifecycleCoordinator {
             DungeonCommand dngCmd = new DungeonCommand(plugin);
             dungeonCommand.setExecutor(dngCmd);
             dungeonCommand.setTabCompleter(dngCmd);
+        }
+        PluginCommand topCommand = plugin.getCommand("top");
+        if (topCommand != null) {
+            topCommand.setExecutor(new TopCommand(plugin));
         }
     }
 

@@ -639,6 +639,12 @@ public final class ClaimManager {
         if (claim == null) {
             return null;
         }
+        if (claim.hasSpawn()) {
+            World sw = Bukkit.getWorld(claim.spawnWorld());
+            if (sw != null) {
+                return new Location(sw, claim.spawnX(), claim.spawnY(), claim.spawnZ(), claim.spawnYaw(), claim.spawnPitch());
+            }
+        }
         World world = (claim.worldUuid() != null) ? Bukkit.getWorld(claim.worldUuid()) : null;
         if (world == null) {
             world = Bukkit.getWorld(claim.worldName());
@@ -846,5 +852,307 @@ public final class ClaimManager {
 
     private static long chunkKey(int chunkX, int chunkZ) {
         return (((long) chunkX) << 32) ^ (chunkZ & 0xffffffffL);
+    }
+
+    // =========================================================================
+    // 領地 2.0（Phase 1）：範本、進出訊息、傳送點、踢人與黑名單
+    // =========================================================================
+
+    public boolean canManageClaimV2(Player player, Claim claim) {
+        if (player == null || claim == null) {
+            return false;
+        }
+        return player.isOp()
+                || player.hasPermission("sfutilitybridge.land.admin")
+                || claim.owner().equals(player.getUniqueId())
+                || flagResolver.isAllowed(player, claim, LandFlag.ADMIN);
+    }
+
+    public @Nullable Claim findClaimByNameForPlayer(Player player, String rawQuery) {
+        if (rawQuery == null || rawQuery.isBlank()) {
+            return null;
+        }
+        String query = rawQuery.trim();
+        // 優先找自己擁有的同名領地
+        if (player != null) {
+            Set<UUID> owned = claimIdsByOwner.getOrDefault(player.getUniqueId(), Set.of());
+            for (UUID id : owned) {
+                Claim c = claimsById.get(id);
+                if (c != null && c.name().equalsIgnoreCase(query)) {
+                    return c;
+                }
+            }
+        }
+        // 支援「擁有者:領地名稱」語法
+        int colon = query.indexOf(':');
+        if (colon > 0 && colon < query.length() - 1) {
+            String ownerName = query.substring(0, colon).trim();
+            String claimName = query.substring(colon + 1).trim();
+            org.bukkit.OfflinePlayer owner = Bukkit.getOfflinePlayer(ownerName);
+            Set<UUID> ids = claimIdsByOwner.getOrDefault(owner.getUniqueId(), Set.of());
+            for (UUID id : ids) {
+                Claim c = claimsById.get(id);
+                if (c != null && c.name().equalsIgnoreCase(claimName)) {
+                    return c;
+                }
+            }
+        }
+        // 最後於全服公開或有權進入的領地中比對名稱
+        for (Claim c : claimsById.values()) {
+            if (c.name().equalsIgnoreCase(query)
+                    && (c.isPublic() || (player != null && c.owner().equals(player.getUniqueId())))) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    public ServiceResult applyPreset(Player actor, Claim claim, LandFlagPreset preset) {
+        if (!canManageClaimV2(actor, claim)) {
+            return ServiceResult.fail("messages.no-permission", "&c你沒有權限管理此領地。");
+        }
+        if (preset == null) {
+            return ServiceResult.fail("messages.land-invalid-preset", "&c無效的權限範本（可用：home / shop / coop / afk）。");
+        }
+        preset.applyTo(claim);
+        markDirty();
+        return ServiceResult.ok("messages.land-preset-applied",
+                "&a已為領地 &f" + claim.name() + " &a套用範本「&e" + preset.displayName() + "&a」（個別好友名單已保留）。");
+    }
+
+    public ServiceResult setClaimMessage(Player actor, Claim claim, boolean isEnter, @Nullable String rawMsg) {
+        if (!canManageClaimV2(actor, claim)) {
+            return ServiceResult.fail("messages.no-permission", "&c你沒有權限管理此領地。");
+        }
+        boolean clear = (rawMsg == null || rawMsg.isBlank() || "clear".equalsIgnoreCase(rawMsg.trim()) || "清除".equals(rawMsg.trim()));
+        if (isEnter) {
+            claim.setEnterMessage(clear ? null : rawMsg);
+        } else {
+            claim.setLeaveMessage(clear ? null : rawMsg);
+        }
+        markDirty();
+        String kind = isEnter ? "進入" : "離開";
+        return ServiceResult.ok("messages.land-msg-updated",
+                clear ? "&e已清除領地 &f" + claim.name() + " &e的" + kind + "訊息。"
+                        : "&a已設定領地 &f" + claim.name() + " &a的" + kind + "訊息。");
+    }
+
+    public ServiceResult setClaimMessageChannel(Player actor, Claim claim, Claim.MessageChannel channel) {
+        if (!canManageClaimV2(actor, claim)) {
+            return ServiceResult.fail("messages.no-permission", "&c你沒有權限管理此領地。");
+        }
+        claim.setMessageChannel(channel);
+        markDirty();
+        return ServiceResult.ok("messages.land-msg-channel-updated",
+                "&a已將領地 &f" + claim.name() + " &a的進出訊息顯示位置設為 &e" + claim.messageChannel().label() + "&a。");
+    }
+
+    public ServiceResult setClaimSpawn(Player actor, Claim claim, Location loc) {
+        if (!canManageClaimV2(actor, claim)) {
+            return ServiceResult.fail("messages.no-permission", "&c你沒有權限管理此領地。");
+        }
+        if (loc == null || loc.getWorld() == null || !claim.contains(loc.getWorld().getName(), loc.getBlockX(), loc.getBlockZ())) {
+            return ServiceResult.fail("messages.land-spawn-outside", "&c傳送點必須位於領地 &f" + claim.name() + " &c的範圍內。");
+        }
+        claim.setSpawn(loc.getWorld().getName(), loc.getX(), loc.getY(), loc.getZ(), loc.getYaw(), loc.getPitch());
+        markDirty();
+        return ServiceResult.ok("messages.land-spawn-set",
+                "&a已將領地 &f" + claim.name() + " &a的傳送點設在目前位置。");
+    }
+
+    public ServiceResult setClaimPublic(Player actor, Claim claim, boolean pub, @Nullable String desc) {
+        if (!canManageClaimV2(actor, claim)) {
+            return ServiceResult.fail("messages.no-permission", "&c你沒有權限管理此領地。");
+        }
+        claim.setPublic(pub);
+        if (desc != null) {
+            claim.setDescription(desc);
+        }
+        markDirty();
+        return ServiceResult.ok("messages.land-public-updated",
+                pub ? "&a已將領地 &f" + claim.name() + " &a設為公開展示。"
+                        : "&e已將領地 &f" + claim.name() + " &e設為非公開。");
+    }
+
+    public ServiceResult setClaimIcon(Player actor, Claim claim, @Nullable Material icon) {
+        if (!canManageClaimV2(actor, claim)) {
+            return ServiceResult.fail("messages.no-permission", "&c你沒有權限管理此領地。");
+        }
+        if (icon == null || icon.isAir() || !icon.isItem()) {
+            claim.setIconMaterial(null);
+            markDirty();
+            return ServiceResult.ok("messages.land-icon-reset", "&e已恢復領地 &f" + claim.name() + " &e的預設圖示。");
+        }
+        claim.setIconMaterial(icon.name());
+        markDirty();
+        return ServiceResult.ok("messages.land-icon-updated", "&a已將領地 &f" + claim.name() + " &a圖示更換為 &e" + icon.name() + "&a。");
+    }
+
+    public @Nullable Location resolveClaimTeleportLocation(Claim claim) {
+        if (claim == null) {
+            return null;
+        }
+        if (claim.hasSpawn()) {
+            World sw = Bukkit.getWorld(claim.spawnWorld());
+            if (sw != null) {
+                return new Location(sw, claim.spawnX(), claim.spawnY(), claim.spawnZ(), claim.spawnYaw(), claim.spawnPitch());
+            }
+        }
+        World w = Bukkit.getWorld(claim.worldName());
+        if (w == null) {
+            return null;
+        }
+        int cx = (claim.minX() + claim.maxX()) / 2;
+        int cz = (claim.minZ() + claim.maxZ()) / 2;
+        int topY = w.getHighestBlockYAt(cx, cz, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        return new Location(w, cx + 0.5, topY + 1.0, cz + 0.5);
+    }
+
+    public ServiceResult teleportPlayerToClaim(Player player, Claim claim) {
+        if (player == null || claim == null) {
+            return ServiceResult.fail("messages.land-not-found", "&c找不到指定的領地。");
+        }
+        boolean isAdmin = player.isOp() || player.hasPermission("sfutilitybridge.land.admin");
+        if (!isAdmin && claim.isBanned(player.getUniqueId())) {
+            return ServiceResult.fail("messages.land-deny-banned", "&c你已被領地 &f" + claim.name() + " &c列入黑名單，無法傳送進入。");
+        }
+        if (!isAdmin && (!flagResolver.isAllowed(player, claim, LandFlag.TP)
+                || !flagResolver.isAllowed(player, claim, LandFlag.MOVE))) {
+            return ServiceResult.fail("messages.land-deny-tp", "&c你沒有權限傳送至領地 &f" + claim.name() + "&c。");
+        }
+        var cooldownMgr = plugin.getCooldownManager();
+        if (cooldownMgr != null && !isAdmin) {
+            long rem = cooldownMgr.getRemainingSeconds(player, "land-tp");
+            if (rem > 0L) {
+                return ServiceResult.fail("messages.cooldown", "&e領地傳送冷卻中，請於 &f" + rem + " &e秒後再試。");
+            }
+        }
+        Location dest = resolveClaimTeleportLocation(claim);
+        if (dest == null) {
+            return ServiceResult.fail("messages.land-tp-world-missing", "&c該領地所在世界目前未載入。");
+        }
+        if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+            plugin.getSoulProjectionManager().forceReturnBeforeTeleport(player);
+        }
+        Runnable performTp = () -> {
+            if (!player.isOnline()) return;
+            player.setFallDistance(0.0f);
+            player.teleport(dest);
+            if (cooldownMgr != null) {
+                cooldownMgr.applyCooldown(player, "land-tp");
+            }
+            player.sendMessage(com.kubryan.sfutilitybridge.gui.BaseMenu.colorizeItemText(
+                    "&a[領地] 已傳送至領地 &f" + claim.name() + "&a。"
+            ));
+        };
+        var animManager = plugin.getHomeTeleportAnimationManager();
+        if (animManager != null && animManager.isAnimationEnabledFor(player)) {
+            animManager.startTeleport(
+                    player,
+                    com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationSession.TeleportKind.LAND,
+                    claim.name(),
+                    dest,
+                    null
+            );
+            if (cooldownMgr != null) {
+                cooldownMgr.applyCooldown(player, "land-tp");
+            }
+            return ServiceResult.ok("messages.teleport-warmup", "&e正在準備傳送至領地 &f" + claim.name() + "&e...");
+        }
+        performTp.run();
+        return ServiceResult.ok("messages.land-tp-success", "&a已傳送至領地 &f" + claim.name() + "&a。");
+    }
+
+    public ServiceResult kickPlayerFromClaim(Player actor, Claim claim, Player target) {
+        if (!canManageClaimV2(actor, claim)) {
+            return ServiceResult.fail("messages.no-permission", "&c你沒有權限管理此領地。");
+        }
+        if (target == null || !target.isOnline()) {
+            return ServiceResult.fail("messages.player-not-found", "&c找不到該在線玩家。");
+        }
+        if (claim.owner().equals(target.getUniqueId()) || target.isOp() || target.hasPermission("sfutilitybridge.land.admin")) {
+            return ServiceResult.fail("messages.land-kick-immune", "&c無法驅離領地擁有者或管理員。");
+        }
+        if (!claim.contains(target.getWorld().getName(), target.getLocation().getBlockX(), target.getLocation().getBlockZ())) {
+            return ServiceResult.fail("messages.land-kick-outside", "&e該玩家目前不在領地 &f" + claim.name() + " &e範圍內。");
+        }
+        Location exit = findSafeOutsideLocation(claim);
+        target.teleport(exit);
+        target.sendMessage(com.kubryan.sfutilitybridge.gui.BaseMenu.colorizeItemText(
+                "&c[領地] 你已被 &f" + actor.getName() + " &c請離領地 &f" + claim.name() + "&c。"
+        ));
+        return ServiceResult.ok("messages.land-kick-success",
+                "&a已將 &f" + target.getName() + " &a請離領地 &f" + claim.name() + "&a。");
+    }
+
+    public ServiceResult banPlayerFromClaim(Player actor, Claim claim, org.bukkit.OfflinePlayer target) {
+        if (!canManageClaimV2(actor, claim)) {
+            return ServiceResult.fail("messages.no-permission", "&c你沒有權限管理此領地。");
+        }
+        if (target == null || target.getUniqueId() == null) {
+            return ServiceResult.fail("messages.player-not-found", "&c找不到該玩家。");
+        }
+        UUID targetId = target.getUniqueId();
+        if (claim.owner().equals(targetId)) {
+            return ServiceResult.fail("messages.land-ban-owner", "&c無法將領地擁有者列入黑名單。");
+        }
+        if (!claim.isBanned(targetId) && claim.getBannedUuidsView().size() >= settings.maxBannedPerClaim()) {
+            return ServiceResult.fail("messages.land-ban-limit",
+                    "&c此領地黑名單已達上限（" + settings.maxBannedPerClaim() + " 人）。");
+        }
+        claim.addBan(targetId);
+        markDirty();
+        Player online = target.getPlayer();
+        if (online != null && online.isOnline()
+                && !online.isOp() && !online.hasPermission("sfutilitybridge.land.admin")
+                && claim.contains(online.getWorld().getName(), online.getLocation().getBlockX(), online.getLocation().getBlockZ())) {
+            online.teleport(findSafeOutsideLocation(claim));
+            online.sendMessage(com.kubryan.sfutilitybridge.gui.BaseMenu.colorizeItemText(
+                    "&c[領地] 你已被領地 &f" + claim.name() + " &c列入黑名單並移出領地。"
+            ));
+        }
+        String name = target.getName() != null ? target.getName() : targetId.toString().substring(0, 8);
+        return ServiceResult.ok("messages.land-ban-success",
+                "&a已將 &f" + name + " &a加入領地 &f" + claim.name() + " &a黑名單。");
+    }
+
+    public ServiceResult unbanPlayerFromClaim(Player actor, Claim claim, UUID targetId, String displayName) {
+        if (!canManageClaimV2(actor, claim)) {
+            return ServiceResult.fail("messages.no-permission", "&c你沒有權限管理此領地。");
+        }
+        if (!claim.removeBan(targetId)) {
+            return ServiceResult.fail("messages.land-unban-missing", "&e該玩家不在黑名單中。");
+        }
+        markDirty();
+        return ServiceResult.ok("messages.land-unban-success",
+                "&a已將 &f" + displayName + " &a移出領地 &f" + claim.name() + " &a黑名單。");
+    }
+
+    public Location findSafeOutsideLocation(Claim claim) {
+        World w = Bukkit.getWorld(claim.worldName());
+        if (w == null) {
+            w = Bukkit.getWorlds().get(0);
+            return w.getSpawnLocation();
+        }
+        int cx = (claim.minX() + claim.maxX()) / 2;
+        int cz = (claim.minZ() + claim.maxZ()) / 2;
+        int[][] candidates = {
+                {cx, claim.minZ() - 2},
+                {cx, claim.maxZ() + 2},
+                {claim.minX() - 2, cz},
+                {claim.maxX() + 2, cz}
+        };
+        for (int[] c : candidates) {
+            int y = w.getHighestBlockYAt(c[0], c[1], HeightMap.MOTION_BLOCKING_NO_LEAVES);
+            Block floor = w.getBlockAt(c[0], y, c[1]);
+            Block feet = w.getBlockAt(c[0], y + 1, c[1]);
+            Block head = w.getBlockAt(c[0], y + 2, c[1]);
+            if (floor.getType().isSolid() && floor.getType() != Material.LAVA
+                    && floor.getType() != Material.MAGMA_BLOCK
+                    && feet.getType().isAir() && head.getType().isAir()) {
+                return new Location(w, c[0] + 0.5, y + 1.0, c[1] + 0.5);
+            }
+        }
+        return w.getSpawnLocation();
     }
 }

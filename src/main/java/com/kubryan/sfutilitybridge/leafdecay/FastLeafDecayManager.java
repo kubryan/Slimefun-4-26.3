@@ -26,6 +26,11 @@ public final class FastLeafDecayManager {
             {0, 0, 1}, {0, 0, -1}
     };
 
+    private static final int[][] FULL_NEIGHBOR_OFFSETS = buildFullNeighborOffsets();
+    private static final int DISTANCE_RETRY_DELAY_TICKS = 20;
+    private static final int MAX_DISTANCE_RETRIES = 5;
+    private static final int PERSISTENT_SAPLING_LOG_CHECK_RADIUS = 4;
+
     private final SFUtilityBridge plugin;
     private volatile FastLeafDecayConfig config;
     private volatile Predicate<Block> canDecayInRegion = block -> true;
@@ -33,6 +38,7 @@ public final class FastLeafDecayManager {
     private final Set<LeafCoord> queuedCoords = new HashSet<>();
     private final Map<Long, List<LeafCoord>> scheduledBuckets = new HashMap<>();
     private final ArrayDeque<LeafCoord> readyQueue = new ArrayDeque<>();
+    private final Map<LeafCoord, Integer> retryCounts = new HashMap<>();
     private volatile double slimefunSaplingDropChance;
 
     private BukkitTask tickTask;
@@ -68,6 +74,7 @@ public final class FastLeafDecayManager {
         scheduledBuckets.clear();
         readyQueue.clear();
         queuedCoords.clear();
+        retryCounts.clear();
         currentTick = 0L;
     }
 
@@ -179,7 +186,9 @@ public final class FastLeafDecayManager {
                 continue;
             }
 
-            for (int[] offset : CARDINAL_OFFSETS) {
+            // 從倒下原木出發的第一層使用 26 鄰格（補捉斜角樹冠）；後續樹葉擴散沿用 6 面以對齊原版距離傳播
+            int[][] offsets = (current.depth() == 0) ? FULL_NEIGHBOR_OFFSETS : CARDINAL_OFFSETS;
+            for (int[] offset : offsets) {
                 int nx = current.x() + offset[0];
                 int ny = current.y() + offset[1];
                 int nz = current.z() + offset[2];
@@ -226,22 +235,113 @@ public final class FastLeafDecayManager {
         if (!(block.getBlockData() instanceof Leaves leaves)) {
             return false;
         }
-        if (leaves.isPersistent()) {
-            return false;
-        }
         SlimefunItem sfItem = getSlimefunBlock(block);
-        return sfItem == null || isDecayableSlimefunLeaf(sfItem);
+        if (sfItem != null) {
+            if (!isDecayableSlimefunLeaf(sfItem)) {
+                return false;
+            }
+            // 原生 Slimefun 樹苗樹葉可能帶 persistent=true，改於執行腐爛時檢查附近是否已無原木
+            return !leaves.isPersistent() || isSaplingTaggedSlimefunLeaf(sfItem);
+        }
+        return !leaves.isPersistent();
     }
 
     private boolean isDecayableSlimefunLeaf(SlimefunItem sfItem) {
         if (sfItem == null) {
             return false;
         }
-        if (sfItem.getId().toUpperCase(Locale.ROOT).endsWith("_SAPLING")) {
-            return true;
+        ItemStack item = sfItem.getItem();
+        boolean isSaplingMat = item != null && Tag.SAPLINGS.isTagged(item.getType());
+        return isDecayableSlimefunLeafId(sfItem.getId(), isSaplingMat);
+    }
+
+    private boolean isSaplingTaggedSlimefunLeaf(SlimefunItem sfItem) {
+        if (sfItem == null) {
+            return false;
         }
         ItemStack item = sfItem.getItem();
-        return item != null && Tag.SAPLINGS.isTagged(item.getType());
+        boolean isSaplingMat = item != null && Tag.SAPLINGS.isTagged(item.getType());
+        return isSaplingTaggedSlimefunLeafId(sfItem.getId(), isSaplingMat);
+    }
+
+    static boolean isDecayableSlimefunLeafId(String sfId, boolean isSaplingMaterial) {
+        if (isSaplingMaterial) {
+            return true;
+        }
+        if (sfId == null || sfId.isBlank()) {
+            return false;
+        }
+        String upper = sfId.toUpperCase(Locale.ROOT);
+        return upper.endsWith("_SAPLING")
+                || upper.endsWith("_LEAVES")
+                || upper.endsWith("_LEAF")
+                || upper.endsWith("_BUSH")
+                || upper.endsWith("_TREE");
+    }
+
+    static boolean isSaplingTaggedSlimefunLeafId(String sfId, boolean isSaplingMaterial) {
+        if (isSaplingMaterial) {
+            return true;
+        }
+        if (sfId == null || sfId.isBlank()) {
+            return false;
+        }
+        return sfId.toUpperCase(Locale.ROOT).endsWith("_SAPLING");
+    }
+
+    static boolean shouldRetryDistance(int distance, int currentRetries, int maxRetries) {
+        return distance < 7 && currentRetries < maxRetries;
+    }
+
+    static int[][] getFullNeighborOffsets() {
+        return FULL_NEIGHBOR_OFFSETS;
+    }
+
+    private static int[][] buildFullNeighborOffsets() {
+        int[][] offsets = new int[26][3];
+        int idx = 0;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx == 0 && dy == 0 && dz == 0) {
+                        continue;
+                    }
+                    offsets[idx][0] = dx;
+                    offsets[idx][1] = dy;
+                    offsets[idx][2] = dz;
+                    idx++;
+                }
+            }
+        }
+        return offsets;
+    }
+
+    private boolean hasNearbyLog(Block center, int radius) {
+        World world = center.getWorld();
+        int cx = center.getX();
+        int cy = center.getY();
+        int cz = center.getZ();
+        int minY = world.getMinHeight();
+        int maxY = world.getMaxHeight();
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dy = -radius; dy <= radius; dy++) {
+                int y = cy + dy;
+                if (y < minY || y >= maxY) {
+                    continue;
+                }
+                for (int dz = -radius; dz <= radius; dz++) {
+                    int x = cx + dx;
+                    int z = cz + dz;
+                    if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+                        continue;
+                    }
+                    if (Tag.LOGS.isTagged(world.getBlockAt(x, y, z).getType())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private SlimefunItem getSlimefunBlock(Block block) {
@@ -301,33 +401,59 @@ public final class FastLeafDecayManager {
         }
     }
 
+    private void scheduleRetry(LeafCoord coord, int nextRetry) {
+        retryCounts.put(coord, nextRetry);
+        if (queuedCoords.add(coord)) {
+            long targetTick = currentTick + DISTANCE_RETRY_DELAY_TICKS;
+            scheduledBuckets.computeIfAbsent(targetTick, ignored -> new ArrayList<>()).add(coord);
+        }
+    }
+
     private void processLeafDecay(LeafCoord coord) {
         World world = Bukkit.getWorld(coord.worldId());
         if (world == null) {
+            retryCounts.remove(coord);
             return;
         }
         if (!world.isChunkLoaded(coord.x() >> 4, coord.z() >> 4)) {
+            retryCounts.remove(coord);
             return;
         }
 
         Block block = world.getBlockAt(coord.x(), coord.y(), coord.z());
         if (!Tag.LEAVES.isTagged(block.getType())) {
+            retryCounts.remove(coord);
             return;
         }
         if (!(block.getBlockData() instanceof Leaves leaves)) {
-            return;
-        }
-        if (leaves.isPersistent()) {
-            return;
-        }
-        if (leaves.getDistance() < 7) {
+            retryCounts.remove(coord);
             return;
         }
 
         SlimefunItem sfItem = getSlimefunBlock(block);
         if (sfItem != null && !isDecayableSlimefunLeaf(sfItem)) {
+            retryCounts.remove(coord);
             return;
         }
+
+        if (leaves.isPersistent()) {
+            // 僅對 Slimefun 樹苗樹葉（如 ExoticGarden 果樹）於周圍無原木時放行腐爛；保留玩家手放樹葉
+            if (sfItem == null || !isSaplingTaggedSlimefunLeaf(sfItem)
+                    || hasNearbyLog(block, PERSISTENT_SAPLING_LOG_CHECK_RADIUS)) {
+                retryCounts.remove(coord);
+                return;
+            }
+        } else if (leaves.getDistance() < 7) {
+            int retries = retryCounts.getOrDefault(coord, 0);
+            if (shouldRetryDistance(leaves.getDistance(), retries, MAX_DISTANCE_RETRIES)) {
+                scheduleRetry(coord, retries + 1);
+                return;
+            }
+            retryCounts.remove(coord);
+            return;
+        }
+
+        retryCounts.remove(coord);
         if (!canDecayInRegion.test(block)) {
             return;
         }
@@ -359,7 +485,11 @@ public final class FastLeafDecayManager {
             return;
         }
         if (sfItem != null) {
-            // 事件前有 Slimefun 資料但事件後已被其他外掛（如 ExoticGarden）清除，直接結束不再二次掉落
+            // 事件前有 Slimefun 資料、事件後已被其他外掛清除但方塊仍在 → 清除方塊避免浮空，不再二次掉落
+            if (config.playBreakEffect()) {
+                world.playEffect(block.getLocation(), Effect.STEP_SOUND, block.getType());
+            }
+            block.setType(Material.AIR);
             return;
         }
 

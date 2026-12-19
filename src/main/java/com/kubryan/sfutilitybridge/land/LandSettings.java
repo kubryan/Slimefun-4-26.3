@@ -30,14 +30,18 @@ public final class LandSettings {
     private boolean enabled;
     private boolean allowAllWorlds;
     private Set<String> allowedWorlds = Set.of();
+    private Set<String> blockedWorlds = Set.of("sfb_dungeon");
 
     private int initialArea;
     private int areaPerHour;
     private int maxArea;
 
     private int maxClaimsPerPlayer;
+    private int maxBannedPerClaim = 30;
     private int minWidth;
     private int minDepth;
+    private int teleportCooldownSeconds = 5;
+    private Claim.MessageChannel defaultMessageChannel = Claim.MessageChannel.ACTIONBAR;
 
     private int idleTimeoutMinutes;
     private boolean importVanillaPlaytimeOnFirstUse;
@@ -91,13 +95,25 @@ public final class LandSettings {
         this.allowAllWorlds = wildcard;
         this.allowedWorlds = Set.copyOf(normalizedWorlds);
 
+        Set<String> blocked = new HashSet<>();
+        blocked.add("sfb_dungeon");
+        for (String w : cfg.getStringList("blocked-worlds")) {
+            if (w != null && !w.isBlank()) {
+                blocked.add(w.trim().toLowerCase(Locale.ROOT));
+            }
+        }
+        this.blockedWorlds = Set.copyOf(blocked);
+
         this.initialArea = Math.max(25, cfg.getInt("area.initial", 400));
         this.areaPerHour = Math.max(0, cfg.getInt("area.per-hour", 50));
         this.maxArea = Math.max(this.initialArea, cfg.getInt("area.maximum", 10000));
 
         this.maxClaimsPerPlayer = Math.max(1, cfg.getInt("limits.max-claims-per-player", 5));
+        this.maxBannedPerClaim = Math.max(1, cfg.getInt("limits.max-banned-per-claim", 30));
         this.minWidth = Math.max(1, cfg.getInt("limits.minimum-width", 5));
         this.minDepth = Math.max(1, cfg.getInt("limits.minimum-depth", 5));
+        this.teleportCooldownSeconds = Math.max(0, cfg.getInt("teleport.cooldown-seconds", 5));
+        this.defaultMessageChannel = Claim.MessageChannel.fromString(cfg.getString("messages-channel.default-channel", "ACTIONBAR"));
 
         this.idleTimeoutMinutes = Math.max(1, cfg.getInt("playtime.idle-timeout-minutes", 5));
         this.importVanillaPlaytimeOnFirstUse = cfg.getBoolean("playtime.import-vanilla-playtime-on-first-use", true);
@@ -169,18 +185,45 @@ public final class LandSettings {
     public boolean isEnabled() { return enabled; }
 
     public boolean isWorldAllowed(String worldName) {
+        String dungeonWorld = (plugin.getDungeonManager() != null)
+                ? plugin.getDungeonManager().getConfig().getWorldName()
+                : "sfb_dungeon";
+        return isWorldAllowed(worldName, allowAllWorlds, allowedWorlds, blockedWorlds, dungeonWorld);
+    }
+
+    /** 純邏輯世界白名單與硬封鎖檢查（無視 allowed-worlds: ["*"]，便於 JUnit 5 單元測試）。 */
+    public static boolean isWorldAllowed(
+            String worldName,
+            boolean allowAll,
+            Set<String> allowed,
+            Set<String> blocked,
+            String dungeonWorldName
+    ) {
         if (worldName == null || worldName.isBlank()) {
             return false;
         }
-        return allowAllWorlds || allowedWorlds.contains(worldName.trim().toLowerCase(Locale.ROOT));
+        String key = worldName.trim().toLowerCase(Locale.ROOT);
+        if ("sfb_dungeon".equals(key)) {
+            return false;
+        }
+        if (dungeonWorldName != null && key.equals(dungeonWorldName.trim().toLowerCase(Locale.ROOT))) {
+            return false;
+        }
+        if (blocked != null && blocked.contains(key)) {
+            return false;
+        }
+        return allowAll || (allowed != null && allowed.contains(key));
     }
 
     public int initialArea() { return initialArea; }
     public int areaPerHour() { return areaPerHour; }
     public int maxArea() { return maxArea; }
     public int maxClaimsPerPlayer() { return maxClaimsPerPlayer; }
+    public int maxBannedPerClaim() { return maxBannedPerClaim; }
     public int minWidth() { return minWidth; }
     public int minDepth() { return minDepth; }
+    public int teleportCooldownSeconds() { return teleportCooldownSeconds; }
+    public Claim.MessageChannel defaultMessageChannel() { return defaultMessageChannel; }
     public int idleTimeoutMinutes() { return idleTimeoutMinutes; }
     public boolean importVanillaPlaytimeOnFirstUse() { return importVanillaPlaytimeOnFirstUse; }
     public Material selectionToolMaterial() { return selectionToolMaterial; }

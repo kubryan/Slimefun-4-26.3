@@ -40,8 +40,8 @@ commands:
     aliases: [ soulout, freecam ]
     permission: sfutilitybridge.soul
   land:
-    description: 領地管理與 Residence 風格領地擴充／縮減
-    usage: /land [expand|contract|info] [方向] [格數]
+    description: 領地管理與 Residence 風格進階領地指令
+    usage: /land [expand|contract|info|preset|setmsg|setspawn|tp|public|kick|ban|unban|banlist]
     aliases: [ res, claim ]
   bt:
     description: 開關「自動切換效率最高工具」
@@ -73,6 +73,10 @@ commands:
     description: 開啟純原生虛空地牢實例入口
     usage: /dungeon [start <難度>|return|leave]
     aliases: [ dng ]
+  top:
+    description: 快速傳送至目前位置的最上層安全方塊
+    usage: /top
+    permission: sfutilitybridge.top
 
 permissions:
   sfutilitybridge.use:
@@ -110,4 +114,10 @@ permissions:
     default: op
   sfutilitybridge.portal.admin:
     description: 允許管理員存取、修改與刪除所有科技傳送門頻率
+    default: op
+  sfutilitybridge.top:
+    description: 允許使用 /top 快速傳送至目前位置最上層
+    default: true
+  sfutilitybridge.land.admin:
+    description: 允許管理員管理所有領地與繞過黑名單限制
     default: op

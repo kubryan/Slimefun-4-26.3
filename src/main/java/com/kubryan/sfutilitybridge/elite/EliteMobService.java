@@ -5,7 +5,6 @@ import com.kubryan.sfutilitybridge.combat.CombatRecursionGuard;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.land.Claim;
 import com.kubryan.sfutilitybridge.land.ClaimManager;
-import com.kubryan.sfutilitybridge.land.LandFlag;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -53,7 +52,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * 菁英怪核心服務：
  * <ul>
  *     <li>3×3 區塊原子冷卻鍵 {@link ChunkGroupKey}（使用 {@code Math.floorDiv} 正確處理負座標）</li>
- *     <li>自然白名單轉換（遵守領地 {@link LandFlag#MONSTER_SPAWN}，排除召喚小怪）</li>
+ *     <li>自然白名單轉換（領地內禁止生成菁英怪，排除召喚小怪）</li>
  *     <li>冪等 {@code sfu_elite_*} 屬性套用（首次轉換補滿血；區塊重載保留血量比例）</li>
  *     <li>{@link EntityDamageByEntityEvent} 傷害縮放 {@code 1 + (mult - 1) * entityDamageScale}</li>
  *     <li>8 種菁英詞綴（受 {@link CombatRecursionGuard} 保護；爆裂不破方塊；召喚小怪 0 掉落／0 經驗／0 mcMMO）</li>
@@ -347,11 +346,11 @@ public final class EliteMobService implements Listener {
             return;
         }
 
-        // 檢查領地是否禁止生怪
+        // 領地內禁止自然生成／轉換菁英怪
         ClaimManager cm = plugin.getClaimManager();
         if (cm != null && cm.settings().isEnabled()) {
             Claim claim = cm.getClaimAt(event.getLocation());
-            if (claim != null && !cm.flagResolver().resolveEnvironmentFlag(claim, LandFlag.MONSTER_SPAWN)) {
+            if (claim != null) {
                 return;
             }
         }

@@ -32,6 +32,58 @@ public final class Claim {
     /** 記錄非擁有者（信任好友）以個人額度協助擴充此領地的格數，刪除或縮減時自動歸還 */
     private final Map<UUID, Long> contributedAreas = new HashMap<>();
 
+    // ===== 領地 2.0 擴充欄位（進出訊息、傳送點、公開展示、黑名單） =====
+    public enum MessageChannel {
+        ACTIONBAR("ActionBar"),
+        CHAT("聊天室"),
+        TITLE("螢幕標題");
+
+        private final String label;
+
+        MessageChannel(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+
+        public MessageChannel next() {
+            return switch (this) {
+                case ACTIONBAR -> CHAT;
+                case CHAT -> TITLE;
+                case TITLE -> ACTIONBAR;
+            };
+        }
+
+        public static MessageChannel fromString(String raw) {
+            if (raw == null || raw.isBlank()) {
+                return ACTIONBAR;
+            }
+            try {
+                return valueOf(raw.trim().toUpperCase(java.util.Locale.ROOT));
+            } catch (IllegalArgumentException ignored) {
+                return ACTIONBAR;
+            }
+        }
+    }
+
+    private @Nullable String enterMessage;
+    private @Nullable String leaveMessage;
+    private MessageChannel messageChannel = MessageChannel.ACTIONBAR;
+
+    private @Nullable String spawnWorld;
+    private double spawnX;
+    private double spawnY;
+    private double spawnZ;
+    private float spawnYaw;
+    private float spawnPitch;
+
+    private boolean isPublic = false;
+    private String description = "";
+    private @Nullable String iconMaterial;
+    private final java.util.Set<UUID> bannedUuids = new java.util.LinkedHashSet<>();
+
     public Claim(
             UUID id,
             UUID owner,
@@ -242,6 +294,155 @@ public final class Claim {
         return Collections.unmodifiableMap(contributedAreas);
     }
 
+    // ===== 領地 2.0 存取器 =====
+
+    public @Nullable String enterMessage() { return enterMessage; }
+    public @Nullable String leaveMessage() { return leaveMessage; }
+    public MessageChannel messageChannel() { return messageChannel; }
+
+    public void setEnterMessage(@Nullable String msg) {
+        this.enterMessage = sanitizeMetaText(msg, 64);
+        touch();
+    }
+
+    public void setLeaveMessage(@Nullable String msg) {
+        this.leaveMessage = sanitizeMetaText(msg, 64);
+        touch();
+    }
+
+    public void setMessageChannel(MessageChannel channel) {
+        this.messageChannel = channel != null ? channel : MessageChannel.ACTIONBAR;
+        touch();
+    }
+
+    public boolean hasSpawn() {
+        return spawnWorld != null && !spawnWorld.isBlank();
+    }
+
+    public @Nullable String spawnWorld() { return spawnWorld; }
+    public double spawnX() { return spawnX; }
+    public double spawnY() { return spawnY; }
+    public double spawnZ() { return spawnZ; }
+    public float spawnYaw() { return spawnYaw; }
+    public float spawnPitch() { return spawnPitch; }
+
+    public void setSpawn(String world, double x, double y, double z, float yaw, float pitch) {
+        this.spawnWorld = world;
+        this.spawnX = x;
+        this.spawnY = y;
+        this.spawnZ = z;
+        this.spawnYaw = yaw;
+        this.spawnPitch = pitch;
+        touch();
+    }
+
+    public void clearSpawn() {
+        this.spawnWorld = null;
+        touch();
+    }
+
+    public boolean isPublic() { return isPublic; }
+    public String description() { return description; }
+    public @Nullable String iconMaterial() { return iconMaterial; }
+
+    public void setIconMaterial(@Nullable String iconMaterial) {
+        this.iconMaterial = sanitizeMetaText(iconMaterial, 48);
+        touch();
+    }
+
+    void loadIconRaw(@Nullable String iconMaterial) {
+        this.iconMaterial = sanitizeMetaText(iconMaterial, 48);
+    }
+
+    public void setPublic(boolean isPublic) {
+        this.isPublic = isPublic;
+        touch();
+    }
+
+    public void setDescription(@Nullable String desc) {
+        String clean = sanitizeMetaText(desc, 48);
+        this.description = clean == null ? "" : clean;
+        touch();
+    }
+
+    public boolean isBanned(UUID playerUuid) {
+        return playerUuid != null && !owner.equals(playerUuid) && bannedUuids.contains(playerUuid);
+    }
+
+    public boolean addBan(UUID targetUuid) {
+        if (targetUuid == null || owner.equals(targetUuid)) {
+            return false;
+        }
+        boolean added = bannedUuids.add(targetUuid);
+        if (added) {
+            touch();
+        }
+        return added;
+    }
+
+    public boolean removeBan(UUID targetUuid) {
+        if (targetUuid == null) {
+            return false;
+        }
+        boolean removed = bannedUuids.remove(targetUuid);
+        if (removed) {
+            touch();
+        }
+        return removed;
+    }
+
+    public java.util.Set<UUID> getBannedUuidsView() {
+        return Collections.unmodifiableSet(bannedUuids);
+    }
+
+    void loadMessagesRaw(@Nullable String enter, @Nullable String leave, MessageChannel channel) {
+        this.enterMessage = sanitizeMetaText(enter, 64);
+        this.leaveMessage = sanitizeMetaText(leave, 64);
+        this.messageChannel = channel != null ? channel : MessageChannel.ACTIONBAR;
+    }
+
+    void loadSpawnRaw(String world, double x, double y, double z, float yaw, float pitch) {
+        this.spawnWorld = world;
+        this.spawnX = x;
+        this.spawnY = y;
+        this.spawnZ = z;
+        this.spawnYaw = yaw;
+        this.spawnPitch = pitch;
+    }
+
+    void loadPublicRaw(boolean pub, @Nullable String desc) {
+        this.isPublic = pub;
+        String clean = sanitizeMetaText(desc, 48);
+        this.description = clean == null ? "" : clean;
+    }
+
+    void loadBannedRaw(UUID targetUuid) {
+        if (targetUuid != null && !owner.equals(targetUuid)) {
+            bannedUuids.add(targetUuid);
+        }
+    }
+
+    public static String formatBoundaryMessage(String template, String playerName, String claimName, String ownerName) {
+        if (template == null) {
+            return "";
+        }
+        return template
+                .replace("%player%", playerName != null ? playerName : "")
+                .replace("%claim%", claimName != null ? claimName : "")
+                .replace("%owner%", ownerName != null ? ownerName : "");
+    }
+
+    private static @Nullable String sanitizeMetaText(@Nullable String raw, int maxLen) {
+        if (raw == null) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        return trimmed.length() > maxLen ? trimmed.substring(0, maxLen) : trimmed;
+    }
+
     void loadContributionRaw(UUID contributorUuid, long area) {
         if (contributorUuid != null && !contributorUuid.equals(owner) && area > 0L) {
             contributedAreas.put(contributorUuid, area);
@@ -286,6 +487,19 @@ public final class Claim {
             copy.playerFlags.put(entry.getKey(), new EnumMap<>(entry.getValue()));
         }
         copy.contributedAreas.putAll(this.contributedAreas);
+        copy.enterMessage = this.enterMessage;
+        copy.leaveMessage = this.leaveMessage;
+        copy.messageChannel = this.messageChannel;
+        copy.spawnWorld = this.spawnWorld;
+        copy.spawnX = this.spawnX;
+        copy.spawnY = this.spawnY;
+        copy.spawnZ = this.spawnZ;
+        copy.spawnYaw = this.spawnYaw;
+        copy.spawnPitch = this.spawnPitch;
+        copy.isPublic = this.isPublic;
+        copy.description = this.description;
+        copy.iconMaterial = this.iconMaterial;
+        copy.bannedUuids.addAll(this.bannedUuids);
         return copy;
     }
 }

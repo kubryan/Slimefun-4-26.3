@@ -200,6 +200,77 @@ public class LandDetailMenu extends BaseMenu {
                 confirmDelete
         );
 
+        // ===== 領地 2.0 快捷管理列（37 / 39 / 41 / 43） =====
+        placeIcon(
+                37,
+                "set-spawn",
+                Material.RECOVERY_COMPASS,
+                "&b&l設定領地傳送點",
+                List.of(
+                        claim.hasSpawn() ? "&7目前已設定自訂傳送點" : "&7目前預設傳送至領地中心",
+                        "&e▸ 點擊將腳下位置設為傳送點（須在領地內）"
+                ),
+                claim.hasSpawn()
+        );
+
+        placeIcon(
+                39,
+                "preset-next",
+                Material.WRITABLE_BOOK,
+                "&6&l套用權限範本",
+                List.of(
+                        "&7快速套用預設領地 Flags（保留好友名單）：",
+                        "&7  home（純保護）／shop（商店）／coop（合住）／afk（掛機）",
+                        "&e▸ 左鍵：純保護家園 ｜ 右鍵：公開商店",
+                        "&b▸ Shift+左：好友合住 ｜ Shift+右：安全掛機"
+                ),
+                false
+        );
+
+        placeIcon(
+                41,
+                "msg-config",
+                Material.OAK_SIGN,
+                "&a&l進出歡迎／離開訊息",
+                List.of(
+                        "&7顯示頻道：&e" + claim.messageChannel().label(),
+                        "&7進入：" + (claim.enterMessage() != null ? "&f" + claim.enterMessage() : "&8（未設定）"),
+                        "&7離開：" + (claim.leaveMessage() != null ? "&f" + claim.leaveMessage() : "&8（未設定）"),
+                        "&e▸ 左鍵：切換顯示頻道",
+                        "&b▸ 右鍵：輸入進入歡迎訊息（/land setmsg）"
+                ),
+                claim.enterMessage() != null || claim.leaveMessage() != null
+        );
+
+        placeIcon(
+                43,
+                "toggle-public",
+                claim.isPublic() ? Material.EMERALD_BLOCK : Material.IRON_BARS,
+                claim.isPublic() ? "&a&l公開展示：開啟" : "&7公開展示：關閉",
+                List.of(
+                        "&7黑名單人數：&c" + claim.getBannedUuidsView().size() + " &7人",
+                        "&7（指令：/land kick、/land ban、/land banlist）",
+                        "&e▸ 點擊切換公開展示狀態"
+                ),
+                claim.isPublic()
+        );
+
+        Material currentClaimIcon = Material.GRASS_BLOCK;
+        if (claim.iconMaterial() != null && !claim.iconMaterial().isBlank()) {
+            Material custom = Material.matchMaterial(claim.iconMaterial());
+            if (custom != null && custom.isItem() && !custom.isAir()) {
+                currentClaimIcon = custom;
+            }
+        }
+        placeIcon(
+                47,
+                "change-icon",
+                currentClaimIcon,
+                "&b&l更換領地圖示",
+                List.of("&7選擇 21 種主題圖示或手中物品", "&e▸ 點擊開啟圖示選擇器"),
+                claim.iconMaterial() != null
+        );
+
         placeIcon(49, "back-land", Material.ARROW, "&7&l返回領地清單", List.of(), false);
     }
 
@@ -543,6 +614,91 @@ public class LandDetailMenu extends BaseMenu {
         }
 
         switch (action) {
+            case "set-spawn" -> {
+                playClickSound(player);
+                String oldCoords = claim.hasSpawn()
+                        ? formatWorldDisplay(plugin, claim.spawnWorld(), true) + " (" + (int) claim.spawnX() + ", " + (int) claim.spawnY() + ", " + (int) claim.spawnZ() + ")"
+                        : "預設領地中心";
+                new GenericRelocateConfirmMenu(
+                        plugin,
+                        player,
+                        "領地傳送點：" + claim.name(),
+                        oldCoords,
+                        () -> {
+                            Claim latest = cm.getClaimById(claimId);
+                            if (latest != null) {
+                                ServiceResult res = cm.setClaimSpawn(player, latest, player.getLocation());
+                                sendResult(plugin, player, res);
+                            }
+                            new LandDetailMenu(plugin, player, claimId, ViewMode.OVERVIEW, null, null).open();
+                        },
+                        () -> new LandDetailMenu(plugin, player, claimId, ViewMode.OVERVIEW, null, null).open()
+                ).open();
+            }
+            case "change-icon" -> {
+                playClickSound(player);
+                new GenericIconPickerMenu(
+                        plugin,
+                        player,
+                        claim.name(),
+                        "恢復預設領地圖示",
+                        mat -> {
+                            Claim latest = cm.getClaimById(claimId);
+                            if (latest != null) {
+                                sendResult(plugin, player, cm.setClaimIcon(player, latest, mat));
+                            }
+                            new LandDetailMenu(plugin, player, claimId, ViewMode.OVERVIEW, null, null).open();
+                        },
+                        () -> new LandDetailMenu(plugin, player, claimId, ViewMode.OVERVIEW, null, null).open()
+                ).open();
+            }
+            case "preset-next" -> {
+                com.kubryan.sfutilitybridge.land.LandFlagPreset preset;
+                if (event.isShiftClick()) {
+                    preset = event.isRightClick()
+                            ? com.kubryan.sfutilitybridge.land.LandFlagPreset.AFK_SAFE_ZONE
+                            : com.kubryan.sfutilitybridge.land.LandFlagPreset.COOP_BASE;
+                } else {
+                    preset = event.isRightClick()
+                            ? com.kubryan.sfutilitybridge.land.LandFlagPreset.PUBLIC_SHOP
+                            : com.kubryan.sfutilitybridge.land.LandFlagPreset.PRIVATE_HOME;
+                }
+                ServiceResult res = cm.applyPreset(player, claim, preset);
+                sendResult(plugin, player, res);
+                if (res.status() == ServiceResult.Status.SUCCESS) playSuccessSound(player); else playErrorSound(player);
+                new LandDetailMenu(plugin, player, claimId, ViewMode.OVERVIEW, null, null).open();
+            }
+            case "msg-config" -> {
+                if (event.isRightClick()) {
+                    playClickSound(player);
+                    plugin.getChatInputManager().requestInput(
+                            player,
+                            "messages.land-input-enter-msg",
+                            "&a[領地] &f請輸入進入歡迎訊息（支援色碼與 %player%/%claim%/%owner%，輸入 clear 清除）：",
+                            input -> {
+                                Claim latest = cm.getClaimById(claimId);
+                                if (latest != null) {
+                                    sendResult(plugin, player, cm.setClaimMessage(player, latest, true, input));
+                                    playSuccessSound(player);
+                                }
+                                new LandDetailMenu(plugin, player, claimId, ViewMode.OVERVIEW, null, null).open();
+                            },
+                            () -> new LandDetailMenu(plugin, player, claimId, ViewMode.OVERVIEW, null, null).open()
+                    );
+                } else {
+                    Claim.MessageChannel next = claim.messageChannel().next();
+                    ServiceResult res = cm.setClaimMessageChannel(player, claim, next);
+                    sendResult(plugin, player, res);
+                    playClickSound(player);
+                    new LandDetailMenu(plugin, player, claimId, ViewMode.OVERVIEW, null, null).open();
+                }
+            }
+            case "toggle-public" -> {
+                ServiceResult res = cm.setClaimPublic(player, claim, !claim.isPublic(), null);
+                sendResult(plugin, player, res);
+                playToggleSound(player, claim.isPublic());
+                new LandDetailMenu(plugin, player, claimId, ViewMode.OVERVIEW, null, null).open();
+            }
             case "toggle-trust" -> {
                 if (targetPlayerUuid == null) {
                     return;

@@ -193,6 +193,10 @@ public final class ClaimRepository {
                 }
 
                 claims.put(claimId, claim);
+                ConfigurationSection metaSection = cs.getConfigurationSection("meta");
+                if (metaSection != null) {
+                    ClaimMetadataCodec.readFrom(claim, metaSection);
+                }
             }
         }
 
@@ -294,6 +298,7 @@ public final class ClaimRepository {
                     yaml.set(base + ".contributions." + contrib.getKey(), contrib.getValue());
                 }
             }
+            ClaimMetadataCodec.writeTo(claim, yaml, base + ".meta.");
         }
 
         try {

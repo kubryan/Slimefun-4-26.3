@@ -188,6 +188,8 @@ final class BedrockWaypointForms {
         List<String> buttons = List.of(
                 tracking ? "§e§l[停止] 停止導航此路徑點" : "§a§l[導航] 啟動 ActionBar 羅盤導航",
                 "§b§l[分享] 私密分享給指定在線玩家",
+                "§3§l[圖示] 更換路徑點圖示",
+                "§6§l[重設] 重新記錄腳下位置",
                 "§c§l[刪除] 刪除此路徑點",
                 "§7返回路徑點清單"
         );
@@ -216,7 +218,33 @@ final class BedrockWaypointForms {
                             support.playClickSound(player);
                             openWaypointShareTargetForm(player, wp);
                         }
-                        case 2 -> {
+                        case 2 -> support.openIconPickerForm(
+                                player,
+                                wp.name(),
+                                mat -> {
+                                    wm.setWaypointIcon(player, wp.id(), mat);
+                                    player.sendMessage(BaseMenu.colorizeItemText(mat == null
+                                            ? "&e已恢復路徑點「&f" + wp.name() + "&e」預設圖示。"
+                                            : "&a已將路徑點「&f" + wp.name() + "&a」圖示更換為 &e" + mat.name() + "&a。"));
+                                    openWaypointForm(player);
+                                },
+                                () -> openWaypointDetailForm(player, wp)
+                        );
+                        case 3 -> support.sendModalForm(
+                                player,
+                                "§6確認重設路徑點位置",
+                                "將路徑點「" + wp.name() + "」更新為目前腳下位置嗎？\n原本位置：" + worldAlias + " (" + wp.x() + ", " + wp.y() + ", " + wp.z() + ")",
+                                "§a確認更新",
+                                "§7取消",
+                                ok -> {
+                                    if (Boolean.TRUE.equals(ok) && wm.relocateWaypoint(player, wp.id())) {
+                                        player.sendMessage(BaseMenu.colorizeItemText("&a已將路徑點「&f" + wp.name() + "&a」更新為目前腳下位置。"));
+                                    }
+                                    openWaypointForm(player);
+                                },
+                                () -> openWaypointDetailForm(player, wp)
+                        );
+                        case 4 -> {
                             if (wm.deleteWaypoint(player.getUniqueId(), wp.id())) {
                                 support.playClickSound(player);
                                 BaseMenu.sendConfigMessage(plugin, player, "messages.waypoint-deleted", "&e已刪除該個人探索路徑點。");

@@ -136,7 +136,7 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                         "&7自然生成怪物有機率強化為 1～3 星菁英怪",
                         "&f▪ 世界階級 &7：主世界 < 地獄 < 終界 < Galactifun 星球",
                         "&f▪ 獎勵 &7：依傷害貢獻掉落詞綴裝備、寶石與探索寶物",
-                        "&8領地內遵守 MONSTER_SPAWN 旗標，召喚小怪不掉物"
+                        "&8領地內不會生成菁英怪，召喚小怪不掉物"
                 ));
 
         placeCard(22, Material.FISHING_ROD,

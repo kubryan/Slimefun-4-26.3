@@ -255,13 +255,20 @@ final class LandEntityProtectionListener implements Listener {
         });
     }
 
+    static boolean isSpawnReasonBypassed(CreatureSpawnEvent.SpawnReason reason) {
+        return reason == CreatureSpawnEvent.SpawnReason.CUSTOM
+                || reason == CreatureSpawnEvent.SpawnReason.COMMAND
+                || reason == CreatureSpawnEvent.SpawnReason.SPAWNER
+                || reason == CreatureSpawnEvent.SpawnReason.TRIAL_SPAWNER;
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onCreatureSpawn(CreatureSpawnEvent event) {
         if (!claimManager.settings().isEnabled()) {
             return;
         }
         CreatureSpawnEvent.SpawnReason reason = event.getSpawnReason();
-        if (reason == CreatureSpawnEvent.SpawnReason.CUSTOM || reason == CreatureSpawnEvent.SpawnReason.COMMAND) {
+        if (isSpawnReasonBypassed(reason)) {
             return;
         }
         Claim claim = claimManager.getClaimAt(event.getLocation());
@@ -305,21 +312,49 @@ final class LandEntityProtectionListener implements Listener {
         }
 
         Player player = event.getPlayer();
+        boolean isLandAdmin = player.hasPermission("sfutilitybridge.land.admin") || player.isOp();
+        if (toClaim != null && !isLandAdmin && toClaim.isBanned(player.getUniqueId())) {
+            event.setCancelled(true);
+            support.notifyDenied(player, "messages.land-deny-banned", "&c你已被領地 &f" + toClaim.name() + " &c列入黑名單，無法進入。");
+            return;
+        }
         if (toClaim != null && !claimManager.flagResolver().isAllowed(player, toClaim, LandFlag.MOVE)) {
             event.setCancelled(true);
             support.notifyDenied(player, "messages.land-deny-move", "&c你沒有權限進入領地 &f" + toClaim.name() + "&c。");
             return;
         }
 
+        if (fromClaim != null && fromClaim.leaveMessage() != null) {
+            String ownerName = support.resolveOwnerName(fromClaim.owner());
+            String formatted = Claim.formatBoundaryMessage(fromClaim.leaveMessage(), player.getName(), fromClaim.name(), ownerName);
+            deliverClaimMessage(player, fromClaim.messageChannel(), formatted, null);
+        }
         if (toClaim != null) {
             String ownerName = support.resolveOwnerName(toClaim.owner());
-            player.sendActionBar(BaseMenu.colorizeItemText(
-                    "&a進入領地：&f" + toClaim.name() + " &7(" + ownerName + ")"
-            ));
-        } else if (fromClaim != null) {
+            if (toClaim.enterMessage() != null) {
+                String formatted = Claim.formatBoundaryMessage(toClaim.enterMessage(), player.getName(), toClaim.name(), ownerName);
+                deliverClaimMessage(player, toClaim.messageChannel(), formatted, "&7領地：" + toClaim.name() + " (" + ownerName + ")");
+            } else {
+                player.sendActionBar(BaseMenu.colorizeItemText(
+                        "&a進入領地：&f" + toClaim.name() + " &7(" + ownerName + ")"
+                ));
+            }
+        } else if (fromClaim != null && fromClaim.leaveMessage() == null) {
             player.sendActionBar(BaseMenu.colorizeItemText(
                     "&7已離開領地：&f" + fromClaim.name()
             ));
+        }
+    }
+
+    private static void deliverClaimMessage(Player player, Claim.MessageChannel channel, String text, String subtitle) {
+        var comp = BaseMenu.colorizeItemText(text);
+        switch (channel != null ? channel : Claim.MessageChannel.ACTIONBAR) {
+            case CHAT -> player.sendMessage(comp);
+            case TITLE -> player.showTitle(net.kyori.adventure.title.Title.title(
+                    comp,
+                    subtitle != null ? BaseMenu.colorizeItemText(subtitle) : net.kyori.adventure.text.Component.empty()
+            ));
+            case ACTIONBAR -> player.sendActionBar(comp);
         }
     }
 
@@ -355,6 +390,13 @@ final class LandEntityProtectionListener implements Listener {
         }
 
         if (toClaim == null) {
+            return;
+        }
+
+        boolean isLandAdmin = player.hasPermission("sfutilitybridge.land.admin") || player.isOp();
+        if (!isLandAdmin && toClaim.isBanned(player.getUniqueId())) {
+            event.setCancelled(true);
+            support.notifyDenied(player, "messages.land-deny-banned", "&c你已被領地 &f" + toClaim.name() + " &c列入黑名單，無法傳送進入。");
             return;
         }
 

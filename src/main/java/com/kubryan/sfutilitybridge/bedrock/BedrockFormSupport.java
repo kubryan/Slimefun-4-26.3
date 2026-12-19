@@ -330,6 +330,52 @@ final class BedrockFormSupport {
         }
     }
 
+    void openIconPickerForm(
+            Player player,
+            String targetLabel,
+            Consumer<Material> onSelect,
+            Runnable onBack
+    ) {
+        List<com.kubryan.sfutilitybridge.gui.HomeIconPickerMenu.PresetIcon> presets =
+                com.kubryan.sfutilitybridge.gui.HomeIconPickerMenu.PRESET_ICONS;
+        List<String> buttons = new java.util.ArrayList<>(presets.size() + 3);
+        buttons.add("§a§l使用目前手中物品作為圖示");
+        buttons.add("§e恢復預設圖示");
+        for (var p : presets) {
+            buttons.add("§f" + p.label());
+        }
+        buttons.add("§7返回上一頁");
+
+        sendSimpleForm(
+                player,
+                "§b更換圖示 §7| §f" + targetLabel,
+                "選擇主題圖示、使用手中物品或恢復預設：",
+                buttons,
+                idx -> {
+                    if (idx == 0) {
+                        ItemStack held = player.getInventory().getItemInMainHand();
+                        if (held == null || held.getType().isAir() || !held.getType().isItem()) {
+                            playErrorSound(player);
+                            player.sendMessage(BaseMenu.colorizeItemText("&e請先在主手拿取要作為圖示的物品。"));
+                            if (onBack != null) onBack.run();
+                            return;
+                        }
+                        playSuccessSound(player);
+                        if (onSelect != null) onSelect.accept(held.getType());
+                    } else if (idx == 1) {
+                        playSuccessSound(player);
+                        if (onSelect != null) onSelect.accept(null);
+                    } else if (idx >= 2 && idx < 2 + presets.size()) {
+                        playSuccessSound(player);
+                        if (onSelect != null) onSelect.accept(presets.get(idx - 2).material());
+                    } else {
+                        playClickSound(player);
+                        if (onBack != null) onBack.run();
+                    }
+                },
+                onBack
+        );
+    }
     boolean sendModalForm(
             Player player,
             String title,

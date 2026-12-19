@@ -236,6 +236,7 @@ public final class ClaimDbRepository extends AbstractRepository {
                 yaml.set("contributions." + contrib.getKey(), contrib.getValue());
             }
         }
+        ClaimMetadataCodec.writeTo(claim, yaml, "meta.");
         return yaml.saveToString();
     }
 
@@ -283,6 +284,10 @@ public final class ClaimDbRepository extends AbstractRepository {
                     claim.loadContributionRaw(contribUuid, amount);
                 }
             }
+        }
+        ConfigurationSection metaSection = yaml.getConfigurationSection("meta");
+        if (metaSection != null) {
+            ClaimMetadataCodec.readFrom(claim, metaSection);
         }
     }
 

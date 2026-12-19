@@ -23,6 +23,7 @@ public final class SoulProjectionSession {
 
     private @Nullable ArmorStand bodyEntity;
     private long lastBoundaryWarnMillis = 0L;
+    private long lastSneakPressMillis = 0L;
     private boolean ending = false;
 
     public SoulProjectionSession(
@@ -72,4 +73,23 @@ public final class SoulProjectionSession {
 
     public boolean isEnding() { return ending; }
     public void markEnding() { this.ending = true; }
+
+    /**
+     * 偵測「連按兩下蹲下」回魂手勢（純邏輯，便於 JUnit 5 單元測試）。
+     * <p>
+     * 啟動出竅後的 {@code startupGraceMillis} 毫秒內忽略蹲鍵，避免玩家原本蹲著開技能時誤觸立刻回魂。
+     */
+    public boolean registerSneakPress(long nowMillis, long windowMillis, long startupGraceMillis) {
+        if (nowMillis - startedAtMillis < Math.max(0L, startupGraceMillis)) {
+            lastSneakPressMillis = 0L;
+            return false;
+        }
+        long clampedWindow = Math.clamp(windowMillis, 150L, 1000L);
+        if (lastSneakPressMillis > 0L && (nowMillis - lastSneakPressMillis) <= clampedWindow) {
+            lastSneakPressMillis = 0L;
+            return true;
+        }
+        lastSneakPressMillis = nowMillis;
+        return false;
+    }
 }

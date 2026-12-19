@@ -185,6 +185,7 @@ public final class DungeonModels {
                  "tpa", "etpa", "tpahere", "etpahere", "tpaccept", "etpaccept", "tpyes", "etpyes",
                  "rtp", "ertp", "tpr", "etpr", "wild", "ewild",
                  "home", "ehome", "warp", "ewarp", "back", "eback",
+                 "top", "etop",
                  "soul", "soulout", "freecam" -> true;
             default -> false;
         };
