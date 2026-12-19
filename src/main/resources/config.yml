@@ -109,8 +109,8 @@ resource-pack:
   # 固定獨立 UUID（不可與 server.properties 的 resource-pack-id 相同）
   pack-id: "7f3c9a10-4b2e-4d8a-9c5f-1e2a3b4c5d6e"
   # 執行 resourcepack/build-pack.bat 打包並上傳至 GitHub Releases 後，將下載網址與 SHA-1 貼在此處
-  url: "https://github.com/kubryan/Slimefun-4-26.3/releases/download/pack-v3/SFUtilityBridge-Pack.zip"
-  sha1: "d406ea0b50a982763ab8a34880d8f4bd50f9f1d2"
+  url: "https://github.com/kubryan/Slimefun-4-26.3/releases/download/pack-v4/SFUtilityBridge-Pack.zip"
+  sha1: "2903304f34b20cca5dc16d9d458aaea4e81fa399"
   required: false
   delay-ticks: 20
   prompt: "&b[SFUtilityBridge] &f套用伺服器專屬附加材質包"
