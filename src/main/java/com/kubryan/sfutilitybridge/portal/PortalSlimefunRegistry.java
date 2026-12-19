@@ -55,17 +55,9 @@ public final class PortalSlimefunRegistry {
             return;
         }
 
-        ItemStack groupIcon = new ItemStack(cfg.getCoreMaterial());
-        ItemMeta iconMeta = groupIcon.getItemMeta();
-        if (iconMeta != null) {
-            iconMeta.displayName(BaseMenu.colorizeItemText("&b&l科技傳送門網路"));
-            iconMeta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-            groupIcon.setItemMeta(iconMeta);
-        }
-        ItemGroup group = new ItemGroup(
-                new NamespacedKey(plugin, "sfu_portal_network"),
-                groupIcon,
-                cfg.getGuideTier()
+        ItemGroup group = com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.getSubGroup(
+                plugin,
+                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.LOGISTICS
         );
 
         SlimefunItemStack frameStack = new SlimefunItemStack(

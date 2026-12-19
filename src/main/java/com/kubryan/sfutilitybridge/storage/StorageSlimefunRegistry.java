@@ -46,15 +46,10 @@ public class StorageSlimefunRegistry {
     }
 
     public void register() {
-        ItemStack groupIcon = new ItemStack(Material.CHEST);
-        ItemMeta iconMeta = groupIcon.getItemMeta();
-        if (iconMeta != null) {
-            iconMeta.displayName(BaseMenu.colorizeItemText("&6&l簡易儲物網路"));
-            iconMeta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-            groupIcon.setItemMeta(iconMeta);
-        }
-        int tier = plugin.getConfig().getInt("storage-network.guide-tier", -98);
-        ItemGroup storageGroup = new ItemGroup(new NamespacedKey(plugin, "sfu_simple_storage"), groupIcon, tier);
+        ItemGroup storageGroup = com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.getSubGroup(
+                plugin,
+                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.LOGISTICS
+        );
 
         SlimefunItemStack connectorItem = new SlimefunItemStack(
                 StorageNodeType.CONNECTOR_ID,

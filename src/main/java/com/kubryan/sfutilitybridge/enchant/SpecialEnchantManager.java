@@ -79,17 +79,9 @@ public final class SpecialEnchantManager {
      * 向 Slimefun4 註冊「神秘附魔卷軸」分類與初階／高階附魔卷軸。
      */
     public void registerSlimefunItems() {
-        int tier = plugin.getConfig().getInt("special-enchantments.guide-tier", -93);
-        ItemGroup group = new ItemGroup(
-                new NamespacedKey(plugin, "sfu_special_enchants"),
-                new CustomItemStack(
-                        Material.ENCHANTED_BOOK,
-                        "&d&lSFU 特殊附魔卷軸",
-                        "",
-                        "&7合成附魔卷軸並右鍵開啟",
-                        "&7隨機獲得 13 種原創特殊附魔書！"
-                ),
-                tier
+        ItemGroup group = com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.getSubGroup(
+                plugin,
+                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.GEAR
         );
 
         SlimefunItemStack basicStack = new SlimefunItemStack(

@@ -152,15 +152,10 @@ public final class FarmManagerService implements Listener {
     }
 
     public void registerSlimefunItem() {
-        ItemStack groupIcon = new ItemStack(Material.HAY_BLOCK);
-        ItemMeta iconMeta = groupIcon.getItemMeta();
-        if (iconMeta != null) {
-            iconMeta.displayName(BaseMenu.colorizeItemText("&a&l自動化農牧系統"));
-            iconMeta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-            groupIcon.setItemMeta(iconMeta);
-        }
-        int tier = plugin.getConfig().getInt("farm-manager.guide-tier", -94);
-        ItemGroup group = new ItemGroup(new NamespacedKey(plugin, "sfu_farm_automation"), groupIcon, tier);
+        ItemGroup group = com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.getSubGroup(
+                plugin,
+                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.FARMING
+        );
         this.farmItemGroup = group;
 
         SlimefunItemStack farmItem = new SlimefunItemStack(

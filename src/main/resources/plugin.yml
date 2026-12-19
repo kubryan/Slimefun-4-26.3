@@ -108,3 +108,6 @@ permissions:
   sfutilitybridge.dungeon.bypass:
     description: 允許管理員繞過地牢傳送守衛與方塊鎖定
     default: op
+  sfutilitybridge.portal.admin:
+    description: 允許管理員存取、修改與刪除所有科技傳送門頻率
+    default: op

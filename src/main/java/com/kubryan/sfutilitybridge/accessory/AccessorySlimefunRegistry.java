@@ -27,14 +27,10 @@ public final class AccessorySlimefunRegistry {
     }
 
     public void register() {
-        ItemStack icon = new ItemStack(Material.TOTEM_OF_UNDYING);
-        ItemMeta iconMeta = icon.getItemMeta();
-        if (iconMeta != null) {
-            iconMeta.displayName(BaseMenu.colorizeItemText("&d&l飾品與探索寶物"));
-            iconMeta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-            icon.setItemMeta(iconMeta);
-        }
-        ItemGroup group = new ItemGroup(new NamespacedKey(plugin, "sfu_accessories"), icon, config.getGuideTier());
+        ItemGroup group = com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.getSubGroup(
+                plugin,
+                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.GEAR
+        );
 
         // 1. 5 件不可合成探索寶物（來源：個人戰利品箱與菁英怪掉落）
         for (AccessoryType relic : AccessoryType.explorationRelics()) {

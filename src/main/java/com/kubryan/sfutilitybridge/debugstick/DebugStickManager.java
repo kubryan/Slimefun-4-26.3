@@ -97,15 +97,10 @@ public final class DebugStickManager implements Listener {
     }
 
     public void registerSlimefunItem() {
-        ItemStack groupIcon = new ItemStack(Material.DEBUG_STICK);
-        ItemMeta iconMeta = groupIcon.getItemMeta();
-        if (iconMeta != null) {
-            iconMeta.displayName(BaseMenu.colorizeItemText("&d&l建築與調試工具"));
-            iconMeta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-            groupIcon.setItemMeta(iconMeta);
-        }
-        int tier = plugin.getConfig().getInt("debug-stick.guide-tier", -95);
-        ItemGroup group = new ItemGroup(new NamespacedKey(plugin, "sfu_builder_tools"), groupIcon, tier);
+        ItemGroup group = com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.getSubGroup(
+                plugin,
+                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.TOOLS
+        );
 
         SlimefunItemStack stickItem = new SlimefunItemStack(
                 DEBUG_STICK_ID,

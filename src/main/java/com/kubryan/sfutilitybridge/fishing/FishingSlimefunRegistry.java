@@ -56,17 +56,9 @@ public final class FishingSlimefunRegistry {
     }
 
     public void register() {
-        ItemStack icon = new ItemStack(Material.FISHING_ROD);
-        ItemMeta iconMeta = icon.getItemMeta();
-        if (iconMeta != null) {
-            iconMeta.displayName(BaseMenu.colorizeItemText("&3&l生態釣魚與料理"));
-            iconMeta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-            icon.setItemMeta(iconMeta);
-        }
-        ItemGroup group = new ItemGroup(
-                new NamespacedKey(plugin, "sfu_ecology_fishing"),
-                icon,
-                fishingManager.getConfig().getGuideTier()
+        ItemGroup group = com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.getSubGroup(
+                plugin,
+                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.FISHING
         );
 
         // 1. 中間材料：魚鱗、精煉魚油、秘境魚餌（平衡配方，需收集魚類與基礎 Slimefun 加工材料）

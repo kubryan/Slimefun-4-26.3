@@ -65,15 +65,10 @@ public final class MultiblockWrenchItem {
     }
 
     public static void register(SFUtilityBridge plugin) {
-        ItemStack groupIcon = new ItemStack(Material.LIGHTNING_ROD);
-        ItemMeta iconMeta = groupIcon.getItemMeta();
-        if (iconMeta != null) {
-            iconMeta.displayName(BaseMenu.colorizeItemText("&e&l多方塊工程系統"));
-            iconMeta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-            groupIcon.setItemMeta(iconMeta);
-        }
-        int tier = plugin.getConfig().getInt("multiblock-base.guide-tier", -96);
-        ItemGroup group = new ItemGroup(new NamespacedKey(plugin, "sfu_multiblock_engineering"), groupIcon, tier);
+        ItemGroup group = com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.getSubGroup(
+                plugin,
+                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.TOOLS
+        );
 
         SlimefunItemStack wrenchItem = new SlimefunItemStack(
                 SFU_WRENCH_ID,

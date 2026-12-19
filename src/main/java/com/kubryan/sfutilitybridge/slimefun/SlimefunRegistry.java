@@ -27,6 +27,7 @@ public class SlimefunRegistry {
     public void register() {
         registerMainMenuGroup();
         registerQuestBookGroup();
+        SfuGuideCategoryRegistry.ensureRoot(plugin);
         if (plugin.getStorageNetworkManager() != null) {
             new StorageSlimefunRegistry(plugin, plugin.getStorageNetworkManager()).register();
         }

@@ -42,6 +42,8 @@ public final class PortalModule implements BridgeModule {
     private final PortalRepository repository;
     private final PortalSlimefunRegistry slimefunRegistry;
     private final PortalProtectionListener protectionListener;
+    private final PortalDisplayManager displayManager;
+    private final PortalTeleportService teleportService;
 
     private volatile PortalConfig config;
     private boolean listenersRegistered = false;
@@ -62,6 +64,8 @@ public final class PortalModule implements BridgeModule {
         this.repository = new PortalRepository(plugin.getLogger(), yamlFallback);
         this.slimefunRegistry = new PortalSlimefunRegistry(plugin, this);
         this.protectionListener = new PortalProtectionListener(this);
+        this.displayManager = new PortalDisplayManager(plugin, this);
+        this.teleportService = new PortalTeleportService(plugin, this);
     }
 
     @Override
@@ -82,6 +86,14 @@ public final class PortalModule implements BridgeModule {
         return repository;
     }
 
+    public PortalDisplayManager getDisplayManager() {
+        return displayManager;
+    }
+
+    public PortalTeleportService getTeleportService() {
+        return teleportService;
+    }
+
     public boolean isEnabled() {
         return config.isEnabled();
     }
@@ -99,6 +111,49 @@ public final class PortalModule implements BridgeModule {
             return Optional.empty();
         }
         return Optional.ofNullable(activeBoundsByNodeId.get(nodeId));
+    }
+
+    public Optional<PortalFrameBounds> resolveOrCacheBounds(PortalNode node) {
+        if (node == null) {
+            return Optional.empty();
+        }
+        PortalFrameBounds cached = activeBoundsByNodeId.get(node.id());
+        if (cached != null) {
+            return Optional.of(cached);
+        }
+        World world = Bukkit.getWorld(node.world());
+        if (world == null || !world.isChunkLoaded(node.x() >> 4, node.z() >> 4)) {
+            return Optional.empty();
+        }
+        Optional<PortalFrameBounds> validated = PortalFrameValidator.validate(world, node.x(), node.y(), node.z(), config);
+        validated.ifPresent(b -> activeBoundsByNodeId.put(node.id(), b));
+        return validated;
+    }
+
+    public void notifyBindTransition(PortalModels.BindTransition transition) {
+        if (transition == null) {
+            return;
+        }
+        displayManager.syncNodeDisplay(transition.updatedNode());
+        if (transition.previousPeerNode() != null) {
+            displayManager.syncNodeDisplay(transition.previousPeerNode());
+        }
+        if (transition.newPeerNode() != null) {
+            displayManager.syncNodeDisplay(transition.newPeerNode());
+        }
+    }
+
+    public void notifyColorChanged(String frequencyId, PortalColor newColor) {
+        displayManager.updateColorForFrequency(frequencyId, newColor);
+    }
+
+    public void notifyNodesChanged(List<PortalNode> affectedNodes) {
+        if (affectedNodes == null) {
+            return;
+        }
+        for (PortalNode n : affectedNodes) {
+            displayManager.syncNodeDisplay(n);
+        }
     }
 
     /** 註冊資料庫遷移（應於 {@code start()} 之前執行，即使目前 {@code enabled: false} 亦確保表結構就緒）。 */
@@ -146,6 +201,8 @@ public final class PortalModule implements BridgeModule {
         ensureRepositoryLoaded();
         registerListeners();
         rebuildLoadedNodeBounds();
+        displayManager.start();
+        teleportService.start();
         plugin.getLogger().info("已啟用科技傳送門網路（已載入節點：" + repository.getAllNodes().size()
                 + "，儲存後端：" + (repository.isUsingDatabase() ? "資料庫" : "YAML 降級") + "）。");
     }
@@ -154,6 +211,8 @@ public final class PortalModule implements BridgeModule {
     public void reload() {
         this.config = PortalConfig.fromConfig(plugin.getConfig());
         if (!config.isEnabled()) {
+            teleportService.stop();
+            displayManager.shutdown();
             unregisterListeners();
             activeBoundsByNodeId.clear();
             plugin.getLogger().info("科技傳送門網路已依設定停用。");
@@ -165,10 +224,14 @@ public final class PortalModule implements BridgeModule {
         ensureRepositoryLoaded();
         registerListeners();
         rebuildLoadedNodeBounds();
+        displayManager.start();
+        teleportService.start();
         plugin.getLogger().info("已重載科技傳送門網路設定（白名單世界：" + config.getAllowedWorlds() + "）。");
     }
 
     public void shutdown() {
+        teleportService.stop();
+        displayManager.shutdown();
         unregisterListeners();
         activeBoundsByNodeId.clear();
     }
@@ -198,6 +261,7 @@ public final class PortalModule implements BridgeModule {
         }
         PluginManager pm = plugin.getServer().getPluginManager();
         pm.registerEvents(protectionListener, plugin);
+        pm.registerEvents(displayManager, plugin);
         listenersRegistered = true;
     }
 
@@ -206,6 +270,7 @@ public final class PortalModule implements BridgeModule {
             return;
         }
         HandlerList.unregisterAll(protectionListener);
+        HandlerList.unregisterAll(displayManager);
         listenersRegistered = false;
     }
 
@@ -310,14 +375,10 @@ public final class PortalModule implements BridgeModule {
             hook.accept(player, node);
             return;
         }
-        // Task 6 完成前先回報目前結構與頻率狀態
-        String freqInfo = node.isBound()
-                ? repository.getFrequency(node.frequencyId()).map(f -> f.name() + " (" + f.visibility().getLabel() + ")").orElse("未知")
-                : "未綁定";
-        player.sendMessage(BaseMenu.colorizeItemText(
-                "&b[傳送門] &f結構正常（" + bounds.innerWidth() + "×" + bounds.innerHeight()
-                        + "），目前頻率：&e" + freqInfo + "&7（管理介面將於後續 Task 6 接上）。"
-        ));
+        if (plugin.getBedrockFormManager() != null && plugin.getBedrockFormManager().openPortalForm(player, node)) {
+            return;
+        }
+        new PortalGui(plugin, player, this, node.id()).open();
     }
 
     public boolean isTrackedFrameOrCore(Block block) {
@@ -373,7 +434,9 @@ public final class PortalModule implements BridgeModule {
 
     private void deconstructNode(PortalNode node) {
         activeBoundsByNodeId.remove(node.id());
+        displayManager.removeNodeDisplays(node.id());
         Optional<PortalNode> peerOpt = repository.removeNode(node.id());
+        peerOpt.ifPresent(peer -> displayManager.removeNodeDisplays(peer.id()));
 
         Consumer<PortalNode> hook = this.nodeDeconstructedHook;
         if (hook != null) {

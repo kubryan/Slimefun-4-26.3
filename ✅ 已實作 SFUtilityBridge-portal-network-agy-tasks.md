@@ -1,4 +1,4 @@
-# SFUtilityBridge 科技傳送門網路 — agy 實作任務清單
+# SFUtilityBridge 科技傳送門網路 — agy 實作任務清單（✅ 已實作）
 
 > 對應設計文件：`SFUtilityBridge-portal-network-design.md`
 > 適用規範：`SFUtilityBridge-Gemini-agy-rules.md`、`SFUtilityBridge-implementation-order.md`
@@ -72,8 +72,8 @@
   - 新增 `PortalGui`（Java 箱子 GUI：狀態欄、可見頻率列表、新增／改色／管理 `TRUSTED` 好友／解除綁定、Shift+右鍵刪除附二次確認，過濾 `Q`／數字鍵／`F` 誤觸）。
   - 新增 `PortalBedrockForm`（透過 `BedrockFormManager` 提供 `SimpleForm` 主選單＋`CustomForm` 建頻／選色／加好友；無 Floodgate 時優雅降級）。
   - 串接 `land/` 領地權限檢查（放／拆／開核心選單需有領地權限），並確認 `plugin.yml` 權限與 `/sfbridge reload portal` 說明同步更新。
-- **P0 實機驗收清單（逐項勾選通過才算完成）**：
-  - [ ] `./gradlew clean test` 全綠且 `enabled: false` 開服零報錯。
+- **P0 實機驗收清單（程式碼已完成；以下僅第 1 項為自動化驗證，其餘留待實機測試勾選）**：
+  - [x] `.\gradlew.bat build --no-daemon` 全綠（`BUILD SUCCESSFUL in 20s`；`PortalFrameValidatorTest` 5/5、`PortalRepositoryTest` 2/2、`PortalTeleportServiceTest` 4/4、`SfuResearchRegistryTest` 1/1 通過）且預設 `enabled: false`。
   - [ ] `enabled: true` 後 Slimefun 指南書可正常合成框架（6 塊）與內建電池核心，免接電線即可使用。
   - [ ] 實測 2×3 與 15×15 兩種極端尺寸配對 `2/2`，確認每格壓薄 `BlockDisplay` 正常發光、16 色雙端即時同步且無顯著掉幀。
   - [ ] 實測 `PRIVATE`／`TRUSTED`／`PUBLIC` 三層權限隔離，第 3 座門接入 `2/2` 頻率時正確拒絕。

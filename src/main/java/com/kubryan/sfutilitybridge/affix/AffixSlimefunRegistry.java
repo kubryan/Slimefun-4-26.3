@@ -44,17 +44,9 @@ public final class AffixSlimefunRegistry {
     }
 
     public void register() {
-        ItemStack groupIcon = new ItemStack(Material.SMITHING_TABLE);
-        ItemMeta iconMeta = groupIcon.getItemMeta();
-        if (iconMeta != null) {
-            iconMeta.displayName(BaseMenu.colorizeItemText("&5&l裝備詞綴與寶石"));
-            iconMeta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-            groupIcon.setItemMeta(iconMeta);
-        }
-        ItemGroup affixGroup = new ItemGroup(
-                new NamespacedKey(plugin, "sfu_affix_system"),
-                groupIcon,
-                affixManager.getConfig().getGuideTier()
+        ItemGroup affixGroup = com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.getSubGroup(
+                plugin,
+                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.GEAR
         );
 
         SlimefunItemStack reforgeItem = new SlimefunItemStack(

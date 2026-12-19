@@ -1,6 +1,7 @@
-# SFUtilityBridge 科技傳送門網路系統設計規格書
+# SFUtilityBridge 科技傳送門網路系統設計規格書（✅ 已實作）
 
-> 狀態：定案初稿（2026-12-17，已鎖定 Mekanism 頻率制、內建電池免接線、自訂框架大小至內徑 15×15、每格壓薄 `BlockDisplay` 16 色門膜、1B／3A／4B／5A 規則；未 push、未實作）
+> 狀態：**已實作（2026-12-19，Task 1～6 全部完成並通過 `.\gradlew.bat build --no-daemon`，待實機 P0 測試後即可將 `enabled` 改為 `true`）**
+> 補充定案：預設基底方塊為 `DEEPSLATE_BRICKS`（框架）／`LODESTONE`（核心）＋ `SlimefunItems.BATTERY` 配方；收納於統一 Slimefun 指南書子分類 `物流與傳送`（`SfuGuideCategoryRegistry`），並加上研究解鎖 `portal_network`（ID `850016`）。
 > 適用環境：Purpur / Paper 26.3、Java 25、Slimefun4 RC-37、MIT 授權（零 NMS、零新增外部硬相依、不引入金錢／Vault 經濟）
 > 建議排程位置：與主線 `#1`–`#8` 無前置依賴，列為高回報**獨立穿插項目**（與 `#9` Ponder 投影、`#10` 傳送動畫同級）
 

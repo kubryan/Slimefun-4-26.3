@@ -39,6 +39,7 @@ public class BedrockFormManager {
     private final BedrockFishingForms fishingForms;
     private final BedrockAccessoryForms accessoryForms;
     private final BedrockDungeonForms dungeonForms;
+    private final BedrockPortalForms portalForms;
 
     public BedrockFormManager(SFUtilityBridge plugin) {
         this.support = new BedrockFormSupport(plugin);
@@ -55,6 +56,7 @@ public class BedrockFormManager {
         this.fishingForms = new BedrockFishingForms(support);
         this.accessoryForms = new BedrockAccessoryForms(support);
         this.dungeonForms = new BedrockDungeonForms(support);
+        this.portalForms = new BedrockPortalForms(support);
     }
 
     // ==================== 生命週期與可用性 ====================
@@ -314,5 +316,9 @@ public class BedrockFormManager {
 
     public boolean openDungeonForm(Player player) {
         return dungeonForms.openDungeonForm(player);
+    }
+
+    public boolean openPortalForm(Player player, com.kubryan.sfutilitybridge.portal.PortalModels.PortalNode node) {
+        return portalForms.openPortalForm(player, node);
     }
 }

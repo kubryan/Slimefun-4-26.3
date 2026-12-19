@@ -37,15 +37,10 @@ public class ChunkLoaderSlimefunRegistry {
     }
 
     public void register() {
-        ItemStack groupIcon = new ItemStack(Material.CRYING_OBSIDIAN);
-        ItemMeta iconMeta = groupIcon.getItemMeta();
-        if (iconMeta != null) {
-            iconMeta.displayName(BaseMenu.colorizeItemText("&d&l區塊加載系統"));
-            iconMeta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-            groupIcon.setItemMeta(iconMeta);
-        }
-        int tier = plugin.getConfig().getInt("chunk-loader.guide-tier", -97);
-        ItemGroup group = new ItemGroup(new NamespacedKey(plugin, "sfu_chunk_loader"), groupIcon, tier);
+        ItemGroup group = com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.getSubGroup(
+                plugin,
+                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.LOGISTICS
+        );
 
         SlimefunItemStack basicLoaderItem = new SlimefunItemStack(
                 ChunkLoaderManager.BASIC_LOADER_ID,
