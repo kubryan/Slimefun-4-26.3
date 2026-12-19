@@ -132,6 +132,11 @@ public final class FishingSlimefunRegistry {
                 "&e▸ 手持右鍵「SFU 釣魚工作台」可升階至 T5"
         );
         FishingRodModule.writeRodData(plugin, rodT1, 1, List.of());
+        ItemMeta rodT1Meta = rodT1.getItemMeta();
+        if (rodT1Meta != null) {
+            rodT1Meta.setItemModel(new NamespacedKey("sfutilitybridge", "rod/tier1"));
+            rodT1.setItemMeta(rodT1Meta);
+        }
         new SlimefunItem(group, rodT1, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
                 null, null, SlimefunItems.STEEL_INGOT,
                 null, SlimefunItems.STEEL_INGOT, new ItemStack(Material.STRING),
@@ -234,6 +239,7 @@ public final class FishingSlimefunRegistry {
             default -> "&6";
         };
         meta.displayName(BaseMenu.colorizeItemText(color + "&lT" + tier + " 生態釣竿"));
+        meta.setItemModel(new NamespacedKey("sfutilitybridge", "rod/tier" + Math.clamp(tier, 1, 5)));
         int maxSlots = FishingRodModule.slotsForRodTier(tier);
         List<Component> lore = new ArrayList<>();
         lore.add(BaseMenu.colorizeItemText("&7階級：&fT" + tier + " &8| &7模組槽：&f" + modules.size() + "/" + maxSlots));
