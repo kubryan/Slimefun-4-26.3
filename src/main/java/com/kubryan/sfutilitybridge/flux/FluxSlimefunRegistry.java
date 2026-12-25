@@ -57,7 +57,7 @@ public final class FluxSlimefunRegistry {
         }
         ItemGroup group = SfuGuideCategoryRegistry.getSubGroup(
                 plugin,
-                SfuGuideCategoryRegistry.SfuSubCategory.LOGISTICS
+                SfuGuideCategoryRegistry.SfuSubCategory.FLUX_ENERGY
         );
 
         String maxRateLabel = FluxModels.formatRate(manager.getMaxTransferPerTick() * 2.0);

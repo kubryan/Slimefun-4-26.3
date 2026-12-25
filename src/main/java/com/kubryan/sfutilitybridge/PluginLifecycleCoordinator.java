@@ -88,6 +88,8 @@ import com.kubryan.sfutilitybridge.resourcepack.ResourcePackManager;
 import com.kubryan.sfutilitybridge.restock.AutoRestockManager;
 import com.kubryan.sfutilitybridge.service.ServiceManager;
 import com.kubryan.sfutilitybridge.shulker.ShulkerOpenInHandManager;
+import com.kubryan.sfutilitybridge.signwaypoint.SignWaypointCommand;
+import com.kubryan.sfutilitybridge.signwaypoint.SignWaypointManager;
 import com.kubryan.sfutilitybridge.slimefun.MultiblockBatchListener;
 import com.kubryan.sfutilitybridge.slimefun.SlimefunRegistry;
 import com.kubryan.sfutilitybridge.sort.AutoSortManager;
@@ -300,6 +302,8 @@ final class PluginLifecycleCoordinator {
         plugin.moduleRegistry.register(plugin.hopperCounterManager);
         plugin.vehicleQoLManager = new VehicleQoLManager(plugin);
         plugin.moduleRegistry.register(plugin.vehicleQoLManager);
+        plugin.signWaypointManager = new SignWaypointManager(plugin);
+        plugin.moduleRegistry.register(plugin.signWaypointManager);
     }
 
     /** 階段 3：顯式註冊所有事件監聽器（維持既有優先順序） */
@@ -412,6 +416,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.vehicleQoLManager != null) {
             pm.registerEvents(plugin.vehicleQoLManager, plugin);
+        }
+        if (plugin.signWaypointManager != null) {
+            pm.registerEvents(plugin.signWaypointManager, plugin);
         }
         if (pm.isPluginEnabled("Slimefun")) {
             plugin.fishingManager.registerSlimefunItems();
@@ -572,6 +579,12 @@ final class PluginLifecycleCoordinator {
             var fc = new FluxCommand(plugin);
             fluxCommand.setExecutor(fc);
             fluxCommand.setTabCompleter(fc);
+        }
+        PluginCommand signWpCommand = plugin.getCommand("signwp");
+        if (signWpCommand != null) {
+            var swc = new SignWaypointCommand(plugin);
+            signWpCommand.setExecutor(swc);
+            signWpCommand.setTabCompleter(swc);
         }
     }
 
@@ -786,6 +799,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.hopperFilterManager != null) plugin.hopperFilterManager.reload();
         if (plugin.hopperCounterManager != null) plugin.hopperCounterManager.reload();
         if (plugin.vehicleQoLManager != null) plugin.vehicleQoLManager.reload();
+        if (plugin.signWaypointManager != null) plugin.signWaypointManager.reload();
     }
 
     boolean reloadSingleModule(String moduleId) {

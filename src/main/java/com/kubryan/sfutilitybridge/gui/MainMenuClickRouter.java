@@ -155,6 +155,25 @@ final class MainMenuClickRouter {
                     player.sendMessage(colorizeItemText("&e[JEI 協議橋接] 目前尚未啟用。"));
                 }
             }
+            case "sign-waypoint" -> {
+                var swm = plugin.getSignWaypointManager();
+                if (swm == null || !swm.isFeatureEnabled()) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e快捷路牌功能目前已停用。");
+                    return;
+                }
+                playClickSound(player);
+                player.closeInventory();
+                org.bukkit.block.Block target = player.getTargetBlockExact(6);
+                if (target != null && target.getState() instanceof org.bukkit.block.Sign sign) {
+                    org.bukkit.block.sign.Side side = com.kubryan.sfutilitybridge.signwaypoint.SignWaypointManager.resolveTargetSide(sign, player);
+                    if (swm.canEditSign(player, target, swm.storage().getCreator(sign, side))) {
+                        swm.openInteractiveWizard(player, target, side);
+                        return;
+                    }
+                }
+                player.performCommand("signwp help");
+            }
             case "soul-projection" -> {
                 SoulProjectionManager soulManager = plugin.getSoulProjectionManager();
                 if (soulManager == null || !soulManager.isFeatureEnabled()) {
@@ -310,7 +329,7 @@ final class MainMenuClickRouter {
                 } else {
                     playErrorSound(player);
                     player.sendMessage(colorizeItemText(
-                            "&e[生態域指南針] 請先於黏液科技指南「&f建築工具&e」分類合成專屬道具後再使用！"));
+                            "&e[生態域指南針] 請先於黏液科技指南「&f建築與探索工具&e」分類合成專屬道具後再使用！"));
                 }
             }
             case "cleanup-status" -> {

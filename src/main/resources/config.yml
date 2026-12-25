@@ -193,3 +193,28 @@ vehicle-qol:
     require-player-passenger: true
     copper-multiplier: 1.5
     gold-multiplier: 2.0
+
+# 快捷路牌（Sign Waypoint：告示牌寫入 [/warp ...] 等白名單指令即可右鍵觸發並搭配個人傳送動畫，支援雙面獨立、[?] 互動精靈與 /signwp 自訂色碼）
+sign-waypoints:
+  enabled: true
+  # 允許在路牌標題（title:）、說明（msg:）與備註中使用 & 與 &#RRGGBB 色碼（自動封鎖 &k 亂碼）
+  allow-color-codes: true
+  # 領地保護中是否放行路人以「一般右鍵」使用已生效的快捷路牌（修改與破壞仍受領地建造權限保護）
+  allow-public-use-in-claims: true
+  # 點擊防連點冷卻（毫秒）
+  click-cooldown-ms: 1500
+  # 白名單快捷指令清單（可自由增減，僅能開啟安全傳送或玩家自身介面）
+  allowed-commands:
+    - warp
+    - home
+    - back
+    - rtp
+    - land
+    - spawn
+    - menu
+    - xpbank
+    - quests
+    - music
+    - flux
+    - rank
+    - guide

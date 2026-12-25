@@ -60,6 +60,10 @@ public final class FishingSlimefunRegistry {
                 plugin,
                 com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.FISHING
         );
+        ItemGroup foodGroup = com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.getSubGroup(
+                plugin,
+                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.FISHING_FOOD
+        );
 
         // 1. 中間材料：魚鱗、精煉魚油、秘境魚餌（平衡配方，需收集魚類與基礎 Slimefun 加工材料）
         SlimefunItemStack scalesItem = new SlimefunItemStack(
@@ -158,36 +162,36 @@ public final class FishingSlimefunRegistry {
             }).register(plugin);
         }
 
-        // 5. 8 道生態魚料理（與 FoodTooltipManager 自動相容，皆為 6～9 格完整料理配方）
-        registerDish(group, "SFU_DISH_SASHIMI", Material.COOKED_SALMON, "&f鮮切生魚片", 8, 8.0f,
+        // 5. 8 道生態魚料理（與 FoodTooltipManager 自動相容，皆為 6～9 格完整料理配方，歸入「生態漁獲料理」子分類）
+        registerDish(foodGroup, "SFU_DISH_SASHIMI", Material.COOKED_SALMON, "&f鮮切生魚片", 8, 8.0f,
                 new ItemStack[]{
                         new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.KELP), new ItemStack(Material.TROPICAL_FISH),
                         new ItemStack(Material.DRIED_KELP), new ItemStack(Material.BOWL), new ItemStack(Material.DRIED_KELP),
                         null, new ItemStack(Material.ICE), null
                 },
                 null, false);
-        registerDish(group, "SFU_DISH_HERB_STEAK", Material.COOKED_COD, "&a香草烤魚排", 10, 10.0f,
+        registerDish(foodGroup, "SFU_DISH_HERB_STEAK", Material.COOKED_COD, "&a香草烤魚排", 10, 10.0f,
                 new ItemStack[]{
                         new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.SWEET_BERRIES), new ItemStack(Material.TROPICAL_FISH),
                         new ItemStack(Material.BAKED_POTATO), oilItem, new ItemStack(Material.BAKED_POTATO),
                         new ItemStack(Material.WHEAT), new ItemStack(Material.BLAZE_POWDER), new ItemStack(Material.WHEAT)
                 },
                 List.of(new PotionEffect(PotionEffectType.REGENERATION, 100, 0)), false);
-        registerDish(group, "SFU_DISH_TROPICAL_SALSA", Material.MUSHROOM_STEW, "&e熱帶鮮果魚莎莎", 7, 6.0f,
+        registerDish(foodGroup, "SFU_DISH_TROPICAL_SALSA", Material.MUSHROOM_STEW, "&e熱帶鮮果魚莎莎", 7, 6.0f,
                 new ItemStack[]{
                         new ItemStack(Material.APPLE), new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.MELON_SLICE),
                         new ItemStack(Material.SWEET_BERRIES), new ItemStack(Material.BOWL), new ItemStack(Material.GLOW_BERRIES),
                         new ItemStack(Material.SUGAR), oilItem, new ItemStack(Material.SUGAR)
                 },
                 List.of(new PotionEffect(PotionEffectType.HASTE, 3600, 0)), false);
-        registerDish(group, "SFU_DISH_CAVE_SOUP", Material.BEETROOT_SOUP, "&b洞穴螢光魚湯", 8, 7.0f,
+        registerDish(foodGroup, "SFU_DISH_CAVE_SOUP", Material.BEETROOT_SOUP, "&b洞穴螢光魚湯", 8, 7.0f,
                 new ItemStack[]{
                         new ItemStack(Material.GLOW_BERRIES), new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.GLOW_BERRIES),
                         new ItemStack(Material.BROWN_MUSHROOM), new ItemStack(Material.BOWL), new ItemStack(Material.RED_MUSHROOM),
                         new ItemStack(Material.GLOW_INK_SAC), oilItem, new ItemStack(Material.AMETHYST_SHARD)
                 },
                 List.of(new PotionEffect(PotionEffectType.NIGHT_VISION, 6000, 0)), false);
-        registerDish(group, "SFU_DISH_DEEPSEA_PANCAKE", Material.PUMPKIN_PIE, "&9深海魚油煎餅", 9, 9.0f,
+        registerDish(foodGroup, "SFU_DISH_DEEPSEA_PANCAKE", Material.PUMPKIN_PIE, "&9深海魚油煎餅", 9, 9.0f,
                 new ItemStack[]{
                         new ItemStack(Material.WHEAT), new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.WHEAT),
                         oilItem, new ItemStack(Material.EGG), oilItem,
@@ -195,21 +199,21 @@ public final class FishingSlimefunRegistry {
                 },
                 List.of(new PotionEffect(PotionEffectType.WATER_BREATHING, 3600, 0),
                         new PotionEffect(PotionEffectType.DOLPHINS_GRACE, 3600, 0)), false);
-        registerDish(group, "SFU_DISH_ARCTIC_ROLL", Material.COOKED_SALMON, "&f極地鮭魚卷", 8, 7.5f,
+        registerDish(foodGroup, "SFU_DISH_ARCTIC_ROLL", Material.COOKED_SALMON, "&f極地鮭魚卷", 8, 7.5f,
                 new ItemStack[]{
                         new ItemStack(Material.DRIED_KELP), new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.DRIED_KELP),
                         new ItemStack(Material.PACKED_ICE), new ItemStack(Material.SALMON), new ItemStack(Material.PACKED_ICE),
                         new ItemStack(Material.FEATHER), oilItem, new ItemStack(Material.FEATHER)
                 },
                 List.of(new PotionEffect(PotionEffectType.SLOW_FALLING, 3600, 0)), false);
-        registerDish(group, "SFU_DISH_SWAMP_STEW", Material.RABBIT_STEW, "&2沼澤解毒魚鍋", 12, 12.0f,
+        registerDish(foodGroup, "SFU_DISH_SWAMP_STEW", Material.RABBIT_STEW, "&2沼澤解毒魚鍋", 12, 12.0f,
                 new ItemStack[]{
                         new ItemStack(Material.NETHER_WART), new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.NETHER_WART),
                         new ItemStack(Material.MILK_BUCKET), new ItemStack(Material.BOWL), new ItemStack(Material.HONEY_BOTTLE),
                         new ItemStack(Material.SLIME_BALL), oilItem, new ItemStack(Material.BROWN_MUSHROOM)
                 },
                 null, true);
-        registerDish(group, "SFU_DISH_ANGLER_BROTH", Material.SUSPICIOUS_STEW, "&6漁夫特調鮮湯", 10, 10.0f,
+        registerDish(foodGroup, "SFU_DISH_ANGLER_BROTH", Material.SUSPICIOUS_STEW, "&6漁夫特調鮮湯", 10, 10.0f,
                 new ItemStack[]{
                         new ItemStack(Material.TROPICAL_FISH), new ItemStack(Material.GOLDEN_CARROT), new ItemStack(Material.TROPICAL_FISH),
                         oilItem, new ItemStack(Material.BOWL), oilItem,

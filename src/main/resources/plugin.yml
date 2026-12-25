@@ -111,6 +111,11 @@ commands:
     usage: /flux
     aliases: [ fluxnet, fe ]
     permission: sfutilitybridge.use
+  signwp:
+    description: 快捷路牌（Sign Waypoint）輔助設定指令（設定指令、自訂彩色標題與說明、精靈與清除）
+    usage: /signwp [set|title|msg|wizard|info|clear|help]
+    aliases: [ swp, signwaypoint ]
+    permission: sfutilitybridge.use
 
 permissions:
   sfutilitybridge.use:

@@ -23,7 +23,7 @@ public final class ConvenienceGuideMenu extends BaseMenu {
         WORLD(
                 2, Material.GRASS_BLOCK, Material.LIME_STAINED_GLASS_PANE,
                 "&a&l世界互動",
-                "雙扇木門、工具防誤改、方塊直染、銅氧還、蜂箱、基岩穿透與村民"
+                "快捷路牌、雙扇木門、工具防誤改、方塊直染、銅氧還、蜂箱與基岩穿透"
         ),
         DECOR(
                 3, Material.PAINTING, Material.MAGENTA_STAINED_GLASS_PANE,
@@ -238,6 +238,7 @@ public final class ConvenienceGuideMenu extends BaseMenu {
     }
 
     private List<GuideCard> buildWorldCards() {
+        boolean signWpOn = plugin.getSignWaypointManager() != null && plugin.getSignWaypointManager().isFeatureEnabled();
         boolean doorOn = plugin.getDoubleDoorSyncManager() != null && plugin.getDoubleDoorSyncManager().isFeatureEnabled();
         boolean toolGuardOn = plugin.getToolTransformGuardManager() != null && plugin.getToolTransformGuardManager().isFeatureEnabled();
         boolean dyeOn = plugin.getWoolDyeInPlaceManager() != null && plugin.getWoolDyeInPlaceManager().isEnabled();
@@ -250,6 +251,12 @@ public final class ConvenienceGuideMenu extends BaseMenu {
         boolean alchemyOn = plugin.getSoulFireAlchemyManager() != null && plugin.getSoulFireAlchemyManager().isFeatureEnabled();
 
         return List.of(
+                new GuideCard(Material.OAK_HANGING_SIGN, "&b&l快捷路牌 &7(Sign Waypoint)", signWpOn, List.of(
+                        "&7在告示牌寫入 &b[/warp 地標]&7、&a[/home]&7、&2[/land 領地]&7、&e[/rtp]&7 等即自動鎖定美化：",
+                        "&f▪ 一般右鍵 &7→ 直接傳送（搭配個人傳送動畫）或開啟功能介面（跨領地公開可用）",
+                        "&f▪ 寫 [?] 後蹲下+左鍵或右鍵 &7→ 切換範例並開啟 Java／基岩互動精靈（防 /bt 誤拆）",
+                        "&f▪ 蹲下+右鍵修改 &8| &f/signwp title/msg &7自訂彩色標題與說明（支援雙面獨立）"
+                ), null, true),
                 new GuideCard(Material.OAK_DOOR, "&a&l雙扇木門同步開關", doorOn, List.of(
                         "&7右鍵成對木門自動同步開關兩扇（排除鐵門／銅門／柵欄門）",
                         "&f▪ 蹲下 + 右鍵 &7→ 單獨操作其中一扇門",
@@ -327,7 +334,7 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                         "&8基岩版自動切換兩層原生表單；整合領地 BUILD 權限"
                 ), null, true),
                 new GuideCard(Material.FEATHER, "&e&l裝飾調整工具 &7(4 模式批量)", toolOn, List.of(
-                        "&7於黏液指南「&e建築工具&7」分類合成（僅主手有效）：",
+                        "&7於黏液指南「&e建築與探索工具&7」分類合成（僅主手有效）：",
                         "&f▪ 右鍵空氣（含蹲下） &7→ 切換 4 模式（鎖定塗蠟／隱形／雙手／底板）",
                         "&f▪ 蹲下右鍵展示框／盔甲座／告示牌 &7→ 批量套用",
                         "&8靠近空的隱形展示框自動播粒子提示；與 GUI 完全同步"
@@ -375,33 +382,33 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                 new GuideCard(Material.HOPPER, "&b&l漏斗／發射器／投擲器過濾", filterOn, List.of(
                         "&7空手 &f蹲下 + 右鍵 &7開啟 54 格過濾設定（白／黑名單、上游推入）：",
                         "&f▪ 比對模式 &7：可切換「完全比對／僅比對原版材質（忽略耐久附魔）」",
-                        "&f▪ 過濾容量升級 &7（LOGISTICS 合成）：9 → 18 → 27 格",
+                        "&f▪ 過濾容量升級 &7（漏斗與搬家物流合成）：9 → 18 → 27 格",
                         "&f▪ 漏斗過濾黏貼板 &7：蹲下右鍵複製、右鍵貼上、右鍵空氣清空"
                 ), null, true),
                 new GuideCard(Material.CLOCK, "&e&l漏斗計數器", counterOn, List.of(
-                        "&7於黏液指南「&b物流與傳送&7」合成後，&f主手蹲下右鍵漏斗&7：",
+                        "&7於黏液指南「&6漏斗與搬家物流&7」合成後，&f主手蹲下右鍵漏斗&7：",
                         "&f▪ &7即時統計總數、前 27 種分項數量、佔比與每小時產量",
                         "&f▪ &7支援暫停續計、二次確認歸零、重啟自動保留 PDC 資料",
                         "&8精準掛於 MONITOR 層：被過濾擋下不計入、手動放不計入"
                 ), null, true),
                 new GuideCard(Material.ENDER_CHEST, "&b&l簡易儲物網路＆無線終端", storageOn, List.of(
-                        "&7於黏液指南「&b物流與傳送&7」合成連接器、終端與無線終端：",
+                        "&7於黏液指南「&b簡易儲物網路&7」合成連接器、終端與無線終端：",
                         "&f▪ &7內建 5 大分類篩選頁籤（全部／原版／黏液／裝備／食物）",
                         "&f▪ &7合成無線終端時自動攔截已使用之背包，防止誤吞裝備"
                 ), null, false),
                 new GuideCard(Material.BEACON, "&3&l區塊加載器（燃料緩存＆預警）", loaderOn, List.of(
-                        "&7於黏液指南「&b物流與傳送&7」合成，維持領地內機器運作：",
+                        "&7於黏液指南「&5區塊加載與傳送門&7」合成，維持領地內機器運作：",
                         "&f▪ &7點擊燃料庫存可開啟 27 格燃料緩存區，時間快到自動續航",
                         "&f▪ 低燃料預警 &7：剩餘不足門檻或耗盡時遊戲內＋Discord 私訊提醒",
                         "&8拆除時緩存區剩餘燃料無損掉落，整合領地與效能上限"
                 ), null, false),
                 new GuideCard(Material.OBSIDIAN, "&5&l科技傳送門網路", portalOn, List.of(
-                        "&7於黏液指南「&b物流與傳送&7」合成傳送門節點：",
+                        "&7於黏液指南「&5區塊加載與傳送門&7」合成傳送門節點：",
                         "&f▪ &7支援跨點傳送與統一小隊共居成員授權共用",
                         "&8雙端原生介面管理，整合領地保護"
                 ), null, false),
                 new GuideCard(Material.PAPER, "&e&l領地搬家「方塊打包箱」", boxOn, List.of(
-                        "&7於黏液指南「&b物流與傳送&7」分類合成（單次消耗）：",
+                        "&7於黏液指南「&6漏斗與搬家物流&7」分類合成（單次消耗）：",
                         "&f▪ &7右鍵領地內白名單容器 → 打包成&6地上紙箱方塊",
                         "&f▪ &7挖下紙箱 → 放到領地新位置自動還原內容物",
                         "&8嚴禁界伏盒／背包套娃與 Slimefun 方塊；防爆炸活塞"
@@ -413,14 +420,14 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                         "&f▪ 牧場採集機 &7| &f林業管理器 &7| &3自動漁網"
                 ), null, false),
                 new GuideCard(Material.SCULK_CATALYST, "&c&l通量無線電力網路", fluxOn, List.of(
-                        "&7於黏液指南「&b物流與傳送&7」合成三件套（強制總控制台）：",
+                        "&7於黏液指南「&c通量無線電力&7」合成三件套（強制總控制台）：",
                         "&f▪ &7跨世界 &a0% 損耗 &7無線傳電，支援能源網與 &f單機 6 面直充",
                         "&f▪ &7內建優先級公平分電、防同網迴路與私人／小隊／密碼共享",
                         "",
                         "&e▸ 點擊開啟 /flux 遠端監控面板"
                 ), "open:flux", true),
                 new GuideCard(Material.SCULK_SHRIEKER, "&3&l鑄魂銘刻台 (3×3×2)", forgeOn, List.of(
-                        "&7於黏液指南「&b物流與傳送&7」查看 3×3×2 祭壇與供電核心：",
+                        "&7於黏液指南「&3鑄魂銘刻工坊&7」查看 3×3×2 祭壇與供電核心：",
                         "&f▪ &7消耗同部位 Slimefun 盔甲，將效果銘刻至原版盔甲（數值不變）",
                         "&f▪ &7支援藥水甲、防化／養蜂 4 件混穿與本體特殊機能甲（不含飛行／太空）",
                         "&8支援 Ponder 3D 教學、斷電暫停不吃料、砂輪保留銘刻"
@@ -446,7 +453,7 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                         "&e▸ 點擊嘗試開啟主手界伏盒"
                 ), "open:shulker", true),
                 new GuideCard(Material.COMPASS, "&b&l生態域指南針", compassOn, List.of(
-                        "&7於黏液指南「&e建築工具&7」分類合成後右鍵開啟：",
+                        "&7於黏液指南「&e建築與探索工具&7」分類合成後右鍵開啟：",
                         "&f▪ &7搜尋主世界／地獄／終界之&a生態域&7與&e精選原版遺蹟",
                         "&f▪ &7整合 ActionBar 羅盤暫存追蹤（不佔個人路徑點上限）",
                         "",
@@ -623,7 +630,7 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                     mgr.openMenu(viewer);
                 } else {
                     playErrorSound(viewer);
-                    viewer.sendMessage(colorizeItemText("&e[生態域指南針] 請先於黏液指南「&f建築工具&e」分類合成專屬道具後再開啟！"));
+                    viewer.sendMessage(colorizeItemText("&e[生態域指南針] 請先於黏液指南「&f建築與探索工具&e」分類合成專屬道具後再開啟！"));
                 }
             }
             case "fishing" -> {
@@ -696,7 +703,7 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                     viewer.sendMessage(colorizeItemText("&e[JEI 協議橋接] 目前尚未啟用。"));
                 }
             }
-            case "open:flux" -> {
+            case "flux" -> {
                 var flux = plugin.getFluxEnergyManager();
                 if (flux != null && flux.isFeatureEnabled()) {
                     playClickSound(viewer);

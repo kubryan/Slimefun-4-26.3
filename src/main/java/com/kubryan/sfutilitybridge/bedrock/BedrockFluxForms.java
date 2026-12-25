@@ -389,7 +389,7 @@ final class BedrockFluxForms {
         }
         List<FluxNetwork> accessible = mgr.getAccessibleNetworks(player);
         String content = accessible.isEmpty()
-                ? "§7目前沒有可檢視的無線電力網路。\n§8請先在 Slimefun 指南「物流與傳送」合成並放置通量總控制台建立網路！"
+                ? "§7目前沒有可檢視的無線電力網路。\n§8請先在 Slimefun 指南「通量無線電力」合成並放置通量總控制台建立網路！"
                 : "§7共可檢視 §e" + accessible.size() + " §7條無線電力網路\n§8點擊網路可遠端查看流量、在線節點、緊急開關與遠端解綁。";
 
         List<String> buttons = new ArrayList<>();

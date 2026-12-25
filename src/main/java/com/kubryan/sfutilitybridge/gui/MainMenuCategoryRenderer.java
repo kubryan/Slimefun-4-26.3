@@ -242,10 +242,34 @@ final class MainMenuCategoryRenderer {
         registerWarpButton(23, services);
         registerBackButton(25, services);
 
-        // 下排（探索導航，3 顆透氣置中：38 / 40 / 42；中排 28–34 呼吸留白）
-        registerRtpButton(38);
-        registerWaypointsButton(40);
-        registerBiomeCompassButton(42);
+        // 下排（探索導航與路牌，4 顆透氣對稱：37 / 39 / 41 / 43；中排 28–34 呼吸留白）
+        registerRtpButton(37);
+        registerWaypointsButton(39);
+        registerBiomeCompassButton(41);
+        registerSignWaypointButton(43);
+    }
+
+    private void registerSignWaypointButton(int slot) {
+        var swm = plugin.getSignWaypointManager();
+        if (swm == null || !swm.isFeatureEnabled()) {
+            registerButton(null, "sign-waypoint", slot, Material.GRAY_DYE, "&b&l快捷路牌 &7(/signwp)",
+                    List.of("&c（伺服器管理員已停用此功能）"));
+            return;
+        }
+        placeCustomIcon(
+                slot,
+                "sign-waypoint",
+                Material.OAK_HANGING_SIGN,
+                "&b&l快捷路牌 &7(/signwp)",
+                List.of(
+                        "&7在告示牌寫入 &b[/warp 地標]&7、&a[/home]&7、&2[/land 領地]&7 等即自動鎖定美化",
+                        "&7一般右鍵直接傳送（搭配個人傳送動畫），跨領地公開可用",
+                        "&7寫 &e[?] &7後蹲下+左鍵或右鍵可開互動範例精靈（支援雙面獨立）",
+                        "",
+                        "&e▸ 對準告示牌點擊直接開精靈｜未對準時顯示語法指南"
+                ),
+                true
+        );
     }
 
     void setupSurvivalTab() {
@@ -291,7 +315,7 @@ final class MainMenuCategoryRenderer {
                         "&7遠端監控即時流量、在線節點、緊急開關與解綁",
                         "",
                         "&7可檢視網路數：&e" + accessible + " &7條",
-                        "&8三件套可於黏液指南「物流與傳送」合成",
+                        "&8三件套可於黏液指南「通量無線電力」合成",
                         "",
                         "&e▸ 點擊開啟無線電力遠端監控面板"
                 ),
@@ -438,7 +462,7 @@ final class MainMenuCategoryRenderer {
                 "&b&l多方塊全息投影 &7(Ponder)",
                 List.of(
                         "&7免扳手在眼前投影 3D 逐格組裝教學動畫",
-                        "&7內建 10 座 Slimefun 核心多方塊＋所有 SFU 多方塊",
+                        "&7內建 13 座 Slimefun 核心＋自動匯入全擴充多方塊",
                         "",
                         "&e▸ 點擊開啟 Ponder 控制面板 (/ponder)"
                 )
@@ -727,9 +751,29 @@ final class MainMenuCategoryRenderer {
         registerLinkedInventoryButton(22);
         registerDiscordLinkButton(24);
 
-        // 下排（客戶端與掛機，2 顆內縮錯位對稱：39 / 41；JEI 說明收錄於世界便利指南）
-        registerResourcePackButton(39);
-        registerAfkStatusButton(41);
+        // 下排（客戶端、掛機與 JEI 橋接，3 顆透氣置中：38 / 40 / 42，與上排呈 3＋3 完美對稱）
+        registerResourcePackButton(38);
+        registerAfkStatusButton(40);
+        registerJeiStatusButton(42);
+    }
+
+    private void registerJeiStatusButton(int slot) {
+        var jei = plugin.getJeiBridgeModule();
+        boolean on = jei != null && jei.isEnabled();
+        placeCustomIcon(
+                slot,
+                "jei-status",
+                on ? Material.CRAFTING_TABLE : Material.GRAY_DYE,
+                "&a&lJEI 協議橋接 &7[" + (on ? "&a已啟用" : "&7未啟用") + "&7]",
+                List.of(
+                        "&7純伺服器端支援 Fabric／NeoForge JEI 26.x 與 1.21.x",
+                        "&7玩家免裝伴侶模組，原版容器點 JEI「&e+&7」一鍵擺料",
+                        "&8不影響未裝模組與基岩版玩家",
+                        "",
+                        "&e▸ 點擊查看 JEI 橋接詳細狀態"
+                ),
+                on
+        );
     }
 
     private void registerBiomeCompassButton(int slot) {
@@ -750,7 +794,7 @@ final class MainMenuCategoryRenderer {
         lore.add("");
         lore.add(hasCompass
                 ? "&e▸ 背包已持有指南針，點擊開啟搜尋"
-                : "&7取得方式：&f黏液指南「建築工具」合成後使用");
+                : "&7取得方式：&f黏液指南「建築與探索工具」合成後使用");
         registerButton(
                 null,
                 "biome-compass",

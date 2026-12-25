@@ -55,7 +55,7 @@ public final class FishingWorkbenchGui extends BaseMenu {
                     Material.FISHING_ROD,
                     "&e&l請手持 SFU 生態釣竿（T1～T5）",
                     List.of(
-                            "&7請先於 Slimefun 指南「生態釣魚與料理」合成 T1 生態釣竿",
+                            "&7請先於 Slimefun 指南「生態釣魚工坊」合成 T1 生態釣竿",
                             "&7手持釣竿右鍵本工作台即可升階並安裝模組"
                     )
             ));

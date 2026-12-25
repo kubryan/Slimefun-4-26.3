@@ -81,6 +81,7 @@ import com.kubryan.sfutilitybridge.decor.GlassDisplayManager;
 import com.kubryan.sfutilitybridge.door.DoubleDoorSyncManager;
 import com.kubryan.sfutilitybridge.jei.JeiBridgeModule;
 import com.kubryan.sfutilitybridge.shulker.ShulkerOpenInHandManager;
+import com.kubryan.sfutilitybridge.signwaypoint.SignWaypointManager;
 import com.kubryan.sfutilitybridge.tool.ToolTransformGuardManager;
 import com.kubryan.sfutilitybridge.vehicle.VehicleQoLManager;
 import com.kubryan.sfutilitybridge.music.MusicModule;
@@ -191,6 +192,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     HopperFilterManager hopperFilterManager;
     HopperCounterManager hopperCounterManager;
     VehicleQoLManager vehicleQoLManager;
+    SignWaypointManager signWaypointManager;
 
     @Override
     public void onEnable() {
@@ -320,6 +322,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public HopperFilterManager getHopperFilterManager() { return hopperFilterManager; }
     public HopperCounterManager getHopperCounterManager() { return hopperCounterManager; }
     public VehicleQoLManager getVehicleQoLManager() { return vehicleQoLManager; }
+    public SignWaypointManager getSignWaypointManager() { return signWaypointManager; }
 
     @Override
     public @NotNull JavaPlugin getJavaPlugin() { return this; }

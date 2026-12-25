@@ -101,7 +101,7 @@ public final class FluxRemoteMenu extends BaseMenu {
         if (accessible.isEmpty()) {
             placeButton(31, Material.PAPER, "&7目前尚無可檢視的無線電力網路",
                     List.of(
-                            "&7請至 Slimefun 指南「物流與傳送」解鎖並合成：",
+                            "&7請至 Slimefun 指南「通量無線電力」解鎖並合成：",
                             "&8• &c通量總控制台 &8/ &a通量輸入點 &8/ &b通量輸出點",
                             "&7放置總控制台並右鍵建立你的第一條無線電力網路！"
                     ), false, null);

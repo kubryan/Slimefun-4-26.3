@@ -88,6 +88,10 @@ public final class AutoBestToolManager implements Listener {
         }
 
         Block block = event.getBlock();
+        if (plugin.getSignWaypointManager() != null
+                && plugin.getSignWaypointManager().isProtectedHelpSignInteraction(player, block)) {
+            return;
+        }
         Material blockType = block.getType();
         if (blockType.isAir() || blockType.getHardness() <= 0.0f) {
             // 瞬間破壞方塊（花、草、火把等）不切換工具，避免白扣耐久

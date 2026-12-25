@@ -98,7 +98,7 @@ public final class SoulInscriptionSlimefunRegistry {
         }
         ItemGroup group = SfuGuideCategoryRegistry.getSubGroup(
                 plugin,
-                SfuGuideCategoryRegistry.SfuSubCategory.LOGISTICS
+                SfuGuideCategoryRegistry.SfuSubCategory.SOUL_FORGE
         );
 
         MultiblockStructure forgeStructure = getStructure();

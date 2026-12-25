@@ -19,13 +19,13 @@ import java.util.Map;
 
 /**
  * 集中管理 SFUtilityBridge 在 Slimefun 指南書中的單一頂層巢狀總覽 ({@link NestedItemGroup})
- * 與 5 個均衡子分類 ({@link SubItemGroup})，徹底解決原本 10 個頂層分類散落且 tier 撞號的問題。
+ * 與 9 個細分子分類 ({@link SubItemGroup}，恰好填滿指南單排 9 格)。
  * <p>
  * 指南書首頁僅保留 3 格入口：
  * <ol>
  *     <li>{@code -100}：實用橋接終端（開啟主選單）</li>
  *     <li>{@code -99}：SFU 任務書</li>
- *     <li>{@code -98}：SFUtilityBridge 擴充總覽（點擊展開下列 5 大子分類）</li>
+ *     <li>{@code -98}：SFUtilityBridge 擴充總覽（點擊展開下列 9 大細分子分類）</li>
  * </ol>
  */
 public final class SfuGuideCategoryRegistry {
@@ -34,66 +34,125 @@ public final class SfuGuideCategoryRegistry {
     public static final int DEFAULT_ROOT_TIER = -98;
 
     public enum SfuSubCategory {
+        STORAGE(
+                "sfu_sub_storage",
+                1,
+                Material.CHEST,
+                null,
+                "&b&l簡易儲物網路",
+                List.of(
+                        "&7免電力原版箱子與線纜集中儲物系統",
+                        "&7容器連接方塊、庫存線纜、收發器、儲物與無線終端"
+                )
+        ),
+        FLUX_ENERGY(
+                "sfu_sub_flux",
+                2,
+                Material.SCULK_CATALYST,
+                "flux_controller",
+                "&c&l通量無線電力",
+                List.of(
+                        "&7跨世界 0% 損耗 Slimefun 無線電力網路",
+                        "&7通量總控制台、通量輸入點、通量輸出點"
+                )
+        ),
         LOGISTICS(
                 "sfu_sub_logistics",
-                1,
-                Material.ENDER_CHEST,
-                "&b&l物流與傳送",
+                3,
+                Material.HOPPER,
+                null,
+                "&6&l漏斗與搬家物流",
                 List.of(
-                        "&7簡易儲物網路、區塊加載器、科技傳送門",
-                        "&7漏斗過濾升級與黏貼板、漏斗計數器、方塊打包箱"
+                        "&7容器過濾、產量統計與領地無損搬家工具",
+                        "&7漏斗過濾升級、黏貼板、漏斗計數器、方塊打包箱"
+                )
+        ),
+        DIMENSION(
+                "sfu_sub_dimension",
+                4,
+                Material.CRYING_OBSIDIAN,
+                null,
+                "&5&l區塊加載與傳送門",
+                List.of(
+                        "&7基地常駐區塊加載與跨點科技傳送網路",
+                        "&7基礎／進階區塊加載器、科技傳送門框架與核心"
+                )
+        ),
+        SOUL_FORGE(
+                "sfu_sub_soul_forge",
+                5,
+                Material.SOUL_LANTERN,
+                "soul_inscription_forge",
+                "&3&l鑄魂銘刻工坊",
+                List.of(
+                        "&7將 Slimefun 盔甲機能銘刻至原版盔甲（3×3×2 祭壇）",
+                        "&7鑄魂銘刻核心、鑄魂銘刻台多方塊結構"
                 )
         ),
         TOOLS(
                 "sfu_sub_tools",
-                2,
+                6,
                 Material.DEBUG_STICK,
-                "&e&l建築工具",
+                null,
+                "&e&l建築與探索工具",
                 List.of(
-                        "&7多方塊診斷板手、生存調試棒、",
-                        "&7生態域指南針與裝飾調整工具"
+                        "&7多方塊診斷／拆解板手、生存調試棒、",
+                        "&7裝飾調整工具與生態域指南針"
                 )
         ),
         FARMING(
                 "sfu_sub_farming",
-                3,
+                7,
                 Material.HAY_BLOCK,
+                null,
                 "&a&l自動化農牧",
                 List.of(
-                        "&7農場管理器、作物收割機、",
-                        "&7溫室灑水器、牧場採集機與自動釣魚機"
+                        "&7農場管理器、作物收割機、溫室灑水器、",
+                        "&7牧場採集機、林業管理器與自動漁網"
                 )
         ),
         FISHING(
                 "sfu_sub_fishing",
-                4,
+                8,
                 Material.FISHING_ROD,
-                "&3&l生態釣魚與料理",
+                null,
+                "&3&l生態釣魚工坊",
                 List.of(
-                        "&7釣魚工作台、生態釣竿、模組、",
-                        "&7魚餌、加工材料與魚料理"
+                        "&7釣魚工作台、生態釣竿、12 種功能型模組、",
+                        "&7秘境魚餌、魚鱗與精煉魚油"
                 )
         ),
-        GEAR(
-                "sfu_sub_gear",
-                5,
-                Material.NETHERITE_CHESTPLATE,
-                "&d&l特色裝備與物品",
+        FISHING_FOOD(
+                "sfu_sub_fishing_food",
+                9,
+                Material.COOKED_SALMON,
+                null,
+                "&6&l生態漁獲料理",
                 List.of(
-                        "&7伺服器專屬便利道具與特色裝備"
+                        "&78 道生態鮮魚增益料理（相容美食圖鑑）",
+                        "&7提供再生、挖掘加速、夜視、水下呼吸與幸運等效果"
                 )
         );
 
         private final String keyName;
         private final int tier;
         private final Material iconMaterial;
+        private final String itemModelPath;
         private final String displayName;
         private final List<String> lore;
 
-        SfuSubCategory(String keyName, int tier, Material iconMaterial, String displayName, List<String> lore) {
+        SfuSubCategory(
+                String keyName,
+                int tier,
+                Material iconMaterial,
+                String itemModelPath,
+                String displayName,
+                List<String> lore
+        ) {
             this.keyName = keyName;
             this.tier = tier;
             this.iconMaterial = iconMaterial;
+            this.itemModelPath = itemModelPath;
             this.displayName = displayName;
             this.lore = lore;
         }
@@ -108,6 +167,10 @@ public final class SfuGuideCategoryRegistry {
 
         public Material iconMaterial() {
             return iconMaterial;
+        }
+
+        public String itemModelPath() {
+            return itemModelPath;
         }
 
         public String displayName() {
@@ -140,11 +203,12 @@ public final class SfuGuideCategoryRegistry {
         String name = plugin.getConfig().getString("slimefun.hub-group.name", "&b&lSFUtilityBridge 擴充總覽");
         ItemStack icon = buildIcon(
                 Material.NETHER_STAR,
+                null,
                 name,
                 List.of(
                         "&7集中收納所有 SFUtilityBridge 自訂物品與機器",
-                        "&7內含 5 大子分類：物流傳送／建築工具／",
-                        "&7自動化農牧／生態釣魚與料理／裝備與飾品",
+                        "&7內含 9 大細分子分類：儲物／通量電力／漏斗搬家／",
+                        "&7區塊傳送門／鑄魂工坊／工具／農牧／釣魚／鮮魚料理",
                         "",
                         "&e▸ 點擊展開子分類"
                 )
@@ -163,7 +227,12 @@ public final class SfuGuideCategoryRegistry {
         if (existing != null) {
             return existing;
         }
-        ItemStack icon = buildIcon(category.iconMaterial(), category.displayName(), category.lore());
+        ItemStack icon = buildIcon(
+                category.iconMaterial(),
+                category.itemModelPath(),
+                category.displayName(),
+                category.lore()
+        );
         SubItemGroup sub = new SubItemGroup(
                 new NamespacedKey(plugin, category.keyName()),
                 root,
@@ -175,7 +244,7 @@ public final class SfuGuideCategoryRegistry {
         return sub;
     }
 
-    private static ItemStack buildIcon(Material material, String name, List<String> lore) {
+    private static ItemStack buildIcon(Material material, String itemModelPath, String name, List<String> lore) {
         ItemStack icon = new ItemStack(material);
         ItemMeta meta = icon.getItemMeta();
         if (meta != null) {
@@ -186,6 +255,9 @@ public final class SfuGuideCategoryRegistry {
             }
             meta.lore(coloredLore);
             meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            if (itemModelPath != null && !itemModelPath.isBlank()) {
+                meta.setItemModel(new NamespacedKey("sfutilitybridge", itemModelPath));
+            }
             icon.setItemMeta(meta);
         }
         return icon;

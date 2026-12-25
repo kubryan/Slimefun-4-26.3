@@ -41,6 +41,9 @@ public enum TerminalShortcut {
     MATERIAL_PLANNER("material_planner", "material-planner", Material.CRAFTING_TABLE, "&b&l材料規劃器", "計算 Slimefun 物品配方與缺料"),
     TUTORIAL("tutorial", "slimefun-tutorial", Material.BOOK, "&6&lSlimefun 新手教學", "遊戲內閱讀繁中圖文教學"),
     PONDER("ponder", "ponder", Material.SPECTRAL_ARROW, "&b&l多方塊全息教學", "開啟 Ponder 3D 逐格組裝教學"),
+    FLUX("flux", "flux-energy", Material.SCULK_CATALYST, "&c&l通量無線電力", "遠端監控跨世界無線電力網路 (/flux)"),
+    RANK("rank", "honor-leaderboard", Material.GOLD_INGOT, "&6&l榮譽排行榜", "查看全服 Top 10 跨端榮譽排行 (/rank)"),
+    SIGN_WAYPOINT("sign_waypoint", "sign-waypoint", Material.OAK_HANGING_SIGN, "&b&l快捷路牌精靈", "對準告示牌開啟精靈或查看路牌語法 (/signwp)"),
     CONVENIENCE_GUIDE("guide", "convenience-guide", Material.BOOK, "&b&l便利功能指南", "查看本服特色玩法與教學");
 
     /** 對應終端底部實際 GUI 槽位（Slot 45、52 為裝飾分隔，53 固定為關閉終端）。 */

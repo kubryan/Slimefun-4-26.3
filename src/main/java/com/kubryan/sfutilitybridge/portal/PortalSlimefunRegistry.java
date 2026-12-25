@@ -57,7 +57,7 @@ public final class PortalSlimefunRegistry {
 
         ItemGroup group = com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.getSubGroup(
                 plugin,
-                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.LOGISTICS
+                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.DIMENSION
         );
 
         SlimefunItemStack frameStack = new SlimefunItemStack(

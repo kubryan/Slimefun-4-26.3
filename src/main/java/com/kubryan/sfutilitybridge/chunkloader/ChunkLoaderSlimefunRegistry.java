@@ -39,7 +39,7 @@ public class ChunkLoaderSlimefunRegistry {
     public void register() {
         ItemGroup group = com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.getSubGroup(
                 plugin,
-                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.LOGISTICS
+                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.DIMENSION
         );
 
         SlimefunItemStack basicLoaderItem = new SlimefunItemStack(

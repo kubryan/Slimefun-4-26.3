@@ -323,7 +323,7 @@ final class BedrockMainForms {
                     for (org.bukkit.inventory.ItemStack it : player.getInventory().getContents()) {
                         if (compassMgr.isBiomeCompass(it)) { hasCompass = true; break; }
                     }
-                    buttons.add("§b§l[指南針] 生態域指南針§r\n§8" + (hasCompass ? "已持有 · 點擊搜尋生態域與遺蹟" : "請先於黏液指南「建築工具」合成"));
+                    buttons.add("§b§l[指南針] 生態域指南針§r\n§8" + (hasCompass ? "已持有 · 點擊搜尋生態域與遺蹟" : "請先於黏液指南「建築與探索工具」合成"));
                     boolean finalHasCompass = hasCompass;
                     actions.add(() -> {
                         if (finalHasCompass) {
@@ -331,8 +331,25 @@ final class BedrockMainForms {
                             compassMgr.openMenu(player);
                         } else {
                             support.playErrorSound(player);
-                            player.sendMessage(BaseMenu.colorizeItemText("&e[生態域指南針] 請先於黏液科技指南「&f建築工具&e」分類合成專屬道具後再使用！"));
+                            player.sendMessage(BaseMenu.colorizeItemText("&e[生態域指南針] 請先於黏液科技指南「&f建築與探索工具&e」分類合成專屬道具後再使用！"));
                         }
+                    });
+                }
+
+                var signWpMgr = plugin.getSignWaypointManager();
+                if (signWpMgr != null && signWpMgr.isFeatureEnabled()) {
+                    buttons.add("§b§l[路牌] 快捷路牌精靈 §7(/signwp)§r\n§8對準告示牌開啟原生精靈｜告示牌寫 [?] 亦可開啟");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        org.bukkit.block.Block target = player.getTargetBlockExact(6);
+                        if (target != null && target.getState() instanceof org.bukkit.block.Sign sign) {
+                            org.bukkit.block.sign.Side side = com.kubryan.sfutilitybridge.signwaypoint.SignWaypointManager.resolveTargetSide(sign, player);
+                            if (signWpMgr.canEditSign(player, target, signWpMgr.storage().getCreator(sign, side))) {
+                                signWpMgr.openInteractiveWizard(player, target, side);
+                                return;
+                            }
+                        }
+                        player.performCommand("signwp help");
                     });
                 }
             }
@@ -593,7 +610,7 @@ final class BedrockMainForms {
                 if (animManager != null && animManager.isFeatureEnabled()) {
                     var curTheme = animManager.getTheme(player);
                     boolean animOn = animManager.isAnimationEnabledFor(player);
-                    buttons.add("§b§l[動畫] 傳送動畫主題 §7[" + (animOn ? "§a" + curTheme.displayName() : "§c已關閉") + "§7]§r\n§8切換 4 大傳送特效、配色與 3 秒原地預覽");
+                    buttons.add("§b§l[動畫] 傳送動畫主題 §7[" + (animOn ? "§a" + curTheme.displayName() : "§c已關閉") + "§7]§r\n§8切換 10 種傳送特效、配色與 3 秒原地預覽");
                     actions.add(() -> {
                         support.playClickSound(player);
                         manager.openTeleportAnimationForm(player);
@@ -677,6 +694,17 @@ final class BedrockMainForms {
                     actions.add(() -> {
                         support.playClickSound(player);
                         player.sendMessage(BaseMenu.colorizeItemText(afkMgr.formatStatusLine(player)));
+                        openCategoryForm(player, category);
+                    });
+                }
+
+                var jei = plugin.getJeiBridgeModule();
+                if (jei != null && jei.isEnabled()) {
+                    buttons.add("§a§l[JEI] 純伺服器端 JEI 協議橋接§r\n§8已啟用 · Java 端點「+」一鍵擺料（不影響基岩版）");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        player.sendMessage(BaseMenu.colorizeItemText(
+                                "&a[JEI 協議橋接] &7狀態：&a已啟用 &8｜ &7供 Java 端 Fabric／NeoForge JEI 使用，不影響基岩版體驗。"));
                         openCategoryForm(player, category);
                     });
                 }
@@ -1259,6 +1287,31 @@ final class BedrockMainForms {
                     new com.kubryan.sfutilitybridge.multiblock.PonderMenu(plugin, player).open();
                 }
             }
+            case FLUX -> {
+                var flux = plugin.getFluxEnergyManager();
+                if (flux != null && flux.isFeatureEnabled()) {
+                    flux.openRemoteOverview(player);
+                }
+            }
+            case RANK -> {
+                if (!manager.openHonorLeaderboardForm(player, com.kubryan.sfutilitybridge.ranking.HonorLeaderboardService.RankCategory.MCMMO_POWER)) {
+                    new com.kubryan.sfutilitybridge.ranking.HonorLeaderboardMenu(plugin, player).open();
+                }
+            }
+            case SIGN_WAYPOINT -> {
+                var swm = plugin.getSignWaypointManager();
+                if (swm != null && swm.isFeatureEnabled()) {
+                    org.bukkit.block.Block target = player.getTargetBlockExact(6);
+                    if (target != null && target.getState() instanceof org.bukkit.block.Sign sign) {
+                        org.bukkit.block.sign.Side side = com.kubryan.sfutilitybridge.signwaypoint.SignWaypointManager.resolveTargetSide(sign, player);
+                        if (swm.canEditSign(player, target, swm.storage().getCreator(sign, side))) {
+                            swm.openInteractiveWizard(player, target, side);
+                            return;
+                        }
+                    }
+                    player.performCommand("signwp help");
+                }
+            }
             case CONVENIENCE_GUIDE -> openConvenienceGuideForm(player);
             default -> {}
         }
@@ -1343,9 +1396,9 @@ final class BedrockMainForms {
             return false;
         }
         List<String> buttons = List.of(
-                "§a§l[世界] 世界互動便利§r\n§8雙扇木門、工具防誤改、方塊直染、銅氧還、蜂箱、基岩穿透等 10 項",
+                "§a§l[世界] 世界互動便利§r\n§8快捷路牌、雙扇木門、工具防誤改、方塊直染、銅氧還、蜂箱與基岩穿透（11 項）",
                 "§d§l[裝飾] 裝飾與展示系統§r\n§8畫作切換器、裝飾調整工具、盔甲座／展示框、玻璃封裝與彩色文字（5 項）",
-                "§b§l[物流] 物流與自動化§r\n§8熔爐守衛、漏斗過濾／計數、儲物網路、區塊加載、傳送門、打包箱與農牧（8 項）",
+                "§b§l[物流] 物流與自動化§r\n§8熔爐守衛、漏斗過濾／計數、儲物網路、區塊加載、傳送門、通量電力與鑄魂（10 項）",
                 "§e§l[隨身] 隨身工具與探索§r\n§8界伏盒免放 (/shulker)、生態指南針、雙圖鑑、Ponder、音樂與高速鐵軌（7 項）",
                 "§6§l[系統] 系統與協作功能§r\n§8JEI 橋接、小隊、AFK 保護、地面清理、聊天展示 [i] 與坐下／落葉（6 項）",
                 "§e◀ 返回主選單"
@@ -1353,7 +1406,7 @@ final class BedrockMainForms {
         return support.sendSimpleForm(
                 player,
                 "§b§l✦ 世界便利功能指南",
-                "§7已整理為 5 大分類（共收錄 34 項本服特色系統），請選擇要查看的分類：",
+                "§7已整理為 5 大分類（共收錄 39 項本服特色系統），請選擇要查看的分類：",
                 buttons,
                 idx -> {
                     support.playClickSound(player);
@@ -1374,23 +1427,24 @@ final class BedrockMainForms {
             case 0 -> {
                 title = "§a§l指南 · 世界互動便利";
                 content = String.join("\n\n",
-                        "§a§l1. 雙扇木門同步開關§r\n§7右鍵成對木門自動同步開關（排除鐵門／銅門／柵欄門），蹲下右鍵可單開一扇；可於個人總控獨立切換。",
-                        "§6§l2. 工具防誤改方塊保護§r\n§7防止斧頭／鏟子／鋤頭普通右鍵誤觸原木去皮、銅刮氧去蠟、鏟草徑與耕地；蹲下右鍵即可正常改方塊。",
-                        "§d§l3. 放置方塊直接染色§r\n§7手持 16 色染料直接右鍵（免蹲下、單格）：羊毛三形態、地毯、染色／普通玻璃與玻璃片、蠟燭；保留 BlockData 並接領地權限。",
-                        "§6§l4. 銅塊氧還（原版斧頭）§r\n§7手持原版斧頭對未上蠟銅方塊：蹲下+左鍵一階氧化、蹲下+右鍵一階還原（已上蠟受保護）。",
-                        "§e§l5. 蜂箱內部資訊§r\n§7空手蹲下+右鍵蜂箱／蜂窩查看蜜蜂數、蜂蜜等級、營火安撫與出口暢通；絲綢挖下自動附 Lore。",
-                        "§c§l6. 地獄上層基岩穿透§r\n§7地獄 Y=123~127 基岩：蹲下+右鍵穿透至上方、蹲下+左鍵安全穿透回下方。",
-                        "§a§l7. 村民背包檢視與編輯§r\n§7對村民 Shift+右鍵開啟 8 格內部背包（非手持栓繩時）。",
-                        "§d§l8. 栓繩優化§r\n§7可拴村民與更多友善生物，傳送自動跟隨並具防斷繩保護。",
-                        "§e§l9. 生物特化命名§r\n§7命名牌含 nd／ned／natk／nmove／nbr／silent 即可生效（前四項限領地內）。",
-                        "§b§l10. 靈魂火焰世界內轉化§r\n§7純原版沙／泥土／火把／燈籠／營火丟入藍色靈魂火焰分批轉化（每批 8 顆）。"
+                        "§b§l1. 快捷路牌（Sign Waypoint）§r\n§7在告示牌寫入 [/warp 地標]、[/home]、[/land 領地]、[/rtp]、[/menu] 等即自動美化上鎖，右鍵直接觸發（全傳送類搭配個人動畫，跨領地公開可用）；寫 [?] 後蹲下+左鍵或右鍵可開原生精靈直接套用，亦支援 /signwp title/msg 自訂色碼與雙面獨立。",
+                        "§a§l2. 雙扇木門同步開關§r\n§7右鍵成對木門自動同步開關（排除鐵門／銅門／柵欄門），蹲下右鍵可單開一扇；可於個人總控獨立切換。",
+                        "§6§l3. 工具防誤改方塊保護§r\n§7防止斧頭／鏟子／鋤頭普通右鍵誤觸原木去皮、銅刮氧去蠟、鏟草徑與耕地；蹲下右鍵即可正常改方塊。",
+                        "§d§l4. 放置方塊直接染色§r\n§7手持 16 色染料直接右鍵（免蹲下、單格）：羊毛三形態、地毯、染色／普通玻璃與玻璃片、蠟燭；保留 BlockData 並接領地權限。",
+                        "§6§l5. 銅塊氧還（原版斧頭）§r\n§7手持原版斧頭對未上蠟銅方塊：蹲下+左鍵一階氧化、蹲下+右鍵一階還原（已上蠟受保護）。",
+                        "§e§l6. 蜂箱內部資訊§r\n§7空手蹲下+右鍵蜂箱／蜂窩查看蜜蜂數、蜂蜜等級、營火安撫與出口暢通；絲綢挖下自動附 Lore。",
+                        "§c§l7. 地獄上層基岩穿透§r\n§7地獄 Y=123~127 基岩：蹲下+右鍵穿透至上方、蹲下+左鍵安全穿透回下方。",
+                        "§a§l8. 村民背包檢視與編輯§r\n§7對村民 Shift+右鍵開啟 8 格內部背包（非手持栓繩時）。",
+                        "§d§l9. 栓繩優化§r\n§7可拴村民與更多友善生物，傳送自動跟隨並具防斷繩保護。",
+                        "§e§l10. 生物特化命名§r\n§7命名牌含 nd／ned／natk／nmove／nbr／silent 即可生效（前四項限領地內）。",
+                        "§b§l11. 靈魂火焰世界內轉化§r\n§7純原版沙／泥土／火把／燈籠／營火丟入藍色靈魂火焰分批轉化（每批 8 顆）。"
                 );
             }
             case 1 -> {
                 title = "§d§l指南 · 裝飾與展示系統";
                 content = String.join("\n\n",
                         "§6§l1. 畫作切換器§r\n§7空手蹲下+右鍵已掛好的畫作開啟選圖表單，依尺寸分組（1×1～4×4），自動檢查牆面空位、放不下保留原畫不掉落。",
-                        "§e§l2. 裝飾調整工具（4 模式批量）§r\n§7黏液指南「建築工具」合成（僅主手）：右鍵空氣或蹲下右鍵空氣切換 4 模式（鎖定塗蠟／隱形／盔甲座雙手／底板），蹲下右鍵展示框、盔甲座或告示牌直接套用，靠近空隱形框有粒子提示。",
+                        "§e§l2. 裝飾調整工具（4 模式批量）§r\n§7黏液指南「建築與探索工具」合成（僅主手）：右鍵空氣或蹲下右鍵空氣切換 4 模式（鎖定塗蠟／隱形／盔甲座雙手／底板），蹲下右鍵展示框、盔甲座或告示牌直接套用，靠近空隱形框有粒子提示。",
                         "§d§l3. 盔甲座＆展示框編輯器§r\n§7空手蹲下+右鍵開啟原生編輯表單：調整盔甲座雙手／底座／迷你／重力／鎖定／旋轉，或切換展示框隱形／鎖定／旋轉。",
                         "§b§l4. 展示玻璃封裝（雙端分流）§r\n§7手持龍蛋蹲下+右鍵玻璃，或輸入 /encase 封裝任意手持物品；敲破玻璃或 /encase remove 無損取回，Java 與基岩雙端皆可清楚觀看。",
                         "§a§l5. 彩色告示牌＆鐵砧免懲罰改名§r\n§7在告示牌與鐵砧輸入 &0~&f 與 &l 即可上色（阻擋 &k 亂碼）；鐵砧純改名固定只花 1 級經驗且不疊加懲罰值。"
@@ -1400,22 +1454,22 @@ final class BedrockMainForms {
                 title = "§b§l指南 · 物流與自動化";
                 content = String.join("\n\n",
                         "§6§l1. 熔爐／煙燻爐／高爐原料格守衛§r\n§7自動攔截上方漏斗／投擲器推入不可燒雜物與 Slimefun 物品；側面燃料與下方抽成品照原版，內建智慧跳格防餓死。",
-                        "§b§l2. 漏斗／發射器／投擲器過濾§r\n§7空手蹲下+右鍵開啟 54 格過濾設定（白／黑名單、完全／僅比對原版材質、推入切換）；黏液「物流與傳送」可合成「過濾容量升級 (9→18→27 格)」與「漏斗過濾黏貼板」。",
-                        "§e§l3. 漏斗計數器§r\n§7黏液「物流與傳送」合成，主手蹲下+右鍵漏斗開啟 54 格即時統計介面：顯示總數、分種類、佔比與每小時產量，支援暫停續計與重啟保留。",
-                        "§b§l4. 簡易儲物網路＆無線終端§r\n§7黏液「物流與傳送」合成連接器與終端；內建 5 大分類篩選頁籤，合成無線終端自動攔截已使用背包防誤吞。",
-                        "§3§l5. 區塊加載器（燃料緩存＆預警）§r\n§7黏液「物流與傳送」合成，維持領地內機器運作；27 格燃料緩存區自動續航，低燃料或耗盡時自動於遊戲內＋已綁定 Discord 私訊提醒。",
-                        "§5§l6. 科技傳送門網路§r\n§7黏液「物流與傳送」合成傳送門節點，支援跨點傳送與小隊授權共用。",
-                        "§e§l7. 領地搬家「方塊打包箱」§r\n§7黏液「物流與傳送」合成：右鍵領地內白名單容器包成地上紙箱方塊，挖下搬到新位置自動還原（嚴禁界伏盒／背包套娃）。",
+                        "§b§l2. 漏斗／發射器／投擲器過濾§r\n§7空手蹲下+右鍵開啟 54 格過濾設定（白／黑名單、完全／僅比對原版材質、推入切換）；黏液「漏斗與搬家物流」可合成「過濾容量升級 (9→18→27 格)」與「漏斗過濾黏貼板」。",
+                        "§e§l3. 漏斗計數器§r\n§7黏液「漏斗與搬家物流」合成，主手蹲下+右鍵漏斗開啟 54 格即時統計介面：顯示總數、分種類、佔比與每小時產量，支援暫停續計與重啟保留。",
+                        "§b§l4. 簡易儲物網路＆無線終端§r\n§7黏液「簡易儲物網路」合成連接器與終端；內建 5 大分類篩選頁籤，合成無線終端自動攔截已使用背包防誤吞。",
+                        "§3§l5. 區塊加載器（燃料緩存＆預警）§r\n§7黏液「區塊加載與傳送門」合成，維持領地內機器運作；27 格燃料緩存區自動續航，低燃料或耗盡時自動於遊戲內＋已綁定 Discord 私訊提醒。",
+                        "§5§l6. 科技傳送門網路§r\n§7黏液「區塊加載與傳送門」合成傳送門節點，支援跨點傳送與小隊授權共用。",
+                        "§e§l7. 領地搬家「方塊打包箱」§r\n§7黏液「漏斗與搬家物流」合成：右鍵領地內白名單容器包成地上紙箱方塊，挖下搬到新位置自動還原（嚴禁界伏盒／背包套娃）。",
                         "§a§l8. 自動化農牧系統§r\n§7黏液「自動化農牧」可合成：農場管理器、農田管理器、溫室灑水器、牧場採集機、林業管理器與自動漁網。",
-                        "§c§l9. 通量無線電力網路 (/flux)§r\n§7黏液「物流與傳送」合成總控制台、輸入點、輸出點：跨世界 0% 損耗傳電、支援 Slimefun 能源網與單機 6 面直充、防同網迴路與私人／小隊／密碼共享。",
-                        "§3§l10. 鑄魂銘刻台 (3×3×2 多方塊)§r\n§7黏液「物流與傳送」合成供電核心並依指南／Ponder 擺出祭壇：消耗同部位 Slimefun 盔甲將效果銘刻至原版盔甲（保留原版外觀、數值、附魔與改名；不含飛行／太空裝）。"
+                        "§c§l9. 通量無線電力網路 (/flux)§r\n§7黏液「通量無線電力」合成總控制台、輸入點、輸出點：跨世界 0% 損耗傳電、支援 Slimefun 能源網與單機 6 面直充、防同網迴路與私人／小隊／密碼共享。",
+                        "§3§l10. 鑄魂銘刻台 (3×3×2 多方塊)§r\n§7黏液「鑄魂銘刻工坊」合成供電核心並依指南／Ponder 擺出祭壇：消耗同部位 Slimefun 盔甲將效果銘刻至原版盔甲（保留原版外觀、數值、附魔與改名；不含飛行／太空裝）。"
                 );
             }
             case 3 -> {
                 title = "§e§l指南 · 隨身工具與探索";
                 content = String.join("\n\n",
                         "§d§l1. 界伏盒免放置開啟§r\n§7主手手持單顆界伏盒右鍵空氣（或蹲下右鍵空氣／輸入 /shulker）直接開啟 27 格介面，內建鎖格防複製與死亡優先寫回。",
-                        "§b§l2. 生態域指南針§r\n§7黏液「建築工具」合成後右鍵開啟，搜尋主世界／地獄／終界生態域與遺蹟，支援 ActionBar 羅盤追蹤。",
+                        "§b§l2. 生態域指南針§r\n§7黏液「建築與探索工具」合成後右鍵開啟，搜尋主世界／地獄／終界生態域與遺蹟，支援 ActionBar 羅盤追蹤。",
                         "§3§l3. 生態釣魚與圖鑑§r\n§736 種生態魚、5 階釣竿升階與 12 種模組（自動漁網僅產原版魚獲）。",
                         "§6§l4. 跨插件美食料理圖鑑§r\n§7輸入 /sfbridge gourmet 查看；動態收錄跨插件與魚料理（不含原版食物），解鎖純外觀稱號。",
                         "§b§l5. Ponder 多方塊教學§r\n§7輸入 /ponder 開啟 3D 逐格組裝投影（免板手），內建 13 座 Slimefun 核心並自動匯入所有已安裝擴充多方塊（支援分頁）。",

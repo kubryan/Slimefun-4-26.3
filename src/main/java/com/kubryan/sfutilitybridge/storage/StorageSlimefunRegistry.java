@@ -50,7 +50,7 @@ public class StorageSlimefunRegistry {
     public void register() {
         ItemGroup storageGroup = com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.getSubGroup(
                 plugin,
-                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.LOGISTICS
+                com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry.SfuSubCategory.STORAGE
         );
 
         SlimefunItemStack connectorItem = new SlimefunItemStack(

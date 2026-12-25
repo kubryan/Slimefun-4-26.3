@@ -42,6 +42,7 @@ public class BedrockFormManager {
     private final BedrockMusicForms musicForms;
     private final BedrockPonderForms ponderForms;
     private final BedrockFluxForms fluxForms;
+    private final BedrockSignWaypointForms signWaypointForms;
 
     public BedrockFormManager(SFUtilityBridge plugin) {
         this.support = new BedrockFormSupport(plugin);
@@ -61,6 +62,7 @@ public class BedrockFormManager {
         this.musicForms = new BedrockMusicForms(support);
         this.ponderForms = new BedrockPonderForms(support);
         this.fluxForms = new BedrockFluxForms(support, this);
+        this.signWaypointForms = new BedrockSignWaypointForms(support);
     }
 
     // ==================== 生命週期與可用性 ====================
@@ -177,6 +179,16 @@ public class BedrockFormManager {
 
     public boolean openFluxRemoteOverviewForm(Player player) {
         return fluxForms.openFluxRemoteOverviewForm(player);
+    }
+
+    // ==================== 快捷路牌（Sign Waypoint） ====================
+
+    public boolean openSignWaypointWizardForm(
+            Player player,
+            Block block,
+            org.bukkit.block.sign.Side side
+    ) {
+        return signWaypointForms.openSignWaypointWizardForm(player, block, side);
     }
 
     // ==================== 領地管理 ====================

@@ -1709,7 +1709,7 @@ public class HomeTeleportAnimationManager implements Listener {
         return lower.equals("spawn") || lower.equals("espawn");
     }
 
-    private @Nullable Location resolveServerSpawnLocation(Player player) {
+    public @Nullable Location resolveServerSpawnLocation(Player player) {
         try {
             org.bukkit.plugin.Plugin essSpawn = Bukkit.getPluginManager().getPlugin("EssentialsSpawn");
             if (essSpawn != null && essSpawn.isEnabled()) {

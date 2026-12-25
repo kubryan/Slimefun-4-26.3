@@ -35,13 +35,20 @@ public final class TerminalShortcutEditorMenu extends BaseMenu {
             37, 38, 39, 40, 41, 42, 43
     };
     private static final int CLEAR_SLOT = 45;
+    private static final int PREV_PAGE_SLOT = 48;
     private static final int BACK_SLOT = 49;
+    private static final int NEXT_PAGE_SLOT = 50;
 
     private final TerminalShortcutStore store;
     private int selectedIndex;
+    private int pickerPage;
     private final List<TerminalShortcut> displayedCandidates = new ArrayList<>();
 
     public TerminalShortcutEditorMenu(SFUtilityBridge plugin, Player viewer, int selectedIndex) {
+        this(plugin, viewer, selectedIndex, 0);
+    }
+
+    public TerminalShortcutEditorMenu(SFUtilityBridge plugin, Player viewer, int selectedIndex, int pickerPage) {
         super(plugin, viewer, "gui.terminal-shortcut-editor",
                 selectedIndex >= 0
                         ? "&6&l✦ 更換第 " + (selectedIndex + 1) + " 格終端捷徑"
@@ -49,6 +56,7 @@ public final class TerminalShortcutEditorMenu extends BaseMenu {
                 54);
         this.store = plugin.getTerminalShortcutStore();
         this.selectedIndex = (selectedIndex >= 0 && selectedIndex < TerminalShortcut.SLOT_COUNT) ? selectedIndex : -1;
+        this.pickerPage = Math.max(0, pickerPage);
     }
 
     @Override
@@ -136,8 +144,14 @@ public final class TerminalShortcutEditorMenu extends BaseMenu {
         ));
 
         List<TerminalShortcut> candidates = TerminalShortcut.selectableCandidates();
-        int limit = Math.min(candidates.size(), PICKER_SLOTS.length);
-        for (int i = 0; i < limit; i++) {
+        int perPage = PICKER_SLOTS.length;
+        int totalPages = Math.max(1, (candidates.size() + perPage - 1) / perPage);
+        if (pickerPage >= totalPages) {
+            pickerPage = totalPages - 1;
+        }
+        int start = pickerPage * perPage;
+        int end = Math.min(start + perPage, candidates.size());
+        for (int i = start; i < end; i++) {
             TerminalShortcut sc = candidates.get(i);
             displayedCandidates.add(sc);
             int existingIdx = findIndex(layout, sc);
@@ -154,7 +168,7 @@ public final class TerminalShortcutEditorMenu extends BaseMenu {
             } else {
                 lore.add("&e▸ 點擊放進第 " + (selectedIndex + 1) + " 格");
             }
-            inventory.setItem(PICKER_SLOTS[i], makeItem(sc.getIcon(), sc.getDisplayName(), lore, isHere));
+            inventory.setItem(PICKER_SLOTS[i - start], makeItem(sc.getIcon(), sc.getDisplayName(), lore, isHere));
         }
 
         inventory.setItem(CLEAR_SLOT, makeItem(
@@ -163,7 +177,28 @@ public final class TerminalShortcutEditorMenu extends BaseMenu {
                 List.of("&7移除第 " + (selectedIndex + 1) + " 格捷徑並保留空白"),
                 false
         ));
-        inventory.setItem(BACK_SLOT, makeItem(Material.ARROW, "&f返回 6 格編輯總覽", List.of(), false));
+        if (totalPages > 1 && pickerPage > 0) {
+            inventory.setItem(PREV_PAGE_SLOT, makeItem(
+                    Material.SPECTRAL_ARROW,
+                    "&e◀ 上一頁 &7(" + pickerPage + "/" + totalPages + ")",
+                    List.of("&7檢視前頁候選功能"),
+                    false
+            ));
+        }
+        inventory.setItem(BACK_SLOT, makeItem(
+                Material.ARROW,
+                "&f返回 6 格編輯總覽",
+                totalPages > 1 ? List.of("&7第 " + (pickerPage + 1) + " / " + totalPages + " 頁") : List.of(),
+                false
+        ));
+        if (totalPages > 1 && pickerPage + 1 < totalPages) {
+            inventory.setItem(NEXT_PAGE_SLOT, makeItem(
+                    Material.SPECTRAL_ARROW,
+                    "&e下一頁 ▶ &7(" + (pickerPage + 2) + "/" + totalPages + ")",
+                    List.of("&7檢視更多候選功能"),
+                    false
+            ));
+        }
     }
 
     @Override
@@ -204,6 +239,19 @@ public final class TerminalShortcutEditorMenu extends BaseMenu {
             playClickSound(viewer);
             new TerminalShortcutEditorMenu(plugin, viewer, -1).open();
             return;
+        }
+        if (slot == PREV_PAGE_SLOT && pickerPage > 0) {
+            playClickSound(viewer);
+            new TerminalShortcutEditorMenu(plugin, viewer, selectedIndex, pickerPage - 1).open();
+            return;
+        }
+        if (slot == NEXT_PAGE_SLOT) {
+            int totalPages = Math.max(1, (TerminalShortcut.selectableCandidates().size() + PICKER_SLOTS.length - 1) / PICKER_SLOTS.length);
+            if (pickerPage + 1 < totalPages) {
+                playClickSound(viewer);
+                new TerminalShortcutEditorMenu(plugin, viewer, selectedIndex, pickerPage + 1).open();
+                return;
+            }
         }
         if (slot == CLEAR_SLOT) {
             store.assign(viewer.getUniqueId(), selectedIndex, TerminalShortcut.EMPTY);

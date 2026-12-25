@@ -183,6 +183,11 @@ final class LandInteractProtectionListener implements Listener {
 
         // 4. 其他一般互動方塊（工作台、TNT、蛋糕、莓果、蜂箱、告示牌等）
         if (support.isUsableBlock(type) || Tag.SIGNS.isTagged(type) || Tag.ALL_HANGING_SIGNS.isTagged(type)) {
+            if ((Tag.SIGNS.isTagged(type) || Tag.ALL_HANGING_SIGNS.isTagged(type))
+                    && support.plugin.getSignWaypointManager() != null
+                    && support.plugin.getSignWaypointManager().shouldBypassLandUseProtection(block, player)) {
+                return true;
+            }
             if (!resolver.isAllowed(player, claim, LandFlag.USE)) {
                 event.setCancelled(true);
                 support.notifyDenied(player, "messages.land-deny-use", "&c你沒有權限與此領地的方塊互動。");

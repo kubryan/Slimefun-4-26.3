@@ -70,7 +70,7 @@ public class MainMenu extends BaseMenu {
                         Material.BLUE_STAINED_GLASS_PANE
                 },
                 "&b&l傳送",
-                "家園、TPA、公開地標、返回、RTP、路徑點與生態指南針"
+                "家園、TPA、公開地標、返回、RTP、路徑點、生態指南針與快捷路牌"
         ),
         SURVIVAL(
                 2, Material.IRON_PICKAXE, Material.LIME_STAINED_GLASS_PANE,
@@ -92,7 +92,7 @@ public class MainMenu extends BaseMenu {
                         Material.PURPLE_STAINED_GLASS_PANE
                 },
                 "&d&l黏液科技",
-                "研究助手、新手教學、Ponder 全息投影、黏液背包與材料規劃"
+                "研究助手、新手教學、Ponder 投影、黏液背包、材料規劃與通量電力"
         ),
         COLLECTION(
                 4, Material.FILLED_MAP, Material.YELLOW_STAINED_GLASS_PANE,
@@ -103,7 +103,7 @@ public class MainMenu extends BaseMenu {
                         Material.BROWN_STAINED_GLASS_PANE
                 },
                 "&e&l收集與任務",
-                "開荒任務書、生態釣魚與美食圖鑑、mcMMO 與音樂播放器"
+                "開荒任務書、生態釣魚與美食圖鑑、mcMMO、榮譽排行與音樂"
         ),
         SETTINGS(
                 5, Material.COMPARATOR, Material.CYAN_STAINED_GLASS_PANE,
@@ -114,7 +114,7 @@ public class MainMenu extends BaseMenu {
                         Material.GRAY_STAINED_GLASS_PANE
                 },
                 "&3&l個人設定",
-                "個人總控、自動整理、雜物過濾、記分板、傳送動畫與捷徑"
+                "個人總控、自動整理、雜物過濾、記分板、傳送動畫、外觀主題與捷徑"
         ),
         ACCOUNT(
                 6, Material.ENDER_EYE, Material.PURPLE_STAINED_GLASS_PANE,
@@ -125,7 +125,7 @@ public class MainMenu extends BaseMenu {
                         Material.BLACK_STAINED_GLASS_PANE
                 },
                 "&5&l帳號與系統",
-                "研究同步、跨帳號背包、Discord 綁定、附加材質包與掛機"
+                "研究同步、跨帳號背包、Discord 綁定、材質包、掛機與 JEI 橋接"
         );
 
         private final int tabSlot;
