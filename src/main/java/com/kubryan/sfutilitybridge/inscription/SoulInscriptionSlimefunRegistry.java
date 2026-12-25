@@ -17,12 +17,14 @@ import io.github.thebusybiscuit.slimefun4.core.handlers.BlockUseHandler;
 import io.github.thebusybiscuit.slimefun4.core.networks.energy.EnergyNetComponentType;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.type.SculkShrieker;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -116,6 +118,8 @@ public final class SoulInscriptionSlimefunRegistry {
                 "&e▸ 依指南組裝祭壇後右鍵核心開啟鑄魂介面"
         );
 
+        applyItemModel(coreItem, "soul_forge_core");
+
         ItemStack[] coreRecipe = {
                 SlimefunItems.REINFORCED_ALLOY_INGOT, new ItemStack(Material.SOUL_LANTERN), SlimefunItems.REINFORCED_ALLOY_INGOT,
                 SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.LARGE_CAPACITOR, SlimefunItems.ADVANCED_CIRCUIT_BOARD,
@@ -137,8 +141,18 @@ public final class SoulInscriptionSlimefunRegistry {
                 "&b▸ 點擊查看逐層平面圖，或於 Ponder 觀看 3D 動畫教學"
         );
 
+        applyItemModel(multiblockItem, "soul_inscription_forge");
+
         new SoulForgeMultiblock(plugin, group, multiblockItem, forgeStructure).register(plugin);
         registered = true;
+    }
+
+    private static void applyItemModel(ItemStack stack, String modelPath) {
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.setItemModel(new NamespacedKey("sfutilitybridge", modelPath));
+            stack.setItemMeta(meta);
+        }
     }
 
     private final class SoulForgeCoreBlock extends SlimefunItem implements EnergyNetComponent {

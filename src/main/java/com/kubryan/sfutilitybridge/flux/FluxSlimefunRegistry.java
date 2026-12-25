@@ -17,10 +17,12 @@ import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
 import me.mrCookieSlime.CSCoreLibPlugin.Configuration.Config;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -94,6 +96,10 @@ public final class FluxSlimefunRegistry {
                 "&e▸ 放置後右鍵選擇目標無線電力網路"
         );
 
+        applyItemModel(controllerItem, "flux_controller");
+        applyItemModel(plugItem, "flux_plug");
+        applyItemModel(pointItem, "flux_point");
+
         ItemStack[] controllerRecipe = {
                 SlimefunItems.REINFORCED_ALLOY_INGOT, new ItemStack(Material.ENDER_EYE), SlimefunItems.REINFORCED_ALLOY_INGOT,
                 SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.CARBONADO_EDGED_CAPACITOR, SlimefunItems.ADVANCED_CIRCUIT_BOARD,
@@ -120,6 +126,14 @@ public final class FluxSlimefunRegistry {
                 .register(plugin);
 
         registered = true;
+    }
+
+    private static void applyItemModel(ItemStack stack, String modelPath) {
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.setItemModel(new NamespacedKey("sfutilitybridge", modelPath));
+            stack.setItemMeta(meta);
+        }
     }
 
     private void attachCommonBlockHandlers(SlimefunItem item, FluxNodeType type) {
