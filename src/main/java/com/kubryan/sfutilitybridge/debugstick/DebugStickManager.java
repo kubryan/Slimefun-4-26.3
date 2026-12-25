@@ -111,9 +111,7 @@ public final class DebugStickManager implements Listener {
                 "",
                 "&e▸ 左鍵方塊：&f切換要調整的屬性",
                 "&e▸ 右鍵方塊：&f修改屬性值 &8（Shift+右鍵反向／基岩版開選單）",
-                "&8※ 自動受領地保護，不可修改黏液機器或刷物屬性",
-                "",
-                "&7&o怎麼這個類別就我一個好孤單 😢"
+                "&8※ 自動受領地保護，不可修改黏液機器或刷物屬性"
         );
         ItemMeta meta = stickItem.getItemMeta();
         if (meta != null) {

@@ -70,7 +70,7 @@ public class MainMenu extends BaseMenu {
                         Material.BLUE_STAINED_GLASS_PANE
                 },
                 "&b&l傳送",
-                "家園、TPA、公開地標、返回、RTP、路徑點、生態指南針與快捷路牌"
+                "家園、TPA、公開地標、返回、RTP、路徑點與生態指南針"
         ),
         SURVIVAL(
                 2, Material.IRON_PICKAXE, Material.LIME_STAINED_GLASS_PANE,
@@ -92,7 +92,7 @@ public class MainMenu extends BaseMenu {
                         Material.PURPLE_STAINED_GLASS_PANE
                 },
                 "&d&l黏液科技",
-                "研究助手、新手教學、Ponder 投影、黏液背包、材料規劃與通量電力"
+                "研究助手、新手教學、Ponder 投影、黏液背包與材料規劃"
         ),
         COLLECTION(
                 4, Material.FILLED_MAP, Material.YELLOW_STAINED_GLASS_PANE,

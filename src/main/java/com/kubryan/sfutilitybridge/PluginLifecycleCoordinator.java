@@ -19,6 +19,7 @@ import com.kubryan.sfutilitybridge.bedrock.BedrockFormManager;
 import com.kubryan.sfutilitybridge.beehive.BeehiveInfoManager;
 import com.kubryan.sfutilitybridge.chat.ChatItemShowcaseManager;
 import com.kubryan.sfutilitybridge.chop.TreeChopManager;
+import com.kubryan.sfutilitybridge.chunkdestroyer.ChunkDestroyerManager;
 import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager;
 import com.kubryan.sfutilitybridge.command.LandCommand;
 import com.kubryan.sfutilitybridge.command.LinkedInventoryCommand;
@@ -159,6 +160,9 @@ final class PluginLifecycleCoordinator {
         if (plugin.soulInscriptionManager != null) {
             plugin.soulInscriptionManager.registerSlimefunItems();
         }
+        if (plugin.chunkDestroyerManager != null) {
+            plugin.chunkDestroyerManager.registerSlimefunItems();
+        }
         startScheduledModules();
         // 所有 SFU Slimefun 物品註冊完成後，統一掛載 Slimefun 經驗研究解鎖
         SfuResearchRegistry.registerAll(plugin);
@@ -260,6 +264,8 @@ final class PluginLifecycleCoordinator {
         plugin.fluxEnergyManager.initializeDatabase();
         plugin.soulInscriptionManager = new SoulInscriptionManager(plugin);
         plugin.soulInscriptionManager.initializeDatabase();
+        plugin.chunkDestroyerManager = new ChunkDestroyerManager(plugin);
+        plugin.chunkDestroyerManager.initializeDatabase();
         plugin.squadModule = new com.kubryan.sfutilitybridge.squad.SquadModule(plugin);
         plugin.squadModule.initializeDatabase();
         plugin.moduleRegistry.register(plugin.squadModule);
@@ -342,6 +348,7 @@ final class PluginLifecycleCoordinator {
         pm.registerEvents(plugin.fluxEnergyManager, plugin);
         pm.registerEvents(plugin.soulInscriptionManager, plugin);
         pm.registerEvents(plugin.soulInscriptionManager.getEffectListener(), plugin);
+        pm.registerEvents(plugin.chunkDestroyerManager, plugin);
         pm.registerEvents(plugin.tutorialManager, plugin);
         pm.registerEvents(plugin.leashEnhancementManager, plugin);
         pm.registerEvents(plugin.farmManagerService, plugin);
@@ -613,6 +620,9 @@ final class PluginLifecycleCoordinator {
         if (plugin.soulInscriptionManager != null) {
             plugin.soulInscriptionManager.start();
         }
+        if (plugin.chunkDestroyerManager != null) {
+            plugin.chunkDestroyerManager.start();
+        }
         if (plugin.itemCleanupManager != null) {
             plugin.itemCleanupManager.start();
         }
@@ -653,6 +663,7 @@ final class PluginLifecycleCoordinator {
         plugin.moduleRegistry.register(plugin.portalModule);
         plugin.moduleRegistry.register(plugin.fluxEnergyManager);
         plugin.moduleRegistry.register(plugin.soulInscriptionManager);
+        plugin.moduleRegistry.register(plugin.chunkDestroyerManager);
         plugin.moduleRegistry.registerSimple("chat", "聊天物品展示", () -> {
             if (plugin.chatItemShowcaseManager != null) plugin.chatItemShowcaseManager.reload();
         });
@@ -781,6 +792,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.portalModule != null) plugin.portalModule.reload();
         if (plugin.fluxEnergyManager != null) plugin.fluxEnergyManager.reload();
         if (plugin.soulInscriptionManager != null) plugin.soulInscriptionManager.reload();
+        if (plugin.chunkDestroyerManager != null) plugin.chunkDestroyerManager.reload();
         if (plugin.squadModule != null) plugin.squadModule.reload();
         if (plugin.itemCleanupManager != null) plugin.itemCleanupManager.reload();
         if (plugin.woolDyeInPlaceManager != null) plugin.woolDyeInPlaceManager.reload();
@@ -932,6 +944,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.soulInscriptionManager != null) {
             runShutdownSafely("SoulInscriptionManager", plugin.soulInscriptionManager::shutdown);
+        }
+        if (plugin.chunkDestroyerManager != null) {
+            runShutdownSafely("ChunkDestroyerManager", plugin.chunkDestroyerManager::shutdown);
         }
         if (plugin.squadModule != null) {
             runShutdownSafely("SquadModule", plugin.squadModule::shutdown);

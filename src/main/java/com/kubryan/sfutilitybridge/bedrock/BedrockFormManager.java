@@ -43,6 +43,7 @@ public class BedrockFormManager {
     private final BedrockPonderForms ponderForms;
     private final BedrockFluxForms fluxForms;
     private final BedrockSignWaypointForms signWaypointForms;
+    private final BedrockChunkDestroyerForms chunkDestroyerForms;
 
     public BedrockFormManager(SFUtilityBridge plugin) {
         this.support = new BedrockFormSupport(plugin);
@@ -63,6 +64,7 @@ public class BedrockFormManager {
         this.ponderForms = new BedrockPonderForms(support);
         this.fluxForms = new BedrockFluxForms(support, this);
         this.signWaypointForms = new BedrockSignWaypointForms(support);
+        this.chunkDestroyerForms = new BedrockChunkDestroyerForms(support);
     }
 
     // ==================== 生命週期與可用性 ====================
@@ -189,6 +191,12 @@ public class BedrockFormManager {
             org.bukkit.block.sign.Side side
     ) {
         return signWaypointForms.openSignWaypointWizardForm(player, block, side);
+    }
+
+    // ==================== 區塊破壞器（Chunk Destroyer） ====================
+
+    public boolean openChunkDestroyerForm(Player player, String blockKey) {
+        return chunkDestroyerForms.openChunkDestroyerForm(player, blockKey);
     }
 
     // ==================== 領地管理 ====================

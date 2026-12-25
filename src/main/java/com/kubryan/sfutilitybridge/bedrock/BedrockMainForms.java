@@ -335,23 +335,6 @@ final class BedrockMainForms {
                         }
                     });
                 }
-
-                var signWpMgr = plugin.getSignWaypointManager();
-                if (signWpMgr != null && signWpMgr.isFeatureEnabled()) {
-                    buttons.add("§b§l[路牌] 快捷路牌精靈 §7(/signwp)§r\n§8對準告示牌開啟原生精靈｜告示牌寫 [?] 亦可開啟");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        org.bukkit.block.Block target = player.getTargetBlockExact(6);
-                        if (target != null && target.getState() instanceof org.bukkit.block.Sign sign) {
-                            org.bukkit.block.sign.Side side = com.kubryan.sfutilitybridge.signwaypoint.SignWaypointManager.resolveTargetSide(sign, player);
-                            if (signWpMgr.canEditSign(player, target, signWpMgr.storage().getCreator(sign, side))) {
-                                signWpMgr.openInteractiveWizard(player, target, side);
-                                return;
-                            }
-                        }
-                        player.performCommand("signwp help");
-                    });
-                }
             }
             case SURVIVAL -> {
                 ClaimManager claimManager = plugin.getClaimManager();
@@ -487,16 +470,6 @@ final class BedrockMainForms {
                     actions.add(() -> {
                         support.playClickSound(player);
                         manager.openPlannerHomeForm(player);
-                    });
-                }
-
-                var fluxMgr = plugin.getFluxEnergyManager();
-                if (fluxMgr != null && fluxMgr.isFeatureEnabled()) {
-                    int fluxCount = fluxMgr.getAccessibleNetworks(player).size();
-                    buttons.add("§c§l[電力] 通量無線電力 (/flux)§r\n§8可檢視 " + fluxCount + " 條網路 · 遠端流量監控、緊急開關與解綁");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        fluxMgr.openRemoteOverview(player);
                     });
                 }
             }
@@ -1398,7 +1371,7 @@ final class BedrockMainForms {
         List<String> buttons = List.of(
                 "§a§l[世界] 世界互動便利§r\n§8快捷路牌、雙扇木門、工具防誤改、方塊直染、銅氧還、蜂箱與基岩穿透（11 項）",
                 "§d§l[裝飾] 裝飾與展示系統§r\n§8畫作切換器、裝飾調整工具、盔甲座／展示框、玻璃封裝與彩色文字（5 項）",
-                "§b§l[物流] 物流與自動化§r\n§8熔爐守衛、漏斗過濾／計數、儲物網路、區塊加載、傳送門、通量電力與鑄魂（10 項）",
+                "§b§l[物流] 物流與自動化§r\n§8熔爐守衛、漏斗過濾／計數、儲物網路、區塊加載、傳送門、通量電力、鑄魂與區塊破壞器（11 項）",
                 "§e§l[隨身] 隨身工具與探索§r\n§8界伏盒免放 (/shulker)、生態指南針、雙圖鑑、Ponder、音樂與高速鐵軌（7 項）",
                 "§6§l[系統] 系統與協作功能§r\n§8JEI 橋接、小隊、AFK 保護、地面清理、聊天展示 [i] 與坐下／落葉（6 項）",
                 "§e◀ 返回主選單"
@@ -1406,7 +1379,7 @@ final class BedrockMainForms {
         return support.sendSimpleForm(
                 player,
                 "§b§l✦ 世界便利功能指南",
-                "§7已整理為 5 大分類（共收錄 39 項本服特色系統），請選擇要查看的分類：",
+                "§7已整理為 5 大分類（共收錄 40 項本服特色系統），請選擇要查看的分類：",
                 buttons,
                 idx -> {
                     support.playClickSound(player);
@@ -1462,7 +1435,8 @@ final class BedrockMainForms {
                         "§e§l7. 領地搬家「方塊打包箱」§r\n§7黏液「漏斗與搬家物流」合成：右鍵領地內白名單容器包成地上紙箱方塊，挖下搬到新位置自動還原（嚴禁界伏盒／背包套娃）。",
                         "§a§l8. 自動化農牧系統§r\n§7黏液「自動化農牧」可合成：農場管理器、農田管理器、溫室灑水器、牧場採集機、林業管理器與自動漁網。",
                         "§c§l9. 通量無線電力網路 (/flux)§r\n§7黏液「通量無線電力」合成總控制台、輸入點、輸出點：跨世界 0% 損耗傳電、支援 Slimefun 能源網與單機 6 面直充、防同網迴路與私人／小隊／密碼共享。",
-                        "§3§l10. 鑄魂銘刻台 (3×3×2 多方塊)§r\n§7黏液「鑄魂銘刻工坊」合成供電核心並依指南／Ponder 擺出祭壇：消耗同部位 Slimefun 盔甲將效果銘刻至原版盔甲（保留原版外觀、數值、附魔與改名；不含飛行／太空裝）。"
+                        "§3§l10. 鑄魂銘刻台 (3×3×2 多方塊)§r\n§7黏液「鑄魂銘刻工坊」合成供電核心並依指南／Ponder 擺出祭壇：消耗同部位 Slimefun 盔甲將效果銘刻至原版盔甲（保留原版外觀、數值、附魔與改名；不含飛行／太空裝）。",
+                        "§4§l11. T1～T5 區塊破壞器 (5×5×4 龍門鑽井架)§r\n§7黏液「重型採礦工坊」逐階合成核心並依 /ponder 建造 5×5×4 多方塊（4 顆律動活塞）：固定 1×1 區塊（2→32 格/秒），支援整地／精準採礦原地換石、抽液補玻璃、絲綢切換、儲物直推與 T5 單區塊加載。"
                 );
             }
             case 3 -> {

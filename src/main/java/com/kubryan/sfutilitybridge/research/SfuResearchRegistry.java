@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.research;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.chunkdestroyer.ChunkDestroyerTier;
 import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager;
 import com.kubryan.sfutilitybridge.debugstick.DebugStickManager;
 import com.kubryan.sfutilitybridge.farm.AgroMachineType;
@@ -183,6 +184,32 @@ public final class SfuResearchRegistry {
                         List.of(
                                 SoulInscriptionModels.FORGE_CORE_ID,
                                 SoulInscriptionModels.FORGE_MULTIBLOCK_ID
+                        )
+                ),
+                new ResearchSpec(
+                        "heavy_mining_basic",
+                        850019,
+                        "重型採礦工坊：基礎 (T1～T2)",
+                        25,
+                        List.of(
+                                ChunkDestroyerTier.T1.coreItemId(),
+                                ChunkDestroyerTier.T1.multiblockItemId(),
+                                ChunkDestroyerTier.T2.coreItemId(),
+                                ChunkDestroyerTier.T2.multiblockItemId()
+                        )
+                ),
+                new ResearchSpec(
+                        "heavy_mining_advanced",
+                        850020,
+                        "重型採礦工坊：終局 (T3～T5)",
+                        35,
+                        List.of(
+                                ChunkDestroyerTier.T3.coreItemId(),
+                                ChunkDestroyerTier.T3.multiblockItemId(),
+                                ChunkDestroyerTier.T4.coreItemId(),
+                                ChunkDestroyerTier.T4.multiblockItemId(),
+                                ChunkDestroyerTier.T5.coreItemId(),
+                                ChunkDestroyerTier.T5.multiblockItemId()
                         )
                 )
         );

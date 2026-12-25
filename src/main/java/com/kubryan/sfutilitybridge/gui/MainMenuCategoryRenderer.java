@@ -242,34 +242,10 @@ final class MainMenuCategoryRenderer {
         registerWarpButton(23, services);
         registerBackButton(25, services);
 
-        // 下排（探索導航與路牌，4 顆透氣對稱：37 / 39 / 41 / 43；中排 28–34 呼吸留白）
-        registerRtpButton(37);
-        registerWaypointsButton(39);
-        registerBiomeCompassButton(41);
-        registerSignWaypointButton(43);
-    }
-
-    private void registerSignWaypointButton(int slot) {
-        var swm = plugin.getSignWaypointManager();
-        if (swm == null || !swm.isFeatureEnabled()) {
-            registerButton(null, "sign-waypoint", slot, Material.GRAY_DYE, "&b&l快捷路牌 &7(/signwp)",
-                    List.of("&c（伺服器管理員已停用此功能）"));
-            return;
-        }
-        placeCustomIcon(
-                slot,
-                "sign-waypoint",
-                Material.OAK_HANGING_SIGN,
-                "&b&l快捷路牌 &7(/signwp)",
-                List.of(
-                        "&7在告示牌寫入 &b[/warp 地標]&7、&a[/home]&7、&2[/land 領地]&7 等即自動鎖定美化",
-                        "&7一般右鍵直接傳送（搭配個人傳送動畫），跨領地公開可用",
-                        "&7寫 &e[?] &7後蹲下+左鍵或右鍵可開互動範例精靈（支援雙面獨立）",
-                        "",
-                        "&e▸ 對準告示牌點擊直接開精靈｜未對準時顯示語法指南"
-                ),
-                true
-        );
+        // 下排（探索導航，3 顆透氣置中：38 / 40 / 42；中排 28–34 呼吸留白）
+        registerRtpButton(38);
+        registerWaypointsButton(40);
+        registerBiomeCompassButton(42);
     }
 
     void setupSurvivalTab() {
@@ -291,10 +267,9 @@ final class MainMenuCategoryRenderer {
         registerTutorialButton(22);
         registerPonderButton(24);
 
-        // 下排（製作、收納與通量電力，3 顆透氣置中：38 / 40 / 42，與上排呈 3＋3 完美對稱）
-        registerQuickBackpackButton(38);
-        registerMaterialPlannerButton(40);
-        registerFluxEnergyButton(42);
+        // 下排（製作與收納，2 顆內縮置中對稱：39 / 41）
+        registerQuickBackpackButton(39);
+        registerMaterialPlannerButton(41);
     }
 
     private void registerFluxEnergyButton(int slot) {

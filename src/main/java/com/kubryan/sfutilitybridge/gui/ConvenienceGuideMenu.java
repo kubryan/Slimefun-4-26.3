@@ -371,6 +371,7 @@ public final class ConvenienceGuideMenu extends BaseMenu {
         boolean agroOn = plugin.getAgroMachineService() != null && plugin.getAgroMachineService().isFeatureEnabled();
         boolean fluxOn = plugin.getFluxEnergyManager() != null && plugin.getFluxEnergyManager().isFeatureEnabled();
         boolean forgeOn = plugin.getSoulInscriptionManager() != null && plugin.getSoulInscriptionManager().isFeatureEnabled();
+        boolean quarryOn = plugin.getChunkDestroyerManager() != null && plugin.getChunkDestroyerManager().isFeatureEnabled();
 
         return List.of(
                 new GuideCard(Material.BLAST_FURNACE, "&6&l熔爐原料格守衛", furnaceOn, List.of(
@@ -431,7 +432,13 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                         "&f▪ &7消耗同部位 Slimefun 盔甲，將效果銘刻至原版盔甲（數值不變）",
                         "&f▪ &7支援藥水甲、防化／養蜂 4 件混穿與本體特殊機能甲（不含飛行／太空）",
                         "&8支援 Ponder 3D 教學、斷電暫停不吃料、砂輪保留銘刻"
-                ), "open:ponder", false)
+                ), "open:ponder", false),
+                new GuideCard(Material.NETHERITE_PICKAXE, "&4&lT1～T5 區塊破壞器 &7(5×5×4)", quarryOn, List.of(
+                        "&7於黏液指南「&4重型採礦工坊&7」合成核心並依 &f/ponder &7建造龍門鑽井架：",
+                        "&f▪ &7固定 1×1 區塊（2→32 格/秒），支援「整地挖空／精準採礦原地換石」",
+                        "&f▪ &74 顆律動活塞、抽液補玻璃、絲綢切換、儲物直推與 T5 單區塊加載",
+                        "&8嚴格跳過他人領地／容器／黏液機器；支援能源網與通量電力直充"
+                ), "open:ponder", true)
         );
     }
 

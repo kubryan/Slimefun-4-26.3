@@ -132,6 +132,17 @@ public final class SfuGuideCategoryRegistry {
                         "&78 道生態鮮魚增益料理（相容美食圖鑑）",
                         "&7提供再生、挖掘加速、夜視、水下呼吸與幸運等效果"
                 )
+        ),
+        HEAVY_MINING(
+                "sfu_sub_heavy_mining",
+                10,
+                Material.NETHERITE_PICKAXE,
+                null,
+                "&4&l重型採礦工坊",
+                List.of(
+                        "&7終局 5×5×4 重型龍門鑽井架（固定 1×1 區塊）",
+                        "&7T1～T5 五階區塊破壞核心、活塞律動與 Ponder 3D 教學"
+                )
         );
 
         private final String keyName;
@@ -207,7 +218,7 @@ public final class SfuGuideCategoryRegistry {
                 name,
                 List.of(
                         "&7集中收納所有 SFUtilityBridge 自訂物品與機器",
-                        "&7內含 9 大細分子分類：儲物／通量電力／漏斗搬家／",
+                        "&7內含 10 大細分子分類：儲物／通量電力／漏斗搬家／",
                         "&7區塊傳送門／鑄魂工坊／工具／農牧／釣魚／鮮魚料理",
                         "",
                         "&e▸ 點擊展開子分類"

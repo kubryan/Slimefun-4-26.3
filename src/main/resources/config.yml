@@ -218,3 +218,34 @@ sign-waypoints:
     - flux
     - rank
     - guide
+
+# 區塊破壞器（Chunk Destroyer：T1～T5 五階 5×5×4 重型龍門鑽井架，全階固定 1×1 區塊，無倍率通膨，零實體掉落防卡服）
+chunk-destroyer:
+  enabled: true
+  # 每位玩家同時運轉中的區塊破壞器上限（管理員豁免）
+  max-running-per-player: 2
+  # 全服每批（0.5 秒）合計最大破壞格數預算（鎖定主執行緒耗時防掉 TPS）
+  global-max-blocks-per-batch: 64
+  # 禁止放置與啟動區塊破壞器的世界清單
+  disabled-worlds: []
+  tiers:
+    t1:
+      blocks-per-batch: 1    # 2 格/秒
+      energy-per-block: 120
+      capacity: 16384
+    t2:
+      blocks-per-batch: 2    # 4 格/秒
+      energy-per-block: 200
+      capacity: 32768
+    t3:
+      blocks-per-batch: 4    # 8 格/秒
+      energy-per-block: 320
+      capacity: 65536
+    t4:
+      blocks-per-batch: 8    # 16 格/秒
+      energy-per-block: 500
+      capacity: 131072
+    t5:
+      blocks-per-batch: 16   # 32 格/秒
+      energy-per-block: 800
+      capacity: 262144

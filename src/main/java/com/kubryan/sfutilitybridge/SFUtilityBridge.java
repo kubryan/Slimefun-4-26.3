@@ -13,6 +13,7 @@ import com.kubryan.sfutilitybridge.bedrock.BedrockFormManager;
 import com.kubryan.sfutilitybridge.beehive.BeehiveInfoManager;
 import com.kubryan.sfutilitybridge.chat.ChatItemShowcaseManager;
 import com.kubryan.sfutilitybridge.chop.TreeChopManager;
+import com.kubryan.sfutilitybridge.chunkdestroyer.ChunkDestroyerManager;
 import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager;
 import com.kubryan.sfutilitybridge.config.ConfigManager;
 import com.kubryan.sfutilitybridge.cooldown.CooldownManager;
@@ -193,6 +194,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     HopperCounterManager hopperCounterManager;
     VehicleQoLManager vehicleQoLManager;
     SignWaypointManager signWaypointManager;
+    ChunkDestroyerManager chunkDestroyerManager;
 
     @Override
     public void onEnable() {
@@ -323,6 +325,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public HopperCounterManager getHopperCounterManager() { return hopperCounterManager; }
     public VehicleQoLManager getVehicleQoLManager() { return vehicleQoLManager; }
     public SignWaypointManager getSignWaypointManager() { return signWaypointManager; }
+    public ChunkDestroyerManager getChunkDestroyerManager() { return chunkDestroyerManager; }
 
     @Override
     public @NotNull JavaPlugin getJavaPlugin() { return this; }
