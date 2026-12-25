@@ -185,10 +185,7 @@ public final class LandSettings {
     public boolean isEnabled() { return enabled; }
 
     public boolean isWorldAllowed(String worldName) {
-        String dungeonWorld = (plugin.getDungeonManager() != null)
-                ? plugin.getDungeonManager().getConfig().getWorldName()
-                : "sfb_dungeon";
-        return isWorldAllowed(worldName, allowAllWorlds, allowedWorlds, blockedWorlds, dungeonWorld);
+        return isWorldAllowed(worldName, allowAllWorlds, allowedWorlds, blockedWorlds, "sfb_dungeon");
     }
 
     /** 純邏輯世界白名單與硬封鎖檢查（無視 allowed-worlds: ["*"]，便於 JUnit 5 單元測試）。 */

@@ -233,16 +233,13 @@ public class RightClickHarvestManager implements Listener {
             }
             filteredDrops.add(drop);
         }
-        var sem = plugin.getSpecialEnchantManager();
-        var enchantUtil = (sem != null && sem.isFeatureEnabled()) ? sem.getUtil() : null;
-        List<ItemStack> groundDrops = (holdingHoe && enchantUtil != null)
-                ? enchantUtil.processHarvestedDrops(player, mainHand, dropLocation, filteredDrops)
-                : filteredDrops;
+        List<ItemStack> groundDrops = filteredDrops;
         for (ItemStack drop : groundDrops) {
             world.dropItemNaturally(dropLocation, drop);
         }
 
-        if (holdingHoe && consumeHoeDurability) {
+        if (holdingHoe && consumeHoeDurability
+                && !com.kubryan.sfutilitybridge.land.LandProtectionListener.isItemDurabilityDisabledAt(plugin.getClaimManager(), dropLocation)) {
             damageHoeOnePoint(player, mainHand);
         }
 
@@ -334,12 +331,7 @@ public class RightClickHarvestManager implements Listener {
         if (guardActive && remaining <= 1) {
             return;
         }
-        var sem = plugin.getSpecialEnchantManager();
-        var enchantUtil = (sem != null && sem.isFeatureEnabled()) ? sem.getUtil() : null;
-        if (enchantUtil != null && enchantUtil.isInsuredBroken(hoe)) {
-            return;
-        }
-        int adjustedRaw = (enchantUtil != null) ? enchantUtil.adjustRawToolDamageForCurse(hoe, 1) : 1;
+        int adjustedRaw = 1;
         int unbreaking = hoe.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.UNBREAKING);
         int actualDamage = 0;
         for (int i = 0; i < adjustedRaw; i++) {
@@ -352,9 +344,6 @@ public class RightClickHarvestManager implements Listener {
             return;
         }
         int nextDamage = damageable.getDamage() + actualDamage;
-        if (enchantUtil != null && enchantUtil.tryTriggerInsuranceLock(player, hoe, nextDamage, maxDurability)) {
-            return;
-        }
         if (nextDamage >= maxDurability) {
             if (guardActive) {
                 damageable.setDamage(Math.max(0, maxDurability - 1));

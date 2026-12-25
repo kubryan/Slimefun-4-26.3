@@ -531,7 +531,14 @@ public class JadeHudManager implements Listener {
                     var entry = em.getStoredEnchants().entrySet().iterator().next();
                     String enchKey = entry.getKey().getKey().getKey();
                     int cost = countEmeraldCost(r.getIngredients());
-                    String label = enchKey + " " + com.kubryan.sfutilitybridge.enchant.SpecialEnchantment.toRoman(entry.getValue());
+                    String label = enchKey + " " + switch (entry.getValue()) {
+                        case 1 -> "I";
+                        case 2 -> "II";
+                        case 3 -> "III";
+                        case 4 -> "IV";
+                        case 5 -> "V";
+                        default -> String.valueOf(entry.getValue());
+                    };
                     previews.add(cost > 0 ? label + "(" + cost + "綠)" : label);
                     if (previews.size() >= 2) break;
                 }

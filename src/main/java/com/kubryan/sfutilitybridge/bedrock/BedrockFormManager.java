@@ -34,12 +34,13 @@ public class BedrockFormManager {
     private final BedrockWaypointForms waypointForms;
     private final BedrockTutorialForms tutorialForms;
     private final BedrockToolDecorForms toolDecorForms;
-    private final BedrockAffixForms affixForms;
-    private final BedrockApotheosisForms apotheosisForms;
     private final BedrockFishingForms fishingForms;
-    private final BedrockAccessoryForms accessoryForms;
-    private final BedrockDungeonForms dungeonForms;
     private final BedrockPortalForms portalForms;
+    private final BedrockSquadForms squadForms;
+    private final BedrockGourmetCodexForms gourmetCodexForms;
+    private final BedrockBiomeCompassForms biomeCompassForms;
+    private final BedrockMusicForms musicForms;
+    private final BedrockPonderForms ponderForms;
 
     public BedrockFormManager(SFUtilityBridge plugin) {
         this.support = new BedrockFormSupport(plugin);
@@ -51,12 +52,13 @@ public class BedrockFormManager {
         this.waypointForms = new BedrockWaypointForms(support, this);
         this.tutorialForms = new BedrockTutorialForms(support, this);
         this.toolDecorForms = new BedrockToolDecorForms(support, this);
-        this.affixForms = new BedrockAffixForms(support);
-        this.apotheosisForms = new BedrockApotheosisForms(support);
         this.fishingForms = new BedrockFishingForms(support);
-        this.accessoryForms = new BedrockAccessoryForms(support);
-        this.dungeonForms = new BedrockDungeonForms(support);
         this.portalForms = new BedrockPortalForms(support);
+        this.squadForms = new BedrockSquadForms(support, this);
+        this.gourmetCodexForms = new BedrockGourmetCodexForms(support);
+        this.biomeCompassForms = new BedrockBiomeCompassForms(support);
+        this.musicForms = new BedrockMusicForms(support);
+        this.ponderForms = new BedrockPonderForms(support);
     }
 
     // ==================== 生命週期與可用性 ====================
@@ -67,6 +69,11 @@ public class BedrockFormManager {
 
     public boolean isAvailableFor(Player player) {
         return support.isAvailableFor(player);
+    }
+
+    /** 判斷玩家是否透過基岩版（Floodgate 或 Geyser）連線，不受 bedrock-forms 開關影響。 */
+    public boolean isBedrockPlayer(Player player) {
+        return support.isBedrockPlayer(player);
     }
 
     public boolean isTpaPopupEnabled() {
@@ -103,44 +110,8 @@ public class BedrockFormManager {
         return mainForms.openConvenienceGuideForm(player);
     }
 
-    public boolean openAffixReforgeForm(Player player) {
-        return affixForms.openReforgeForm(player);
-    }
-
-    public boolean openAffixSocketForm(Player player) {
-        return affixForms.openSocketForm(player);
-    }
-
-    public boolean openAffixSalvageForm(Player player) {
-        return affixForms.openSalvageForm(player);
-    }
-
-    public boolean openDisenchanterForm(Player player) {
-        return apotheosisForms.openDisenchanterForm(player);
-    }
-
     public boolean openFishingWorkbenchForm(Player player) {
         return fishingForms.openWorkbenchForm(player);
-    }
-
-    public boolean openEnchantingStatsForm(Player player, com.kubryan.sfutilitybridge.apotheosis.EnchantingTableStats stats) {
-        return apotheosisForms.openEnchantingStatsForm(player, stats);
-    }
-
-    public boolean openStatsOverviewForm(Player player) {
-        return apotheosisForms.openStatsOverviewForm(player);
-    }
-
-    public boolean openWorldTierForm(Player player) {
-        return apotheosisForms.openWorldTierForm(player);
-    }
-
-    public boolean openSpecialEnchantCodexForm(Player player) {
-        return apotheosisForms.openSpecialEnchantCodexForm(player);
-    }
-
-    public boolean openEliteAffixCodexForm(Player player) {
-        return apotheosisForms.openEliteAffixCodexForm(player);
     }
 
     public boolean openShortcutEditorForm(Player player) {
@@ -149,14 +120,6 @@ public class BedrockFormManager {
 
     public boolean openFishingCodexForm(Player player) {
         return fishingForms.openFishingCodexForm(player);
-    }
-
-    public boolean openAccessoryHubForm(Player player) {
-        return accessoryForms.openHubForm(player);
-    }
-
-    public boolean openAccessoryPageForm(Player player, com.kubryan.sfutilitybridge.accessory.AccessoryPage page) {
-        return accessoryForms.openPageForm(player, page);
     }
 
     // ==================== 傳送、家園、地標、TPA 與傳送動畫 ====================
@@ -346,11 +309,36 @@ public class BedrockFormManager {
         return toolDecorForms.openItemFrameEditorForm(player, frame);
     }
 
-    public boolean openDungeonForm(Player player) {
-        return dungeonForms.openDungeonForm(player);
-    }
-
     public boolean openPortalForm(Player player, com.kubryan.sfutilitybridge.portal.PortalModels.PortalNode node) {
         return portalForms.openPortalForm(player, node);
+    }
+
+    public boolean openSquadHome(Player player) {
+        return squadForms.openHome(player);
+    }
+
+    public boolean openSquadConfirm(
+            Player player,
+            com.kubryan.sfutilitybridge.squad.SquadMenu.ConfirmAction action,
+            @org.jetbrains.annotations.Nullable java.util.UUID targetUuid,
+            @org.jetbrains.annotations.Nullable String targetName
+    ) {
+        return squadForms.openConfirm(player, action, targetUuid, targetName);
+    }
+
+    public boolean openGourmetCodexForm(Player player) {
+        return gourmetCodexForms.openGourmetCodexForm(player);
+    }
+
+    public boolean openBiomeCompassForm(Player player) {
+        return biomeCompassForms.openBiomeCompassForm(player);
+    }
+
+    public boolean openMusicForm(Player player) {
+        return musicForms.openMusicForm(player);
+    }
+
+    public boolean openPonderForm(Player player) {
+        return ponderForms.openPonderForm(player);
     }
 }

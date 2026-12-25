@@ -1,0 +1,43 @@
+# ==============================================================================
+# SFUtilityBridge - 統一小隊／共居群組系統設定（gameplay/squad.yml）
+# ==============================================================================
+# 說明：
+# 1. 小隊採「顯式授權」原則：加入小隊不等於自動獲得領地／路徑點／傳送門權限，
+#    每項資源必須由擁有者自行開啟小隊綁定。
+# 2. 退隊、被踢出或解散小隊時，會即時撤銷該成員／小隊綁定之跨模組權限。
+# 3. 本系統無任何金錢／Vault 收費機制。
+
+squad:
+  # 是否啟用小隊系統（預設開啟；資料庫不可用時自動停用並輸出警告）
+  enabled: true
+
+  limits:
+    # 每支小隊最多成員數（含隊長）
+    max-members: 8
+    # 每位玩家同時可加入的小隊數上限（目前版本建議維持 1）
+    max-squads-per-player: 1
+    # 小隊名稱長度限制
+    min-name-length: 2
+    max-name-length: 16
+    # 小隊短標籤長度上限（用於隊頻顯示）
+    max-tag-length: 4
+    # 邀請有效秒數與發送冷卻秒數
+    invite-expire-seconds: 120
+    invite-cooldown-seconds: 15
+    # 小隊專屬頻道發言冷卻（毫秒）
+    chat-cooldown-ms: 800
+
+  integration:
+    # 允許領地綁定小隊（關閉／TRUST／COOP）
+    land-auto-trust: true
+    # 允許路徑點一鍵綁定分享給小隊（動態共用）
+    waypoint-auto-share: true
+    # 允許傳送門 TRUSTED 模式額外納入小隊授權成員
+    portal-squad-tier: true
+    # 預留給未來地牢 Phase 2 組隊系統
+    dungeon-party-hook: false
+
+  sidebar:
+    show-online-count: true
+    show-member-dimension: true
+    share-coordinates-default: false

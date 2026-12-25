@@ -76,6 +76,25 @@ public final class PortalRepository {
     private final Map<String, MutableFrequency> frequencies = new LinkedHashMap<>();
     private final Map<String, PortalNode> nodesById = new LinkedHashMap<>();
     private final Map<String, String> nodeIdByPosKey = new HashMap<>();
+    private volatile java.util.function.BiPredicate<String, UUID> squadAccessLookup = (freqId, playerUuid) -> false;
+    private volatile java.util.function.Consumer<String> onFrequencyDeleted = freqId -> {};
+
+    public void setSquadAccessLookup(@Nullable java.util.function.BiPredicate<String, UUID> lookup) {
+        this.squadAccessLookup = (lookup != null) ? lookup : (freqId, playerUuid) -> false;
+    }
+
+    public void setOnFrequencyDeleted(@Nullable java.util.function.Consumer<String> callback) {
+        this.onFrequencyDeleted = (callback != null) ? callback : freqId -> {};
+    }
+
+    private boolean canAccessFrequency(PortalFrequency freq, UUID playerUuid, boolean isAdmin) {
+        if (freq.canAccess(playerUuid, isAdmin)) {
+            return true;
+        }
+        return freq.visibility() == PortalVisibility.TRUSTED
+                && playerUuid != null
+                && squadAccessLookup.test(freq.id(), playerUuid);
+    }
 
     public PortalRepository(Logger logger, File yamlFallbackFile) {
         this.logger = Objects.requireNonNull(logger, "logger");
@@ -273,7 +292,7 @@ public final class PortalRepository {
         List<PortalFrequency> result = new ArrayList<>();
         for (MutableFrequency mf : frequencies.values()) {
             PortalFrequency snap = mf.snapshot();
-            if (snap.canAccess(viewerUuid, isAdmin)) {
+            if (canAccessFrequency(snap, viewerUuid, isAdmin)) {
                 result.add(snap);
             }
         }
@@ -512,6 +531,7 @@ public final class PortalRepository {
         }
 
         frequencies.remove(frequencyId);
+        onFrequencyDeleted.accept(frequencyId);
         List<PortalNode> affectedNodes = new ArrayList<>();
         for (Map.Entry<String, PortalNode> entry : new ArrayList<>(nodesById.entrySet())) {
             PortalNode n = entry.getValue();
@@ -631,7 +651,7 @@ public final class PortalRepository {
         if (targetFreq == null) {
             return OpResult.fail("找不到指定的頻率。");
         }
-        if (!targetFreq.snapshot().canAccess(actorUuid, isAdmin)) {
+        if (!canAccessFrequency(targetFreq.snapshot(), actorUuid, isAdmin)) {
             return OpResult.fail("你沒有權限接入此頻率。");
         }
 

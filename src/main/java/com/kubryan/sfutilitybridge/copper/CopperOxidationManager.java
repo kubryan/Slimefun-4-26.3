@@ -233,7 +233,8 @@ public final class CopperOxidationManager implements Listener {
             return;
         }
 
-        if (consumeDurability && player.getGameMode() != GameMode.CREATIVE) {
+        if (consumeDurability && player.getGameMode() != GameMode.CREATIVE
+                && !com.kubryan.sfutilitybridge.land.LandProtectionListener.isItemDurabilityDisabledAt(plugin.getClaimManager(), block.getLocation())) {
             damageAxeOnce(tool);
         }
 

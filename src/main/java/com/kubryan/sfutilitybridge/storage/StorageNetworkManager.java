@@ -12,6 +12,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Tag;
 import org.bukkit.World;
@@ -53,6 +54,7 @@ public class StorageNetworkManager {
     private final List<StorageContainerAdapter> adapters = new ArrayList<>();
     private final Map<UUID, SortMode> playerSortModes = new ConcurrentHashMap<>();
     private final Map<UUID, WithdrawMode> playerWithdrawModes = new ConcurrentHashMap<>();
+    private final Map<UUID, CategoryFilter> playerCategoryFilters = new ConcurrentHashMap<>();
 
     private final NamespacedKey wirelessWorldKey;
     private final NamespacedKey wirelessXKey;
@@ -104,6 +106,41 @@ public class StorageNetworkManager {
 
         public WithdrawMode next() {
             WithdrawMode[] values = values();
+            return values[(ordinal() + 1) % values.length];
+        }
+    }
+
+    public enum CategoryFilter {
+        ALL("全部物品", Material.CHEST, "顯示儲物網路內的所有物品"),
+        VANILLA_BLOCKS("原版方塊", Material.GRASS_BLOCK, "原版建築與地形方塊（不含黏液方塊）"),
+        SLIMEFUN("Slimefun 物品", Material.SLIME_BALL, "所有黏液科技與附屬插件物品"),
+        EQUIPMENT("裝備與工具", Material.DIAMOND_PICKAXE, "武器、工具、護甲、附魔書與常用裝備"),
+        FOOD("食物與料理", Material.COOKED_BEEF, "可食用食物、藥水與各式美食料理");
+
+        private final String label;
+        private final Material icon;
+        private final String description;
+
+        CategoryFilter(String label, Material icon, String description) {
+            this.label = label;
+            this.icon = icon;
+            this.description = description;
+        }
+
+        public String getLabel() {
+            return label;
+        }
+
+        public Material getIcon() {
+            return icon;
+        }
+
+        public String getDescription() {
+            return description;
+        }
+
+        public CategoryFilter next() {
+            CategoryFilter[] values = values();
             return values[(ordinal() + 1) % values.length];
         }
     }
@@ -191,6 +228,23 @@ public class StorageNetworkManager {
     public WithdrawMode cycleWithdrawMode(Player player) {
         WithdrawMode next = getWithdrawMode(player).next();
         playerWithdrawModes.put(player.getUniqueId(), next);
+        return next;
+    }
+
+    public CategoryFilter getCategoryFilter(Player player) {
+        return playerCategoryFilters.getOrDefault(player.getUniqueId(), CategoryFilter.ALL);
+    }
+
+    public void setCategoryFilter(Player player, CategoryFilter filter) {
+        if (player == null) {
+            return;
+        }
+        playerCategoryFilters.put(player.getUniqueId(), filter == null ? CategoryFilter.ALL : filter);
+    }
+
+    public CategoryFilter cycleCategoryFilter(Player player) {
+        CategoryFilter next = getCategoryFilter(player).next();
+        playerCategoryFilters.put(player.getUniqueId(), next);
         return next;
     }
 
@@ -415,12 +469,25 @@ public class StorageNetworkManager {
     }
 
     /**
-     * 彙整網路中所有物品，並依搜尋關鍵字與排序方式回傳清單。
+     * 彙整網路中所有物品，並依搜尋關鍵字與排序方式回傳清單（全部類別）。
      */
     public List<AggregatedItem> aggregateItems(StorageNetwork network, String searchQuery, SortMode sortMode) {
+        return aggregateItems(network, searchQuery, sortMode, CategoryFilter.ALL);
+    }
+
+    /**
+     * 彙整網路中所有物品，並依搜尋關鍵字、排序方式與分類頁籤回傳清單。
+     */
+    public List<AggregatedItem> aggregateItems(
+            StorageNetwork network,
+            String searchQuery,
+            SortMode sortMode,
+            CategoryFilter categoryFilter
+    ) {
         if (network == null || network.inventories().isEmpty()) {
             return List.of();
         }
+        CategoryFilter effectiveFilter = (categoryFilter == null) ? CategoryFilter.ALL : categoryFilter;
 
         Map<ItemStack, Integer> totals = new LinkedHashMap<>();
         for (Inventory inv : network.inventories()) {
@@ -438,6 +505,9 @@ public class StorageNetworkManager {
         List<AggregatedItem> results = new ArrayList<>(totals.size());
         for (Map.Entry<ItemStack, Integer> entry : totals.entrySet()) {
             ItemStack template = entry.getKey();
+            if (effectiveFilter != CategoryFilter.ALL && !matchesCategory(template, effectiveFilter)) {
+                continue;
+            }
             int count = entry.getValue();
             String displayName = resolvePlainDisplayName(template);
             String searchText = buildSearchText(template, displayName);
@@ -457,6 +527,140 @@ public class StorageNetworkManager {
         };
         results.sort(comparator);
         return results;
+    }
+
+    /**
+     * 依「已符合搜尋條件」的完整清單統計各分類頁籤的物品種類數（避免重複掃描容器）。
+     */
+    public Map<CategoryFilter, Integer> countCategories(List<AggregatedItem> allMatchingItems) {
+        Map<CategoryFilter, Integer> counts = new java.util.EnumMap<>(CategoryFilter.class);
+        for (CategoryFilter filter : CategoryFilter.values()) {
+            counts.put(filter, 0);
+        }
+        if (allMatchingItems == null || allMatchingItems.isEmpty()) {
+            return counts;
+        }
+        counts.put(CategoryFilter.ALL, allMatchingItems.size());
+        for (AggregatedItem entry : allMatchingItems) {
+            ItemStack template = entry.template();
+            if (matchesCategory(template, CategoryFilter.VANILLA_BLOCKS)) {
+                counts.merge(CategoryFilter.VANILLA_BLOCKS, 1, Integer::sum);
+            }
+            if (matchesCategory(template, CategoryFilter.SLIMEFUN)) {
+                counts.merge(CategoryFilter.SLIMEFUN, 1, Integer::sum);
+            }
+            if (matchesCategory(template, CategoryFilter.EQUIPMENT)) {
+                counts.merge(CategoryFilter.EQUIPMENT, 1, Integer::sum);
+            }
+            if (matchesCategory(template, CategoryFilter.FOOD)) {
+                counts.merge(CategoryFilter.FOOD, 1, Integer::sum);
+            }
+        }
+        return counts;
+    }
+
+    public static boolean matchesCategory(ItemStack stack, CategoryFilter filter) {
+        if (filter == null || filter == CategoryFilter.ALL) {
+            return true;
+        }
+        if (stack == null || stack.getType().isAir()) {
+            return false;
+        }
+        SlimefunItem sfItem = null;
+        try {
+            sfItem = SlimefunItem.getByItem(stack);
+        } catch (Throwable ignored) {
+        }
+        boolean isSlimefun = sfItem != null;
+        boolean isCustomFood = isSlimefun && isSlimefunFoodItem(sfItem);
+        Material mat = stack.getType();
+        return matchesCategory(mat, mat.isBlock(), mat.isEdible(), isSlimefun, isCustomFood, filter);
+    }
+
+    public static boolean matchesCategory(
+            Material material,
+            boolean isBlock,
+            boolean isEdible,
+            boolean isSlimefun,
+            boolean isCustomFood,
+            CategoryFilter filter
+    ) {
+        if (filter == null || filter == CategoryFilter.ALL) {
+            return true;
+        }
+        if (isAirMaterial(material)) {
+            return false;
+        }
+        return switch (filter) {
+            case ALL -> true;
+            case VANILLA_BLOCKS -> !isSlimefun && isBlock && !isFoodMaterial(material, isEdible);
+            case SLIMEFUN -> isSlimefun;
+            case EQUIPMENT -> isEquipmentMaterial(material);
+            case FOOD -> isCustomFood || isFoodMaterial(material, isEdible);
+        };
+    }
+
+    private static boolean isAirMaterial(Material material) {
+        return material == null
+                || material == Material.AIR
+                || material == Material.CAVE_AIR
+                || material == Material.VOID_AIR;
+    }
+
+    private static boolean isSlimefunFoodItem(SlimefunItem sfItem) {
+        if (sfItem == null) {
+            return false;
+        }
+        String className = sfItem.getClass().getName().toLowerCase(Locale.ROOT);
+        if (className.contains("food") || className.contains("drink") || className.contains("consumable")) {
+            return true;
+        }
+        String id = sfItem.getId();
+        return id != null && id.startsWith("SFU_FISH_DISH_");
+    }
+
+    public static boolean isEquipmentMaterial(Material material) {
+        if (isAirMaterial(material)) {
+            return false;
+        }
+        String name = material.name();
+        if (name.endsWith("_SWORD")
+                || name.endsWith("_AXE")
+                || name.endsWith("_PICKAXE")
+                || name.endsWith("_SHOVEL")
+                || name.endsWith("_HOE")
+                || name.endsWith("_SPEAR")
+                || name.endsWith("_HELMET")
+                || name.endsWith("_CHESTPLATE")
+                || name.endsWith("_LEGGINGS")
+                || name.endsWith("_BOOTS")
+                || name.endsWith("_HORSE_ARMOR")
+                || name.endsWith("_NAUTILUS_ARMOR")) {
+            return true;
+        }
+        return switch (material) {
+            case BOW, CROSSBOW, TRIDENT, MACE, SHIELD, ELYTRA, WOLF_ARMOR,
+                 FISHING_ROD, CARROT_ON_A_STICK, WARPED_FUNGUS_ON_A_STICK,
+                 FLINT_AND_STEEL, SHEARS, BRUSH, SPYGLASS, TOTEM_OF_UNDYING,
+                 ENCHANTED_BOOK, GOAT_HORN, COMPASS, RECOVERY_COMPASS, CLOCK,
+                 LEAD, NAME_TAG, SADDLE -> true;
+            default -> false;
+        };
+    }
+
+    public static boolean isFoodMaterial(Material material, boolean isEdible) {
+        if (isAirMaterial(material)) {
+            return false;
+        }
+        if (isEdible) {
+            return true;
+        }
+        return switch (material) {
+            case CAKE, POTION, SPLASH_POTION, LINGERING_POTION,
+                 MILK_BUCKET, HONEY_BOTTLE, SUSPICIOUS_STEW,
+                 MUSHROOM_STEW, RABBIT_STEW, BEETROOT_SOUP -> true;
+            default -> false;
+        };
     }
 
     /**

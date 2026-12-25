@@ -1,13 +1,12 @@
 package com.kubryan.sfutilitybridge;
 
-import com.kubryan.sfutilitybridge.accessory.AccessoryManager;
 import com.kubryan.sfutilitybridge.alchemy.SoulFireAlchemyManager;
 import com.kubryan.sfutilitybridge.xp.XpOrbManager;
-import com.kubryan.sfutilitybridge.dungeon.DungeonManager;
 import com.kubryan.sfutilitybridge.portal.PortalModule;
-import com.kubryan.sfutilitybridge.affix.AffixManager;
+import com.kubryan.sfutilitybridge.cleanup.ItemCleanupManager;
+import com.kubryan.sfutilitybridge.cleanup.LegacyItemRollbackService;
+import com.kubryan.sfutilitybridge.squad.SquadModule;
 import com.kubryan.sfutilitybridge.anvil.AnvilPenaltyManager;
-import com.kubryan.sfutilitybridge.apotheosis.ApotheosisManager;
 import com.kubryan.sfutilitybridge.bedrock.BedrockFormManager;
 import com.kubryan.sfutilitybridge.beehive.BeehiveInfoManager;
 import com.kubryan.sfutilitybridge.chat.ChatItemShowcaseManager;
@@ -22,8 +21,6 @@ import com.kubryan.sfutilitybridge.decor.DecorEditorManager;
 import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
 import com.kubryan.sfutilitybridge.durability.DurabilityGuardManager;
 import com.kubryan.sfutilitybridge.durability.HeadEquipGuardManager;
-import com.kubryan.sfutilitybridge.elite.EliteManager;
-import com.kubryan.sfutilitybridge.enchant.SpecialEnchantManager;
 import com.kubryan.sfutilitybridge.farm.AgroMachineService;
 import com.kubryan.sfutilitybridge.farm.FarmManagerService;
 import com.kubryan.sfutilitybridge.filter.TrashFilterManager;
@@ -70,7 +67,14 @@ import com.kubryan.sfutilitybridge.tool.AutoBestToolManager;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
 import com.kubryan.sfutilitybridge.tutorial.TutorialManager;
 import com.kubryan.sfutilitybridge.villager.VillagerInventoryManager;
+import com.kubryan.sfutilitybridge.afk.AfkProtectionManager;
+import com.kubryan.sfutilitybridge.gourmet.GourmetCodexManager;
+import com.kubryan.sfutilitybridge.cardboard.CardboardBoxModule;
+import com.kubryan.sfutilitybridge.compass.BiomeCompassManager;
+import com.kubryan.sfutilitybridge.decor.GlassDisplayManager;
+import com.kubryan.sfutilitybridge.music.MusicModule;
 import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
+import com.kubryan.sfutilitybridge.wool.WoolDyeInPlaceManager;
 import com.kubryan.sfutilitybridge.xp.XpBankManager;
 import io.github.thebusybiscuit.slimefun4.api.SlimefunAddon;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -147,20 +151,24 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     NetherRoofPassManager netherRoofPassManager;
     PhantomControlManager phantomControlManager;
     AnvilPenaltyManager anvilPenaltyManager;
-    SpecialEnchantManager specialEnchantManager;
     DecorEditorManager decorEditorManager;
     PoseManager poseManager;
     McMmoBridgeManager mcMmoBridgeManager;
-    AffixManager affixManager;
-    EliteManager eliteManager;
-    ApotheosisManager apotheosisManager;
     FishingManager fishingManager;
-    AccessoryManager accessoryManager;
     SoulFireAlchemyManager soulFireAlchemyManager;
     XpOrbManager xpOrbManager;
     com.kubryan.sfutilitybridge.gui.TerminalShortcutStore terminalShortcutStore;
-    DungeonManager dungeonManager;
     PortalModule portalModule;
+    SquadModule squadModule;
+    ItemCleanupManager itemCleanupManager;
+    LegacyItemRollbackService legacyItemRollbackService;
+    WoolDyeInPlaceManager woolDyeInPlaceManager;
+    AfkProtectionManager afkProtectionManager;
+    GourmetCodexManager gourmetCodexManager;
+    CardboardBoxModule cardboardBoxModule;
+    BiomeCompassManager biomeCompassManager;
+    MusicModule musicModule;
+    GlassDisplayManager glassDisplayManager;
 
     @Override
     public void onEnable() {
@@ -261,20 +269,24 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public NetherRoofPassManager getNetherRoofPassManager() { return netherRoofPassManager; }
     public PhantomControlManager getPhantomControlManager() { return phantomControlManager; }
     public AnvilPenaltyManager getAnvilPenaltyManager() { return anvilPenaltyManager; }
-    public SpecialEnchantManager getSpecialEnchantManager() { return specialEnchantManager; }
     public DecorEditorManager getDecorEditorManager() { return decorEditorManager; }
     public PoseManager getPoseManager() { return poseManager; }
     public McMmoBridgeManager getMcMmoBridgeManager() { return mcMmoBridgeManager; }
-    public AffixManager getAffixManager() { return affixManager; }
-    public EliteManager getEliteManager() { return eliteManager; }
-    public ApotheosisManager getApotheosisManager() { return apotheosisManager; }
     public FishingManager getFishingManager() { return fishingManager; }
-    public AccessoryManager getAccessoryManager() { return accessoryManager; }
     public SoulFireAlchemyManager getSoulFireAlchemyManager() { return soulFireAlchemyManager; }
     public XpOrbManager getXpOrbManager() { return xpOrbManager; }
     public com.kubryan.sfutilitybridge.gui.TerminalShortcutStore getTerminalShortcutStore() { return terminalShortcutStore; }
-    public DungeonManager getDungeonManager() { return dungeonManager; }
     public PortalModule getPortalModule() { return portalModule; }
+    public SquadModule getSquadModule() { return squadModule; }
+    public ItemCleanupManager getItemCleanupManager() { return itemCleanupManager; }
+    public LegacyItemRollbackService getLegacyItemRollbackService() { return legacyItemRollbackService; }
+    public WoolDyeInPlaceManager getWoolDyeInPlaceManager() { return woolDyeInPlaceManager; }
+    public AfkProtectionManager getAfkProtectionManager() { return afkProtectionManager; }
+    public GourmetCodexManager getGourmetCodexManager() { return gourmetCodexManager; }
+    public CardboardBoxModule getCardboardBoxModule() { return cardboardBoxModule; }
+    public BiomeCompassManager getBiomeCompassManager() { return biomeCompassManager; }
+    public MusicModule getMusicModule() { return musicModule; }
+    public GlassDisplayManager getGlassDisplayManager() { return glassDisplayManager; }
 
     @Override
     public @NotNull JavaPlugin getJavaPlugin() { return this; }

@@ -167,19 +167,15 @@ public class MainMenu extends BaseMenu {
             var hpAttr = viewer.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
             double maxHp = hpAttr != null ? hpAttr.getValue() : 20.0;
             hLore.add(colorizeItemText("&c❤ 生命：&f" + String.format(java.util.Locale.ROOT, "%.1f / %.1f", viewer.getHealth(), maxHp)));
-            if (plugin.getEliteManager() != null) {
-                var tier = plugin.getEliteManager().getPersonalTierManager().getEffectiveTierEnum(viewer);
-                hLore.add(colorizeItemText("&6✦ 世界階級：&f" + tier.getColoredName()));
-            }
             hLore.add(colorizeItemText("&7目前頁籤：" + currentCategory.title()));
             hLore.add(Component.empty());
-            hLore.add(colorizeItemText("&e▸ 點擊開啟「角色總屬性總覽」"));
+            hLore.add(colorizeItemText("&e▸ 點擊查看「個人資訊面板」"));
             sm.lore(hLore);
             sm.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
             head.setItemMeta(sm);
         }
         getInventory().setItem(0, head);
-        slotActions.put(0, "stats-overview");
+        slotActions.put(0, "player-info");
 
         // Slot 8: 常駐便利功能指南入口
         placeCustomIcon(

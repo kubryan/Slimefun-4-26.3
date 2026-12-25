@@ -157,6 +157,16 @@ final class BedrockWaypointForms {
             });
         }
 
+        var sqMod = plugin.getSquadModule();
+        if (sqMod != null && sqMod.getManager().isModuleIntegrationEnabled(com.kubryan.sfutilitybridge.squad.SquadLinkModule.WAYPOINT)) {
+            int sharedCount = wm.getSquadSharedWaypoints(player.getUniqueId()).size();
+            buttons.add("§b§l[小隊] 小隊共用路徑點 (§f" + sharedCount + "§b)§r\n§8追蹤或複製隊友動態共用的路徑點");
+            actions.add(() -> {
+                support.playClickSound(player);
+                openSquadSharedWaypointsForm(player);
+            });
+        }
+
         buttons.add("§7返回分類選單");
         actions.add(() -> {
             support.playClickSound(player);
@@ -185,14 +195,21 @@ final class BedrockWaypointForms {
         boolean tracking = wp.id().equals(wm.getActiveTrackingId(player.getUniqueId()));
         String worldAlias = BedrockFormSupport.toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, wp.worldName(), true));
 
-        List<String> buttons = List.of(
+        var sqMod = plugin.getSquadModule();
+        boolean canSquadShare = sqMod != null && sqMod.getManager().isModuleIntegrationEnabled(com.kubryan.sfutilitybridge.squad.SquadLinkModule.WAYPOINT);
+        String wpResId = com.kubryan.sfutilitybridge.squad.SquadModels.waypointResourceId(player.getUniqueId(), wp.id());
+        boolean sqShared = canSquadShare && sqMod.getManager().getOwnLinkGrantLevel(com.kubryan.sfutilitybridge.squad.SquadLinkModule.WAYPOINT, wpResId, player.getUniqueId()).isPresent();
+        List<String> buttons = new ArrayList<>(List.of(
                 tracking ? "§e§l[停止] 停止導航此路徑點" : "§a§l[導航] 啟動 ActionBar 羅盤導航",
                 "§b§l[分享] 私密分享給指定在線玩家",
                 "§3§l[圖示] 更換路徑點圖示",
                 "§6§l[重設] 重新記錄腳下位置",
-                "§c§l[刪除] 刪除此路徑點",
-                "§7返回路徑點清單"
-        );
+                "§c§l[刪除] 刪除此路徑點"
+        ));
+        if (canSquadShare) {
+            buttons.add(sqShared ? "§b§l[小隊] 取消小隊共用 (目前共用中)" : "§a§l[小隊] 一鍵分享給小隊");
+        }
+        buttons.add("§7返回路徑點清單");
 
         String content = "§7名稱：§f§l" + BedrockFormSupport.toBedrockSafeText(wp.name())
                 + "\n§7世界：§b" + worldAlias
@@ -250,6 +267,20 @@ final class BedrockWaypointForms {
                                 BaseMenu.sendConfigMessage(plugin, player, "messages.waypoint-deleted", "&e已刪除該個人探索路徑點。");
                             }
                             openWaypointForm(player);
+                        }
+                        case 5 -> {
+                            if (canSquadShare) {
+                                var sqMgr = sqMod.getManager();
+                                var res = sqShared
+                                        ? sqMgr.unlinkResource(player.getUniqueId(), com.kubryan.sfutilitybridge.squad.SquadLinkModule.WAYPOINT, wpResId)
+                                        : sqMgr.bindResource(player.getUniqueId(), com.kubryan.sfutilitybridge.squad.SquadLinkModule.WAYPOINT, wpResId, com.kubryan.sfutilitybridge.squad.SquadModels.GRANT_VIEW);
+                                com.kubryan.sfutilitybridge.squad.SquadCommand.sendResult(player, res);
+                                support.playToggleSound(player, !sqShared);
+                                openWaypointDetailForm(player, wp);
+                            } else {
+                                support.playClickSound(player);
+                                openWaypointForm(player);
+                            }
                         }
                         default -> {
                             support.playClickSound(player);
@@ -441,4 +472,77 @@ final class BedrockWaypointForms {
     // =========================================================================
     // 遊戲內 Slimefun 新手教學原生表單（與 Java Dialog 共用 TutorialManager 資料）
     // =========================================================================
+
+    private void openSquadSharedWaypointsForm(Player player) {
+        WaypointManager wm = plugin.getWaypointManager();
+        if (wm == null || !support.isAvailableFor(player)) {
+            return;
+        }
+        List<WaypointManager.SharedSquadWaypoint> shared = wm.getSquadSharedWaypoints(player.getUniqueId());
+        String active = wm.getActiveTrackingId(player.getUniqueId());
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        for (WaypointManager.SharedSquadWaypoint sw : shared) {
+            WaypointManager.Waypoint wp = sw.waypoint();
+            boolean tracking = (WaypointManager.SQUAD_TRACK_PREFIX + sw.resourceId()).equals(active);
+            String worldAlias = BedrockFormSupport.toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, wp.worldName(), true));
+            buttons.add((tracking ? "§a§l[導航中] " : "§b§l") + BedrockFormSupport.toBedrockSafeText(wp.name())
+                    + "\n§8來自 " + sw.ownerName() + " · " + worldAlias + " (" + wp.x() + ", " + wp.y() + ", " + wp.z() + ")");
+            actions.add(() -> openSquadSharedActionForm(player, sw));
+        }
+        buttons.add("§7返回個人路徑點");
+        actions.add(() -> openWaypointForm(player));
+
+        support.sendSimpleForm(
+                player,
+                "§b§l小隊共用路徑點",
+                shared.isEmpty() ? "§7目前沒有隊友共用路徑點。" : "§7點擊選擇追蹤或複製為個人路徑點：",
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        support.playClickSound(player);
+                        actions.get(idx).run();
+                    }
+                },
+                () -> openWaypointForm(player)
+        );
+    }
+
+    private void openSquadSharedActionForm(Player player, WaypointManager.SharedSquadWaypoint sw) {
+        WaypointManager wm = plugin.getWaypointManager();
+        if (wm == null) return;
+        WaypointManager.Waypoint wp = sw.waypoint();
+        support.sendSimpleForm(
+                player,
+                "§b共用路徑點：" + BedrockFormSupport.toBedrockSafeText(wp.name()),
+                "§7擁有者：§f" + sw.ownerName() + "\n§7座標：§a" + wp.x() + ", " + wp.y() + ", " + wp.z(),
+                List.of("§a§l開啟／停止羅盤追蹤", "§b§l複製為個人路徑點", "§7返回共用清單"),
+                idx -> {
+                    switch (idx) {
+                        case 0 -> {
+                            boolean now = wm.startTrackingSquadWaypoint(player, sw.ownerUuid(), wp.id());
+                            support.playToggleSound(player, now);
+                            player.sendMessage(BaseMenu.colorizeItemText(now
+                                    ? "&a已啟動小隊共用路徑點「&f" + wp.name() + "&a」的羅盤導航。"
+                                    : "&e已停止羅盤導航。"));
+                            openSquadSharedWaypointsForm(player);
+                        }
+                        case 1 -> {
+                            var res = wm.copySquadWaypoint(player, sw.ownerUuid(), wp.id());
+                            if (res.success()) {
+                                support.playSuccessSound(player);
+                                player.sendMessage(BaseMenu.colorizeItemText("&a已將「&f" + res.waypoint().name() + "&a」複製為你的個人路徑點。"));
+                            } else {
+                                support.playErrorSound(player);
+                                player.sendMessage(BaseMenu.colorizeItemText("&c" + res.errorMessage()));
+                            }
+                            openSquadSharedWaypointsForm(player);
+                        }
+                        default -> openSquadSharedWaypointsForm(player);
+                    }
+                },
+                () -> openSquadSharedWaypointsForm(player)
+        );
+    }
 }

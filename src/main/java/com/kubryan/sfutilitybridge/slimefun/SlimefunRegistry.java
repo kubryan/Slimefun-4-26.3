@@ -46,9 +46,6 @@ public class SlimefunRegistry {
                 plugin.getAgroMachineService().registerSlimefunItems(plugin.getFarmManagerService().getFarmItemGroup());
             }
         }
-        if (plugin.getSpecialEnchantManager() != null) {
-            plugin.getSpecialEnchantManager().registerSlimefunItems();
-        }
     }
 
     private void registerMainMenuGroup() {

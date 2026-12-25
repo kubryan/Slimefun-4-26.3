@@ -6,6 +6,7 @@ import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -18,16 +19,21 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * 儲存終端介面（54 格）：
- * - 上方 5 排（0..44）：網路內彙整物品列表（支援分頁、搜尋、排序）
+ * - 第 1 排（0..8）：分類篩選頁籤（全部／原版方塊／Slimefun 物品／裝備工具／食物料理）
+ * - 中間 4 排（9..44）：網路內彙整物品列表（支援分頁、分類、搜尋、排序）
  * - 最底排（45..53）：翻頁、搜尋（Java 聊天 / 基岩版表單）、排序、領取模式、一鍵存入、網路狀態
  * - 點擊下方玩家背包：直接存入儲物網路
  */
 public class StorageTerminalMenu extends BaseMenu {
 
-    private static final int PAGE_SIZE = 45;
+    private static final int ITEM_START_SLOT = 9;
+    private static final int PAGE_SIZE = 36;
+    private static final int[] TAB_SLOTS = {2, 3, 4, 5, 6};
+    private static final int[] TAB_BORDER_SLOTS = {0, 1, 7, 8};
     private static final int SLOT_PREV = 45;
     private static final int SLOT_SEARCH = 46;
     private static final int SLOT_SORT = 47;
@@ -99,7 +105,25 @@ public class StorageTerminalMenu extends BaseMenu {
 
         StorageNetworkManager.SortMode sortMode = networkManager.getSortMode(viewer);
         StorageNetworkManager.WithdrawMode withdrawMode = networkManager.getWithdrawMode(viewer);
-        currentItems = networkManager.aggregateItems(currentNetwork, searchQuery, sortMode);
+        StorageNetworkManager.CategoryFilter activeCategory = networkManager.getCategoryFilter(viewer);
+
+        List<StorageNetworkManager.AggregatedItem> allMatching =
+                networkManager.aggregateItems(currentNetwork, searchQuery, sortMode, StorageNetworkManager.CategoryFilter.ALL);
+        Map<StorageNetworkManager.CategoryFilter, Integer> categoryCounts = networkManager.countCategories(allMatching);
+
+        if (activeCategory == StorageNetworkManager.CategoryFilter.ALL) {
+            currentItems = allMatching;
+        } else {
+            List<StorageNetworkManager.AggregatedItem> filtered = new ArrayList<>();
+            for (StorageNetworkManager.AggregatedItem entry : allMatching) {
+                if (StorageNetworkManager.matchesCategory(entry.template(), activeCategory)) {
+                    filtered.add(entry);
+                }
+            }
+            currentItems = filtered;
+        }
+
+        renderCategoryTabs(activeCategory, categoryCounts);
 
         totalPages = Math.max(1, (int) Math.ceil(currentItems.size() / (double) PAGE_SIZE));
         if (page >= totalPages) {
@@ -111,7 +135,7 @@ public class StorageTerminalMenu extends BaseMenu {
         NumberFormat nf = NumberFormat.getIntegerInstance(Locale.US);
 
         for (int i = start; i < end; i++) {
-            int slot = i - start;
+            int slot = ITEM_START_SLOT + (i - start);
             StorageNetworkManager.AggregatedItem entry = currentItems.get(i);
             ItemStack display = entry.template().clone();
             display.setAmount(Math.min(64, Math.max(1, entry.totalAmount())));
@@ -130,12 +154,59 @@ public class StorageTerminalMenu extends BaseMenu {
             slotActions.put(slot, "item:" + i);
         }
 
-        renderControlBar(sortMode, withdrawMode);
+        renderControlBar(sortMode, withdrawMode, activeCategory);
+    }
+
+    private void renderCategoryTabs(
+            StorageNetworkManager.CategoryFilter activeCategory,
+            Map<StorageNetworkManager.CategoryFilter, Integer> counts
+    ) {
+        for (int borderSlot : TAB_BORDER_SLOTS) {
+            setControlButton(borderSlot, "noop", Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
+        }
+
+        StorageNetworkManager.CategoryFilter[] filters = StorageNetworkManager.CategoryFilter.values();
+        for (int i = 0; i < filters.length && i < TAB_SLOTS.length; i++) {
+            StorageNetworkManager.CategoryFilter filter = filters[i];
+            int slot = TAB_SLOTS[i];
+            int count = counts.getOrDefault(filter, 0);
+            boolean selected = (filter == activeCategory);
+
+            String title = selected
+                    ? "&a&l▶ " + filter.getLabel() + " &7(" + count + ")"
+                    : "&f" + filter.getLabel() + " &7(" + count + ")";
+            List<String> lore = List.of(
+                    "&7" + filter.getDescription(),
+                    "&7符合種類：&e" + count + " &7種",
+                    "",
+                    selected ? "&a✔ 目前篩選中" : "&e▸ 點擊切換至此分類"
+            );
+
+            ItemStack icon = new ItemStack(filter.getIcon());
+            ItemMeta meta = icon.getItemMeta();
+            if (meta != null) {
+                meta.displayName(colorizeItemText(title));
+                List<Component> compLore = new ArrayList<>(lore.size());
+                for (String line : lore) {
+                    compLore.add(colorizeItemText(line));
+                }
+                meta.lore(compLore);
+                if (selected) {
+                    meta.addEnchant(Enchantment.UNBREAKING, 1, true);
+                    meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+                }
+                meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+                icon.setItemMeta(meta);
+            }
+            inventory.setItem(slot, icon);
+            slotActions.put(slot, "category:" + filter.name());
+        }
     }
 
     private void renderControlBar(
             StorageNetworkManager.SortMode sortMode,
-            StorageNetworkManager.WithdrawMode withdrawMode
+            StorageNetworkManager.WithdrawMode withdrawMode,
+            StorageNetworkManager.CategoryFilter activeCategory
     ) {
         // 上一頁
         if (page > 0) {
@@ -197,9 +268,10 @@ public class StorageTerminalMenu extends BaseMenu {
         setControlButton(SLOT_INFO_REFRESH, "refresh", Material.CLOCK, "&b&l儲物網路資訊",
                 List.of(
                         "&7連線方式：" + (wireless ? "&b無線遠端連線" : "&a實體終端連線"),
+                        "&7目前分類：&d" + activeCategory.getLabel(),
                         "&7連接容器：&f" + currentNetwork.containerCount() + " &7個",
                         "&7容量使用：&f" + currentNetwork.usedSlots() + " &7/ &f" + currentNetwork.totalSlots() + " &7格 (" + pct + "%)",
-                        "&7物品種類：&e" + currentItems.size() + " &7種",
+                        "&7符合種類：&e" + currentItems.size() + " &7種",
                         "&8提示：點擊下方背包物品即可快速存入",
                         "",
                         "&e▸ 點擊重新掃描並刷新"
@@ -250,6 +322,21 @@ public class StorageTerminalMenu extends BaseMenu {
 
         // 每次操作前重新驗證連接方塊與領地權限
         if (!validateNetworkAlive()) {
+            return;
+        }
+
+        if (action.startsWith("category:")) {
+            try {
+                StorageNetworkManager.CategoryFilter next =
+                        StorageNetworkManager.CategoryFilter.valueOf(action.substring("category:".length()));
+                if (next != networkManager.getCategoryFilter(viewer)) {
+                    networkManager.setCategoryFilter(viewer, next);
+                    page = 0;
+                    playClickSound(viewer);
+                    refresh();
+                }
+            } catch (IllegalArgumentException ignored) {
+            }
             return;
         }
 

@@ -2,10 +2,13 @@ package com.kubryan.sfutilitybridge.land;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import io.github.thebusybiscuit.slimefun4.api.events.AndroidMineEvent;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.PluginManager;
+
+import java.util.UUID;
 
 /**
  * 領地保護監聽器薄門面（Facade）：
@@ -37,6 +40,38 @@ public final class LandProtectionListener implements Listener {
         pm.registerEvents(blockListener, support.plugin);
         pm.registerEvents(interactListener, support.plugin);
         pm.registerEvents(entityListener, support.plugin);
+    }
+
+    /**
+     * 共用放方塊／破壞方塊權限判定：
+     * 擁有者／管理員 bypass、若針對特定玩家或領地明確設定了細項 Flag（如 {@link LandFlag#PLACE}）優先以該細項為準，
+     * 否則參考總開關 {@link LandFlag#BUILD} 或細項 Flag 任一允許。
+     */
+    public static boolean canBreakOrPlace(ClaimManager claimManager, Player player, Claim claim, LandFlag specificFlag) {
+        FlagResolver resolver = claimManager.flagResolver();
+        if (resolver.isAdminBypass(player) || claim.owner().equals(player.getUniqueId())) {
+            return true;
+        }
+        UUID uuid = player.getUniqueId();
+        boolean hasSpecificOverride = claim.getPlayerFlag(uuid, specificFlag) != FlagState.INHERIT
+                || claim.getClaimFlag(specificFlag) != FlagState.INHERIT;
+        if (hasSpecificOverride) {
+            return resolver.isAllowed(player, claim, specificFlag);
+        }
+        return resolver.isAllowed(player, claim, LandFlag.BUILD)
+                || resolver.isAllowed(player, claim, specificFlag);
+    }
+
+    /**
+     * 判定指定位置是否位於已關閉「物品耐久消耗」（{@link LandFlag#ITEM_DURABILITY}）的領地內。
+     * 供未經由 {@code PlayerItemDamageEvent} 之直接扣耐久模組（連鎖砍樹、連鎖挖礦、右鍵收割、銅塊氧還）共用。
+     */
+    public static boolean isItemDurabilityDisabledAt(ClaimManager claimManager, org.bukkit.Location location) {
+        if (claimManager == null || location == null || !claimManager.settings().isEnabled()) {
+            return false;
+        }
+        Claim claim = claimManager.getClaimAt(location);
+        return claim != null && !claimManager.flagResolver().resolveEnvironmentFlag(claim, LandFlag.ITEM_DURABILITY);
     }
 
     /**

@@ -412,9 +412,6 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
     }
 
     private boolean isAllowedWorld(World world) {
-        if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(world)) {
-            return false;
-        }
         List<String> allowedWorlds = plugin.getConfig().getStringList("rtp.allowed-worlds");
         if (allowedWorlds.isEmpty()) {
             return world.getEnvironment() == World.Environment.NORMAL;

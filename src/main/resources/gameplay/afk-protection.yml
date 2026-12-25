@@ -1,0 +1,32 @@
+# ==============================================================================
+# 智慧 AFK 掛機保護設定（gameplay/afk-protection.yml）
+# ------------------------------------------------------------------------------
+# 主來源：自動偵測並串接 EssentialsX AFK（AfkStatusChangeEvent / IUser#isAfk）。
+# 備援來源：若未安裝 EssentialsX，則自動啟用內建閒置偵測計時器。
+# 修改後輸入 /sfbridge reload afk-protection 即可單獨熱重載。
+# ==============================================================================
+
+afk-protection:
+  enabled: true
+  use-essentials-if-present: true
+  # 僅於未安裝 EssentialsX（或停用串接）時生效之內建閒置超時（秒）
+  fallback-idle-timeout-seconds: 300
+
+  # [AFK] 顯示（若偵測到名稱／聊天已含 [AFK]，自動略過不重複疊加）
+  tab-prefix-enabled: true
+  tab-prefix: "&7[AFK] &r"
+  chat-prefix-enabled: true
+  chat-prefix: "&7[AFK] &r"
+
+  # 戰鬥防逃戰延遲（秒）：受戰鬥傷害或主動攻擊後，需滿此秒數才啟動 AFK 保護
+  combat-grace-seconds: 15
+
+  # 平衡保護項目（保護生效後）
+  protect-mob-target: true
+  protect-push: true
+  protect-lava-fire-suffocation: true
+
+  # TPA 與密語自動回覆
+  auto-reply-tpa: true
+  auto-reply-whisper: true
+  auto-reply-cooldown-seconds: 30

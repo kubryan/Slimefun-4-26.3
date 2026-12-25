@@ -6,6 +6,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
@@ -17,6 +18,7 @@ public final class FlagResolver {
 
     private final Function<LandFlag, Boolean> defaultFlagLookup;
     private final Function<UUID, @Nullable Claim> claimLookup;
+    private volatile BiFunction<UUID, UUID, @Nullable String> squadGrantLookup = (claimId, playerUuid) -> null;
 
     public FlagResolver(LandSettings settings, Function<UUID, @Nullable Claim> claimLookup) {
         this(Objects.requireNonNull(settings, "settings")::getDefaultFlag, claimLookup);
@@ -25,6 +27,12 @@ public final class FlagResolver {
     FlagResolver(Function<LandFlag, Boolean> defaultFlagLookup, Function<UUID, @Nullable Claim> claimLookup) {
         this.defaultFlagLookup = Objects.requireNonNull(defaultFlagLookup, "defaultFlagLookup");
         this.claimLookup = Objects.requireNonNull(claimLookup, "claimLookup");
+    }
+
+    public void setSquadGrantLookup(@Nullable BiFunction<UUID, UUID, @Nullable String> squadGrantLookup) {
+        this.squadGrantLookup = (squadGrantLookup != null)
+                ? squadGrantLookup
+                : (claimId, playerUuid) -> null;
     }
 
     /**
@@ -140,7 +148,20 @@ public final class FlagResolver {
             cursor = (cursor.parentClaimId() != null) ? claimLookup.apply(cursor.parentClaimId()) : null;
         }
 
-        // 2. 再沿領地繼承鏈檢查整個領地 Flag 與預設值
+        // 2. 若個人名單未顯式設定，檢查統一小隊授權等級（TRUST / COOP）
+        Claim squadCursor = claim;
+        int squadGuard = 0;
+        while (squadCursor != null && squadGuard++ < 8) {
+            String rawLevel = squadGrantLookup.apply(squadCursor.id(), playerUuid);
+            com.kubryan.sfutilitybridge.squad.SquadLandGrantLevel level =
+                    com.kubryan.sfutilitybridge.squad.SquadLandGrantLevel.fromString(rawLevel);
+            if (level != null && level.grants(flag)) {
+                return true;
+            }
+            squadCursor = (squadCursor.parentClaimId() != null) ? claimLookup.apply(squadCursor.parentClaimId()) : null;
+        }
+
+        // 3. 再沿領地繼承鏈檢查整個領地 Flag 與預設值
         return resolveEnvironmentFlag(claim, flag);
     }
 }

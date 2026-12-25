@@ -1,0 +1,24 @@
+# ==============================================================================
+# 生態域指南針設定（gameplay/biome-compass.yml）
+# ------------------------------------------------------------------------------
+# 需合成 Slimefun 專屬道具「生態域指南針」（建築工具分類）後右鍵開啟。
+# 整合 WaypointManager 暫存羅盤目標，不佔用個人路徑點上限。
+# 修改後輸入 /sfbridge reload biome-compass 即可單獨熱重載。
+# ==============================================================================
+
+biome-compass:
+  enabled: true
+  # 個人搜尋冷卻（秒）
+  cooldown-seconds: 10
+  # 最大搜尋半徑（格）
+  biome-search-radius: 4000
+  structure-search-radius: 3200
+  # 全服同時進行中的定位查詢上限（防止多人同按造成主執行緒停頓）
+  max-concurrent-searches: 2
+  # 查詢結果區域快取時間（秒）
+  result-cache-seconds: 60
+  # 生態域搜尋步長（格；數值越大越快但精度略粗）
+  biome-step-horizontal: 32
+  biome-step-vertical: 32
+  # 欲停用的目標鍵值（例如 "pale_garden" 或 "mansion"）
+  disabled-targets: []

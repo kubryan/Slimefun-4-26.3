@@ -3,6 +3,7 @@ package com.kubryan.sfutilitybridge.chunkloader;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.UUID;
 
@@ -10,6 +11,8 @@ import java.util.UUID;
  * 單一座區塊加載器的持久化狀態資料模型。
  */
 public final class ChunkLoaderRecord {
+
+    public static final int FUEL_BUFFER_SIZE = 27;
 
     private final String blockKey;
     private final String worldName;
@@ -23,6 +26,7 @@ public final class ChunkLoaderRecord {
     private boolean enabled;
     private boolean keepLoadedOffline;
     private double fuelSeconds;
+    private final ItemStack[] fuelBuffer = new ItemStack[FUEL_BUFFER_SIZE];
 
     public ChunkLoaderRecord(
             String blockKey,
@@ -86,17 +90,72 @@ public final class ChunkLoaderRecord {
     public double getFuelSeconds() { return fuelSeconds; }
     public void setFuelSeconds(double fuelSeconds) { this.fuelSeconds = Math.max(0.0, fuelSeconds); }
 
+    public ItemStack[] getFuelBuffer() {
+        return fuelBuffer;
+    }
+
+    public ItemStack getFuelBufferItem(int slot) {
+        if (slot < 0 || slot >= FUEL_BUFFER_SIZE) {
+            return null;
+        }
+        return fuelBuffer[slot];
+    }
+
+    public void setFuelBufferItem(int slot, ItemStack item) {
+        if (slot < 0 || slot >= FUEL_BUFFER_SIZE) {
+            return;
+        }
+        if (item == null || item.getType().isAir() || item.getAmount() <= 0) {
+            fuelBuffer[slot] = null;
+        } else {
+            fuelBuffer[slot] = item;
+        }
+    }
+
+    public int getUsedFuelBufferSlots() {
+        int count = 0;
+        for (ItemStack item : fuelBuffer) {
+            if (item != null && !item.getType().isAir() && item.getAmount() > 0) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public int getTotalFuelBufferItems() {
+        int total = 0;
+        for (ItemStack item : fuelBuffer) {
+            if (item != null && !item.getType().isAir() && item.getAmount() > 0) {
+                total += item.getAmount();
+            }
+        }
+        return total;
+    }
+
+    public void clearFuelBuffer() {
+        for (int i = 0; i < FUEL_BUFFER_SIZE; i++) {
+            fuelBuffer[i] = null;
+        }
+    }
+
     public Location toLocation() {
         World world = Bukkit.getWorld(worldName);
         return world == null ? null : new Location(world, x, y, z);
     }
 
     public ChunkLoaderRecord copy() {
-        return new ChunkLoaderRecord(
+        ChunkLoaderRecord clone = new ChunkLoaderRecord(
                 blockKey, worldName, x, y, z,
                 ownerUuid, ownerName, advanced, radius,
                 enabled, keepLoadedOffline, fuelSeconds
         );
+        for (int i = 0; i < FUEL_BUFFER_SIZE; i++) {
+            ItemStack item = fuelBuffer[i];
+            if (item != null && !item.getType().isAir() && item.getAmount() > 0) {
+                clone.fuelBuffer[i] = item.clone();
+            }
+        }
+        return clone;
     }
 
     public static String makeBlockKey(String worldName, int x, int y, int z) {

@@ -69,10 +69,6 @@ public class AutoRestockManager implements Listener {
         if (player.getGameMode() == GameMode.CREATIVE || !isRestockEnabledFor(player)) {
             return;
         }
-        if (plugin.getAffixManager() != null
-                && plugin.getAffixManager().getLockedSlots().hasActiveLock(player.getUniqueId())) {
-            return;
-        }
 
         ItemStack placedItem = event.getItemInHand();
         if (placedItem.getType().isAir() || placedItem.getAmount() > 1) {
@@ -124,10 +120,6 @@ public class AutoRestockManager implements Listener {
         if (player.getGameMode() == GameMode.CREATIVE || !isRestockEnabledFor(player)) {
             return;
         }
-        if (plugin.getAffixManager() != null
-                && plugin.getAffixManager().getLockedSlots().hasActiveLock(player.getUniqueId())) {
-            return;
-        }
 
         String toolSuffix = resolveToolCategory(event.getBrokenItem().getType());
         if (toolSuffix == null) {
@@ -177,11 +169,7 @@ public class AutoRestockManager implements Listener {
     }
 
     private boolean hasRestockBracelet(Player player) {
-        return plugin.getAccessoryManager() != null
-                && plugin.getAccessoryManager().getEffectEngine().hasActiveBracelet(
-                player,
-                com.kubryan.sfutilitybridge.accessory.AccessoryType.RESTOCK_AMP_BRACELET
-        );
+        return false;
     }
 
     private void scheduleSimilarRestock(Player player, EquipmentSlot hand, ItemStack template) {
@@ -223,10 +211,6 @@ public class AutoRestockManager implements Listener {
         if (item.getType().isAir() || item.getAmount() > 1 || item.getType() == Material.MILK_BUCKET) {
             return;
         }
-        if (plugin.getAffixManager() != null
-                && plugin.getAffixManager().getLockedSlots().hasActiveLock(player.getUniqueId())) {
-            return;
-        }
         ItemStack template = item.clone();
         template.setAmount(1);
         scheduleSimilarRestock(player, event.getHand(), template);
@@ -253,10 +237,6 @@ public class AutoRestockManager implements Listener {
         if (mat != Material.ENDER_PEARL && mat != Material.EXPERIENCE_BOTTLE
                 && mat != Material.SNOWBALL && mat != Material.EGG
                 && mat != Material.FIREWORK_ROCKET && mat != Material.WIND_CHARGE) {
-            return;
-        }
-        if (plugin.getAffixManager() != null
-                && plugin.getAffixManager().getLockedSlots().hasActiveLock(player.getUniqueId())) {
             return;
         }
         ItemStack template = item.clone();

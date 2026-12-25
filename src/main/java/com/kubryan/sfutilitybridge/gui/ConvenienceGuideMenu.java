@@ -14,7 +14,7 @@ import java.util.List;
 
 /**
  * 世界便利功能與互動技巧總覽選單（45 格唯讀介面）：
- * 集中展示世界互動類便利功能與近期五大核心新系統，讓玩家在終端內一眼看懂所有玩法。
+ * 集中展示世界互動類便利功能與近期核心新系統，讓玩家在終端內一眼看懂所有玩法。
  */
 public final class ConvenienceGuideMenu extends BaseMenu {
 
@@ -41,14 +41,20 @@ public final class ConvenienceGuideMenu extends BaseMenu {
         boolean villagerOn = plugin.getVillagerInventoryManager() != null && plugin.getVillagerInventoryManager().isFeatureEnabled();
         boolean leashOn = plugin.getLeashEnhancementManager() != null && plugin.getLeashEnhancementManager().isFeatureEnabled();
         boolean agroOn = plugin.getAgroMachineService() != null && plugin.getAgroMachineService().isFeatureEnabled();
-        boolean enchantOn = plugin.getSpecialEnchantManager() != null && plugin.getSpecialEnchantManager().isFeatureEnabled();
-        boolean affixOn = plugin.getAffixManager() != null && plugin.getAffixManager().getConfig().isEnabled();
-        boolean eliteOn = plugin.getEliteManager() != null && plugin.getEliteManager().getConfig().isEnabled();
         boolean fishingOn = plugin.getFishingManager() != null && plugin.getFishingManager().isFeatureEnabled();
-        boolean accOn = plugin.getAccessoryManager() != null && plugin.getAccessoryManager().isFeatureEnabled();
         boolean alchemyOn = plugin.getSoulFireAlchemyManager() != null && plugin.getSoulFireAlchemyManager().isFeatureEnabled();
+        boolean dyeOn = plugin.getWoolDyeInPlaceManager() != null && plugin.getWoolDyeInPlaceManager().isEnabled();
+        boolean compassOn = plugin.getBiomeCompassManager() != null && plugin.getBiomeCompassManager().isEnabled();
+        boolean gourmetOn = plugin.getGourmetCodexManager() != null && plugin.getGourmetCodexManager().isEnabled();
+        boolean boxOn = plugin.getCardboardBoxModule() != null && plugin.getCardboardBoxModule().isEnabled();
+        boolean afkOn = plugin.getAfkProtectionManager() != null && plugin.getAfkProtectionManager().isEnabled();
+        boolean squadOn = plugin.getSquadModule() != null && plugin.getSquadModule().getConfig().isEnabled();
+        boolean cleanupOn = plugin.getItemCleanupManager() != null && plugin.getItemCleanupManager().isEnabled();
+        boolean musicOn = plugin.getMusicModule() != null && plugin.getMusicModule().isEnabled();
+        boolean ponderOn = plugin.getMultiblockHologramManager() != null;
+        boolean encaseOn = plugin.getGlassDisplayManager() != null && plugin.getGlassDisplayManager().isEnabled();
 
-        // 第 2 排左到右展示 8 大便利功能（槽位 10..16 + 4）
+        // 第 2 排（10..16）：世界互動便利功能
         placeCard(10, Material.NAME_TAG,
                 "&e&l生物特化命名 " + statusBadge(namingOn),
                 List.of(
@@ -111,41 +117,8 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                         "&f▪ 林業管理器 &7（40 格大樹全砍補種） &8| &3自動漁網"
                 ));
 
-        placeCard(4, Material.ENCHANTED_BOOK,
-                "&d&lSFU 特殊附魔圖鑑 " + statusBadge(enchantOn),
-                List.of(
-                        "&7於黏液科技指南「&d裝備與強化&7」魔法工作台合成卷軸：",
-                        "&f▪ 初階／高階附魔卷軸 &7右鍵抽取 &e" + com.kubryan.sfutilitybridge.enchant.SpecialEnchantment.values().length + " 種&7原創特殊附魔書",
-                        "&f▪ &7支援鐵砧敲裝、同階合書升等，砂輪洗魔保留紅字詛咒",
-                        "&f▪ &7另支援 /rct 查詢鐵砧懲罰與「SFU 祛魔機」安全提取",
-                        "",
-                        "&e▸ 點擊開啟完整「特殊附魔圖鑑」（可篩選與查互斥）"
-                ));
-        slotActions.put(4, "enchant-codex");
-
-        // 第 3 排（槽位 20, 21, 22, 23, 24）：近期 5 大核心系統
-        placeCard(20, Material.SMITHING_TABLE,
-                "&5&l裝備詞綴與寶石粉 " + statusBadge(affixOn),
-                List.of(
-                        "&7於黏液指南合成「詞綴重鑄台」與「寶石鑲嵌台」",
-                        "&f▪ 重鑄台 &7：3 選 1 決定性預覽，保留既有寶石",
-                        "&f▪ 寶石粉取得 &7：將詞綴寶石丟地用&e鐵砧砸碎",
-                        "&8  或至 /acc 分解重複的探索寶物獲得寶石粉"
-                ));
-
-        placeCard(21, Material.NETHERITE_SWORD,
-                "&c&l菁英怪詞條圖鑑 " + statusBadge(eliteOn),
-                List.of(
-                        "&7自然生成怪物有機率強化為 &e★1～★4 菁英怪&7（共 &f" + com.kubryan.sfutilitybridge.elite.EliteAffix.values().length + " 種&7詞條）",
-                        "&f▪ 世界階級 &7：個人 5 階自由切換（/sfbridge tier）",
-                        "&f▪ 獎勵 &7：詞綴裝備、寶石、探索寶物與特殊附魔書",
-                        "&8領地內不會生成菁英怪；僕從／分裂體無掉落無經驗",
-                        "",
-                        "&e▸ 點擊開啟完整「菁英怪詞條圖鑑」（含反制技巧）"
-                ));
-        slotActions.put(21, "elite-codex");
-
-        placeCard(22, Material.FISHING_ROD,
+        // 第 3 排（19..25）：生態、收集與新 QoL 道具系統
+        placeCard(19, Material.FISHING_ROD,
                 "&3&l生態釣魚與圖鑑 " + statusBadge(fishingOn),
                 List.of(
                         "&7手持釣竿至不同生態域、日夜、雨天與深水垂釣",
@@ -154,22 +127,105 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                         "&8提示：自動漁網僅產原版魚獲，收集魚需手動垂釣"
                 ));
 
-        placeCard(23, Material.TOTEM_OF_UNDYING,
-                "&d&l飾品欄與藥水護符 " + statusBadge(accOn),
-                List.of(
-                        "&7指令 &e/acc &7開啟三大獨立子頁（護符／戰鬥／探索）",
-                        "&f▪ 藥水護符充能 &7：原版工作台放「SF 護符 + 正面藥水」",
-                        "&f▪ 機能手鐲 &7：經驗共鳴（分流 25%）與補給強化（冷卻 -25%）",
-                        "&8戰鬥中自動鎖定飾品頁，探索寶物可分解換寶石粉"
-                ));
-
-        placeCard(24, Material.SOUL_CAMPFIRE,
+        placeCard(20, Material.SOUL_CAMPFIRE,
                 "&b&l靈魂火焰世界內轉化 " + statusBadge(alchemyOn),
                 List.of(
                         "&7將純原版物品丟入藍色&b靈魂火焰&7分批轉化（每次 8 顆）：",
                         "&f▪ 沙子／紅沙 → 靈魂沙 &8| &f泥土 → 靈魂土",
                         "&f▪ 火把／燈籠／營火 → 對應靈魂版",
                         "&8每批 15% 機率熄火；投擲器丟入可於領地內自動化"
+                ));
+
+        placeCard(21, Material.RED_WOOL,
+                "&d&l放置方塊直接染色 " + statusBadge(dyeOn),
+                List.of(
+                        "&7手持 16 色染料&f直接右鍵&7已放置方塊（免蹲下、單格）：",
+                        "&f▪ 羊毛三形態 &7（完整／半磚／樓梯） &8| &f地毯",
+                        "&f▪ 玻璃／玻璃片 &7（含未染色直染，保留連線）",
+                        "&f▪ 蠟燭 &7（含原色直染，保留根數／點燃／含水）",
+                        "&8整合領地建築權限，附輕聲與輕量粉塵粒子；同色不扣"
+                ));
+
+        placeCard(22, Material.COMPASS,
+                "&b&l生態域指南針 " + statusBadge(compassOn),
+                List.of(
+                        "&7於黏液科技指南「&e建築工具&7」分類合成後右鍵開啟：",
+                        "&f▪ &7搜尋主世界／地獄／終界之&a生態域&7與&e精選原版遺蹟",
+                        "&f▪ &7整合 ActionBar 羅盤暫存追蹤（不佔用個人上限）",
+                        "&8鎖定後可一鍵轉存永久路徑點或分享給小隊"
+                ));
+
+        placeCard(23, Material.COOKED_SALMON,
+                "&6&l美食料理圖鑑 " + statusBadge(gourmetOn),
+                List.of(
+                        "&7指令：&f/sfbridge gourmet &7（或從生存分頁進入）",
+                        "&f▪ &7動態收錄 ExoticGarden／Gastronomicon／BreweryMenu",
+                        "&f▪ &7生態魚料理與 Slimefun 食物（&c不含原版食物&7）",
+                        "&8收集達 10%～100% 解鎖純外觀稱號（無數值加成）"
+                ));
+
+        placeCard(24, Material.PAPER,
+                "&e&l領地搬家「方塊打包箱」 " + statusBadge(boxOn),
+                List.of(
+                        "&7於黏液科技指南「&b物流與傳送&7」分類合成（單次消耗）：",
+                        "&f▪ &7右鍵領地內白名單容器 → 打包成&6地上紙箱方塊",
+                        "&f▪ &7挖下紙箱 → 掉出打包物品，放到領地新位置自動還原",
+                        "&8嚴禁界伏盒／背包套娃與 Slimefun 方塊；防爆炸活塞燃燒"
+                ));
+
+        placeCard(25, Material.CLOCK,
+                "&7&l智慧 AFK 掛機保護 " + statusBadge(afkOn),
+                List.of(
+                        "&7指令：&f/sfbridge afk &7（連動 EssentialsX AFK）",
+                        "&f▪ &7自動加上 &7[AFK] &7標記（避開重複）並取消怪物仇恨",
+                        "&f▪ &7防實體／活塞推擠、免疫岩漿／火焰／窒息",
+                        "&f▪ &7隊友 TPA／密語自動提示「目前掛機中」",
+                        "&8戰鬥後需滿 15 秒才啟動保護，防止戰鬥中避戰"
+                ));
+
+        // 第 4 排置中（29..33，對稱 5 格）：音樂／教學／展示／社群／伺服器清理
+        placeCard(29, Material.JUKEBOX,
+                "&d&l音樂播放器＆領地 BGM " + statusBadge(musicOn),
+                List.of(
+                        "&7指令：&f/music (/bgm) &8| &7探索分頁亦可開啟",
+                        "&f▪ &7支援原版唱片、NBS 樂譜與材質包 .ogg（智慧降級）",
+                        "&f▪ &7領地詳細管理內可設定專屬&d領地背景音樂",
+                        "&8預設靜默無提示，可於播放器內調整音量／靜音"
+                ));
+
+        placeCard(30, Material.SPECTRAL_ARROW,
+                "&b&lPonder 多方塊教學 " + statusBadge(ponderOn),
+                List.of(
+                        "&7指令：&f/ponder (/mbguide)",
+                        "&f▪ &7內建 10 座 Slimefun 核心多方塊＋所有 SFU 自訂多方塊",
+                        "&f▪ &7免板手直接在面前投影逐格動畫（上限 125 格）",
+                        "&8單擊控制播放／暫停、上一步／下一步、旋轉與整層模式"
+                ));
+
+        placeCard(31, Material.GLASS,
+                "&b&l展示玻璃封裝 " + statusBadge(encaseOn),
+                List.of(
+                        "&7替代舊版活塞卡龍蛋，重開機不消失、防爆炸活塞：",
+                        "&f▪ &7手持龍蛋對完整玻璃 &f蹲下 + 右鍵 &7直接封裝",
+                        "&f▪ &7指令 &f/encase &7封裝任意手持物品（手機免蹲下）",
+                        "&8敲破玻璃或輸入 /encase remove 無損取回；相容玻璃染色"
+                ));
+
+        placeCard(32, Material.SHIELD,
+                "&b&l統一小隊／共居群組 " + statusBadge(squadOn),
+                List.of(
+                        "&7指令：&f/squad (/sq) &7・隊頻：&f/sqc <訊息>",
+                        "&f▪ &7整合領地 TRUST／COOP 權限、共用路標與傳送門",
+                        "&f▪ &7可從主選單「帳號」分頁快速管理"
+                ));
+
+        placeCard(33, Material.HOPPER,
+                "&a&l內建地面掉落物清理 " + statusBadge(cleanupOn),
+                List.of(
+                        "&7指令：&f/sfbridge cleanup info",
+                        "&f▪ &7定時清理掉落物、卡牆箭矢（排除三叉戟）與經驗球",
+                        "&f▪ &7自動保護靈魂綁定、背包、界伏盒與玩家死亡掉落物",
+                        "&8僅於最後 10 秒以 ActionBar 倒數，完成後聊天欄回報 1 行"
                 ));
 
         // 返回主選單
@@ -210,12 +266,6 @@ public final class ConvenienceGuideMenu extends BaseMenu {
         if ("back".equals(action)) {
             playClickSound(viewer);
             new MainMenu(plugin, viewer, MainMenu.Category.SURVIVAL).open();
-        } else if ("enchant-codex".equals(action)) {
-            playClickSound(viewer);
-            new com.kubryan.sfutilitybridge.enchant.SpecialEnchantCodexMenu(plugin, viewer).open();
-        } else if ("elite-codex".equals(action)) {
-            playClickSound(viewer);
-            new com.kubryan.sfutilitybridge.elite.EliteAffixCodexMenu(plugin, viewer).open();
         }
     }
 }

@@ -82,6 +82,7 @@ public final class Claim {
     private boolean isPublic = false;
     private String description = "";
     private @Nullable String iconMaterial;
+    private @Nullable String musicTrackId;
     private final java.util.Set<UUID> bannedUuids = new java.util.LinkedHashSet<>();
 
     public Claim(
@@ -499,7 +500,21 @@ public final class Claim {
         copy.isPublic = this.isPublic;
         copy.description = this.description;
         copy.iconMaterial = this.iconMaterial;
+        copy.musicTrackId = this.musicTrackId;
         copy.bannedUuids.addAll(this.bannedUuids);
         return copy;
+    }
+
+    public @Nullable String musicTrackId() {
+        return musicTrackId;
+    }
+
+    public void setMusicTrackId(@Nullable String musicTrackId) {
+        this.musicTrackId = (musicTrackId == null || musicTrackId.isBlank()) ? null : musicTrackId.trim().toLowerCase(java.util.Locale.ROOT);
+        this.updatedAt = System.currentTimeMillis();
+    }
+
+    void loadMusicTrackRaw(@Nullable String musicTrackId) {
+        this.musicTrackId = (musicTrackId == null || musicTrackId.isBlank()) ? null : musicTrackId.trim().toLowerCase(java.util.Locale.ROOT);
     }
 }

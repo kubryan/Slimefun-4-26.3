@@ -1,0 +1,125 @@
+# ==============================================================================
+# SFUtilityBridge 音樂系統設定（gameplay/music.yml）
+# ------------------------------------------------------------------------------
+# 支援 VANILLA 原版唱片／音效、OGG_PACK 材質包音檔（智慧降級）與 NBS 音符盒樂譜。
+# 註：Dungeon 模組已移除，Phase 1 內建 WorldMusicProvider（預留 Land／Environment 介面）。
+# 修改後輸入 /music reload 或 /sfbridge reload music 即可單獨熱重載。
+# ==============================================================================
+
+music:
+  enabled: true
+
+  # 統一音效頻道：RECORDS（建議，獨立滑桿且不與原版隨機 BGM 重疊）或 MUSIC
+  sound-category: RECORDS
+
+  # 「正在播放」提示模式：NONE（預設靜默，僅在 /music 內顯示）/ ACTIONBAR / CHAT / BOSSBAR
+  now-playing-mode: NONE
+
+  # 區域／情境 BGM 切換防抖毫秒數與輪詢間隔（tick）
+  context-switch-debounce-ms: 1500
+  context-poll-interval-ticks: 20
+
+  # 個人收藏曲目數量上限
+  max-favorites-per-player: 30
+
+  # NBS 讀取安全上限（MB）
+  nbs-max-file-size-mb: 4
+
+  resource-pack:
+    # Paper 無法直接偵測 Geyser .mcpack 是否安裝完成。
+    # false = 保守降級（基岩版改播 fallbackId）；true = 已確認部署含 .ogg 之 .mcpack
+    bedrock-pack-assumed-loaded: false
+
+  # 區域／情境 BGM 設定（留空代表預設不強制播放）
+  contexts:
+    worlds:
+      world: ""
+      world_nether: ""
+      world_the_end: ""
+      default: ""
+
+  # 內建原版唱片範例曲庫（開箱即用）
+  tracks:
+    disc_pigstep:
+      title: "&cPigstep（豬靈舞步）"
+      artist: "Lena Raine"
+      category: "disc"
+      type: VANILLA
+      source: "music_disc.pigstep"
+      duration-seconds: 149
+      volume: 1.0
+      pitch: 1.0
+      icon: MUSIC_DISC_PIGSTEP
+      loop-by-default: true
+
+    disc_otherside:
+      title: "&aOtherside（彼岸）"
+      artist: "Lena Raine"
+      category: "disc"
+      type: VANILLA
+      source: "music_disc.otherside"
+      duration-seconds: 195
+      volume: 1.0
+      pitch: 1.0
+      icon: MUSIC_DISC_OTHERSIDE
+      loop-by-default: true
+
+    disc_relic:
+      title: "&eRelic（遺跡）"
+      artist: "Aaron Cherof"
+      category: "disc"
+      type: VANILLA
+      source: "music_disc.relic"
+      duration-seconds: 218
+      volume: 1.0
+      pitch: 1.0
+      icon: MUSIC_DISC_RELIC
+      loop-by-default: true
+
+    disc_cat:
+      title: "&bCat"
+      artist: "C418"
+      category: "chill"
+      type: VANILLA
+      source: "music_disc.cat"
+      duration-seconds: 185
+      volume: 1.0
+      pitch: 1.0
+      icon: MUSIC_DISC_CAT
+      loop-by-default: true
+
+    disc_stal:
+      title: "&7Stal"
+      artist: "C418"
+      category: "chill"
+      type: VANILLA
+      source: "music_disc.stal"
+      duration-seconds: 150
+      volume: 1.0
+      pitch: 1.0
+      icon: MUSIC_DISC_STAL
+      loop-by-default: true
+
+    # .ogg + 智慧降級範例（放入音檔並更新 sounds.json 後解除註解）
+    # custom_theme:
+    #   title: "&d自訂主題曲"
+    #   artist: "Server OST"
+    #   category: "adventure"
+    #   type: OGG_PACK
+    #   source: "sfutilitybridge:music.custom_theme"
+    #   duration-seconds: 120
+    #   fallback-id: "disc_otherside"
+    #   icon: NETHER_STAR
+    #   loop-by-default: true
+
+    # .nbs 範例（將檔案放到 plugins/SFUtilityBridge/music/town.nbs 後解除註解）
+    # nbs_town:
+    #   title: "&d微風小鎮 (NBS)"
+    #   artist: "NBS"
+    #   category: "chill"
+    #   type: NBS
+    #   source: "town.nbs"
+    #   duration-seconds: 0
+    #   fallback-id: "disc_cat"
+    #   icon: NOTE_BLOCK
+    #   loop-by-default: true

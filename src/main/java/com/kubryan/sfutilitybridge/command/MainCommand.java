@@ -81,6 +81,49 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args.length > 0 && args[0].equalsIgnoreCase("cleanup")) {
+            handleCleanupSubcommand(sender, args);
+            return true;
+        }
+
+        if (args.length > 0 && args[0].equalsIgnoreCase("afk")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(BaseMenu.colorizeItemText("&e此子指令僅供遊戲內玩家查詢自身掛機狀態。"));
+                return true;
+            }
+            var afk = plugin.getAfkProtectionManager();
+            if (afk == null) {
+                sender.sendMessage(BaseMenu.colorizeItemText("&e智慧 AFK 保護模組尚未初始化。"));
+                return true;
+            }
+            sender.sendMessage(BaseMenu.colorizeItemText(afk.formatStatusLine(player)));
+            return true;
+        }
+
+        if (args.length > 0 && args[0].equalsIgnoreCase("gourmet")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(BaseMenu.colorizeItemText("&e此子指令僅供遊戲內玩家開啟美食料理圖鑑。"));
+                return true;
+            }
+            var gourmet = plugin.getGourmetCodexManager();
+            if (gourmet == null || !gourmet.isEnabled()) {
+                sender.sendMessage(BaseMenu.colorizeItemText("&e美食料理圖鑑目前未啟用（gameplay/gourmet-codex.yml）。"));
+                return true;
+            }
+            gourmet.openCodex(player);
+            return true;
+        }
+
+        if (args.length > 0 && args[0].equalsIgnoreCase("box")) {
+            var box = plugin.getCardboardBoxModule();
+            if (box == null) {
+                sender.sendMessage(BaseMenu.colorizeItemText("&e方塊打包箱模組尚未初始化。"));
+                return true;
+            }
+            box.handleAdminCommand(sender, args);
+            return true;
+        }
+
         if (args.length > 0 && args[0].equalsIgnoreCase("quiz")) {
             handleQuizSubcommand(sender, args);
             return true;
@@ -97,29 +140,26 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        if (args.length > 0 && args[0].equalsIgnoreCase("affix")) {
-            handleAffixAdminSubcommand(sender, args);
-            return true;
-        }
-
-        if (args.length > 0 && args[0].equalsIgnoreCase("elite")) {
-            handleEliteAdminSubcommand(sender, args);
-            return true;
-        }
-
-        if (args.length > 0 && args[0].equalsIgnoreCase("apotheosis")) {
-            handleApotheosisAdminSubcommand(sender, args);
+        if (args.length > 0 && args[0].equalsIgnoreCase("rollback")) {
+            if (!sender.hasPermission(PERMISSION_ADMIN)) {
+                BaseMenu.sendConfigMessage(plugin, sender, "messages.no-permission", "&c你沒有使用此指令的權限。");
+                return true;
+            }
+            var rb = plugin.getLegacyItemRollbackService();
+            if (rb == null) {
+                sender.sendMessage(BaseMenu.colorizeItemText("&c無損回退服務尚未初始化。"));
+                return true;
+            }
+            var stats = rb.runFullOnlineSweep();
+            sender.sendMessage(BaseMenu.colorizeItemText(
+                    "&a[Rollback] 已完成掃描！清洗舊裝備 &e" + stats.cleanedItems()
+                            + " &a件、降回原版上限附魔 &e" + stats.clampedEnchants()
+                            + " &a項、清除實體／玩家殘留修飾符 &e" + stats.cleanedEntities() + " &a個。"));
             return true;
         }
 
         if (args.length > 0 && (args[0].equalsIgnoreCase("fish") || args[0].equalsIgnoreCase("fishing"))) {
             handleFishingSubcommand(sender, args);
-            return true;
-        }
-
-        if (args.length > 0 && args[0].equalsIgnoreCase("acc")) {
-            String[] forwarded = (args.length > 1) ? java.util.Arrays.copyOfRange(args, 1, args.length) : new String[0];
-            new com.kubryan.sfutilitybridge.accessory.AccessoryCommand(plugin).onCommand(sender, command, label, forwarded);
             return true;
         }
 
@@ -161,26 +201,6 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                     if (args.length >= 2 && plugin.getChatItemShowcaseManager() != null) {
                         plugin.getChatItemShowcaseManager().openSnapshot(player, args[1]);
                     }
-                    return true;
-                }
-                case "stats", "stat", "attr" -> {
-                    if (args.length >= 2 && "chat".equalsIgnoreCase(args[1])) {
-                        com.kubryan.sfutilitybridge.gui.StatsOverviewMenu.sendChatSummary(plugin, player);
-                    } else {
-                        new com.kubryan.sfutilitybridge.gui.StatsOverviewMenu(plugin, player).open();
-                    }
-                    return true;
-                }
-                case "tier", "tiers", "worldtier" -> {
-                    handleWorldTierSubcommand(player, args);
-                    return true;
-                }
-                case "enchants", "enchant", "enchantcodex" -> {
-                    new com.kubryan.sfutilitybridge.enchant.SpecialEnchantCodexMenu(plugin, player).open();
-                    return true;
-                }
-                case "elites", "elitecodex", "mobaffix" -> {
-                    new com.kubryan.sfutilitybridge.elite.EliteAffixCodexMenu(plugin, player).open();
                     return true;
                 }
                 case "shortcuts", "shortcut" -> {
@@ -339,6 +359,60 @@ public class MainCommand implements CommandExecutor, TabCompleter {
 
         new MainMenu(plugin, player).open();
         return true;
+    }
+
+    private void handleCleanupSubcommand(CommandSender sender, String[] args) {
+        var cleanup = plugin.getItemCleanupManager();
+        if (cleanup == null || !cleanup.isEnabled()) {
+            sender.sendMessage(BaseMenu.colorizeItemText("&e內建地面清理系統目前尚未啟用（system/cleanup.yml）。"));
+            return;
+        }
+        String action = (args.length >= 2) ? args[1].toLowerCase(Locale.ROOT) : "info";
+        switch (action) {
+            case "info", "status" -> {
+                String state = cleanup.isPaused() ? "&e暫停中" : "&a倒數中";
+                String time = com.kubryan.sfutilitybridge.cleanup.ItemCleanupPolicy.formatCountdown(cleanup.getRemainingSeconds());
+                sender.sendMessage(BaseMenu.colorizeItemText(
+                        "&7[掃地] 狀態：" + state + " &8｜ &7剩餘時間：&f" + time
+                                + " &8（&7週期 " + cleanup.getIntervalSeconds() + " 秒&8）"));
+                var last = cleanup.getLastResult();
+                if (last != null) {
+                    sender.sendMessage(BaseMenu.colorizeItemText(
+                            "&7[掃地] 上次結果：清除 &e" + last.removedItems() + " &7件掉落物、&e"
+                                    + last.removedArrows() + " &7支箭矢、&e" + last.removedOrbs()
+                                    + " &7顆經驗球（已保護 &b" + last.protectedItems() + " &7件）"));
+                }
+            }
+            case "now", "run" -> {
+                if (!sender.hasPermission(PERMISSION_ADMIN)) {
+                    BaseMenu.sendConfigMessage(plugin, sender, "messages.no-permission", "&c你沒有使用此指令的權限。");
+                    return;
+                }
+                var res = cleanup.executeCleanup();
+                if (!(sender instanceof Player) || !cleanup.getConfig().isBroadcastCleanResultChat()) {
+                    sender.sendMessage(BaseMenu.colorizeItemText(
+                            com.kubryan.sfutilitybridge.cleanup.ItemCleanupManager.formatChatResultLine(res)));
+                }
+            }
+            case "pause" -> {
+                if (!sender.hasPermission(PERMISSION_ADMIN)) {
+                    BaseMenu.sendConfigMessage(plugin, sender, "messages.no-permission", "&c你沒有使用此指令的權限。");
+                    return;
+                }
+                cleanup.setPaused(true);
+                sender.sendMessage(BaseMenu.colorizeItemText("&7[掃地] &e已暫停自動清理倒數。"));
+            }
+            case "resume" -> {
+                if (!sender.hasPermission(PERMISSION_ADMIN)) {
+                    BaseMenu.sendConfigMessage(plugin, sender, "messages.no-permission", "&c你沒有使用此指令的權限。");
+                    return;
+                }
+                cleanup.setPaused(false);
+                sender.sendMessage(BaseMenu.colorizeItemText("&7[掃地] &a已恢復自動清理倒數。"));
+            }
+            default -> sender.sendMessage(BaseMenu.colorizeItemText(
+                    "&e用法：&f/sfbridge cleanup [info|now|pause|resume]"));
+        }
     }
 
     private void handleRestartSubcommand(CommandSender sender, String[] args) {
@@ -620,6 +694,18 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             if ("restart".startsWith(prefix)) {
                 suggestions.add("restart");
             }
+            if ("cleanup".startsWith(prefix)) {
+                suggestions.add("cleanup");
+            }
+            if ("afk".startsWith(prefix)) {
+                suggestions.add("afk");
+            }
+            if ("gourmet".startsWith(prefix)) {
+                suggestions.add("gourmet");
+            }
+            if (sender.hasPermission(PERMISSION_ADMIN) && "box".startsWith(prefix)) {
+                suggestions.add("box");
+            }
             if ("quiz".startsWith(prefix)) {
                 suggestions.add("quiz");
             }
@@ -632,35 +718,14 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             if ("fish".startsWith(prefix)) {
                 suggestions.add("fish");
             }
-            if ("acc".startsWith(prefix)) {
-                suggestions.add("acc");
-            }
-            if ("stats".startsWith(prefix)) {
-                suggestions.add("stats");
-            }
-            if ("tier".startsWith(prefix)) {
-                suggestions.add("tier");
-            }
-            if ("enchants".startsWith(prefix)) {
-                suggestions.add("enchants");
-            }
-            if ("elites".startsWith(prefix)) {
-                suggestions.add("elites");
-            }
             if ("shortcuts".startsWith(prefix)) {
                 suggestions.add("shortcuts");
             }
             if (sender.hasPermission(PERMISSION_ADMIN) && "reload".startsWith(prefix)) {
                 suggestions.add("reload");
             }
-            if (sender.hasPermission(PERMISSION_ADMIN) && "affix".startsWith(prefix)) {
-                suggestions.add("affix");
-            }
-            if (sender.hasPermission(PERMISSION_ADMIN) && "elite".startsWith(prefix)) {
-                suggestions.add("elite");
-            }
-            if (sender.hasPermission(PERMISSION_ADMIN) && "apotheosis".startsWith(prefix)) {
-                suggestions.add("apotheosis");
+            if (sender.hasPermission(PERMISSION_ADMIN) && "rollback".startsWith(prefix)) {
+                suggestions.add("rollback");
             }
             return suggestions;
         }
@@ -693,6 +758,29 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 }
             }
             return sub;
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("box") && sender.hasPermission(PERMISSION_ADMIN)) {
+            String prefix = args[1].toLowerCase(Locale.ROOT);
+            List<String> sub = new ArrayList<>(3);
+            for (String s : List.of("info", "list", "recover")) {
+                if (s.startsWith(prefix)) {
+                    sub.add(s);
+                }
+            }
+            return sub;
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("cleanup")) {
+            String prefix = args[1].toLowerCase(Locale.ROOT);
+            List<String> subs = sender.hasPermission(PERMISSION_ADMIN)
+                    ? List.of("info", "now", "pause", "resume")
+                    : List.of("info");
+            List<String> out = new ArrayList<>();
+            for (String s : subs) {
+                if (s.startsWith(prefix)) {
+                    out.add(s);
+                }
+            }
+            return out;
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("restart")) {
             String prefix = args[1].toLowerCase(Locale.ROOT);
@@ -727,36 +815,6 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             }
             return sub;
         }
-        if (args.length == 2 && args[0].equalsIgnoreCase("affix") && sender.hasPermission(PERMISSION_ADMIN)) {
-            String prefix = args[1].toLowerCase(Locale.ROOT);
-            return List.of("givegem", "roll", "clear", "info", "reload").stream()
-                    .filter(s -> s.startsWith(prefix))
-                    .toList();
-        }
-        if (args.length == 2 && args[0].equalsIgnoreCase("elite") && sender.hasPermission(PERMISSION_ADMIN)) {
-            String prefix = args[1].toLowerCase(Locale.ROOT);
-            return List.of("spawn", "tier", "reload").stream()
-                    .filter(s -> s.startsWith(prefix))
-                    .toList();
-        }
-        if (args.length == 5 && args[0].equalsIgnoreCase("elite") && args[1].equalsIgnoreCase("spawn")
-                && sender.hasPermission(PERMISSION_ADMIN)) {
-            String raw = args[4];
-            int comma = raw.lastIndexOf(',');
-            String before = comma >= 0 ? raw.substring(0, comma + 1) : "";
-            String prefix = (comma >= 0 ? raw.substring(comma + 1) : raw).toLowerCase(Locale.ROOT);
-            return java.util.Arrays.stream(com.kubryan.sfutilitybridge.elite.EliteAffix.values())
-                    .map(com.kubryan.sfutilitybridge.elite.EliteAffix::getId)
-                    .filter(id -> id.startsWith(prefix))
-                    .map(id -> before + id)
-                    .toList();
-        }
-        if (args.length == 2 && args[0].equalsIgnoreCase("apotheosis") && sender.hasPermission(PERMISSION_ADMIN)) {
-            String prefix = args[1].toLowerCase(Locale.ROOT);
-            return List.of("givedust", "stats", "reload").stream()
-                    .filter(s -> s.startsWith(prefix))
-                    .toList();
-        }
         if (args.length == 2 && (args[0].equalsIgnoreCase("fish") || args[0].equalsIgnoreCase("fishing"))) {
             String prefix = args[1].toLowerCase(Locale.ROOT);
             List<String> opts = new ArrayList<>();
@@ -768,220 +826,6 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return opts;
         }
         return Collections.emptyList();
-    }
-
-    private void handleAffixAdminSubcommand(CommandSender sender, String[] args) {
-        if (!sender.hasPermission(PERMISSION_ADMIN)) {
-            BaseMenu.sendConfigMessage(plugin, sender, "messages.no-permission", "&c你沒有使用此指令的權限。");
-            return;
-        }
-        var mgr = plugin.getAffixManager();
-        if (mgr == null) {
-            sender.sendMessage(BaseMenu.colorizeItemText("&c[詞綴] 詞綴系統尚未初始化。"));
-            return;
-        }
-        if (args.length < 2) {
-            sender.sendMessage(BaseMenu.colorizeItemText("&e用法：/sfbridge affix <givegem|roll|clear|info|reload>"));
-            return;
-        }
-        String sub = args[1].toLowerCase(Locale.ROOT);
-        switch (sub) {
-            case "reload" -> {
-                plugin.reloadSingleModule("affix");
-                sender.sendMessage(BaseMenu.colorizeItemText("&a[詞綴] 已重新載入 gameplay/affix.yml。"));
-            }
-            case "givegem" -> {
-                if (!(sender instanceof Player player)) {
-                    sender.sendMessage(BaseMenu.colorizeItemText("&c此指令僅限玩家執行。"));
-                    return;
-                }
-                var type = args.length >= 3
-                        ? com.kubryan.sfutilitybridge.affix.GemType.fromId(args[2])
-                        : com.kubryan.sfutilitybridge.affix.GemType.RUBY;
-                var purity = args.length >= 4
-                        ? com.kubryan.sfutilitybridge.affix.GemPurity.fromId(args[3])
-                        : com.kubryan.sfutilitybridge.affix.GemPurity.NORMAL;
-                int amount = 1;
-                if (args.length >= 5) {
-                    try {
-                        amount = Math.clamp(Integer.parseInt(args[4]), 1, 64);
-                    } catch (NumberFormatException ignored) {
-                    }
-                }
-                if (type == null || purity == null) {
-                    sender.sendMessage(BaseMenu.colorizeItemText("&c無效的寶石種類或純度（ruby/sapphire/topaz/amethyst_gem；cracked/flawed/normal/flawless/perfect）。"));
-                    return;
-                }
-                player.getInventory().addItem(mgr.getGemCodec().createGem(type, purity, amount));
-                player.sendMessage(BaseMenu.colorizeItemText("&a[詞綴] 已發放 " + purity.getDisplayName() + type.getDisplayName() + " x" + amount));
-            }
-            case "roll" -> {
-                if (!(sender instanceof Player player)) {
-                    sender.sendMessage(BaseMenu.colorizeItemText("&c此指令僅限玩家執行。"));
-                    return;
-                }
-                var hand = player.getInventory().getItemInMainHand();
-                var cat = com.kubryan.sfutilitybridge.affix.EquipCategory.classify(hand, mgr.getConfig().getSlimefunWhitelist());
-                if (cat == null) {
-                    player.sendMessage(BaseMenu.colorizeItemText("&c手持物品不支援詞綴。"));
-                    return;
-                }
-                var rarity = args.length >= 3
-                        ? com.kubryan.sfutilitybridge.affix.AffixRarity.fromId(args[2])
-                        : com.kubryan.sfutilitybridge.affix.AffixRarity.EPIC;
-                if (rarity == null) {
-                    rarity = com.kubryan.sfutilitybridge.affix.AffixRarity.EPIC;
-                }
-                var data = com.kubryan.sfutilitybridge.affix.AffixItemCodec.rollWithRarity(
-                        new java.util.Random(), rarity, cat, hand.getType(), mgr.getConfig()
-                );
-                mgr.getCodec().write(hand, data);
-                mgr.getAttributeManager().syncAttributes(hand);
-                player.sendMessage(BaseMenu.colorizeItemText("&a[詞綴] 已為手持裝備套用 " + rarity.getColoredName() + " &a詞綴。"));
-            }
-            case "clear" -> {
-                if (!(sender instanceof Player player)) {
-                    sender.sendMessage(BaseMenu.colorizeItemText("&c此指令僅限玩家執行。"));
-                    return;
-                }
-                var hand = player.getInventory().getItemInMainHand();
-                mgr.getCodec().write(hand, null);
-                mgr.getAttributeManager().syncAttributes(hand);
-                player.sendMessage(BaseMenu.colorizeItemText("&a[詞綴] 已清除手持裝備的詞綴與寶石。"));
-            }
-            case "info" -> sender.sendMessage(BaseMenu.colorizeItemText(
-                    "&d[詞綴] 啟用=" + mgr.getConfig().isEnabled()
-                            + " | 全域倍率=" + mgr.getConfig().getGlobalMultiplier()
-                            + " | SF白名單=" + mgr.getConfig().getSlimefunWhitelist().size() + " 項"
-            ));
-            default -> sender.sendMessage(BaseMenu.colorizeItemText("&e用法：/sfbridge affix <givegem|roll|clear|info|reload>"));
-        }
-    }
-
-    private void handleEliteAdminSubcommand(CommandSender sender, String[] args) {
-        if (!sender.hasPermission(PERMISSION_ADMIN)) {
-            BaseMenu.sendConfigMessage(plugin, sender, "messages.no-permission", "&c你沒有使用此指令的權限。");
-            return;
-        }
-        var mgr = plugin.getEliteManager();
-        if (mgr == null) {
-            sender.sendMessage(BaseMenu.colorizeItemText("&c[菁英] 菁英怪系統尚未初始化。"));
-            return;
-        }
-        if (args.length < 2) {
-            sender.sendMessage(BaseMenu.colorizeItemText("&e用法：/sfbridge elite <spawn|tier|reload>"));
-            return;
-        }
-        String sub = args[1].toLowerCase(Locale.ROOT);
-        switch (sub) {
-            case "reload" -> {
-                plugin.reloadSingleModule("elite");
-                sender.sendMessage(BaseMenu.colorizeItemText("&a[菁英] 已重新載入 gameplay/elite.yml。"));
-            }
-            case "tier" -> {
-                if (!(sender instanceof Player player)) {
-                    sender.sendMessage(BaseMenu.colorizeItemText("&c此指令僅限玩家執行。"));
-                    return;
-                }
-                int tier = mgr.resolveWorldTier(player.getWorld());
-                player.sendMessage(BaseMenu.colorizeItemText(
-                        "&6[菁英] 世界 &f" + player.getWorld().getName() + " &6難度階級：&eTier +" + tier
-                ));
-            }
-            case "spawn" -> {
-                if (!(sender instanceof Player player)) {
-                    sender.sendMessage(BaseMenu.colorizeItemText("&c此指令僅限玩家執行。"));
-                    return;
-                }
-                org.bukkit.entity.EntityType type = org.bukkit.entity.EntityType.ZOMBIE;
-                if (args.length >= 3) {
-                    try {
-                        type = org.bukkit.entity.EntityType.valueOf(args[2].toUpperCase(Locale.ROOT));
-                    } catch (IllegalArgumentException ex) {
-                        player.sendMessage(BaseMenu.colorizeItemText("&c未知生物類型：" + args[2]));
-                        return;
-                    }
-                }
-                int stars = 2;
-                if (args.length >= 4) {
-                    try {
-                        stars = Math.clamp(Integer.parseInt(args[3]), 1, 4);
-                    } catch (NumberFormatException ignored) {
-                    }
-                }
-                java.util.Set<com.kubryan.sfutilitybridge.elite.EliteAffix> explicit = null;
-                if (args.length >= 5) {
-                    explicit = java.util.EnumSet.noneOf(com.kubryan.sfutilitybridge.elite.EliteAffix.class);
-                    for (String token : args[4].split(",")) {
-                        var parsed = com.kubryan.sfutilitybridge.elite.EliteAffix.fromId(token);
-                        if (parsed != null) {
-                            explicit.add(parsed);
-                        }
-                    }
-                    if (explicit.isEmpty()) {
-                        player.sendMessage(BaseMenu.colorizeItemText("&c找不到有效的詞條 ID：" + args[4]));
-                        return;
-                    }
-                }
-                var spawned = mgr.spawnEliteAt(player.getLocation(), type, stars, explicit);
-                if (spawned == null) {
-                    player.sendMessage(BaseMenu.colorizeItemText("&c生成失敗（該生物非 LivingEntity）。"));
-                } else {
-                    String extra = (explicit != null) ? "（指定詞條：" + args[4] + "）" : "";
-                    player.sendMessage(BaseMenu.colorizeItemText("&a[菁英] 已生成 ★" + stars + " " + type.name() + extra + "！"));
-                }
-            }
-            default -> sender.sendMessage(BaseMenu.colorizeItemText("&e用法：/sfbridge elite <spawn|tier|reload>"));
-        }
-    }
-
-    private void handleApotheosisAdminSubcommand(CommandSender sender, String[] args) {
-        if (!sender.hasPermission(PERMISSION_ADMIN)) {
-            BaseMenu.sendConfigMessage(plugin, sender, "messages.no-permission", "&c你沒有使用此指令的權限。");
-            return;
-        }
-        var mgr = plugin.getApotheosisManager();
-        if (mgr == null) {
-            sender.sendMessage(BaseMenu.colorizeItemText("&c[Apotheosis] 擴充包尚未初始化。"));
-            return;
-        }
-        if (args.length < 2) {
-            sender.sendMessage(BaseMenu.colorizeItemText("&e用法：/sfbridge apotheosis <givedust|stats|reload>"));
-            return;
-        }
-        switch (args[1].toLowerCase(Locale.ROOT)) {
-            case "reload" -> {
-                plugin.reloadSingleModule("apotheosis");
-                sender.sendMessage(BaseMenu.colorizeItemText("&a[Apotheosis] 已重新載入 gameplay/apotheosis-expansion.yml。"));
-            }
-            case "givedust" -> {
-                if (!(sender instanceof Player player)) {
-                    sender.sendMessage(BaseMenu.colorizeItemText("&c此指令僅限玩家執行。"));
-                    return;
-                }
-                int amount = 8;
-                if (args.length >= 3) {
-                    try {
-                        amount = Math.clamp(Integer.parseInt(args[2]), 1, 64);
-                    } catch (NumberFormatException ignored) {
-                    }
-                }
-                player.getInventory().addItem(mgr.getGemDustCodec().createDust(amount));
-                player.sendMessage(BaseMenu.colorizeItemText("&a[Apotheosis] 已發放詞綴寶石粉 x" + amount + "。"));
-            }
-            case "stats" -> {
-                var cfg = mgr.getConfig();
-                sender.sendMessage(BaseMenu.colorizeItemText(
-                        "&d[Apotheosis] 總開關=" + cfg.isEnabled()
-                                + " | 刷怪籠=" + cfg.isSpawnerModdingEnabled()
-                                + " | 寶石粉=" + cfg.isGemCrushingEnabled()
-                                + " | 附魔台=" + cfg.isEnchantingStatsEnabled()
-                                + " | 個人箱=" + cfg.isInstancedLootEnabled()
-                                + " | 流氓籠=" + cfg.isRogueSpawnersEnabled()
-                ));
-            }
-            default -> sender.sendMessage(BaseMenu.colorizeItemText("&e用法：/sfbridge apotheosis <givedust|stats|reload>"));
-        }
     }
 
     private void handleFishingSubcommand(CommandSender sender, String[] args) {
@@ -1029,57 +873,4 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         }
     }
 
-    private void handleWorldTierSubcommand(Player player, String[] args) {
-        var eliteMgr = plugin.getEliteManager();
-        if (eliteMgr == null) {
-            player.sendMessage(BaseMenu.colorizeItemText("&c[世界階級] 菁英怪與世界階級系統目前未啟用。"));
-            return;
-        }
-        var tierMgr = eliteMgr.getPersonalTierManager();
-        if (args.length < 2 || "menu".equalsIgnoreCase(args[1])) {
-            new com.kubryan.sfutilitybridge.gui.WorldTierMenu(plugin, player).open();
-            return;
-        }
-        switch (args[1].toLowerCase(Locale.ROOT)) {
-            case "set" -> {
-                if (args.length < 3) {
-                    player.sendMessage(BaseMenu.colorizeItemText("&e用法：/sfbridge tier set <0-4>"));
-                    return;
-                }
-                try {
-                    int lvl = Integer.parseInt(args[2]);
-                    String err = tierMgr.selectTier(player, lvl);
-                    if (err != null) {
-                        player.sendMessage(BaseMenu.colorizeItemText("&c[世界階級] " + err));
-                    }
-                } catch (NumberFormatException ex) {
-                    player.sendMessage(BaseMenu.colorizeItemText("&c請輸入 0～4 的數字。"));
-                }
-            }
-            case "unlock" -> {
-                if (!player.hasPermission(PERMISSION_ADMIN)) {
-                    player.sendMessage(BaseMenu.colorizeItemText("&c你沒有權限執行此指令。"));
-                    return;
-                }
-                if (args.length < 4) {
-                    player.sendMessage(BaseMenu.colorizeItemText("&e用法：/sfbridge tier unlock <玩家> <0-4>"));
-                    return;
-                }
-                Player target = org.bukkit.Bukkit.getPlayerExact(args[2]);
-                if (target == null) {
-                    player.sendMessage(BaseMenu.colorizeItemText("&c找不到在線玩家：" + args[2]));
-                    return;
-                }
-                try {
-                    int lvl = Math.clamp(Integer.parseInt(args[3]), 0, 4);
-                    tierMgr.adminUnlockUpTo(target.getUniqueId(), lvl);
-                    player.sendMessage(BaseMenu.colorizeItemText("&a[世界階級] 已為 " + target.getName() + " 解鎖至 T" + lvl + "。"));
-                    target.sendMessage(BaseMenu.colorizeItemText("&6[世界階級] &a管理員已為你解鎖至 T" + lvl + "（輸入 /sfbridge tier 切換）。"));
-                } catch (NumberFormatException ex) {
-                    player.sendMessage(BaseMenu.colorizeItemText("&c請輸入 0～4 的數字。"));
-                }
-            }
-            default -> player.sendMessage(BaseMenu.colorizeItemText("&e用法：/sfbridge tier [menu|set <0-4>|unlock <玩家> <0-4>]"));
-        }
-    }
 }

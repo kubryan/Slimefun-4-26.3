@@ -114,3 +114,20 @@ resource-pack:
   required: false
   delay-ticks: 20
   prompt: "&b[SFUtilityBridge] &f套用伺服器專屬附加材質包"
+
+# 原地染色（手持 16 色染料右鍵已放置方塊原地換色；單次 1 格、支援未染色玻璃／玻璃片／蠟燭直染）
+wool-dye-in-place:
+  enabled: true
+  particles: true
+  categories:
+    wool: true
+    carpet: true
+    glass: true
+    candle: true
+
+# 展示玻璃封裝（將龍蛋或任意物品居中封裝進玻璃／染色玻璃／遮光玻璃）
+# 雙端分流：Java 版顯示 BlockDisplay/ItemDisplay；基岩版顯示鎖定於玻璃內的專屬浮空物品實體，互不重疊
+glass-display:
+  enabled: true
+  # 基岩版展示物品於玻璃內的垂直微調偏移（相對於玻璃方塊底部 Y，預設 0.25 剛好居中）
+  bedrock-item-y-offset: 0.25

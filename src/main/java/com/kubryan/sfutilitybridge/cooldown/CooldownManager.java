@@ -74,13 +74,6 @@ public class CooldownManager {
         }
 
         long durationMs = seconds * 1000L;
-        if (plugin.getAccessoryManager() != null
-                && plugin.getAccessoryManager().getEffectEngine().hasActiveBracelet(
-                player,
-                com.kubryan.sfutilitybridge.accessory.AccessoryType.RESTOCK_AMP_BRACELET
-        )) {
-            durationMs = Math.round(durationMs * 0.75);
-        }
 
         long now = System.currentTimeMillis();
         Map<UUID, Long> actionMap = cooldowns.computeIfAbsent(actionKey, key -> new ConcurrentHashMap<>());

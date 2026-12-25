@@ -131,9 +131,6 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
     @Override
     public CompletableFuture<ServiceResult> setHome(Player player, String homeName) {
         return supplyOnMainThread(() -> {
-            if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(player.getWorld())) {
-                return ServiceResult.fail("messages.dungeon-teleport-blocked", "&c[地牢] 地牢實例內禁止設定家園。");
-            }
             if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
                 return ServiceResult.fail("messages.soul-action-blocked", "&e靈魂出竅期間無法設定家園，請先回魂！");
             }
@@ -179,9 +176,6 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
     @Override
     public CompletableFuture<ServiceResult> renameHome(Player player, String oldName, String newName) {
         return supplyOnMainThread(() -> {
-            if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(player.getWorld())) {
-                return ServiceResult.fail("messages.dungeon-teleport-blocked", "&c[地牢] 地牢實例內禁止設定家園。");
-            }
             if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
                 return ServiceResult.fail("messages.soul-action-blocked", "&e靈魂出竅期間無法設定家園，請先回魂！");
             }
@@ -366,9 +360,6 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
                 ));
             }
 
-            if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(homeLocation.getWorld())) {
-                return CompletableFuture.completedFuture(ServiceResult.fail("messages.dungeon-teleport-blocked", "&c[地牢] 無法透過家園傳送進入地牢實例。"));
-            }
             HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
             if (animManager != null && animManager.isAnimationEnabledFor(player)) {
                 if (!player.getWorld().equals(homeLocation.getWorld())
@@ -475,7 +466,7 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
                     plugin.getLogger().log(Level.WARNING, "扣除 Essentials home 傳送費用失敗: " + player.getName(), ex);
                 }
             }
-            if (origin != null && origin.getWorld() != null && (plugin.getDungeonManager() == null || !plugin.getDungeonManager().isDungeonWorld(origin.getWorld())) && liveUser.isAuthorized("essentials.back.onteleport")) {
+            if (origin != null && origin.getWorld() != null && liveUser.isAuthorized("essentials.back.onteleport")) {
                 liveUser.setLastLocation(origin);
             }
             liveUser.setLastTeleportTimestamp(System.currentTimeMillis());
@@ -587,9 +578,6 @@ public class EssentialsHomeService extends EssentialsServiceSupport implements H
     @Override
     public CompletableFuture<ServiceResult> relocateHome(Player player, String homeName) {
         return supplyOnMainThread(() -> {
-            if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(player.getWorld())) {
-                return ServiceResult.fail("messages.dungeon-teleport-blocked", "&c[地牢] 地牢實例內禁止更新家園位置。");
-            }
             if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
                 return ServiceResult.fail("messages.soul-action-blocked", "&e靈魂出竅期間無法更新家園位置，請先回魂！");
             }

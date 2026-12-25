@@ -163,22 +163,6 @@ final class MainMenuClickRouter {
                 playClickSound(player);
                 openSubMenu(player, () -> new ConvenienceGuideMenu(plugin, player).open());
             }
-            case "stats-overview" -> {
-                playClickSound(player);
-                openSubMenu(player, () -> new StatsOverviewMenu(plugin, player).open());
-            }
-            case "world-tier" -> {
-                playClickSound(player);
-                openSubMenu(player, () -> new WorldTierMenu(plugin, player).open());
-            }
-            case "enchant-codex" -> {
-                playClickSound(player);
-                openSubMenu(player, () -> new com.kubryan.sfutilitybridge.enchant.SpecialEnchantCodexMenu(plugin, player).open());
-            }
-            case "elite-codex" -> {
-                playClickSound(player);
-                openSubMenu(player, () -> new com.kubryan.sfutilitybridge.elite.EliteAffixCodexMenu(plugin, player).open());
-            }
             case "mcmmo-skills" -> {
                 var mgr = plugin.getMcMmoBridgeManager();
                 if (mgr != null && mgr.isAvailable()) {
@@ -193,18 +177,11 @@ final class MainMenuClickRouter {
                     openSubMenu(player, () -> mgr.openCodex(player));
                 }
             }
-            case "dungeon-menu" -> {
-                var mgr = plugin.getDungeonManager();
-                if (mgr != null && mgr.isFeatureEnabled()) {
+            case "gourmet-codex" -> {
+                var mgr = plugin.getGourmetCodexManager();
+                if (mgr != null && mgr.isEnabled()) {
                     playClickSound(player);
-                    openSubMenu(player, () -> new com.kubryan.sfutilitybridge.dungeon.DungeonMenu(plugin, player, mgr).open());
-                }
-            }
-            case "accessory-hub" -> {
-                var mgr = plugin.getAccessoryManager();
-                if (mgr != null && mgr.isFeatureEnabled()) {
-                    playClickSound(player);
-                    openSubMenu(player, () -> mgr.openHub(player));
+                    openSubMenu(player, () -> mgr.openCodex(player));
                 }
             }
             case "preferences-hub" -> {
@@ -260,6 +237,79 @@ final class MainMenuClickRouter {
                 com.kubryan.sfutilitybridge.backpack.BackpackQuickService.quickOpen(plugin, player);
             }
             case "auto-restart-status" -> handleAutoRestartStatusClick(player);
+            case "biome-compass" -> {
+                var mgr = plugin.getBiomeCompassManager();
+                if (mgr == null || !mgr.isEnabled()) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e生態域指南針目前尚未啟用。");
+                    return;
+                }
+                boolean hasCompass = false;
+                for (org.bukkit.inventory.ItemStack item : player.getInventory().getContents()) {
+                    if (mgr.isBiomeCompass(item)) {
+                        hasCompass = true;
+                        break;
+                    }
+                }
+                if (hasCompass) {
+                    playClickSound(player);
+                    openSubMenu(player, () -> mgr.openMenu(player));
+                } else {
+                    playErrorSound(player);
+                    player.sendMessage(colorizeItemText(
+                            "&e[生態域指南針] 請先於黏液科技指南「&f建築工具&e」分類合成專屬道具後再使用！"));
+                }
+            }
+            case "cleanup-status" -> {
+                var cleanup = plugin.getItemCleanupManager();
+                if (cleanup == null || !cleanup.isEnabled()) {
+                    playErrorSound(player);
+                    player.sendMessage(colorizeItemText("&e內建地面清理系統目前尚未啟用。"));
+                    return;
+                }
+                playClickSound(player);
+                String state = cleanup.isPaused() ? "&e暫停中" : "&a倒數中";
+                String remain = com.kubryan.sfutilitybridge.cleanup.ItemCleanupPolicy.formatCountdown(cleanup.getRemainingSeconds());
+                player.sendMessage(colorizeItemText(
+                        "&a[地面清理] &7狀態：" + state + " &8｜ &7距離下次清理尚餘 &e" + remain
+                                + " &8（週期 " + cleanup.getIntervalSeconds() + " 秒，保護靈魂綁定／背包／界伏盒／死亡掉落物）"));
+            }
+            case "afk-status" -> {
+                var afk = plugin.getAfkProtectionManager();
+                if (afk == null || !afk.isEnabled()) {
+                    playErrorSound(player);
+                    player.sendMessage(colorizeItemText("&e智慧 AFK 掛機保護目前尚未啟用。"));
+                    return;
+                }
+                playClickSound(player);
+                player.sendMessage(colorizeItemText(afk.formatStatusLine(player)));
+            }
+            case "music-player" -> {
+                var music = plugin.getMusicModule();
+                if (music == null || !music.isEnabled()) {
+                    playErrorSound(player);
+                    player.sendMessage(colorizeItemText("&e音樂系統目前尚未啟用（gameplay/music.yml）。"));
+                    return;
+                }
+                playClickSound(player);
+                openSubMenu(player, () -> music.openMenu(player));
+            }
+            case "squad-hub" -> {
+                var sqModule = plugin.getSquadModule();
+                if (sqModule == null || !sqModule.getManager().isEnabled()) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e統一小隊系統目前尚未啟用。");
+                    return;
+                }
+                playClickSound(player);
+                if (plugin.getBedrockFormManager() != null && plugin.getBedrockFormManager().isAvailableFor(player)) {
+                    if (plugin.getBedrockFormManager().openSquadHome(player)) {
+                        return;
+                    }
+                }
+                openSubMenu(player, () -> new com.kubryan.sfutilitybridge.squad.SquadMenu(
+                        plugin, player, com.kubryan.sfutilitybridge.squad.SquadMenu.Tab.HOME).open());
+            }
             case "resource-pack" -> handleResourcePackClick(player, event.isRightClick());
             case "research" -> {
                 if (!plugin.getConfig().getBoolean("research.enabled", true)) {

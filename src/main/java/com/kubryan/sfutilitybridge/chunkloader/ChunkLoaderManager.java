@@ -229,16 +229,35 @@ public class ChunkLoaderManager implements Listener {
 
         boolean needsReconcile = false;
         for (ChunkLoaderRecord record : loaders.values()) {
-            if (getRuntimeState(record) != RuntimeState.ACTIVE) {
+            if (!record.isEnabled()) {
                 continue;
             }
+            if (!record.isKeepLoadedOffline() && !isOwnerOnline(record.getOwnerUuid())) {
+                continue;
+            }
+
+            if (record.getFuelSeconds() <= 0.0) {
+                if (tryAutoConsumeOne(record)) {
+                    dirty = true;
+                    needsReconcile = true;
+                }
+                continue;
+            }
+
             double burn = getBurnMultiplier(record.getRadius());
             double next = record.getFuelSeconds() - burn;
             if (next <= 0.0) {
                 record.setFuelSeconds(0.0);
-                needsReconcile = true;
+                // 時間耗盡瞬間自動從緩存區補充 1 個燃料，無縫維持區塊票券
+                if (!tryAutoConsumeOne(record)) {
+                    needsReconcile = true;
+                }
             } else {
                 record.setFuelSeconds(next);
+                // 快耗盡（<= 5 秒消耗量）時提前補吃 1 個燃料，確保畫面平順
+                if (next <= burn * 5.0) {
+                    tryAutoConsumeOne(record);
+                }
             }
             dirty = true;
         }
@@ -367,7 +386,9 @@ public class ChunkLoaderManager implements Listener {
             return;
         }
         String key = ChunkLoaderRecord.makeBlockKey(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
-        if (loaders.remove(key) != null) {
+        ChunkLoaderRecord removed = loaders.remove(key);
+        if (removed != null) {
+            dropFuelBuffer(removed, block.getLocation());
             reconcileTickets();
             saveNowAsync();
         }
@@ -435,6 +456,163 @@ public class ChunkLoaderManager implements Listener {
             record.setOwnerName(player.getName());
         }
         new ChunkLoaderMenu(plugin, this, player, record).open();
+    }
+
+    /**
+     * 嘗試從燃料緩存區自動消耗 1 個支援燃料補充運轉時間。
+     * 回傳 true 代表成功補充。
+     */
+    public boolean tryAutoConsumeOne(ChunkLoaderRecord record) {
+        if (record == null) {
+            return false;
+        }
+        double current = record.getFuelSeconds();
+        if (current >= maxFuelSeconds) {
+            return false;
+        }
+        ItemStack[] buffer = record.getFuelBuffer();
+        for (int i = 0; i < buffer.length; i++) {
+            ItemStack stack = buffer[i];
+            int sec = getFuelSecondsPerItem(stack);
+            if (sec <= 0) {
+                continue;
+            }
+            if (current + sec > maxFuelSeconds && current > 0.0) {
+                continue;
+            }
+            double added = Math.min(sec, maxFuelSeconds - current);
+            if (added <= 0.0) {
+                continue;
+            }
+            int remain = stack.getAmount() - 1;
+            if (remain <= 0) {
+                buffer[i] = null;
+            } else {
+                stack.setAmount(remain);
+            }
+            record.setFuelSeconds(current + added);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 將指定物品最多 {@code maxAmount} 個放入燃料緩存區，回傳實際放入數量（不更動 {@code source}）。
+     * 優先疊加到既有同類物品格，再填入空格；若加載器原本已耗盡燃料則立即自動補充 1 個。
+     */
+    public int insertFuelIntoBuffer(ChunkLoaderRecord record, ItemStack source, int maxAmount) {
+        if (record == null || source == null || source.getType().isAir() || maxAmount <= 0) {
+            return 0;
+        }
+        if (getFuelSecondsPerItem(source) <= 0) {
+            return 0;
+        }
+        int remaining = Math.min(maxAmount, source.getAmount());
+        int inserted = 0;
+        ItemStack[] buffer = record.getFuelBuffer();
+        int maxStack = Math.max(1, source.getMaxStackSize());
+
+        // 第一輪：疊加至既有相同物品格
+        for (int i = 0; i < buffer.length && remaining > 0; i++) {
+            ItemStack slotItem = buffer[i];
+            if (slotItem == null || slotItem.getType().isAir() || !slotItem.isSimilar(source)) {
+                continue;
+            }
+            int space = maxStack - slotItem.getAmount();
+            if (space <= 0) {
+                continue;
+            }
+            int add = Math.min(space, remaining);
+            slotItem.setAmount(slotItem.getAmount() + add);
+            remaining -= add;
+            inserted += add;
+        }
+
+        // 第二輪：填入空格
+        for (int i = 0; i < buffer.length && remaining > 0; i++) {
+            ItemStack slotItem = buffer[i];
+            if (slotItem != null && !slotItem.getType().isAir() && slotItem.getAmount() > 0) {
+                continue;
+            }
+            int add = Math.min(maxStack, remaining);
+            ItemStack placed = source.clone();
+            placed.setAmount(add);
+            buffer[i] = placed;
+            remaining -= add;
+            inserted += add;
+        }
+
+        if (inserted > 0) {
+            onFuelBufferChanged(record);
+        }
+        return inserted;
+    }
+
+    /**
+     * 從燃料緩存區指定格位取出最多 {@code maxAmount} 個回到玩家背包（背包滿則保留在緩存區，絕不吞物品）。
+     */
+    public int takeFuelFromBuffer(ChunkLoaderRecord record, int bufferSlot, Player player, int maxAmount) {
+        if (record == null || player == null || maxAmount <= 0) {
+            return 0;
+        }
+        ItemStack slotItem = record.getFuelBufferItem(bufferSlot);
+        if (slotItem == null || slotItem.getType().isAir() || slotItem.getAmount() <= 0) {
+            return 0;
+        }
+        int want = Math.min(maxAmount, slotItem.getAmount());
+        ItemStack toGive = slotItem.clone();
+        toGive.setAmount(want);
+        Map<Integer, ItemStack> leftovers = player.getInventory().addItem(toGive);
+        int notFit = 0;
+        for (ItemStack leftover : leftovers.values()) {
+            if (leftover != null && !leftover.getType().isAir()) {
+                notFit += leftover.getAmount();
+            }
+        }
+        int moved = want - notFit;
+        if (moved <= 0) {
+            return 0;
+        }
+        int remain = slotItem.getAmount() - moved;
+        if (remain <= 0) {
+            record.setFuelBufferItem(bufferSlot, null);
+        } else {
+            slotItem.setAmount(remain);
+        }
+        saveNowAsync();
+        return moved;
+    }
+
+    public void onFuelBufferChanged(ChunkLoaderRecord record) {
+        if (record == null) {
+            return;
+        }
+        if (record.isEnabled()
+                && record.getFuelSeconds() <= 0.0
+                && (record.isKeepLoadedOffline() || isOwnerOnline(record.getOwnerUuid()))) {
+            tryAutoConsumeOne(record);
+        }
+        reconcileTickets();
+        saveNowAsync();
+    }
+
+    /**
+     * 將燃料緩存區內尚未消耗的物品全部自然掉落在指定座標，並清空緩存區。
+     */
+    public void dropFuelBuffer(ChunkLoaderRecord record, Location location) {
+        if (record == null || location == null || location.getWorld() == null) {
+            return;
+        }
+        World world = location.getWorld();
+        Location dropLoc = location.clone().add(0.5, 0.5, 0.5);
+        ItemStack[] buffer = record.getFuelBuffer();
+        for (int i = 0; i < buffer.length; i++) {
+            ItemStack item = buffer[i];
+            if (item != null && !item.getType().isAir() && item.getAmount() > 0) {
+                world.dropItemNaturally(dropLoc, item.clone());
+                buffer[i] = null;
+            }
+        }
     }
 
     /**
@@ -545,7 +723,9 @@ public class ChunkLoaderManager implements Listener {
         boolean removed = false;
         for (Block block : blocks) {
             String key = ChunkLoaderRecord.makeBlockKey(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
-            if (loaders.remove(key) != null) {
+            ChunkLoaderRecord rec = loaders.remove(key);
+            if (rec != null) {
+                dropFuelBuffer(rec, block.getLocation());
                 removed = true;
             }
         }

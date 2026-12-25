@@ -16,7 +16,7 @@ import java.util.List;
 
 /**
  * 個人功能總控面板（54 格單頁整合介面）：
- * 集中管理全部 14 項個人生存／HUD／便利開關，點擊即時切換並同步寫入資料庫。
+ * 集中管理全部 16 項個人生存／HUD／便利開關，點擊即時切換並同步寫入資料庫。
  */
 public final class PlayerPreferencesMenu extends BaseMenu {
 

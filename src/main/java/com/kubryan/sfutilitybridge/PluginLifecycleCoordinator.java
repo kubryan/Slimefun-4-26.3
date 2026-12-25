@@ -1,14 +1,16 @@
 package com.kubryan.sfutilitybridge;
 
-import com.kubryan.sfutilitybridge.accessory.AccessoryCommand;
-import com.kubryan.sfutilitybridge.accessory.AccessoryManager;
+import com.kubryan.sfutilitybridge.afk.AfkEssentialsHook;
+import com.kubryan.sfutilitybridge.afk.AfkProtectionListener;
+import com.kubryan.sfutilitybridge.afk.AfkProtectionManager;
+import com.kubryan.sfutilitybridge.gourmet.GourmetCodexManager;
+import com.kubryan.sfutilitybridge.cardboard.CardboardBoxModule;
+import com.kubryan.sfutilitybridge.compass.BiomeCompassManager;
+import com.kubryan.sfutilitybridge.music.MusicCommand;
+import com.kubryan.sfutilitybridge.music.MusicModule;
 import com.kubryan.sfutilitybridge.alchemy.SoulFireAlchemyManager;
-import com.kubryan.sfutilitybridge.dungeon.DungeonCommand;
-import com.kubryan.sfutilitybridge.dungeon.DungeonManager;
 import com.kubryan.sfutilitybridge.portal.PortalModule;
-import com.kubryan.sfutilitybridge.affix.AffixManager;
 import com.kubryan.sfutilitybridge.anvil.AnvilPenaltyManager;
-import com.kubryan.sfutilitybridge.apotheosis.ApotheosisManager;
 import com.kubryan.sfutilitybridge.anvil.RepairCostCommand;
 import com.kubryan.sfutilitybridge.bedrock.BedrockFormManager;
 import com.kubryan.sfutilitybridge.beehive.BeehiveInfoManager;
@@ -29,12 +31,10 @@ import com.kubryan.sfutilitybridge.copper.CopperOxidationManager;
 import com.kubryan.sfutilitybridge.database.DatabaseManager;
 import com.kubryan.sfutilitybridge.debugstick.DebugStickManager;
 import com.kubryan.sfutilitybridge.decor.DecorEditorManager;
+import com.kubryan.sfutilitybridge.decor.GlassDisplayManager;
 import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
 import com.kubryan.sfutilitybridge.durability.DurabilityGuardManager;
 import com.kubryan.sfutilitybridge.durability.HeadEquipGuardManager;
-import com.kubryan.sfutilitybridge.elite.AffixEliteLootProvider;
-import com.kubryan.sfutilitybridge.elite.EliteManager;
-import com.kubryan.sfutilitybridge.enchant.SpecialEnchantManager;
 import com.kubryan.sfutilitybridge.farm.AgroMachineService;
 import com.kubryan.sfutilitybridge.farm.FarmManagerService;
 import com.kubryan.sfutilitybridge.filter.TrashFilterManager;
@@ -91,6 +91,7 @@ import com.kubryan.sfutilitybridge.tpa.EssentialsTpaListener;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
 import com.kubryan.sfutilitybridge.tutorial.TutorialManager;
 import com.kubryan.sfutilitybridge.villager.VillagerInventoryManager;
+import com.kubryan.sfutilitybridge.wool.WoolDyeInPlaceManager;
 import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
 import com.kubryan.sfutilitybridge.xp.XpBankManager;
 import com.kubryan.sfutilitybridge.xp.XpOrbManager;
@@ -226,24 +227,39 @@ final class PluginLifecycleCoordinator {
         plugin.netherRoofPassManager = new NetherRoofPassManager(plugin);
         plugin.phantomControlManager = new PhantomControlManager(plugin);
         plugin.anvilPenaltyManager = new AnvilPenaltyManager(plugin);
-        plugin.specialEnchantManager = new SpecialEnchantManager(plugin);
         plugin.decorEditorManager = new DecorEditorManager(plugin);
         plugin.poseManager = new PoseManager(plugin);
         plugin.mcMmoBridgeManager = new McMmoBridgeManager(plugin);
-        plugin.affixManager = new AffixManager(plugin);
-        plugin.eliteManager = new EliteManager(plugin);
-        AffixEliteLootProvider eliteLootProvider = new AffixEliteLootProvider(plugin.affixManager);
-        eliteLootProvider.setSpecialEnchantManager(plugin.specialEnchantManager);
-        plugin.eliteManager.setLootProvider(eliteLootProvider);
-        plugin.apotheosisManager = new ApotheosisManager(plugin);
         plugin.fishingManager = new FishingManager(plugin);
-        plugin.accessoryManager = new AccessoryManager(plugin);
         plugin.soulFireAlchemyManager = new SoulFireAlchemyManager(plugin);
         plugin.xpOrbManager = new XpOrbManager(plugin);
         plugin.terminalShortcutStore = new com.kubryan.sfutilitybridge.gui.TerminalShortcutStore(plugin);
-        plugin.dungeonManager = new DungeonManager(plugin);
         plugin.portalModule = new PortalModule(plugin);
         plugin.portalModule.initializeDatabase();
+        plugin.squadModule = new com.kubryan.sfutilitybridge.squad.SquadModule(plugin);
+        plugin.squadModule.initializeDatabase();
+        plugin.moduleRegistry.register(plugin.squadModule);
+        plugin.itemCleanupManager = new com.kubryan.sfutilitybridge.cleanup.ItemCleanupManager(plugin);
+        plugin.moduleRegistry.register(plugin.itemCleanupManager);
+        plugin.legacyItemRollbackService = new com.kubryan.sfutilitybridge.cleanup.LegacyItemRollbackService(plugin);
+        plugin.woolDyeInPlaceManager = new WoolDyeInPlaceManager(plugin);
+        plugin.afkProtectionManager = new AfkProtectionManager(plugin);
+        plugin.moduleRegistry.register(plugin.afkProtectionManager);
+        plugin.gourmetCodexManager = new GourmetCodexManager(plugin);
+        plugin.gourmetCodexManager.initializeDatabase();
+        plugin.moduleRegistry.register(plugin.gourmetCodexManager);
+        plugin.cardboardBoxModule = new CardboardBoxModule(plugin);
+        plugin.cardboardBoxModule.initializeDatabase();
+        plugin.moduleRegistry.register(plugin.cardboardBoxModule);
+        plugin.biomeCompassManager = new BiomeCompassManager(plugin);
+        plugin.moduleRegistry.register(plugin.biomeCompassManager);
+        plugin.musicModule = new MusicModule(plugin);
+        plugin.musicModule.initializeDatabase();
+        plugin.musicModule.registerContextProvider(
+                new com.kubryan.sfutilitybridge.music.provider.LandMusicProvider(plugin.claimManager));
+        plugin.moduleRegistry.register(plugin.musicModule);
+        plugin.glassDisplayManager = new GlassDisplayManager(plugin);
+        plugin.moduleRegistry.register(plugin.glassDisplayManager);
     }
 
     /** 階段 3：顯式註冊所有事件監聽器（維持既有優先順序） */
@@ -297,19 +313,47 @@ final class PluginLifecycleCoordinator {
         pm.registerEvents(plugin.decorEditorManager, plugin);
         pm.registerEvents(plugin.poseManager, plugin);
         plugin.mcMmoBridgeManager.registerEvents(pm);
-        plugin.specialEnchantManager.registerListeners(pm);
-        plugin.affixManager.registerEvents(pm);
-        plugin.eliteManager.registerEvents(pm);
-        plugin.apotheosisManager.registerEvents(pm);
         plugin.fishingManager.registerEvents(pm);
-        plugin.accessoryManager.registerEvents(pm);
         pm.registerEvents(plugin.soulFireAlchemyManager, plugin);
         pm.registerEvents(plugin.xpOrbManager, plugin);
-        plugin.dungeonManager.registerEvents(pm);
+        if (plugin.squadModule != null) {
+            plugin.squadModule.registerEvents(pm);
+        }
+        if (plugin.itemCleanupManager != null) {
+            pm.registerEvents(plugin.itemCleanupManager, plugin);
+        }
+        if (plugin.legacyItemRollbackService != null) {
+            pm.registerEvents(plugin.legacyItemRollbackService, plugin);
+        }
+        if (plugin.woolDyeInPlaceManager != null) {
+            pm.registerEvents(plugin.woolDyeInPlaceManager, plugin);
+        }
+        if (plugin.afkProtectionManager != null) {
+            pm.registerEvents(new AfkProtectionListener(plugin.afkProtectionManager), plugin);
+        }
+        if (plugin.gourmetCodexManager != null) {
+            pm.registerEvents(plugin.gourmetCodexManager, plugin);
+        }
+        if (plugin.cardboardBoxModule != null) {
+            pm.registerEvents(plugin.cardboardBoxModule, plugin);
+        }
+        if (plugin.biomeCompassManager != null) {
+            pm.registerEvents(plugin.biomeCompassManager, plugin);
+        }
+        if (plugin.musicModule != null) {
+            pm.registerEvents(plugin.musicModule, plugin);
+        }
+        if (plugin.glassDisplayManager != null) {
+            pm.registerEvents(plugin.glassDisplayManager, plugin);
+        }
         if (pm.isPluginEnabled("Slimefun")) {
-            plugin.affixManager.registerSlimefunItems();
             plugin.fishingManager.registerSlimefunItems();
-            plugin.accessoryManager.registerSlimefunItems();
+            if (plugin.cardboardBoxModule != null) {
+                plugin.cardboardBoxModule.registerSlimefunItems();
+            }
+            if (plugin.biomeCompassManager != null) {
+                plugin.biomeCompassManager.registerSlimefunItems();
+            }
         }
         pm.registerEvents(new LinkedInventoryMenu.MenuListener(plugin, plugin.linkedInventoryManager), plugin);
 
@@ -324,9 +368,14 @@ final class PluginLifecycleCoordinator {
         plugin.landProtectionListener.registerAll(pm);
 
         if (pm.isPluginEnabled("Essentials")) {
-            pm.registerEvents(new EssentialsTpaListener(plugin.tpaRequestManager), plugin);
+            if (plugin.afkProtectionManager != null) {
+                AfkEssentialsHook afkHook = new AfkEssentialsHook(plugin.afkProtectionManager);
+                plugin.afkProtectionManager.attachEssentialsHook(afkHook);
+                pm.registerEvents(afkHook, plugin);
+            }
+            pm.registerEvents(new EssentialsTpaListener(plugin.tpaRequestManager, plugin.afkProtectionManager), plugin);
         } else {
-            plugin.getLogger().warning("未偵測到 EssentialsX，已略過 TPA 事件監聽器註冊。");
+            plugin.getLogger().warning("未偵測到 EssentialsX，已略過 TPA 事件監聽器註冊（智慧 AFK 保護將自動啟用內建閒置備援）。");
         }
     }
 
@@ -401,21 +450,36 @@ final class PluginLifecycleCoordinator {
         if (offhandCommand != null) {
             offhandCommand.setExecutor(new OffhandCommand());
         }
-        PluginCommand accCommand = plugin.getCommand("acc");
-        if (accCommand != null) {
-            AccessoryCommand accCmd = new AccessoryCommand(plugin);
-            accCommand.setExecutor(accCmd);
-            accCommand.setTabCompleter(accCmd);
-        }
-        PluginCommand dungeonCommand = plugin.getCommand("dungeon");
-        if (dungeonCommand != null) {
-            DungeonCommand dngCmd = new DungeonCommand(plugin);
-            dungeonCommand.setExecutor(dngCmd);
-            dungeonCommand.setTabCompleter(dngCmd);
-        }
         PluginCommand topCommand = plugin.getCommand("top");
         if (topCommand != null) {
             topCommand.setExecutor(new TopCommand(plugin));
+        }
+        PluginCommand squadCommand = plugin.getCommand("squad");
+        com.kubryan.sfutilitybridge.squad.SquadCommand sqCmd = new com.kubryan.sfutilitybridge.squad.SquadCommand(plugin);
+        if (squadCommand != null) {
+            squadCommand.setExecutor(sqCmd);
+            squadCommand.setTabCompleter(sqCmd);
+        }
+        PluginCommand sqcCommand = plugin.getCommand("sqc");
+        if (sqcCommand != null) {
+            sqcCommand.setExecutor(sqCmd);
+        }
+        PluginCommand musicCommand = plugin.getCommand("music");
+        if (musicCommand != null && plugin.musicModule != null) {
+            MusicCommand mc = new MusicCommand(plugin, plugin.musicModule);
+            musicCommand.setExecutor(mc);
+            musicCommand.setTabCompleter(mc);
+        }
+        PluginCommand ponderCommand = plugin.getCommand("ponder");
+        if (ponderCommand != null) {
+            var pc = new com.kubryan.sfutilitybridge.multiblock.PonderCommand(plugin);
+            ponderCommand.setExecutor(pc);
+            ponderCommand.setTabCompleter(pc);
+        }
+        PluginCommand encaseCommand = plugin.getCommand("encase");
+        if (encaseCommand != null && plugin.glassDisplayManager != null) {
+            encaseCommand.setExecutor(plugin.glassDisplayManager);
+            encaseCommand.setTabCompleter(plugin.glassDisplayManager);
         }
     }
 
@@ -435,15 +499,24 @@ final class PluginLifecycleCoordinator {
         plugin.playerPreferencesManager.start();
         plugin.multiblockHologramManager.start();
         plugin.specialNamingManager.start();
-        plugin.specialEnchantManager.start();
-        plugin.affixManager.start();
-        plugin.eliteManager.start();
-        plugin.apotheosisManager.start();
         plugin.fishingManager.start();
-        plugin.accessoryManager.start();
         plugin.soulFireAlchemyManager.start();
-        plugin.dungeonManager.start();
         plugin.portalModule.start();
+        if (plugin.itemCleanupManager != null) {
+            plugin.itemCleanupManager.start();
+        }
+        if (plugin.afkProtectionManager != null) {
+            plugin.afkProtectionManager.start();
+        }
+        if (plugin.musicModule != null) {
+            plugin.musicModule.start();
+        }
+        if (plugin.glassDisplayManager != null) {
+            plugin.glassDisplayManager.start();
+        }
+        if (plugin.gourmetCodexManager != null) {
+            plugin.gourmetCodexManager.start();
+        }
     }
 
     /**
@@ -460,26 +533,8 @@ final class PluginLifecycleCoordinator {
             if (plugin.farmManagerService != null) plugin.farmManagerService.reload();
             if (plugin.agroMachineService != null) plugin.agroMachineService.reload();
         });
-        plugin.moduleRegistry.registerSimple("enchant", "特殊附魔系統", () -> {
-            if (plugin.specialEnchantManager != null) plugin.specialEnchantManager.reload();
-        });
-        plugin.moduleRegistry.registerSimple("affix", "裝備詞綴與寶石系統", () -> {
-            if (plugin.affixManager != null) plugin.affixManager.reload();
-        });
-        plugin.moduleRegistry.registerSimple("elite", "菁英怪與世界階級系統", () -> {
-            if (plugin.eliteManager != null) plugin.eliteManager.reload();
-        });
-        plugin.moduleRegistry.registerSimple("apotheosis", "Apotheosis 擴充包", () -> {
-            if (plugin.apotheosisManager != null) plugin.apotheosisManager.reload();
-        });
         plugin.moduleRegistry.registerSimple("fishing", "生態釣魚收集系統", () -> {
             if (plugin.fishingManager != null) plugin.fishingManager.reload();
-        });
-        plugin.moduleRegistry.registerSimple("accessory", "飾品欄系統", () -> {
-            if (plugin.accessoryManager != null) plugin.accessoryManager.reload();
-        });
-        plugin.moduleRegistry.registerSimple("dungeon", "純原生虛空地牢實例系統", () -> {
-            if (plugin.dungeonManager != null) plugin.dungeonManager.reload();
         });
         plugin.moduleRegistry.register(plugin.portalModule);
         plugin.moduleRegistry.registerSimple("chat", "聊天物品展示", () -> {
@@ -507,7 +562,6 @@ final class PluginLifecycleCoordinator {
             if (plugin.mcMmoBridgeManager != null) plugin.mcMmoBridgeManager.reload();
             if (plugin.soulFireAlchemyManager != null) plugin.soulFireAlchemyManager.reload();
             if (plugin.xpOrbManager != null) plugin.xpOrbManager.reload();
-        if (plugin.dungeonManager != null) plugin.dungeonManager.reload();
         });
         plugin.moduleRegistry.registerSimple("tutorial", "新手教學系統", () -> {
             if (plugin.tutorialManager != null) plugin.tutorialManager.reload();
@@ -601,20 +655,23 @@ final class PluginLifecycleCoordinator {
         if (plugin.netherRoofPassManager != null) plugin.netherRoofPassManager.reload();
         if (plugin.phantomControlManager != null) plugin.phantomControlManager.reload();
         if (plugin.anvilPenaltyManager != null) plugin.anvilPenaltyManager.reload();
-        if (plugin.specialEnchantManager != null) plugin.specialEnchantManager.reload();
         if (plugin.chatItemShowcaseManager != null) plugin.chatItemShowcaseManager.reload();
         if (plugin.decorEditorManager != null) plugin.decorEditorManager.reload();
         if (plugin.poseManager != null) plugin.poseManager.reload();
         if (plugin.mcMmoBridgeManager != null) plugin.mcMmoBridgeManager.reload();
-        if (plugin.affixManager != null) plugin.affixManager.reload();
-        if (plugin.eliteManager != null) plugin.eliteManager.reload();
-        if (plugin.apotheosisManager != null) plugin.apotheosisManager.reload();
         if (plugin.fishingManager != null) plugin.fishingManager.reload();
-        if (plugin.accessoryManager != null) plugin.accessoryManager.reload();
         if (plugin.soulFireAlchemyManager != null) plugin.soulFireAlchemyManager.reload();
         if (plugin.xpOrbManager != null) plugin.xpOrbManager.reload();
-        if (plugin.dungeonManager != null) plugin.dungeonManager.reload();
         if (plugin.portalModule != null) plugin.portalModule.reload();
+        if (plugin.squadModule != null) plugin.squadModule.reload();
+        if (plugin.itemCleanupManager != null) plugin.itemCleanupManager.reload();
+        if (plugin.woolDyeInPlaceManager != null) plugin.woolDyeInPlaceManager.reload();
+        if (plugin.afkProtectionManager != null) plugin.afkProtectionManager.reload();
+        if (plugin.gourmetCodexManager != null) plugin.gourmetCodexManager.reload();
+        if (plugin.cardboardBoxModule != null) plugin.cardboardBoxModule.reload();
+        if (plugin.biomeCompassManager != null) plugin.biomeCompassManager.reload();
+        if (plugin.musicModule != null) plugin.musicModule.reload();
+        if (plugin.glassDisplayManager != null) plugin.glassDisplayManager.reload();
     }
 
     boolean reloadSingleModule(String moduleId) {
@@ -682,23 +739,8 @@ final class PluginLifecycleCoordinator {
         if (plugin.specialNamingManager != null) {
             runShutdownSafely("SpecialNamingManager", plugin.specialNamingManager::shutdown);
         }
-        if (plugin.specialEnchantManager != null) {
-            runShutdownSafely("SpecialEnchantManager", plugin.specialEnchantManager::shutdown);
-        }
-        if (plugin.affixManager != null) {
-            runShutdownSafely("AffixManager", plugin.affixManager::shutdown);
-        }
-        if (plugin.eliteManager != null) {
-            runShutdownSafely("EliteManager", plugin.eliteManager::shutdown);
-        }
-        if (plugin.apotheosisManager != null) {
-            runShutdownSafely("ApotheosisManager", plugin.apotheosisManager::shutdown);
-        }
         if (plugin.fishingManager != null) {
             runShutdownSafely("FishingManager", plugin.fishingManager::shutdown);
-        }
-        if (plugin.accessoryManager != null) {
-            runShutdownSafely("AccessoryManager", plugin.accessoryManager::shutdown);
         }
         if (plugin.jadeHudManager != null) {
             runShutdownSafely("JadeHudManager", plugin.jadeHudManager::shutdown);
@@ -754,11 +796,32 @@ final class PluginLifecycleCoordinator {
         if (plugin.soulFireAlchemyManager != null) {
             runShutdownSafely("SoulFireAlchemyManager", plugin.soulFireAlchemyManager::shutdown);
         }
-        if (plugin.dungeonManager != null) {
-            runShutdownSafely("DungeonManager", plugin.dungeonManager::shutdown);
-        }
         if (plugin.portalModule != null) {
             runShutdownSafely("PortalModule", plugin.portalModule::shutdown);
+        }
+        if (plugin.squadModule != null) {
+            runShutdownSafely("SquadModule", plugin.squadModule::shutdown);
+        }
+        if (plugin.itemCleanupManager != null) {
+            runShutdownSafely("ItemCleanupManager", plugin.itemCleanupManager::shutdown);
+        }
+        if (plugin.afkProtectionManager != null) {
+            runShutdownSafely("AfkProtectionManager", plugin.afkProtectionManager::shutdown);
+        }
+        if (plugin.gourmetCodexManager != null) {
+            runShutdownSafely("GourmetCodexManager", plugin.gourmetCodexManager::shutdown);
+        }
+        if (plugin.cardboardBoxModule != null) {
+            runShutdownSafely("CardboardBoxModule", plugin.cardboardBoxModule::shutdown);
+        }
+        if (plugin.biomeCompassManager != null) {
+            runShutdownSafely("BiomeCompassManager", plugin.biomeCompassManager::shutdown);
+        }
+        if (plugin.musicModule != null) {
+            runShutdownSafely("MusicModule", plugin.musicModule::shutdown);
+        }
+        if (plugin.glassDisplayManager != null) {
+            runShutdownSafely("GlassDisplayManager", plugin.glassDisplayManager::shutdown);
         }
         if (plugin.discordBridgeManager != null) {
             runShutdownSafely("DiscordBridgeManager", plugin.discordBridgeManager::shutdown);

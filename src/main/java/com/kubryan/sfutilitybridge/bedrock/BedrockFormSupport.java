@@ -37,10 +37,12 @@ final class BedrockFormSupport {
     private boolean mainMenuFormsEnabled;
     private boolean teleportMenuFormsEnabled;
 
-    // Cumulus & Floodgate 公開介面反射快取
+    // Cumulus & Floodgate / Geyser 公開介面反射快取
     private boolean cumulusAvailable;
     private Object floodgateApiInstance;
     private Method isFloodgatePlayerMethod;
+    private Object geyserApiInstance;
+    private Method isGeyserBedrockPlayerMethod;
     private Method sendFormMethod;
 
     private Method simpleBuilderFactory;
@@ -101,6 +103,30 @@ final class BedrockFormSupport {
         this.homeFormsEnabled = plugin.getConfig().getBoolean("bedrock-forms.home-menu", true);
         this.warpFormsEnabled = plugin.getConfig().getBoolean("bedrock-forms.warp-menu", true);
         this.tpaPopupEnabled = plugin.getConfig().getBoolean("bedrock-forms.tpa-popup", true);
+    }
+
+    boolean isBedrockPlayer(Player player) {
+        if (player == null) {
+            return false;
+        }
+        UUID uuid = player.getUniqueId();
+        if (floodgateApiInstance != null && isFloodgatePlayerMethod != null) {
+            try {
+                if (Boolean.TRUE.equals(isFloodgatePlayerMethod.invoke(floodgateApiInstance, uuid))) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (geyserApiInstance != null && isGeyserBedrockPlayerMethod != null) {
+            try {
+                if (Boolean.TRUE.equals(isGeyserBedrockPlayerMethod.invoke(geyserApiInstance, uuid))) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
     }
 
     boolean isAvailableFor(Player player) {
@@ -538,6 +564,18 @@ final class BedrockFormSupport {
 
     private void initReflection() {
         try {
+            Class<?> geyserApiClass = Class.forName("org.geysermc.geyser.api.GeyserApi");
+            Method apiMethod = geyserApiClass.getMethod("api");
+            this.geyserApiInstance = apiMethod.invoke(null);
+            if (this.geyserApiInstance != null) {
+                this.isGeyserBedrockPlayerMethod = geyserApiClass.getMethod("isBedrockPlayer", UUID.class);
+            }
+        } catch (Throwable ignored) {
+            this.geyserApiInstance = null;
+            this.isGeyserBedrockPlayerMethod = null;
+        }
+
+        try {
             Class<?> fgApiClass = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
             Method getInstance = fgApiClass.getMethod("getInstance");
             this.floodgateApiInstance = getInstance.invoke(null);
@@ -545,9 +583,9 @@ final class BedrockFormSupport {
                 this.cumulusAvailable = false;
                 return;
             }
+            this.isFloodgatePlayerMethod = fgApiClass.getMethod("isFloodgatePlayer", UUID.class);
 
             Class<?> formInterface = Class.forName("org.geysermc.cumulus.form.Form");
-            this.isFloodgatePlayerMethod = fgApiClass.getMethod("isFloodgatePlayer", UUID.class);
             this.sendFormMethod = fgApiClass.getMethod("sendForm", UUID.class, formInterface);
 
             // SimpleForm

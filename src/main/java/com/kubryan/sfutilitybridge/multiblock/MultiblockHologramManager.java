@@ -57,12 +57,68 @@ public final class MultiblockHologramManager implements Listener {
 
     private static final Particle.DustOptions RED_DUST = new Particle.DustOptions(Color.fromRGB(255, 65, 65), 1.1f);
     private static final Particle.DustOptions CYAN_DUST = new Particle.DustOptions(Color.fromRGB(70, 220, 255), 0.9f);
+    private static final Particle.DustOptions GOLD_DUST = new Particle.DustOptions(Color.fromRGB(255, 215, 60), 1.2f);
+    private static final long PONDER_AUTO_STEP_MS = 1200L;
 
     private final SFUtilityBridge plugin;
     /** playerUuid -> 正在準備錨定的藍圖（尚未點擊地面） */
     private final Map<UUID, AbstractSFUMultiblock> pendingPlacements = new ConcurrentHashMap<>();
     /** playerUuid -> 運作中的 3D 投影實例 */
     private final Map<UUID, ProjectionSession> activeSessions = new ConcurrentHashMap<>();
+    /** playerUuid -> 運作中的 Ponder 逐格組裝教學實例 */
+    private final Map<UUID, PonderSession> activePonders = new ConcurrentHashMap<>();
+
+    private static final class PonderSession {
+        final UUID playerUuid;
+        final PonderStep.PonderEntry entry;
+        final List<MultiblockStructure.Cell> orderedCells;
+        final Location anchorLocation;
+        MultiblockRotation rotation;
+        PonderStep.DisplayMode mode = PonderStep.DisplayMode.SINGLE_BLOCK;
+        boolean playing = true;
+        int stepIndex = 0;
+        long nextStepAtMs;
+        final long expiresAtMs;
+        final Map<Integer, BlockDisplay> displays = new HashMap<>();
+
+        PonderSession(UUID playerUuid, PonderStep.PonderEntry entry, Location anchorLocation, MultiblockRotation rotation) {
+            this.playerUuid = playerUuid;
+            this.entry = entry;
+            this.orderedCells = PonderStep.buildOrderedSteps(entry.structure());
+            this.anchorLocation = anchorLocation;
+            this.rotation = rotation != null ? rotation : MultiblockRotation.NORTH;
+            long now = System.currentTimeMillis();
+            this.nextStepAtMs = now + PONDER_AUTO_STEP_MS;
+            this.expiresAtMs = now + MAX_DURATION_MS;
+        }
+
+        void clearDisplays() {
+            for (BlockDisplay d : displays.values()) {
+                if (d != null && d.isValid()) {
+                    d.remove();
+                }
+            }
+            displays.clear();
+        }
+
+        PonderStep.StatusSnapshot snapshot() {
+            int total = orderedCells.size();
+            int safeIdx = PonderStep.clampStep(stepIndex, total);
+            MultiblockStructure.Cell cur = total > 0 ? orderedCells.get(safeIdx) : null;
+            int layerY = (cur != null) ? cur.layerY() : 0;
+            return new PonderStep.StatusSnapshot(
+                    entry.displayName(),
+                    safeIdx,
+                    total,
+                    layerY,
+                    entry.structure().getHeight(),
+                    PonderStep.safeBlockLabel(cur),
+                    playing,
+                    mode,
+                    rotation
+            );
+        }
+    }
 
     private BukkitTask refreshTask;
 
@@ -107,6 +163,10 @@ public final class MultiblockHologramManager implements Listener {
             session.clearDisplays();
         }
         activeSessions.clear();
+        for (PonderSession ps : activePonders.values()) {
+            ps.clearDisplays();
+        }
+        activePonders.clear();
         pendingPlacements.clear();
     }
 
@@ -160,6 +220,100 @@ public final class MultiblockHologramManager implements Listener {
         if (old != null) {
             old.clearDisplays();
         }
+        PonderSession oldPonder = activePonders.remove(player.getUniqueId());
+        if (oldPonder != null) {
+            oldPonder.clearDisplays();
+        }
+    }
+
+    // ==================== Ponder 逐格組裝教學 API ====================
+
+    public boolean hasActivePonder(Player player) {
+        return player != null && activePonders.containsKey(player.getUniqueId());
+    }
+
+    public @org.jetbrains.annotations.Nullable PonderStep.StatusSnapshot getPonderStatus(Player player) {
+        if (player == null) return null;
+        PonderSession ps = activePonders.get(player.getUniqueId());
+        return ps != null ? ps.snapshot() : null;
+    }
+
+    public void beginPonderInFront(Player player, PonderStep.PonderEntry entry) {
+        if (player == null || entry == null) return;
+        clearProjection(player);
+        BlockFace facing = player.getFacing();
+        Block anchor = player.getLocation().getBlock().getRelative(facing, 3);
+        MultiblockRotation rot = MultiblockRotation.fromBlockFace(facing.getOppositeFace());
+        PonderSession session = new PonderSession(player.getUniqueId(), entry, anchor.getLocation().toBlockLocation(), rot);
+        activePonders.put(player.getUniqueId(), session);
+        renderPonderSession(player, session);
+        player.playSound(player.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.7f, 1.35f);
+        sendPonderChatControls(player, session.entry.displayName());
+    }
+
+    public void ponderPlayPause(Player player) {
+        PonderSession ps = activePonders.get(player.getUniqueId());
+        if (ps == null) return;
+        ps.playing = !ps.playing;
+        ps.nextStepAtMs = System.currentTimeMillis() + PONDER_AUTO_STEP_MS;
+        renderPonderSession(player, ps);
+        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, ps.playing ? 1.2f : 0.85f);
+    }
+
+    public void ponderNext(Player player) {
+        PonderSession ps = activePonders.get(player.getUniqueId());
+        if (ps == null || ps.orderedCells.isEmpty()) return;
+        ps.playing = false;
+        ps.stepIndex = (ps.stepIndex + 1) % ps.orderedCells.size();
+        renderPonderSession(player, ps);
+        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.3f);
+    }
+
+    public void ponderPrev(Player player) {
+        PonderSession ps = activePonders.get(player.getUniqueId());
+        if (ps == null || ps.orderedCells.isEmpty()) return;
+        ps.playing = false;
+        ps.stepIndex = (ps.stepIndex - 1 + ps.orderedCells.size()) % ps.orderedCells.size();
+        renderPonderSession(player, ps);
+        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 0.9f);
+    }
+
+    public void ponderRotate(Player player) {
+        PonderSession ps = activePonders.get(player.getUniqueId());
+        if (ps == null) return;
+        MultiblockRotation[] rots = MultiblockRotation.values();
+        ps.rotation = rots[(ps.rotation.ordinal() + 1) % rots.length];
+        ps.clearDisplays();
+        renderPonderSession(player, ps);
+        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.15f);
+    }
+
+    public void ponderCycleMode(Player player) {
+        PonderSession ps = activePonders.get(player.getUniqueId());
+        if (ps == null) return;
+        ps.mode = ps.mode.next();
+        ps.clearDisplays();
+        renderPonderSession(player, ps);
+        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.1f);
+    }
+
+    public void sendPonderChatControls(Player player, String title) {
+        net.kyori.adventure.text.Component bar = BaseMenu.colorizeItemText("&b&l[Ponder] &f" + title + " &8｜ ")
+                .append(net.kyori.adventure.text.Component.text("[◀上一步] ", net.kyori.adventure.text.format.NamedTextColor.YELLOW)
+                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/ponder prev")))
+                .append(net.kyori.adventure.text.Component.text("[⏯播放/暫停] ", net.kyori.adventure.text.format.NamedTextColor.GREEN)
+                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/ponder toggle")))
+                .append(net.kyori.adventure.text.Component.text("[下一步▶] ", net.kyori.adventure.text.format.NamedTextColor.YELLOW)
+                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/ponder next")))
+                .append(net.kyori.adventure.text.Component.text("[↻旋轉] ", net.kyori.adventure.text.format.NamedTextColor.AQUA)
+                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/ponder rotate")))
+                .append(net.kyori.adventure.text.Component.text("[模式] ", net.kyori.adventure.text.format.NamedTextColor.LIGHT_PURPLE)
+                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/ponder mode")))
+                .append(net.kyori.adventure.text.Component.text("[控制盤] ", net.kyori.adventure.text.format.NamedTextColor.WHITE)
+                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/ponder")))
+                .append(net.kyori.adventure.text.Component.text("[✖關閉]", net.kyori.adventure.text.format.NamedTextColor.RED)
+                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/ponder stop")));
+        player.sendMessage(bar);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -241,6 +395,87 @@ public final class MultiblockHologramManager implements Listener {
                 player.sendActionBar(BaseMenu.colorizeItemText("&a&l✔ 多方塊結構已全部正確放置！3D 投影自動關閉。"));
             }
         }
+
+        // 更新 Ponder 逐格組裝教學實例
+        Iterator<Map.Entry<UUID, PonderSession>> pit = activePonders.entrySet().iterator();
+        while (pit.hasNext()) {
+            PonderSession ps = pit.next().getValue();
+            Player player = Bukkit.getPlayer(ps.playerUuid);
+            if (player == null || !player.isOnline()
+                    || now > ps.expiresAtMs
+                    || !player.getWorld().equals(ps.anchorLocation.getWorld())
+                    || player.getLocation().distanceSquared(ps.anchorLocation) > MAX_DISTANCE_SQ) {
+                ps.clearDisplays();
+                pit.remove();
+                continue;
+            }
+            if (ps.playing && !ps.orderedCells.isEmpty() && now >= ps.nextStepAtMs) {
+                ps.stepIndex = (ps.stepIndex + 1) % ps.orderedCells.size();
+                ps.nextStepAtMs = now + PONDER_AUTO_STEP_MS;
+            }
+            renderPonderSession(player, ps);
+        }
+    }
+
+    private void renderPonderSession(Player player, PonderSession ps) {
+        World world = ps.anchorLocation.getWorld();
+        if (world == null || ps.orderedCells.isEmpty()) return;
+
+        Block anchor = ps.anchorLocation.getBlock();
+        int safeIdx = PonderStep.clampStep(ps.stepIndex, ps.orderedCells.size());
+        MultiblockStructure.Cell activeCell = ps.orderedCells.get(safeIdx);
+        int activeLayerY = activeCell.layerY();
+
+        for (int i = 0; i < ps.orderedCells.size(); i++) {
+            MultiblockStructure.Cell cell = ps.orderedCells.get(i);
+            boolean visible = PonderStep.isCellVisible(i, cell.layerY(), safeIdx, activeLayerY, ps.mode);
+            Block worldBlock = ps.rotation.resolveWorldBlock(anchor, cell.relX(), cell.relY(), cell.relZ());
+
+            if (!visible || cell.matcher().matches(worldBlock)) {
+                BlockDisplay existing = ps.displays.remove(i);
+                if (existing != null && existing.isValid()) {
+                    existing.remove();
+                }
+                continue;
+            }
+
+            boolean isCurrent = (i == safeIdx);
+            boolean wrongPlaced = !worldBlock.getType().isAir();
+            Color glow = wrongPlaced ? Color.RED : (isCurrent ? Color.YELLOW : Color.AQUA);
+            org.bukkit.inventory.ItemStack rep = cell.matcher().representativeItem();
+            Material mat = (rep != null && rep.getType().isBlock() && !rep.getType().isAir())
+                    ? rep.getType()
+                    : Material.YELLOW_STAINED_GLASS;
+
+            BlockDisplay display = ps.displays.get(i);
+            if (display == null || !display.isValid()) {
+                final Material matFinal = mat;
+                display = world.spawn(worldBlock.getLocation(), BlockDisplay.class, d -> {
+                    d.setPersistent(false);
+                    d.setVisibleByDefault(false);
+                    d.setBlock(matFinal.createBlockData());
+                    d.setTransformation(GHOST_TRANSFORM);
+                    d.setBrightness(new Display.Brightness(15, 15));
+                    d.setGlowing(true);
+                    d.setGlowColorOverride(glow);
+                });
+                player.showEntity(plugin, display);
+                ps.displays.put(i, display);
+            } else {
+                display.setGlowColorOverride(glow);
+            }
+
+            // 同步粒子回饋（基岩版清晰可見當前教學格／錯位紅格）
+            Location center = worldBlock.getLocation().add(0.5, 0.5, 0.5);
+            player.spawnParticle(Particle.DUST, center, isCurrent ? 3 : 1, 0.22, 0.22, 0.22,
+                    wrongPlaced ? RED_DUST : (isCurrent ? GOLD_DUST : CYAN_DUST));
+        }
+
+        String playTag = ps.playing ? "&a▶自動" : "&e⏸暫停";
+        player.sendActionBar(BaseMenu.colorizeItemText(
+                "&b🧱 Ponder &7[" + (safeIdx + 1) + "/" + ps.orderedCells.size() + "] &f第" + (activeLayerY + 1)
+                        + "層 &8| &e放置：" + PonderStep.safeBlockLabel(activeCell)
+                        + " &8| " + playTag + " &8| &7" + ps.mode.label()));
     }
 
     /**

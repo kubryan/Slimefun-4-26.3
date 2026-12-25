@@ -169,10 +169,6 @@ public final class SoulProjectionManager implements Listener {
         if (player == null || !player.isOnline()) {
             return false;
         }
-        if (plugin.getAffixManager() != null
-                && plugin.getAffixManager().getLockedSlots().hasActiveLock(player.getUniqueId())) {
-            return false;
-        }
         if (isProjecting(player)) {
             returnToBody(player, ReturnReason.MANUAL);
             return false;
@@ -182,15 +178,6 @@ public final class SoulProjectionManager implements Listener {
 
     public boolean startProjection(Player player) {
         if (player == null || !player.isOnline()) {
-            return false;
-        }
-        if (plugin.getAffixManager() != null
-                && plugin.getAffixManager().getLockedSlots().hasActiveLock(player.getUniqueId())) {
-            return false;
-        }
-        if (plugin.getDungeonManager() != null
-                && plugin.getDungeonManager().isDungeonWorld(player.getWorld())) {
-            player.sendMessage(BaseMenu.colorizeItemText("&c[地牢] 地牢實例內禁止使用靈魂出竅。"));
             return false;
         }
         if (!enabled) {

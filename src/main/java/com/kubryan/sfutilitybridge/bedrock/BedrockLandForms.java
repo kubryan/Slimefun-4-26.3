@@ -241,7 +241,14 @@ final class BedrockLandForms {
         int friendCount = claim.getPlayerFlagsView().size();
         int customFlagCount = claim.getClaimFlagsView().size();
         ClaimManager.ExpandDirection facing = ClaimManager.ExpandDirection.fromPlayerFacing(player);
-        List<String> buttons = List.of(
+        var sqModule = plugin.getSquadModule();
+        boolean canToggleSquad = sqModule != null
+                && sqModule.getManager().isModuleIntegrationEnabled(com.kubryan.sfutilitybridge.squad.SquadLinkModule.LAND)
+                && claim.owner().equals(player.getUniqueId());
+        String squadStatus = canToggleSquad
+                ? sqModule.getManager().getOwnLinkGrantLevel(com.kubryan.sfutilitybridge.squad.SquadLinkModule.LAND, claim.id().toString(), player.getUniqueId()).orElse("關閉")
+                : "未啟用";
+        List<String> buttons = new java.util.ArrayList<>(List.of(
                 "§b§l[邊界] 顯示粒子邊界§r\n§8在腳邊與四角顯示領地範圍粒子",
                 "§d§l[傳送] 傳送至此領地§r\n§8傳送至自訂傳送點或中心安全高度",
                 "§a§l[擴充] 擴充／縮減領地§r\n§8依面朝方向（" + facing.displayName() + "）快速擴充",
@@ -253,9 +260,21 @@ final class BedrockLandForms {
                 "§6§l[範本] 一鍵套用權限範本§r\n§8家園／商店／合住／安全掛機房",
                 "§a§l[訊息] 進出歡迎／離開訊息§r\n§8頻道：" + claim.messageChannel().label(),
                 "§c§l[黑名單] 黑名單與驅離管理§r\n§8目前黑名單：" + claim.getBannedUuidsView().size() + " 人",
-                "§c§l[刪除] 刪除此領地§r\n§8刪除後面積將歸還至可用額度",
-                "§7返回領地清單"
-        );
+                "§c§l[刪除] 刪除此領地§r\n§8刪除後面積將歸還至可用額度"
+        ));
+        if (canToggleSquad) {
+            buttons.add("§b§l[小隊] 小隊存取權限：" + squadStatus + "§r\n§8單擊輪替：關閉 → TRUST → COOP");
+        }
+        var musicModForLand = plugin.getMusicModule();
+        boolean canSetMusic = musicModForLand != null && musicModForLand.isEnabled();
+        int musicBtnIdx = canSetMusic ? buttons.size() : -1;
+        if (canSetMusic) {
+            String curTrackId = claim.musicTrackId();
+            var curTrack = (curTrackId != null) ? musicModForLand.getLibrary().get(curTrackId) : null;
+            String musicLabel = (curTrack != null) ? BedrockFormSupport.toBedrockSafeText(curTrack.title()) : "關閉";
+            buttons.add("§d§l[音樂] 領地背景音樂：" + musicLabel + "§r\n§8進出此領地時自動切換 BGM");
+        }
+        buttons.add("§7返回領地清單");
 
         support.sendSimpleForm(
                 player,
@@ -378,13 +397,83 @@ final class BedrockLandForms {
                                     () -> openLandDetailForm(player, claimId)
                             );
                         }
+                        case 12 -> {
+                            if (canToggleSquad) {
+                                var sqMgr = sqModule.getManager();
+                                String resId = claimId.toString();
+                                String cur = sqMgr.getOwnLinkGrantLevel(com.kubryan.sfutilitybridge.squad.SquadLinkModule.LAND, resId, player.getUniqueId()).orElse(null);
+                                ServiceResult res;
+                                if (cur == null) {
+                                    res = sqMgr.bindResource(player.getUniqueId(), com.kubryan.sfutilitybridge.squad.SquadLinkModule.LAND, resId, com.kubryan.sfutilitybridge.squad.SquadModels.GRANT_TRUST);
+                                } else if (com.kubryan.sfutilitybridge.squad.SquadModels.GRANT_TRUST.equalsIgnoreCase(cur)) {
+                                    res = sqMgr.bindResource(player.getUniqueId(), com.kubryan.sfutilitybridge.squad.SquadLinkModule.LAND, resId, com.kubryan.sfutilitybridge.squad.SquadModels.GRANT_COOP);
+                                } else {
+                                    res = sqMgr.unlinkResource(player.getUniqueId(), com.kubryan.sfutilitybridge.squad.SquadLinkModule.LAND, resId);
+                                }
+                                if (res.status() == ServiceResult.Status.SUCCESS) support.playSuccessSound(player); else support.playErrorSound(player);
+                                com.kubryan.sfutilitybridge.squad.SquadCommand.sendResult(player, res);
+                                openLandDetailForm(player, claimId);
+                            } else {
+                                support.playClickSound(player);
+                                openLandForm(player);
+                            }
+                        }
                         default -> {
-                            support.playClickSound(player);
-                            openLandForm(player);
+                            if (canSetMusic && idx == musicBtnIdx) {
+                                support.playClickSound(player);
+                                openLandMusicForm(player, claimId);
+                            } else {
+                                support.playClickSound(player);
+                                openLandForm(player);
+                            }
                         }
                     }
                 },
                 () -> openLandForm(player)
+        );
+    }
+
+    private void openLandMusicForm(Player player, UUID claimId) {
+        ClaimManager cm = plugin.getClaimManager();
+        var musicMod = plugin.getMusicModule();
+        Claim claim = (cm != null) ? cm.getClaimById(claimId) : null;
+        if (cm == null || claim == null || musicMod == null || !musicMod.isEnabled()) {
+            openLandDetailForm(player, claimId);
+            return;
+        }
+        List<com.kubryan.sfutilitybridge.music.MusicModels.MusicTrack> tracks = new ArrayList<>(musicMod.getLibrary().all());
+        List<String> buttons = new ArrayList<>();
+        buttons.add("§c關閉領地背景音樂");
+        for (var tr : tracks) {
+            boolean cur = tr.id().equalsIgnoreCase(claim.musicTrackId());
+            buttons.add((cur ? "§a✔ " : "§f") + BedrockFormSupport.toBedrockSafeText(tr.title()));
+        }
+        buttons.add("§7返回領地管理");
+        support.sendSimpleForm(
+                player,
+                "§d§l領地背景音樂 | " + BedrockFormSupport.toBedrockSafeText(claim.name()),
+                "§7選擇進入此領地時自動播放的 BGM（個人手動點歌優先）：",
+                buttons,
+                idx -> {
+                    Claim latest = cm.getClaimById(claimId);
+                    if (latest != null && cm.flagResolver().canManageClaim(player, latest)) {
+                        if (idx == 0) {
+                            latest.setMusicTrackId(null);
+                            cm.markDirty();
+                            cm.saveAsync();
+                            musicMod.getCoordinator().refreshPlayer(player, true);
+                            support.playClickSound(player);
+                        } else if (idx > 0 && idx <= tracks.size()) {
+                            latest.setMusicTrackId(tracks.get(idx - 1).id());
+                            cm.markDirty();
+                            cm.saveAsync();
+                            musicMod.getCoordinator().refreshPlayer(player, true);
+                            support.playSuccessSound(player);
+                        }
+                    }
+                    openLandDetailForm(player, claimId);
+                },
+                () -> openLandDetailForm(player, claimId)
         );
     }
 

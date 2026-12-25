@@ -13,6 +13,9 @@ softdepend:
   - Networks
   - mcMMO
   - ClearLag
+  - ExoticGarden
+  - Gastronomicon
+  - BreweryMenu
 
 libraries:
   - com.zaxxer:HikariCP:7.1.0
@@ -24,7 +27,7 @@ libraries:
 commands:
   sfbridge:
     description: 開啟 SFUtilityBridge 主選單或重載設定
-    usage: /sfbridge [reload|hud|guard|research|trash|homeanim|discord|restart|quiz|soul|pack]
+    usage: /sfbridge [reload|hud|guard|research|trash|homeanim|discord|restart|cleanup|afk|gourmet|box|rollback|quiz|soul|pack]
   linv:
     description: 雙向綁定帳號跨線上／離線背包
     usage: /linv [open|code|bind|unbind|status]
@@ -65,18 +68,34 @@ commands:
     description: 快速交換主手與副手物品（基岩版快捷切換）
     usage: /offhand
     aliases: [ oh ]
-  acc:
-    description: 開啟飾品欄三獨立子頁（藥水護符／戰鬥飾品／探索機能）
-    usage: /acc [charm|combat|relic]
-    aliases: [ accessory, accessories ]
-  dungeon:
-    description: 開啟純原生虛空地牢實例入口
-    usage: /dungeon [start <難度>|return|leave]
-    aliases: [ dng ]
   top:
     description: 快速傳送至目前位置的最上層安全方塊
     usage: /top
     permission: sfutilitybridge.top
+  squad:
+    description: 統一小隊／共居群組管理與選單
+    usage: /squad [create|invite|accept|decline|leave|kick|promote|demote|transfer|disband|chat|tag|color|rename|info]
+    aliases: [ sq ]
+    permission: sfutilitybridge.squad
+  sqc:
+    description: 快速於小隊專屬頻道發言或切換隊頻模式
+    usage: /sqc [訊息]
+    permission: sfutilitybridge.squad
+  music:
+    description: 開啟音樂播放器與控制個人／區域／廣播背景音樂
+    usage: /music [play|stop|next|prev|mute|volume|context|repeat|list|broadcast|playfor|reload]
+    aliases: [ bgm, jukebox ]
+    permission: sfutilitybridge.music.use
+  ponder:
+    description: 開啟 Ponder 多方塊 3D 逐格組裝教學與控制盤
+    usage: /ponder [start <id>|toggle|next|prev|rotate|mode|stop]
+    aliases: [ mbguide ]
+    permission: sfutilitybridge.use
+  encase:
+    description: 將手持物品（如龍蛋）封裝進準星對準的玻璃方塊內展示
+    usage: /encase [remove]
+    aliases: [ glassdisplay ]
+    permission: sfutilitybridge.use
 
 permissions:
   sfutilitybridge.use:
@@ -109,15 +128,24 @@ permissions:
   sfutilitybridge.soul:
     description: 允許使用靈魂出竅／回魂功能
     default: true
-  sfutilitybridge.dungeon.bypass:
-    description: 允許管理員繞過地牢傳送守衛與方塊鎖定
-    default: op
   sfutilitybridge.portal.admin:
     description: 允許管理員存取、修改與刪除所有科技傳送門頻率
     default: op
   sfutilitybridge.top:
     description: 允許使用 /top 快速傳送至目前位置最上層
     default: true
+  sfutilitybridge.squad:
+    description: 允許使用統一小隊／共居群組功能
+    default: true
+  sfutilitybridge.squad.admin:
+    description: 允許管理員查詢與管理任何小隊
+    default: op
   sfutilitybridge.land.admin:
     description: 允許管理員管理所有領地與繞過黑名單限制
+    default: op
+  sfutilitybridge.music.use:
+    description: 允許使用 /music 播放器與調整個人音樂偏好
+    default: true
+  sfutilitybridge.music.admin:
+    description: 允許管理員執行全服廣播音樂與熱重載曲庫
     default: op

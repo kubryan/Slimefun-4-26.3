@@ -1,11 +1,8 @@
 package com.kubryan.sfutilitybridge.research;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
-import com.kubryan.sfutilitybridge.accessory.AccessoryType;
-import com.kubryan.sfutilitybridge.affix.AffixSlimefunRegistry;
 import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager;
 import com.kubryan.sfutilitybridge.debugstick.DebugStickManager;
-import com.kubryan.sfutilitybridge.enchant.SpecialEnchantManager;
 import com.kubryan.sfutilitybridge.farm.AgroMachineType;
 import com.kubryan.sfutilitybridge.farm.FarmManagerService;
 import com.kubryan.sfutilitybridge.fishing.FishingRodModule;
@@ -76,13 +73,6 @@ public final class SfuResearchRegistry {
                         List.of(DebugStickManager.DEBUG_STICK_ID)
                 ),
                 new ResearchSpec(
-                        "basic_special_enchant",
-                        850003,
-                        "初階特殊附魔",
-                        12,
-                        List.of(SpecialEnchantManager.BASIC_SCROLL_ID)
-                ),
-                new ResearchSpec(
                         "fishing_workshop",
                         850004,
                         "生態釣魚工坊",
@@ -140,23 +130,6 @@ public final class SfuResearchRegistry {
                         )
                 ),
                 new ResearchSpec(
-                        "advanced_special_enchant",
-                        850009,
-                        "高階特殊附魔",
-                        22,
-                        List.of(SpecialEnchantManager.ADVANCED_SCROLL_ID)
-                ),
-                new ResearchSpec(
-                        "affix_forging",
-                        850010,
-                        "裝備詞綴與寶石鍛造",
-                        25,
-                        List.of(
-                                AffixSlimefunRegistry.REFORGE_TABLE_ID,
-                                AffixSlimefunRegistry.SOCKET_TABLE_ID
-                        )
-                ),
-                new ResearchSpec(
                         "fishing_modules",
                         850011,
                         "生態釣魚：改裝模組",
@@ -172,26 +145,6 @@ public final class SfuResearchRegistry {
                 ),
 
                 // ===== 高階級（30～35 級） =====
-                new ResearchSpec(
-                        "combat_accessories",
-                        850013,
-                        "戰鬥飾品鍛造",
-                        30,
-                        List.of(
-                                AccessoryType.MITHRIL_RING.getSlimefunId(),
-                                AccessoryType.OBSIDIAN_NECKLACE.getSlimefunId()
-                        )
-                ),
-                new ResearchSpec(
-                        "utility_accessories",
-                        850014,
-                        "機能飾品鍛造",
-                        30,
-                        List.of(
-                                AccessoryType.XP_RESONANCE_BRACELET.getSlimefunId(),
-                                AccessoryType.RESTOCK_AMP_BRACELET.getSlimefunId()
-                        )
-                ),
                 new ResearchSpec(
                         "chunk_loader_advanced",
                         850015,

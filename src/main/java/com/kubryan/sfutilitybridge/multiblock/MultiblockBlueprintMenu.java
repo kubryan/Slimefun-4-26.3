@@ -206,6 +206,15 @@ public class MultiblockBlueprintMenu extends BaseMenu {
 
         registerButton(null, "back-dir", 49, Material.BOOK, "&7&l返回藍圖目錄", List.of());
 
+        if (plugin.getMultiblockHologramManager() != null) {
+            registerButton(null, "start-ponder", 50, Material.SPECTRAL_ARROW, "&d&lPonder 逐格教學", List.of(
+                    "&7直接在面前 3 格投影逐格動畫教學（免板手）",
+                    "&7支援單擊播放／暫停、上一步／下一步、旋轉、顯示整層",
+                    "",
+                    "&e▸ 點擊開始 Ponder 組裝教學"
+            ));
+        }
+
         if (maxOffX > 0) {
             registerButton(null, "scroll-x", 51, Material.COMPASS, "&b橫向捲動視窗",
                     List.of("&7目前 X 偏移：" + offsetX + " / " + maxOffX, "&e▸ 點擊切換視窗位置"));
@@ -254,6 +263,14 @@ public class MultiblockBlueprintMenu extends BaseMenu {
                     } else {
                         holo.beginProjection(viewer, selected);
                     }
+                }
+            }
+            case "start-ponder" -> {
+                var holo = plugin.getMultiblockHologramManager();
+                if (holo != null && selected != null) {
+                    playClickSound(viewer);
+                    viewer.closeInventory();
+                    holo.beginPonderInFront(viewer, PonderCatalog.fromSfuMultiblock(selected));
                 }
             }
             case "scroll-x" -> {

@@ -187,18 +187,7 @@ final class LandProtectionSupport {
      * 若針對特定玩家或領地明確設定了 DESTROY/PLACE，優先以該細項為準；否則參考總開關 BUILD。
      */
     boolean canBreakOrPlace(Player player, Claim claim, LandFlag specificFlag) {
-        FlagResolver resolver = claimManager.flagResolver();
-        if (resolver.isAdminBypass(player) || claim.owner().equals(player.getUniqueId())) {
-            return true;
-        }
-        UUID uuid = player.getUniqueId();
-        boolean hasSpecificOverride = claim.getPlayerFlag(uuid, specificFlag) != FlagState.INHERIT
-                || claim.getClaimFlag(specificFlag) != FlagState.INHERIT;
-        if (hasSpecificOverride) {
-            return resolver.isAllowed(player, claim, specificFlag);
-        }
-        return resolver.isAllowed(player, claim, LandFlag.BUILD)
-                || resolver.isAllowed(player, claim, specificFlag);
+        return LandProtectionListener.canBreakOrPlace(claimManager, player, claim, specificFlag);
     }
 
     /**

@@ -194,7 +194,7 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
         try {
             User user = ess.getUser(player);
             if (user != null) {
-                if ((plugin.getDungeonManager() == null || !plugin.getDungeonManager().isDungeonWorld(origin.getWorld())) && user.isAuthorized("essentials.back.onteleport")) {
+                if (user.isAuthorized("essentials.back.onteleport")) {
                     user.setLastLocation(origin);
                 }
                 user.setLastTeleportTimestamp(System.currentTimeMillis());
@@ -382,9 +382,6 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
     @Override
     public CompletableFuture<ServiceResult> createWarp(Player player, String warpName) {
         return supplyOnMainThread(() -> {
-            if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(player.getWorld())) {
-                return ServiceResult.fail("messages.dungeon-teleport-blocked", "&c[地牢] 地牢實例內禁止建立公開地標。");
-            }
             if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
                 return ServiceResult.fail("messages.soul-action-blocked", "&e靈魂出竅期間無法建立公開地標，請先回魂！");
             }
@@ -639,9 +636,6 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
     @Override
     public CompletableFuture<ServiceResult> relocateWarp(Player player, String warpName) {
         return supplyOnMainThread(() -> {
-            if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(player.getWorld())) {
-                return ServiceResult.fail("messages.dungeon-teleport-blocked", "&c[地牢] 地牢實例內禁止重設地標位置。");
-            }
             String clean = warpName == null ? "" : warpName.trim();
             String matchedKey = resolveEssKey(clean);
             if (matchedKey == null) {

@@ -36,14 +36,17 @@ public class LandDetailMenu extends BaseMenu {
         PLAYER_FLAGS
     }
 
+    private static final int FLAGS_PAGE_SIZE = 27;
+
     private final UUID claimId;
     private final ViewMode mode;
     private final @Nullable UUID targetPlayerUuid;
     private final @Nullable LandFlag.Category flagCategory;
+    private final int flagPage;
     private boolean confirmDelete = false;
 
     public LandDetailMenu(SFUtilityBridge plugin, Player viewer, UUID claimId) {
-        this(plugin, viewer, claimId, ViewMode.OVERVIEW, null, null);
+        this(plugin, viewer, claimId, ViewMode.OVERVIEW, null, null, 0);
     }
 
     public LandDetailMenu(
@@ -53,7 +56,7 @@ public class LandDetailMenu extends BaseMenu {
             ViewMode mode,
             @Nullable UUID targetPlayerUuid
     ) {
-        this(plugin, viewer, claimId, mode, targetPlayerUuid, null);
+        this(plugin, viewer, claimId, mode, targetPlayerUuid, null, 0);
     }
 
     public LandDetailMenu(
@@ -64,11 +67,24 @@ public class LandDetailMenu extends BaseMenu {
             @Nullable UUID targetPlayerUuid,
             @Nullable LandFlag.Category flagCategory
     ) {
+        this(plugin, viewer, claimId, mode, targetPlayerUuid, flagCategory, 0);
+    }
+
+    public LandDetailMenu(
+            SFUtilityBridge plugin,
+            Player viewer,
+            UUID claimId,
+            ViewMode mode,
+            @Nullable UUID targetPlayerUuid,
+            @Nullable LandFlag.Category flagCategory,
+            int flagPage
+    ) {
         super(plugin, viewer, "gui.land-detail", "&8&lSFUtilityBridge &7| &a領地詳細管理", 54);
         this.claimId = claimId;
         this.mode = (mode != null) ? mode : ViewMode.OVERVIEW;
         this.targetPlayerUuid = targetPlayerUuid;
         this.flagCategory = flagCategory;
+        this.flagPage = Math.max(0, flagPage);
     }
 
     @Override
@@ -255,6 +271,32 @@ public class LandDetailMenu extends BaseMenu {
                 claim.isPublic()
         );
 
+        var sqModule = plugin.getSquadModule();
+        if (sqModule != null && sqModule.getManager().isModuleIntegrationEnabled(
+                com.kubryan.sfutilitybridge.squad.SquadLinkModule.LAND)
+                && claim.owner().equals(viewer.getUniqueId())) {
+            String current = sqModule.getManager()
+                    .getOwnLinkGrantLevel(com.kubryan.sfutilitybridge.squad.SquadLinkModule.LAND,
+                            claim.id().toString(), viewer.getUniqueId())
+                    .orElse(null);
+            boolean linked = current != null;
+            placeIcon(
+                    40,
+                    "toggle-squad-access",
+                    linked ? Material.CYAN_BANNER : Material.WHITE_BANNER,
+                    "&b&l小隊存取權限：" + (linked ? "&a" + current : "&7關閉"),
+                    List.of(
+                            "&7讓小隊成員不需逐一加入個人信任名單",
+                            "&8• TRUST：出入／傳送／門／拉桿／床／鐵砧／交易",
+                            "&8• COOP：另加建造／破壞／容器／Slimefun 機器",
+                            "&7（不覆蓋個人顯式設定）",
+                            "",
+                            "&e▸ 單擊輪替：關閉 → TRUST → COOP"
+                    ),
+                    linked
+            );
+        }
+
         Material currentClaimIcon = Material.GRASS_BLOCK;
         if (claim.iconMaterial() != null && !claim.iconMaterial().isBlank()) {
             Material custom = Material.matchMaterial(claim.iconMaterial());
@@ -270,6 +312,27 @@ public class LandDetailMenu extends BaseMenu {
                 List.of("&7選擇 21 種主題圖示或手中物品", "&e▸ 點擊開啟圖示選擇器"),
                 claim.iconMaterial() != null
         );
+
+        var musicMod = plugin.getMusicModule();
+        if (musicMod != null && musicMod.isEnabled()) {
+            String curTrackId = claim.musicTrackId();
+            var curTrack = (curTrackId != null) ? musicMod.getLibrary().get(curTrackId) : null;
+            String curLabel = (curTrack != null) ? curTrack.title() : (curTrackId != null ? "&f" + curTrackId : "&7關閉");
+            placeIcon(
+                    51,
+                    "cycle-claim-music",
+                    curTrackId != null ? Material.JUKEBOX : Material.NOTE_BLOCK,
+                    "&d&l領地背景音樂：" + curLabel,
+                    List.of(
+                            "&7進入此領地時自動切換為指定 BGM",
+                            "&7（個人手動點歌優先於領地 BGM）",
+                            "",
+                            "&e▸ 左鍵：切換下一首曲目",
+                            "&7▸ 右鍵：關閉領地背景音樂"
+                    ),
+                    curTrackId != null
+            );
+        }
 
         placeIcon(49, "back-land", Material.ARROW, "&7&l返回領地清單", List.of(), false);
     }
@@ -376,11 +439,14 @@ public class LandDetailMenu extends BaseMenu {
         }
 
         List<LandFlag> flags = LandFlag.byCategory(flagCategory);
+        int totalPages = Math.max(1, (flags.size() + FLAGS_PAGE_SIZE - 1) / FLAGS_PAGE_SIZE);
+        int safePage = Math.clamp(flagPage, 0, totalPages - 1);
+        int startIndex = safePage * FLAGS_PAGE_SIZE;
+        int endIndex = Math.min(flags.size(), startIndex + FLAGS_PAGE_SIZE);
+
         int slot = 18;
-        for (LandFlag flag : flags) {
-            if (slot >= 45) {
-                break;
-            }
+        for (int i = startIndex; i < endIndex; i++) {
+            LandFlag flag = flags.get(i);
             FlagState state = (targetUuid == null)
                     ? claim.getClaimFlag(flag)
                     : claim.getPlayerFlag(targetUuid, flag);
@@ -413,6 +479,17 @@ public class LandDetailMenu extends BaseMenu {
             );
         }
 
+        if (safePage > 0) {
+            placeIcon(
+                    45,
+                    "flag-page:" + (safePage - 1),
+                    Material.ARROW,
+                    "&e◀ 上一頁",
+                    List.of("&7第 " + safePage + " / " + totalPages + " 頁"),
+                    false
+            );
+        }
+
         placeIcon(
                 47,
                 "reset-flags",
@@ -432,9 +509,20 @@ public class LandDetailMenu extends BaseMenu {
                 targetUuid == null ? "back-overview" : "open-player-select",
                 Material.ARROW,
                 "&7&l返回上一頁",
-                List.of(),
+                List.of("&8目前第 " + (safePage + 1) + " / " + totalPages + " 頁（共 " + flags.size() + " 項）"),
                 false
         );
+
+        if (safePage + 1 < totalPages) {
+            placeIcon(
+                    53,
+                    "flag-page:" + (safePage + 1),
+                    Material.ARROW,
+                    "&e下一頁 ▶",
+                    List.of("&7第 " + (safePage + 2) + " / " + totalPages + " 頁（還有 " + (flags.size() - endIndex) + " 項）"),
+                    false
+            );
+        }
     }
 
     private void placeCategoryTab(int slot, LandFlag.Category cat) {
@@ -557,6 +645,16 @@ public class LandDetailMenu extends BaseMenu {
             return;
         }
 
+        if (action.startsWith("flag-page:")) {
+            try {
+                int nextPage = Integer.parseInt(action.substring("flag-page:".length()));
+                playClickSound(player);
+                new LandDetailMenu(plugin, player, claimId, mode, targetPlayerUuid, flagCategory, nextPage).open();
+            } catch (NumberFormatException ignored) {
+            }
+            return;
+        }
+
         if (action.startsWith("flag:")) {
             if (!cm.flagResolver().canManageClaim(player, claim)) {
                 playErrorSound(player);
@@ -577,7 +675,7 @@ public class LandDetailMenu extends BaseMenu {
                 cm.markDirty();
                 cm.saveAsync();
                 playClickSound(player);
-                new LandDetailMenu(plugin, player, claimId, mode, targetPlayerUuid, flagCategory).open();
+                new LandDetailMenu(plugin, player, claimId, mode, targetPlayerUuid, flagCategory, flagPage).open();
             } catch (IllegalArgumentException ignored) {
             }
             return;
@@ -652,6 +750,51 @@ public class LandDetailMenu extends BaseMenu {
                         () -> new LandDetailMenu(plugin, player, claimId, ViewMode.OVERVIEW, null, null).open()
                 ).open();
             }
+            case "cycle-claim-music" -> {
+                if (!cm.flagResolver().canManageClaim(player, claim)) {
+                    playErrorSound(player);
+                    sendResult(plugin, player, ServiceResult.noPermission());
+                    return;
+                }
+                var musicMod = plugin.getMusicModule();
+                if (musicMod == null || !musicMod.isEnabled()) {
+                    playErrorSound(player);
+                    return;
+                }
+                if (event.isRightClick()) {
+                    claim.setMusicTrackId(null);
+                    player.sendMessage(colorizeItemText("&7[領地音樂] 已關閉領地「&f" + claim.name() + "&7」的背景音樂。"));
+                } else {
+                    var list = new ArrayList<>(musicMod.getLibrary().all());
+                    if (list.isEmpty()) {
+                        claim.setMusicTrackId(null);
+                    } else {
+                        String curId = claim.musicTrackId();
+                        String nextId = list.get(0).id();
+                        if (curId != null) {
+                            for (int i = 0; i < list.size(); i++) {
+                                if (list.get(i).id().equalsIgnoreCase(curId)) {
+                                    nextId = (i + 1 < list.size()) ? list.get(i + 1).id() : null;
+                                    break;
+                                }
+                            }
+                        }
+                        claim.setMusicTrackId(nextId);
+                        if (nextId != null) {
+                            var picked = musicMod.getLibrary().get(nextId);
+                            player.sendMessage(colorizeItemText("&d[領地音樂] &a已設定領地「&f" + claim.name()
+                                    + "&a」BGM：" + (picked != null ? picked.title() : nextId)));
+                        } else {
+                            player.sendMessage(colorizeItemText("&7[領地音樂] 已關閉領地「&f" + claim.name() + "&7」的背景音樂。"));
+                        }
+                    }
+                }
+                cm.markDirty();
+                cm.saveAsync();
+                musicMod.getCoordinator().refreshPlayer(player, true);
+                playClickSound(player);
+                new LandDetailMenu(plugin, player, claimId, ViewMode.OVERVIEW, null, null).open();
+            }
             case "preset-next" -> {
                 com.kubryan.sfutilitybridge.land.LandFlagPreset preset;
                 if (event.isShiftClick()) {
@@ -699,6 +842,35 @@ public class LandDetailMenu extends BaseMenu {
                 playToggleSound(player, claim.isPublic());
                 new LandDetailMenu(plugin, player, claimId, ViewMode.OVERVIEW, null, null).open();
             }
+            case "toggle-squad-access" -> {
+                var sqModule = plugin.getSquadModule();
+                if (sqModule == null || !sqModule.getManager().isModuleIntegrationEnabled(
+                        com.kubryan.sfutilitybridge.squad.SquadLinkModule.LAND)) {
+                    playErrorSound(player);
+                    player.sendMessage(colorizeItemText("&e統一小隊領地整合目前尚未啟用。"));
+                    return;
+                }
+                var sqMgr = sqModule.getManager();
+                String resId = claimId.toString();
+                String current = sqMgr.getOwnLinkGrantLevel(
+                        com.kubryan.sfutilitybridge.squad.SquadLinkModule.LAND, resId, player.getUniqueId()).orElse(null);
+                ServiceResult res;
+                if (current == null) {
+                    res = sqMgr.bindResource(player.getUniqueId(),
+                            com.kubryan.sfutilitybridge.squad.SquadLinkModule.LAND, resId,
+                            com.kubryan.sfutilitybridge.squad.SquadModels.GRANT_TRUST);
+                } else if (com.kubryan.sfutilitybridge.squad.SquadModels.GRANT_TRUST.equalsIgnoreCase(current)) {
+                    res = sqMgr.bindResource(player.getUniqueId(),
+                            com.kubryan.sfutilitybridge.squad.SquadLinkModule.LAND, resId,
+                            com.kubryan.sfutilitybridge.squad.SquadModels.GRANT_COOP);
+                } else {
+                    res = sqMgr.unlinkResource(player.getUniqueId(),
+                            com.kubryan.sfutilitybridge.squad.SquadLinkModule.LAND, resId);
+                }
+                playResultSound(player, res.status());
+                com.kubryan.sfutilitybridge.squad.SquadCommand.sendResult(player, res);
+                new LandDetailMenu(plugin, player, claimId, ViewMode.OVERVIEW, null, null).open();
+            }
             case "toggle-trust" -> {
                 if (targetPlayerUuid == null) {
                     return;
@@ -719,7 +891,7 @@ public class LandDetailMenu extends BaseMenu {
                                 ? "&a已一鍵信任好友 &f" + targetName + " &a（開放建築、箱子、互動與黏液科技機器權限）。"
                                 : "&e已解除好友 &f" + targetName + " &e的快捷信任權限。"
                 );
-                new LandDetailMenu(plugin, player, claimId, ViewMode.PLAYER_FLAGS, targetPlayerUuid, flagCategory).open();
+                new LandDetailMenu(plugin, player, claimId, ViewMode.PLAYER_FLAGS, targetPlayerUuid, flagCategory, flagPage).open();
             }
             case "reset-flags" -> {
                 if (!cm.flagResolver().canManageClaim(player, claim)) {
@@ -737,7 +909,7 @@ public class LandDetailMenu extends BaseMenu {
                 cm.markDirty();
                 cm.saveAsync();
                 playSuccessSound(player);
-                new LandDetailMenu(plugin, player, claimId, mode, targetPlayerUuid, flagCategory).open();
+                new LandDetailMenu(plugin, player, claimId, mode, targetPlayerUuid, flagCategory, flagPage).open();
             }
             case "add-player-by-name" -> {
                 if (!cm.flagResolver().canManageClaim(player, claim)) {

@@ -20,16 +20,16 @@ class TerminalShortcutTest {
     @Test
     void autoSwapsWhenAssigningExistingShortcutToPreventDuplicates() {
         TerminalShortcut[] layout = TerminalShortcut.copyDefaultLayout();
-        // Default: [HOME, BACK, SOUL, STATS, TIER, SF_GUIDE, QUICK_SORT, ENCHANT_CODEX]
-        int swappedFrom = TerminalShortcut.assignWithSwap(layout, 0, TerminalShortcut.ENCHANT_CODEX);
+        // Default: [HOME, BACK, SOUL_PROJECTION, WAYPOINTS, LAND, SF_GUIDE, QUICK_SORT, PREFERENCES]
+        int swappedFrom = TerminalShortcut.assignWithSwap(layout, 0, TerminalShortcut.PREFERENCES);
         assertEquals(7, swappedFrom);
-        assertEquals(TerminalShortcut.ENCHANT_CODEX, layout[0]);
+        assertEquals(TerminalShortcut.PREFERENCES, layout[0]);
         assertEquals(TerminalShortcut.HOME, layout[7]);
 
         // Assign brand-new shortcut (no swap)
-        int noSwap = TerminalShortcut.assignWithSwap(layout, 1, TerminalShortcut.ELITE_CODEX);
+        int noSwap = TerminalShortcut.assignWithSwap(layout, 1, TerminalShortcut.MCMMO);
         assertEquals(-1, noSwap);
-        assertEquals(TerminalShortcut.ELITE_CODEX, layout[1]);
+        assertEquals(TerminalShortcut.MCMMO, layout[1]);
 
         // Clear slot to EMPTY
         assertEquals(-1, TerminalShortcut.assignWithSwap(layout, 2, TerminalShortcut.EMPTY));

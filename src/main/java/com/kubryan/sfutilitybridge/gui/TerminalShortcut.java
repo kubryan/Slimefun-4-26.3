@@ -17,23 +17,17 @@ public enum TerminalShortcut {
     HOME("home", "home", Material.RED_BED, "&a&l家園系統", "快速開啟個人家園清單"),
     BACK("back", "back", Material.RECOVERY_COMPASS, "&d&l返回上個位置", "立即回到上次傳送或死亡地點"),
     SOUL_PROJECTION("soul", "soul-projection", Material.SOUL_LANTERN, "&b&l靈魂出竅", "切換靈魂出竅或立即回魂"),
-    STATS_OVERVIEW("stats", "stats-overview", Material.NETHER_STAR, "&6&l角色總屬性", "檢視詞綴、寶石與特殊附魔總加成"),
-    WORLD_TIER("tier", "world-tier", Material.AMETHYST_SHARD, "&b&l個人世界階級", "自由切換 T0～T4 難度與掉落加成"),
     SF_GUIDE("sf_guide", "sf-guide", Material.KNOWLEDGE_BOOK, "&a&l黏液指南書", "免攜帶實體書，一鍵開啟指南書"),
     QUICK_SORT("quick_sort", "quick-sort-now", Material.HOPPER, "&e&l一鍵整理背包", "立即整理主背包（9～35 格）"),
-    ENCHANT_CODEX("enchant_codex", "enchant-codex", Material.ENCHANTED_BOOK, "&d&l特殊附魔圖鑑", "查詢 30 種特殊附魔效果與互斥"),
 
-    ELITE_CODEX("elite_codex", "elite-codex", Material.WITHER_SKELETON_SKULL, "&c&l菁英詞條圖鑑", "查詢 30 種菁英怪詞條與反制"),
     TELEPORT("teleport", "teleport", Material.ENDER_PEARL, "&b&l玩家傳送 TPA", "開啟玩家傳送請求與管理介面"),
     WARP("warp", "warp", Material.LODESTONE, "&3&l公開地標", "開啟伺服器公開地標傳送選單"),
     RTP("rtp", "rtp", Material.COMPASS, "&a&l隨機傳送 RTP", "安全隨機傳送至野外探索"),
     WAYPOINTS("waypoints", "waypoints", Material.MAP, "&e&l個人路徑點", "管理與傳送個人紀錄座標"),
     LAND("land", "land", Material.GOLDEN_SHOVEL, "&6&l領地管理", "管理領地圈選、權限與 Flag"),
-    ACCESSORY("accessory", "accessory-hub", Material.TOTEM_OF_UNDYING, "&d&l飾品欄 /acc", "開啟護符／戰鬥／探索三大飾品頁"),
     MCMMO("mcmmo", "mcmmo-skills", Material.DIAMOND_PICKAXE, "&b&lmcMMO 技能", "檢視 mcMMO 技能等級與排行"),
     FISHING("fishing", "fishing-codex", Material.FISHING_ROD, "&3&l生態釣魚圖鑑", "檢視 36 種生態魚圖鑑與紀錄"),
     QUESTS("quests", "quests", Material.WRITABLE_BOOK, "&6&l開荒任務書", "查看任務進度與領取獎勵"),
-    DUNGEON("dungeon", "dungeon-menu", Material.RESPAWN_ANCHOR, "&5&l虛空地牢", "開啟地牢實例組隊與挑戰介面"),
     PREFERENCES("prefs", "preferences-hub", Material.COMPARATOR, "&b&l個人總控面板", "集中管理所有個人功能開關"),
     AUTO_SORT("auto_sort", "auto-sort", Material.CHEST, "&e&l自動整理設定", "調整背包自動整理分類規則"),
     TRASH_FILTER("trash", "trash-filter", Material.LAVA_BUCKET, "&c&l雜物過濾器", "管理自動拾取過濾清單"),
@@ -44,8 +38,8 @@ public enum TerminalShortcut {
     public static final int SLOT_COUNT = SHORTCUT_GUI_SLOTS.length;
 
     public static final TerminalShortcut[] DEFAULT_LAYOUT = {
-            HOME, BACK, SOUL_PROJECTION, STATS_OVERVIEW,
-            WORLD_TIER, SF_GUIDE, QUICK_SORT, ENCHANT_CODEX
+            HOME, BACK, SOUL_PROJECTION, WAYPOINTS,
+            LAND, SF_GUIDE, QUICK_SORT, PREFERENCES
     };
 
     private static final Map<String, TerminalShortcut> BY_ID = new HashMap<>();

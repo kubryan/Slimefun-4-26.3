@@ -620,6 +620,11 @@ public class SidebarInfoManager implements Listener {
 
     @SuppressWarnings("unchecked")
     private void initClearLagTracker() {
+        var cleanup = plugin.getItemCleanupManager();
+        if (cleanup != null && cleanup.isEnabled()) {
+            this.clearLagAvailable = false;
+            return;
+        }
         org.bukkit.plugin.PluginManager pm = Bukkit.getPluginManager();
         org.bukkit.plugin.Plugin cl = pm.getPlugin("ClearLag");
         if (cl == null) {
@@ -695,6 +700,10 @@ public class SidebarInfoManager implements Listener {
     }
 
     private String formatClearLagCountdownLine() {
+        var cleanup = plugin.getItemCleanupManager();
+        if (cleanup != null && cleanup.isEnabled()) {
+            return cleanup.formatSidebarCountdownLine();
+        }
         ClearLagCountdownTracker tracker = this.clearLagTracker;
         if (!clearLagAvailable || tracker == null) {
             return null;

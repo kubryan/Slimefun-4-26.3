@@ -1,0 +1,64 @@
+# ==============================================================================
+# SFUtilityBridge - 內建地面清理系統設定（system/cleanup.yml）
+# ==============================================================================
+# 用於取代外部 ClearLag 的定時掃地功能，並直接串接記分板側邊欄顯示精準倒數。
+# 絕不殺怪、不清動物或村民；預設僅保護絕對不可遺失物（靈魂綁定／Slimefun 背包／
+# 界伏盒／玩家死亡掉落物／剛落地未滿 10 秒物品）。
+
+cleanup:
+  # 是否啟用內建清理系統（部署前若仍裝有外部 ClearLag，建議先移除外部插件避免重複廣播）
+  enabled: true
+
+  # 自動清理間隔（秒），範圍 30～7200，預設 300 秒（5 分鐘）
+  interval-seconds: 300
+
+  # 倒數提醒設定
+  # 預設不在聊天欄洗版，只在最後 10 秒透過 ActionBar 倒數 10...3...2...1
+  chat-warnings-enabled: false
+  chat-warning-seconds:
+    - 60
+    - 30
+    - 10
+    - 3
+    - 2
+    - 1
+
+  # 清理完成時是否於聊天欄顯示 1 行清理數量結果
+  broadcast-clean-result-chat: true
+
+  # 最後幾秒起透過 ActionBar 顯示倒數（0 代表關閉 ActionBar 倒數）
+  actionbar-warning-threshold-seconds: 10
+  # 清理完成時是否於 ActionBar 顯示「清理完成！」
+  actionbar-clean-result: true
+  # 於倒數 10 / 3 / 2 / 1 秒與清理完成時播放輕音效
+  sound-enabled: true
+
+  # 清理目標開關
+  targets:
+    clear-items: true
+    # 僅清除已插在方塊內的箭矢（強制排除三叉戟）
+    clear-stuck-arrows: true
+    clear-exp-orbs: true
+
+  # 保護規則
+  protection:
+    # 落地未滿指定秒數的掉落物／箭矢／經驗球不會被清除
+    min-item-age-seconds: 10
+    min-arrow-age-seconds: 10
+    min-exp-orb-age-seconds: 10
+    # 玩家死亡掉落物保護秒數（採用無痕實體 PDC 標記，不影響原版堆疊性）
+    death-protect-seconds: 300
+    # 預設絕對不可遺失物保護
+    protect-soulbound: true
+    protect-slimefun-backpacks: true
+    protect-shulker-boxes: true
+    # 選配額外保護（預設關閉：一般 Slimefun 散料與普通詞綴裝仍可掃掉）
+    protect-bundles: false
+    protect-named-items: false
+    protect-enchanted-items: false
+    # 可填入如 ["EPIC", "MYTHIC"] 保護指定稀有度詞綴裝
+    protect-affix-rarities: []
+
+  # 略過自動清理的世界（預設排除地牢副本世界）
+  excluded-worlds:
+    - sfb_dungeon

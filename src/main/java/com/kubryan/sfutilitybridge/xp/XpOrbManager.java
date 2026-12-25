@@ -2,7 +2,6 @@ package com.kubryan.sfutilitybridge.xp;
 
 import com.destroystokyo.paper.event.player.PlayerPickupExperienceEvent;
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
-import com.kubryan.sfutilitybridge.enchant.SpecialEnchantManager;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import org.bukkit.Sound;
 import org.bukkit.enchantments.Enchantment;
@@ -172,7 +171,6 @@ public final class XpOrbManager implements Listener {
             return;
         }
 
-        SpecialEnchantManager sem = plugin.getSpecialEnchantManager();
         for (MendingStep step : plan.steps()) {
             ItemStack item = getSlotItem(inv, step.slot());
             if (item == null || !(item.getItemMeta() instanceof Damageable damageable)) {
@@ -181,13 +179,6 @@ public final class XpOrbManager implements Listener {
             int newDamage = Math.max(0, damageable.getDamage() - step.repairedDurability());
             damageable.setDamage(newDamage);
             item.setItemMeta(damageable);
-
-            int maxDamage = damageable.hasMaxDamage()
-                    ? damageable.getMaxDamage()
-                    : item.getType().getMaxDurability();
-            if (sem != null && sem.getUtil().isInsuredBroken(item) && newDamage < maxDamage - 1) {
-                sem.getUtil().setInsuredBroken(item, false);
-            }
             setSlotItem(inv, step.slot(), item);
         }
 

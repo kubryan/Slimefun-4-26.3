@@ -316,15 +316,6 @@ final class BedrockMainForms {
                     });
                 }
 
-                var accessoryMgr = plugin.getAccessoryManager();
-                if (accessoryMgr != null && accessoryMgr.isFeatureEnabled()) {
-                    buttons.add("§d§l[飾品] 飾品欄 §7[/acc]§r\n§8管理藥水護符、戰鬥飾品與探索寶物（三大獨立子頁）");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        accessoryMgr.openHub(player);
-                    });
-                }
-
                 var fishingMgr = plugin.getFishingManager();
                 if (fishingMgr != null && fishingMgr.isFeatureEnabled()) {
                     int unlockedFish = fishingMgr.getRepository().getUniqueUnlockedCount(player.getUniqueId());
@@ -333,6 +324,17 @@ final class BedrockMainForms {
                     actions.add(() -> {
                         support.playClickSound(player);
                         fishingMgr.openCodex(player);
+                    });
+                }
+
+                var gourmetMgr = plugin.getGourmetCodexManager();
+                if (gourmetMgr != null && gourmetMgr.isEnabled()) {
+                    int unlockedDish = gourmetMgr.getUnlockedCount(player.getUniqueId());
+                    int totalDish = gourmetMgr.getTotalCount();
+                    buttons.add("§6§l[美食] 美食料理圖鑑 §7(" + unlockedDish + "/" + totalDish + ")§r\n§8跨插件料理收集進度與純外觀里程碑稱號");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        gourmetMgr.openCodex(player);
                     });
                 }
                 // 3. 快捷工具與操作指南
@@ -442,39 +444,6 @@ final class BedrockMainForms {
                 }
             }
             case EXPLORATION -> {
-                buttons.add("§6§l[屬性] 角色總屬性加成總覽§r\n§8彙總詞綴、寶石與生效中特殊附魔");
-                actions.add(() -> {
-                    support.playClickSound(player);
-                    manager.openStatsOverviewForm(player);
-                });
-                if (plugin.getEliteManager() != null) {
-                    var effTier = plugin.getEliteManager().getPersonalTierManager().getEffectiveTierEnum(player);
-                    buttons.add("§6§l[階級] 個人世界階級 §7[" + effTier.getDisplayName() + "]§r\n§8自由切換 T0～T4 難度與戰利品稀有度加成");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        manager.openWorldTierForm(player);
-                    });
-                }
-                if (plugin.getSpecialEnchantManager() != null) {
-                    buttons.add("§d§l[圖鑑] 特殊附魔圖鑑 §7(" + com.kubryan.sfutilitybridge.enchant.SpecialEnchantment.values().length + " 種)§r\n§8查詢效果、部位、互斥與詛咒提取方式");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        manager.openSpecialEnchantCodexForm(player);
-                    });
-                }
-                buttons.add("§c§l[圖鑑] 菁英怪詞條圖鑑 §7(" + com.kubryan.sfutilitybridge.elite.EliteAffix.values().length + " 種)§r\n§8查詢 ★1～★4 詞條效果與反制技巧");
-                actions.add(() -> {
-                    support.playClickSound(player);
-                    manager.openEliteAffixCodexForm(player);
-                });
-                var dngMgr = plugin.getDungeonManager();
-                if (dngMgr != null && dngMgr.isFeatureEnabled()) {
-                    buttons.add("§5§l[地牢] 虛空地牢實例 §7[/dungeon]§r\n§813 間主題房＋3 隻二階段特色王（假死保護不噴裝）");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        manager.openDungeonForm(player);
-                    });
-                }
                 QuestManager questManager = plugin.getQuestManager();
                 if (questManager != null && questManager.isFeatureEnabled()) {
                     int claimed = questManager.getClaimedCount(player.getUniqueId());
@@ -531,6 +500,48 @@ final class BedrockMainForms {
                     actions.add(() -> {
                         support.playClickSound(player);
                         soulMgr.toggle(player);
+                    });
+                }
+
+                var compassMgr = plugin.getBiomeCompassManager();
+                if (compassMgr != null && compassMgr.isEnabled()) {
+                    boolean hasCompass = false;
+                    for (org.bukkit.inventory.ItemStack it : player.getInventory().getContents()) {
+                        if (compassMgr.isBiomeCompass(it)) { hasCompass = true; break; }
+                    }
+                    buttons.add("§b§l[指南針] 生態域指南針§r\n§8" + (hasCompass ? "已持有 · 點擊搜尋生態域與遺蹟" : "請先於黏液指南「建築工具」合成"));
+                    boolean finalHasCompass = hasCompass;
+                    actions.add(() -> {
+                        if (finalHasCompass) {
+                            support.playClickSound(player);
+                            compassMgr.openMenu(player);
+                        } else {
+                            support.playErrorSound(player);
+                            player.sendMessage(BaseMenu.colorizeItemText("&e[生態域指南針] 請先於黏液科技指南「&f建築工具&e」分類合成專屬道具後再使用！"));
+                        }
+                    });
+                }
+
+                var musicMod = plugin.getMusicModule();
+                if (musicMod != null && musicMod.isEnabled()) {
+                    var pb = musicMod.getCoordinator().getActivePlayback(player.getUniqueId());
+                    String sub = pb.isPlaying() ? "播放中 · 點擊控制與選曲" : "點擊開啟音樂播放器 (/music)";
+                    buttons.add("§d§l[音樂] ♪ 音樂播放器§r\n§8" + sub);
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        musicMod.openMenu(player);
+                    });
+                }
+
+                var cleanupMgr = plugin.getItemCleanupManager();
+                if (cleanupMgr != null && cleanupMgr.isEnabled()) {
+                    String state = cleanupMgr.isPaused() ? "暫停中" : "倒數中";
+                    String remain = com.kubryan.sfutilitybridge.cleanup.ItemCleanupPolicy.formatCountdown(cleanupMgr.getRemainingSeconds());
+                    buttons.add("§a§l[清理] 地面清理倒數§r\n§8" + state + " · 尚餘 " + remain);
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        player.sendMessage(BaseMenu.colorizeItemText("&a[地面清理] &7狀態：&f" + state + " &8｜ &7尚餘 &e" + remain));
+                        openCategoryForm(player, category);
                     });
                 }
 
@@ -604,6 +615,31 @@ final class BedrockMainForms {
                     actions.add(() -> {
                         support.playClickSound(player);
                         player.sendMessage(BaseMenu.colorizeItemText("&d[材質包] &7基岩版材質包由 Geyser 自動發送，無需手動套用 Java 版附加材質包。"));
+                    });
+                }
+
+                var squadModule = plugin.getSquadModule();
+                if (squadModule != null && squadModule.getManager().isEnabled()) {
+                    var sqOpt = squadModule.getManager().getPlayerSquad(player.getUniqueId());
+                    String sqSub = sqOpt
+                            .map(sq -> "§a目前小隊：" + BedrockFormSupport.toBedrockSafeText(sq.name()))
+                            .orElse("§8尚未加入小隊 · 單擊建立或接受邀請");
+                    buttons.add("§b§l[小隊] 統一小隊｜共居群組§r\n" + sqSub);
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openSquadHome(player);
+                    });
+                }
+
+                var afkMgr = plugin.getAfkProtectionManager();
+                if (afkMgr != null && afkMgr.isEnabled()) {
+                    boolean isAfk = afkMgr.isAfk(player);
+                    String mode = afkMgr.isUsingEssentials() ? "EssentialsX 連動" : "內建備援";
+                    buttons.add("§7§l[AFK] 智慧 AFK 掛機保護§r\n§8" + (isAfk ? "掛機中" : "在線活動中") + " · " + mode);
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        player.sendMessage(BaseMenu.colorizeItemText(afkMgr.formatStatusLine(player)));
+                        openCategoryForm(player, category);
                     });
                 }
             }
@@ -1114,8 +1150,6 @@ final class BedrockMainForms {
                 var sm = plugin.getSoulProjectionManager();
                 if (sm != null && sm.isFeatureEnabled()) sm.toggle(player);
             }
-            case STATS_OVERVIEW -> manager.openStatsOverviewForm(player);
-            case WORLD_TIER -> manager.openWorldTierForm(player);
             case SF_GUIDE -> {
                 if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
                     SlimefunGuide.openGuide(player, SlimefunGuideMode.SURVIVAL_MODE);
@@ -1135,18 +1169,14 @@ final class BedrockMainForms {
                             changed ? "&a已完成主背包整理！" : "&7你的主背包目前已經是整齊狀態。");
                 }
             }
-            case ENCHANT_CODEX -> manager.openSpecialEnchantCodexForm(player);
-            case ELITE_CODEX -> manager.openEliteAffixCodexForm(player);
             case TELEPORT -> manager.openTeleportForm(player);
             case WARP -> manager.openWarpForm(player);
             case RTP -> support.executeServiceAction(player, "rtp", () -> services.getRtpService().randomTeleport(player));
             case WAYPOINTS -> manager.openWaypointForm(player);
             case LAND -> manager.openLandForm(player);
-            case ACCESSORY -> manager.openAccessoryHubForm(player);
             case MCMMO -> openMcMmoForm(player);
             case FISHING -> manager.openFishingCodexForm(player);
             case QUESTS -> new QuestMenu(plugin, player).open();
-            case DUNGEON -> manager.openDungeonForm(player);
             case PREFERENCES -> openPreferencesHubForm(player);
             case AUTO_SORT -> openAutoSortForm(player);
             case TRASH_FILTER -> new TrashFilterMenu(plugin, player).open();
@@ -1241,27 +1271,27 @@ final class BedrockMainForms {
                 "§a§l5. 村民背包檢視與編輯§r\n§7對村民 Shift+右鍵開啟 8 格內部背包（非手持栓繩時）。",
                 "§d§l6. 栓繩優化§r\n§7可拴村民與更多友善生物，傳送時自動跟隨且有防拉斷保護。",
                 "§a§l7. 自動化農牧系統§r\n§7黏液指南「自動化農牧系統」可合成：農場管理器、農田管理器、溫室灑水器、牧場採集機、林業管理器、自動漁網。",
-                "§d§l8. SFU 特殊附魔圖鑑§r\n§7黏液指南「裝備與強化」魔法工作台合成初階／高階卷軸抽書，共 " + com.kubryan.sfutilitybridge.enchant.SpecialEnchantment.values().length + " 種特殊附魔；紅字詛咒請用「SFU 祛魔機」安全提取。",
-                "§5§l9. 裝備詞綴與寶石粉§r\n§7合成「詞綴重鑄台」與「寶石鑲嵌台」。寶石粉來源：將詞綴寶石丟地用鐵砧砸碎，或至 /acc 分解重複探索寶物。",
-                "§c§l10. 菁英怪詞條圖鑑§r\n§7自然生成怪物有機率強化為 ★1～★4 菁英怪（共 " + com.kubryan.sfutilitybridge.elite.EliteAffix.values().length + " 種詞條）；領地內不會生成，僕從／分裂體無掉落無經驗。",
-                "§3§l11. 生態釣魚與圖鑑§r\n§736 種生態魚（分生態域、日夜、雨天與深水），可於釣魚工作台升階 T1→T5 與安裝 12 種模組。提示：自動漁網僅產原版魚獲。",
-                "§d§l12. 飾品欄與藥水護符§r\n§7輸入 /acc 管理護符／戰鬥／探索三大分頁。藥水護符充能：原版工作台放「SF 護符 + 正面藥水」。",
-                "§b§l13. 靈魂火焰世界內轉化§r\n§7將純原版沙子／紅沙→靈魂沙、泥土→靈魂土、火把／燈籠／營火→靈魂版丟入藍色靈魂火焰即可分批轉化（每批 15% 熄火，支援投擲器自動化）。"
+                "§3§l8. 生態釣魚與圖鑑§r\n§736 種生態魚（分生態域、日夜、雨天與深水），可於釣魚工作台升階 T1→T5 與安裝 12 種模組。提示：自動漁網僅產原版魚獲。",
+                "§b§l9. 靈魂火焰世界內轉化§r\n§7將純原版沙子／紅沙→靈魂沙、泥土→靈魂土、火把／燈籠／營火→靈魂版丟入藍色靈魂火焰即可分批轉化（每批 15% 熄火，支援投擲器自動化）。",
+                "§d§l10. 放置方塊直接染色§r\n§7手持 16 色染料直接右鍵（免蹲下、單格）：羊毛（完整／半磚／樓梯）、地毯、染色／普通玻璃與玻璃片、染色／原色蠟燭；保留 BlockData，受領地建築權限保護。",
+                "§b§l11. 生態域指南針§r\n§7黏液指南「建築工具」合成後右鍵開啟，搜尋主世界／地獄／終界之生態域與原版遺蹟，整合 ActionBar 羅盤暫存追蹤（不佔用上限），可轉存永久或分享小隊。",
+                "§6§l12. 跨插件美食料理圖鑑§r\n§7輸入 /sfbridge gourmet 開啟；動態收錄 ExoticGarden、Gastronomicon、BreweryMenu、魚料理與 Slimefun 食物（不含原版食物），達 10%～100% 解鎖純外觀稱號。",
+                "§e§l13. 領地搬家「方塊打包箱」§r\n§7黏液指南「物流與傳送」合成（單次消耗）；右鍵領地內白名單容器包成地上紙箱方塊，挖下掉落打包物品，放到領地新位置自動還原（嚴禁界伏盒／背包套娃與 Slimefun 方塊）。",
+                "§7§l14. 智慧 AFK 掛機保護§r\n§7輸入 /sfbridge afk 查詢（連動 EssentialsX AFK）；加上 [AFK] 標記、取消怪物仇恨、防推擠、免疫岩漿／火焰／窒息（戰鬥後 15 秒啟動），TPA／密語自動提示。",
+                "§b§l15. 統一小隊／共居群組§r\n§7輸入 /sq 管理小隊，/sqc 隊頻發言；整合領地共居權限、共用路標與傳送門。",
+                "§a§l16. 內建地面掉落物清理§r\n§7輸入 /sfbridge cleanup info 查看倒數；自動保護靈魂綁定、背包、界伏盒與玩家死亡掉落物，最後 10 秒 ActionBar 倒數，完成後聊天欄回報 1 行。",
+                "§d§l17. 音樂播放器＆領地 BGM§r\n§7輸入 /music 開啟播放器（原版唱片／NBS／材質包 .ogg）；領地管理內可設定專屬領地背景音樂，進出自動切換。",
+                "§b§l18. Ponder 多方塊組裝教學§r\n§7輸入 /ponder 開啟 3D 逐格組裝教學（免板手），內建 10 座 Slimefun 核心多方塊與所有 SFU 自訂多方塊。",
+                "§b§l19. 展示玻璃封裝§r\n§7對準完整玻璃／染色玻璃／遮光玻璃輸入 /encase 封裝手持物品（如龍蛋），敲破或 /encase remove 無損取回；相容玻璃染色。"
         );
         return support.sendSimpleForm(
                 player,
                 "§b§l世界便利功能總覽",
                 content,
-                List.of("§d✦ 開啟特殊附魔圖鑑", "§c✦ 開啟菁英怪詞條圖鑑", "§e◀ 返回生存與領地選單"),
+                List.of("§e◀ 返回生存與領地選單"),
                 idx -> {
                     support.playClickSound(player);
-                    if (idx == 0) {
-                        support.getPlugin().getBedrockFormManager().openSpecialEnchantCodexForm(player);
-                    } else if (idx == 1) {
-                        support.getPlugin().getBedrockFormManager().openEliteAffixCodexForm(player);
-                    } else {
-                        openCategoryForm(player, MainMenu.Category.SURVIVAL);
-                    }
+                    openCategoryForm(player, MainMenu.Category.SURVIVAL);
                 },
                 () -> openCategoryForm(player, MainMenu.Category.SURVIVAL)
         );

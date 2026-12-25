@@ -42,13 +42,15 @@ public final class ConfigManager {
     public static final String TELEPORT_PATH = "gameplay/teleport.yml";
     public static final String SURVIVAL_PATH = "gameplay/survival.yml";
     public static final String STORAGE_PATH = "gameplay/storage.yml";
-    public static final String AFFIX_PATH = "gameplay/affix.yml";
-    public static final String ELITE_PATH = "gameplay/elite.yml";
-    public static final String APOTHEOSIS_PATH = "gameplay/apotheosis-expansion.yml";
     public static final String FISHING_PATH = "gameplay/fishing.yml";
-    public static final String ACCESSORIES_PATH = "gameplay/accessories.yml";
-    public static final String DUNGEON_PATH = "gameplay/dungeon.yml";
     public static final String PORTAL_PATH = "gameplay/portal.yml";
+    public static final String SQUAD_PATH = "gameplay/squad.yml";
+    public static final String CLEANUP_PATH = "system/cleanup.yml";
+    public static final String AFK_PROTECTION_PATH = "gameplay/afk-protection.yml";
+    public static final String GOURMET_CODEX_PATH = "gameplay/gourmet-codex.yml";
+    public static final String CARDBOARD_BOX_PATH = "gameplay/cardboard-box.yml";
+    public static final String BIOME_COMPASS_PATH = "gameplay/biome-compass.yml";
+    public static final String MUSIC_PATH = "gameplay/music.yml";
 
     /** 舊版根目錄檔案 -> 新版分類子路徑 */
     private static final Map<String, String> LEGACY_FILE_MOVES = new LinkedHashMap<>();
@@ -78,13 +80,15 @@ public final class ConfigManager {
                 "soul-fire-alchemy"
         ));
         MODULE_SECTIONS.put(STORAGE_PATH, List.of("storage-network", "chunk-loader"));
-        MODULE_SECTIONS.put(AFFIX_PATH, List.of("affix"));
-        MODULE_SECTIONS.put(ELITE_PATH, List.of("elite"));
-        MODULE_SECTIONS.put(APOTHEOSIS_PATH, List.of("apotheosis-expansion"));
         MODULE_SECTIONS.put(FISHING_PATH, List.of("fishing"));
-        MODULE_SECTIONS.put(ACCESSORIES_PATH, List.of("accessories"));
-        MODULE_SECTIONS.put(DUNGEON_PATH, List.of("dungeon"));
         MODULE_SECTIONS.put(PORTAL_PATH, List.of("portal"));
+        MODULE_SECTIONS.put(SQUAD_PATH, List.of("squad"));
+        MODULE_SECTIONS.put(CLEANUP_PATH, List.of("cleanup"));
+        MODULE_SECTIONS.put(AFK_PROTECTION_PATH, List.of("afk-protection"));
+        MODULE_SECTIONS.put(GOURMET_CODEX_PATH, List.of("gourmet-codex"));
+        MODULE_SECTIONS.put(CARDBOARD_BOX_PATH, List.of("cardboard-box"));
+        MODULE_SECTIONS.put(BIOME_COMPASS_PATH, List.of("biome-compass"));
+        MODULE_SECTIONS.put(MUSIC_PATH, List.of("music"));
     }
 
     private final SFUtilityBridge plugin;

@@ -535,6 +535,33 @@ public final class PortalGui extends BaseMenu {
             getInventory().setItem(30, add);
             slotActions.put(30, "add");
 
+            var sqModule = plugin.getSquadModule();
+            if (freqOpt.isPresent()
+                    && freqOpt.get().isOwner(viewer.getUniqueId())
+                    && sqModule != null
+                    && sqModule.getManager().isModuleIntegrationEnabled(
+                            com.kubryan.sfutilitybridge.squad.SquadLinkModule.PORTAL)) {
+                boolean sqLinked = sqModule.getManager().getOwnLinkGrantLevel(
+                        com.kubryan.sfutilitybridge.squad.SquadLinkModule.PORTAL,
+                        frequencyId, viewer.getUniqueId()).isPresent();
+                ItemStack sqBtn = new ItemStack(sqLinked ? Material.CYAN_BANNER : Material.WHITE_BANNER);
+                ItemMeta sqm = sqBtn.getItemMeta();
+                if (sqm != null) {
+                    sqm.displayName(colorizeItemText("&b&l允許小隊成員使用：" + (sqLinked ? "&a開啟" : "&7關閉")));
+                    sqm.lore(List.of(
+                            colorizeItemText("&7開啟後，頻率設為「信任好友 (TRUSTED)」時"),
+                            colorizeItemText("&7你的小隊成員也會被放行使用此傳送門"),
+                            colorizeItemText("&e▸ 單擊切換開啟／關閉")
+                    ));
+                    if (sqLinked) {
+                        sqm.setEnchantmentGlintOverride(true);
+                    }
+                    sqBtn.setItemMeta(sqm);
+                }
+                getInventory().setItem(31, sqBtn);
+                slotActions.put(31, "toggle-squad");
+            }
+
             ItemStack back = new ItemStack(Material.ARROW);
             ItemMeta bm = back.getItemMeta();
             if (bm != null) {
@@ -553,6 +580,29 @@ public final class PortalGui extends BaseMenu {
             Player player = (Player) event.getWhoClicked();
             boolean isAdmin = player.hasPermission(PortalModule.ADMIN_PERMISSION);
 
+            if (action.equals("toggle-squad")) {
+                var sqModule = plugin.getSquadModule();
+                if (sqModule == null || !sqModule.getManager().isModuleIntegrationEnabled(
+                        com.kubryan.sfutilitybridge.squad.SquadLinkModule.PORTAL)) {
+                    playErrorSound(player);
+                    player.sendMessage(colorizeItemText("&e統一小隊傳送門整合目前尚未啟用。"));
+                    return;
+                }
+                var sqMgr = sqModule.getManager();
+                boolean sqLinked = sqMgr.getOwnLinkGrantLevel(
+                        com.kubryan.sfutilitybridge.squad.SquadLinkModule.PORTAL,
+                        frequencyId, player.getUniqueId()).isPresent();
+                var res = sqLinked
+                        ? sqMgr.unlinkResource(player.getUniqueId(),
+                                com.kubryan.sfutilitybridge.squad.SquadLinkModule.PORTAL, frequencyId)
+                        : sqMgr.bindResource(player.getUniqueId(),
+                                com.kubryan.sfutilitybridge.squad.SquadLinkModule.PORTAL, frequencyId,
+                                com.kubryan.sfutilitybridge.squad.SquadModels.GRANT_VIEW);
+                com.kubryan.sfutilitybridge.squad.SquadCommand.sendResult(player, res);
+                playToggleSound(player, !sqLinked);
+                new TrustedPlayersGui(plugin, player, module, nodeId, frequencyId).open();
+                return;
+            }
             if (action.equals("back")) {
                 playClickSound(player);
                 new PortalGui(plugin, player, module, nodeId).open();

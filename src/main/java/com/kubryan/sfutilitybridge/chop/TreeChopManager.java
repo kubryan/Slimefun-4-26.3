@@ -180,7 +180,8 @@ public class TreeChopManager implements Listener {
             // 尚未達到砍倒所需刀數：保留樹幹並扣除 1 點耐久
             event.setCancelled(true);
 
-            if (!tryDamageToolSafely(player, axe, 1)) {
+            if (!com.kubryan.sfutilitybridge.land.LandProtectionListener.isItemDurabilityDisabledAt(plugin.getClaimManager(), startBlock.getLocation())
+                    && !tryDamageToolSafely(player, axe, 1)) {
                 player.sendActionBar(Component.text("🛡 工具耐久見底，已中止連鎖砍樹！", NamedTextColor.RED));
                 player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.75f, 1.2f);
                 return;
@@ -205,11 +206,6 @@ public class TreeChopManager implements Listener {
             return;
         }
 
-        var sem = plugin.getSpecialEnchantManager();
-        var enchantUtil = (sem != null && sem.isFeatureEnabled()) ? sem.getUtil() : null;
-        if (enchantUtil != null && enchantUtil.isInsuredBroken(axe)) {
-            return;
-        }
         // 刀數達標：放行目標方塊自然破壞，並一次砍倒整棵樹
         progressMap.remove(anchor);
         fellWholeTree(player, startBlock, scan, axe);
@@ -245,26 +241,15 @@ public class TreeChopManager implements Listener {
 
                 durabilityDebt++;
                 if (durabilityDebt >= extraLogsPerDurability) {
-                    if (!tryDamageToolSafely(player, axe, 1)) {
+                    if (!com.kubryan.sfutilitybridge.land.LandProtectionListener.isItemDurabilityDisabledAt(plugin.getClaimManager(), logBlock.getLocation())
+                            && !tryDamageToolSafely(player, axe, 1)) {
                         stoppedByDurability = true;
                         break;
                     }
                     durabilityDebt = 0;
                 }
 
-                var sem = plugin.getSpecialEnchantManager();
-                var enchantUtil = (sem != null && sem.isFeatureEnabled()) ? sem.getUtil() : null;
-                if (enchantUtil != null && enchantUtil.hasEnchant(axe, com.kubryan.sfutilitybridge.enchant.SpecialEnchantment.MAGNET)) {
-                    java.util.Collection<ItemStack> rawDrops = logBlock.getDrops(axe, player);
-                    Location dropLoc = logBlock.getLocation().add(0.5, 0.5, 0.5);
-                    List<ItemStack> groundDrops = enchantUtil.processHarvestedDrops(player, axe, dropLoc, rawDrops);
-                    logBlock.setType(Material.AIR);
-                    for (ItemStack d : groundDrops) {
-                        logBlock.getWorld().dropItemNaturally(dropLoc, d);
-                    }
-                } else {
-                    logBlock.breakNaturally(axe);
-                }
+                logBlock.breakNaturally(axe);
                 felledLogs.add(logBlock);
                 felledExtra++;
             }
@@ -272,11 +257,6 @@ public class TreeChopManager implements Listener {
             activeFellingPlayers.remove(uuid);
         }
 
-        var sem = plugin.getSpecialEnchantManager();
-        var enchantUtil = (sem != null && sem.isFeatureEnabled()) ? sem.getUtil() : null;
-        if (enchantUtil != null) {
-            enchantUtil.applyBluntCurseIfPresent(player, axe);
-        }
 
         int totalFelled = felledExtra + 1;
         rootBrokenBlock.getWorld().playSound(
@@ -427,9 +407,7 @@ public class TreeChopManager implements Listener {
             return false;
         }
 
-        var sem = plugin.getSpecialEnchantManager();
-        var enchantUtil = (sem != null && sem.isFeatureEnabled()) ? sem.getUtil() : null;
-        int adjustedRaw = (enchantUtil != null) ? enchantUtil.adjustRawToolDamageForCurse(item, rawDamage) : rawDamage;
+        int adjustedRaw = rawDamage;
 
         int unbreakingLevel = item.getEnchantmentLevel(Enchantment.UNBREAKING);
         int actualDamage = 0;
@@ -452,9 +430,6 @@ public class TreeChopManager implements Listener {
         }
 
         int nextDamage = Math.min(maxDurability, damageable.getDamage() + actualDamage);
-        if (enchantUtil != null && enchantUtil.tryTriggerInsuranceLock(player, item, nextDamage, maxDurability)) {
-            return false;
-        }
         if (!guardActive && nextDamage >= maxDurability) {
             ItemStack brokenClone = item.clone();
             player.getInventory().setItemInMainHand(null);

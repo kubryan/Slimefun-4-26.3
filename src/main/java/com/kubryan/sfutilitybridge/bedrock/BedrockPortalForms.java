@@ -88,6 +88,27 @@ final class BedrockPortalForms {
                 buttons.add("§d管理信任好友（" + bound.trustedUuids().size() + " 人）");
                 actions.add(() -> openTrustedForm(player, module, fresh, bound));
 
+                var sqModule = support.getPlugin().getSquadModule();
+                if (sqModule != null && sqModule.getManager().isModuleIntegrationEnabled(
+                        com.kubryan.sfutilitybridge.squad.SquadLinkModule.PORTAL)
+                        && bound.isOwner(player.getUniqueId())) {
+                    boolean sqLinked = sqModule.getManager().getOwnLinkGrantLevel(
+                            com.kubryan.sfutilitybridge.squad.SquadLinkModule.PORTAL,
+                            bound.id(), player.getUniqueId()).isPresent();
+                    buttons.add("§b允許小隊成員使用：" + (sqLinked ? "§a開啟" : "§7關閉") + "\n§8需於 TRUSTED 權限層級生效");
+                    actions.add(() -> {
+                        var sqMgr = sqModule.getManager();
+                        var res = sqLinked
+                                ? sqMgr.unlinkResource(player.getUniqueId(),
+                                        com.kubryan.sfutilitybridge.squad.SquadLinkModule.PORTAL, bound.id())
+                                : sqMgr.bindResource(player.getUniqueId(),
+                                        com.kubryan.sfutilitybridge.squad.SquadLinkModule.PORTAL, bound.id(),
+                                        com.kubryan.sfutilitybridge.squad.SquadModels.GRANT_VIEW);
+                        com.kubryan.sfutilitybridge.squad.SquadCommand.sendResult(player, res);
+                        openPortalForm(player, fresh);
+                    });
+                }
+
                 buttons.add("§c刪除此頻率");
                 actions.add(() -> openDeleteConfirmForm(player, module, fresh, bound));
             }

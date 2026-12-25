@@ -62,6 +62,18 @@ public final class PortalModule implements BridgeModule {
         this.config = PortalConfig.fromConfig(plugin.getConfig());
         File yamlFallback = new File(plugin.getDataFolder(), "content/portals.yml");
         this.repository = new PortalRepository(plugin.getLogger(), yamlFallback);
+        this.repository.setSquadAccessLookup((freqId, playerUuid) -> {
+            var sqModule = this.plugin.getSquadModule();
+            return sqModule != null && sqModule.getManager().hasResourceAccess(
+                    com.kubryan.sfutilitybridge.squad.SquadLinkModule.PORTAL, freqId, playerUuid);
+        });
+        this.repository.setOnFrequencyDeleted(freqId -> {
+            var sqModule = this.plugin.getSquadModule();
+            if (sqModule != null) {
+                sqModule.getManager().unlinkResourceGlobally(
+                        com.kubryan.sfutilitybridge.squad.SquadLinkModule.PORTAL, freqId);
+            }
+        });
         this.slimefunRegistry = new PortalSlimefunRegistry(plugin, this);
         this.protectionListener = new PortalProtectionListener(this);
         this.displayManager = new PortalDisplayManager(plugin, this);
@@ -282,10 +294,7 @@ public final class PortalModule implements BridgeModule {
         if (world == null) {
             return false;
         }
-        String dungeonWorldName = (plugin.getDungeonManager() != null)
-                ? plugin.getDungeonManager().getConfig().getWorldName()
-                : PortalConfig.DEFAULT_DUNGEON_WORLD;
-        return config.isWorldAllowed(world.getName(), dungeonWorldName);
+        return config.isWorldAllowed(world.getName(), PortalConfig.DEFAULT_DUNGEON_WORLD);
     }
 
     public boolean canPlacePortalBlock(Player player, Block block, boolean isCore) {

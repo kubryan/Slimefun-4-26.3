@@ -6,6 +6,7 @@ import com.kubryan.sfutilitybridge.database.DatabaseManager;
 import com.kubryan.sfutilitybridge.database.DatabaseMigration;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.inventory.ItemStack;
 
 import java.io.File;
 import java.io.IOException;
@@ -13,6 +14,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -71,6 +73,32 @@ public class ChunkLoaderRepository extends AbstractRepository {
                                         + ")"
                         );
                     }
+                },
+                new DatabaseMigration() {
+                    @Override
+                    public String moduleId() {
+                        return "chunk_loader";
+                    }
+
+                    @Override
+                    public int version() {
+                        return 2;
+                    }
+
+                    @Override
+                    public String description() {
+                        return "Add fuel_buffer column to chunk_loaders";
+                    }
+
+                    @Override
+                    public void migrate(MigrationContext context) throws java.sql.SQLException {
+                        String tbl = context.table("chunk_loaders");
+                        try {
+                            context.execute("ALTER TABLE " + tbl + " ADD COLUMN fuel_buffer TEXT");
+                        } catch (java.sql.SQLException ignored) {
+                            // 欄位若已存在則略過
+                        }
+                    }
                 }
         );
     }
@@ -78,7 +106,7 @@ public class ChunkLoaderRepository extends AbstractRepository {
     public List<ChunkLoaderRecord> loadAllSync() {
         if (isDatabaseAvailable()) {
             try {
-                String sql = "SELECT block_key, world_name, x, y, z, owner_uuid, owner_name, advanced, radius, enabled, keep_offline, fuel_seconds FROM "
+                String sql = "SELECT block_key, world_name, x, y, z, owner_uuid, owner_name, advanced, radius, enabled, keep_offline, fuel_seconds, fuel_buffer FROM "
                         + table("chunk_loaders");
                 return db.withConnection(conn -> {
                     List<ChunkLoaderRecord> list = new ArrayList<>();
@@ -87,7 +115,7 @@ public class ChunkLoaderRepository extends AbstractRepository {
                         while (rs.next()) {
                             try {
                                 UUID owner = UUID.fromString(rs.getString("owner_uuid"));
-                                list.add(new ChunkLoaderRecord(
+                                ChunkLoaderRecord rec = new ChunkLoaderRecord(
                                         rs.getString("block_key"),
                                         rs.getString("world_name"),
                                         rs.getInt("x"),
@@ -100,7 +128,9 @@ public class ChunkLoaderRepository extends AbstractRepository {
                                         rs.getInt("enabled") != 0,
                                         rs.getInt("keep_offline") != 0,
                                         rs.getDouble("fuel_seconds")
-                                ));
+                                );
+                                decodeArray(rs.getString("fuel_buffer"), rec.getFuelBuffer());
+                                list.add(rec);
                             } catch (IllegalArgumentException ignored) {
                             }
                         }
@@ -158,8 +188,8 @@ public class ChunkLoaderRepository extends AbstractRepository {
             return;
         }
         String insert = "INSERT INTO " + tbl
-                + " (block_key, world_name, x, y, z, owner_uuid, owner_name, advanced, radius, enabled, keep_offline, fuel_seconds) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + " (block_key, world_name, x, y, z, owner_uuid, owner_name, advanced, radius, enabled, keep_offline, fuel_seconds, fuel_buffer) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = conn.prepareStatement(insert)) {
             for (ChunkLoaderRecord r : snapshot) {
                 ps.setString(1, r.getBlockKey());
@@ -174,6 +204,7 @@ public class ChunkLoaderRepository extends AbstractRepository {
                 ps.setInt(10, r.isEnabled() ? 1 : 0);
                 ps.setInt(11, r.isKeepLoadedOffline() ? 1 : 0);
                 ps.setDouble(12, r.getFuelSeconds());
+                ps.setString(13, encodeArray(r.getFuelBuffer()));
                 ps.addBatch();
             }
             ps.executeBatch();
@@ -201,7 +232,7 @@ public class ChunkLoaderRepository extends AbstractRepository {
                 int y = sec.getInt("y");
                 int z = sec.getInt("z");
                 UUID owner = UUID.fromString(sec.getString("owner-uuid", ""));
-                list.add(new ChunkLoaderRecord(
+                ChunkLoaderRecord rec = new ChunkLoaderRecord(
                         ChunkLoaderRecord.makeBlockKey(world, x, y, z),
                         world, x, y, z,
                         owner,
@@ -211,7 +242,9 @@ public class ChunkLoaderRepository extends AbstractRepository {
                         sec.getBoolean("enabled", true),
                         sec.getBoolean("keep-offline", false),
                         sec.getDouble("fuel-seconds", 0.0)
-                ));
+                );
+                decodeArray(sec.getString("fuel-buffer"), rec.getFuelBuffer());
+                list.add(rec);
             } catch (IllegalArgumentException ignored) {
             }
         }
@@ -234,11 +267,49 @@ public class ChunkLoaderRepository extends AbstractRepository {
             yaml.set(path + ".enabled", r.isEnabled());
             yaml.set(path + ".keep-offline", r.isKeepLoadedOffline());
             yaml.set(path + ".fuel-seconds", r.getFuelSeconds());
+            yaml.set(path + ".fuel-buffer", encodeArray(r.getFuelBuffer()));
         }
         try {
             yaml.save(fallbackFile);
         } catch (IOException ex) {
             plugin.getLogger().log(Level.WARNING, "儲存 chunk-loaders.yml 失敗", ex);
+        }
+    }
+
+    private static String encodeItem(ItemStack stack) {
+        if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) {
+            return "";
+        }
+        return Base64.getEncoder().encodeToString(stack.serializeAsBytes());
+    }
+
+    private static ItemStack decodeItem(String b64) {
+        if (b64 == null || b64.isBlank()) {
+            return null;
+        }
+        try {
+            return ItemStack.deserializeBytes(Base64.getDecoder().decode(b64.trim()));
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static String encodeArray(ItemStack[] items) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.length; i++) {
+            if (i > 0) sb.append(';');
+            sb.append(encodeItem(items[i]));
+        }
+        return sb.toString();
+    }
+
+    private static void decodeArray(String raw, ItemStack[] target) {
+        if (raw == null || raw.isEmpty()) {
+            return;
+        }
+        String[] parts = raw.split(";", -1);
+        for (int i = 0; i < Math.min(parts.length, target.length); i++) {
+            target[i] = decodeItem(parts[i]);
         }
     }
 }

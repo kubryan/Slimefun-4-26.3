@@ -1,0 +1,39 @@
+# ==============================================================================
+# 領地搬家「方塊打包箱」設定（gameplay/cardboard-box.yml）
+# ------------------------------------------------------------------------------
+# Mekanism 風格三段手感：
+#   1. 手持空紙箱右鍵領地內白名單容器 → 原地變成「地上紙箱方塊」（WRAPPED）
+#   2. 挖掉地上紙箱方塊 → 掉出「已打包紙箱」物品（PACKED）
+#   3. 放回領地內新位置 → 自動還原原容器方向、名稱與內容物（UNPACKED）
+# 修改後輸入 /sfbridge reload cardboard-box 即可單獨熱重載。
+# ==============================================================================
+
+cardboard-box:
+  enabled: true
+  # 預設單次消耗；改為 true 時放下還原會退回 1 顆空紙箱
+  return-empty-box: false
+  # 預設僅限自己領地或具備破壞／建造權限的領地，禁止野外與他人領地
+  allow-wilderness: false
+  # 地上紙箱方塊外觀（不可使用帶容器之方塊）
+  wrapped-block-material: "BROWN_WOOL"
+  # 單顆容器序列化資料上限（位元組，預設 256 KB）
+  max-serialized-bytes: 262144
+  # 保護掉落於地上的已打包紙箱不被火焰／岩漿／仙人掌／爆炸毀損
+  protect-packed-drop-from-fire: true
+
+  # 嚴格白名單：只允許以下原版容器方塊打包
+  allowed-materials:
+    - CHEST
+    - TRAPPED_CHEST
+    - BARREL
+    - FURNACE
+    - BLAST_FURNACE
+    - SMOKER
+    - HOPPER
+    - DISPENSER
+    - DROPPER
+    - BREWING_STAND
+    - CHISELED_BOOKSHELF
+
+  # 額外禁止打包入內的 Slimefun 物品 ID（防止套娃或特殊資料異常）
+  blocked-item-ids: []

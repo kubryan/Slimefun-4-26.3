@@ -62,6 +62,16 @@ public final class ClaimManager {
         this.settings = new LandSettings(plugin);
         this.repository = new ClaimRepository(plugin);
         this.flagResolver = new FlagResolver(settings, claimsById::get);
+        this.flagResolver.setSquadGrantLookup((claimId, playerUuid) -> {
+            var sqModule = this.plugin.getSquadModule();
+            if (sqModule == null) {
+                return null;
+            }
+            return sqModule.getManager()
+                    .getResourceGrantLevel(com.kubryan.sfutilitybridge.squad.SquadLinkModule.LAND,
+                            claimId.toString(), playerUuid)
+                    .orElse(null);
+        });
         this.playtimeManager = new PlaytimeManager(plugin, settings, this::getOrCreateProfile, this::markDirty);
         loadFromDisk();
     }
@@ -405,6 +415,10 @@ public final class ClaimManager {
         }
 
         unregisterClaim(claim);
+        if (plugin.getSquadModule() != null) {
+            plugin.getSquadModule().getManager().unlinkResourceGlobally(
+                    com.kubryan.sfutilitybridge.squad.SquadLinkModule.LAND, claimId.toString());
+        }
         markDirty();
         saveAsync();
 

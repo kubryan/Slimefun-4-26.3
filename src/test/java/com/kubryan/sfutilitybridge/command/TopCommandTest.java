@@ -1,6 +1,5 @@
 package com.kubryan.sfutilitybridge.command;
 
-import com.kubryan.sfutilitybridge.dungeon.DungeonModels;
 import org.bukkit.Material;
 import org.junit.jupiter.api.Test;
 
@@ -26,13 +25,5 @@ class TopCommandTest {
         assertTrue(TopCommand.isAlreadyAtTop(130.0, 128));
         assertTrue(TopCommand.isAlreadyAtTop(127.85, 128));
         assertFalse(TopCommand.isAlreadyAtTop(64.0, 128));
-    }
-
-    @Test
-    void blocksTopInsideDungeonWorld() {
-        assertTrue(DungeonModels.isBlockedDungeonCommand("/top"));
-        assertTrue(DungeonModels.isBlockedDungeonCommand("/etop"));
-        assertTrue(DungeonModels.isBlockedDungeonCommand("/sfutilitybridge:top"));
-        assertTrue(DungeonModels.isBlockedDungeonCommand("/essentials:top"));
     }
 }

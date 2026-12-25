@@ -77,10 +77,6 @@ public final class AutoBestToolManager implements Listener {
             return;
         }
         Player player = event.getPlayer();
-        if (plugin.getAffixManager() != null
-                && plugin.getAffixManager().getLockedSlots().hasActiveLock(player.getUniqueId())) {
-            return;
-        }
         if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) {
             return;
         }
@@ -266,11 +262,6 @@ public final class AutoBestToolManager implements Listener {
     private float safeDestroySpeed(Block block, ItemStack tool) {
         try {
             float speed = block.getDestroySpeed(tool, true);
-            var sem = plugin.getSpecialEnchantManager();
-            if (sem != null && sem.isFeatureEnabled()
-                    && sem.getUtil().hasEnchant(tool, com.kubryan.sfutilitybridge.enchant.SpecialEnchantment.CURSE_BLUNT)) {
-                speed *= 0.65f;
-            }
             return speed;
         } catch (Throwable ex) {
             return 1.0f;
@@ -300,11 +291,6 @@ public final class AutoBestToolManager implements Listener {
                 }
             }
         } catch (Throwable ignored) {
-        }
-        // 避開已觸發「保險」鎖定狀態的待修復工具
-        var sem = plugin.getSpecialEnchantManager();
-        if (sem != null && sem.isFeatureEnabled() && sem.getUtil().isInsuredBroken(item)) {
-            return false;
         }
         // 避開剩餘 1 耐久的瀕危工具（配合耐久防爆保護）
         if (skipAlmostBroken && isAlmostBroken(item)) {

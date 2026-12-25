@@ -42,6 +42,7 @@ final class ClaimMetadataCodec {
         String desc = claim.description();
         yaml.set(p + "description", (desc != null && !desc.isEmpty()) ? desc : null);
         yaml.set(p + "icon", claim.iconMaterial());
+        yaml.set(p + "music-track-id", claim.musicTrackId());
 
         if (!claim.getBannedUuidsView().isEmpty()) {
             List<String> list = new ArrayList<>(claim.getBannedUuidsView().size());
@@ -84,6 +85,7 @@ final class ClaimMetadataCodec {
                 section.getString("description", "")
         );
         claim.loadIconRaw(section.getString("icon"));
+        claim.loadMusicTrackRaw(section.getString("music-track-id"));
 
         for (String rawUuid : section.getStringList("banned-uuids")) {
             try {

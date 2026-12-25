@@ -1,0 +1,58 @@
+# ==============================================================================
+# 跨插件美食料理圖鑑設定（gameplay/gourmet-codex.yml）
+# ------------------------------------------------------------------------------
+# 收錄來源：ExoticGarden、Gastronomicon、BreweryMenu、自家 fishing/ 魚料理、
+#          以及 Slimefun 本體內建食物（嚴格不包含原版食物）。
+# 未安裝之外部插件會自動隱藏其頁籤與分母；不碰任何 GPL 插件原始碼。
+# 修改後輸入 /sfbridge reload gourmet-codex 即可單獨熱重載。
+# ==============================================================================
+
+gourmet-codex:
+  enabled: true
+  notify-on-new-dish: true
+  announce-on-100-percent: true
+  show-title-in-chat: true
+  sound-enabled: true
+
+  # 各來源個別開關
+  sources:
+    fishing: true
+    slimefun: true
+    exotic-garden: true
+    gastronomicon: true
+    brewery-menu: true
+
+  # 排除清單（可填 Slimefun 裸 ID 或完整鍵 SOURCE:ITEM_ID）
+  exclude-ids: []
+
+  # 手動補錄清單（特別適合自訂飲品或未透過 Slimefun 註冊的料理）
+  # 範例：
+  # include-entries:
+  #   - id: "MY_CUSTOM_TEA"
+  #     source: "BREWERY_MENU"
+  #     name: "手工烏龍茶"
+  #     material: "POTION"
+  include-entries: []
+
+  # 純外觀里程碑稱號（依當前啟用總數動態計算，無任何數值／戰鬥加成；已解鎖不倒扣）
+  milestones:
+    - id: "taster"
+      percent: 10
+      title: "試吃學徒"
+      color: "&a"
+    - id: "foodie"
+      percent: 25
+      title: "街頭饕客"
+      color: "&b"
+    - id: "connoisseur"
+      percent: 50
+      title: "風味鑑定師"
+      color: "&d"
+    - id: "critic"
+      percent: 75
+      title: "星級評審"
+      color: "&6"
+    - id: "legend_gourmet"
+      percent: 100
+      title: "傳說美食家"
+      color: "&6&l"

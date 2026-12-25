@@ -51,10 +51,6 @@ public final class TopCommand implements CommandExecutor {
             player.sendMessage(BaseMenu.colorizeItemText("&c你沒有權限使用 /top 指令。"));
             return true;
         }
-        if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(player.getWorld())) {
-            player.sendMessage(BaseMenu.colorizeItemText("&c[地牢] 地牢實例內禁止使用 /top 指令，請先離開地牢。"));
-            return true;
-        }
 
         CooldownManager cooldownManager = plugin.getCooldownManager();
         if (cooldownManager != null) {

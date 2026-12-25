@@ -108,6 +108,7 @@ public class WaypointManager implements Listener {
         if (!featureEnabled) {
             stopTask();
             activeTrackingId.clear();
+            temporaryTargets.clear();
             pendingShares.clear();
         } else if (plugin.isEnabled() && compassTask == null) {
             start();
@@ -163,6 +164,57 @@ public class WaypointManager implements Listener {
 
     public void stopTracking(UUID uuid) {
         activeTrackingId.remove(uuid);
+        temporaryTargets.remove(uuid);
+    }
+
+    public static boolean isTemporaryTrackId(@org.jetbrains.annotations.Nullable String id) {
+        return id != null && (id.startsWith(BIOME_TEMP_PREFIX) || id.startsWith(STRUCT_TEMP_PREFIX));
+    }
+
+    public @org.jetbrains.annotations.Nullable Waypoint getTemporaryTarget(UUID uuid) {
+        return temporaryTargets.get(uuid);
+    }
+
+    public void startTemporaryTracking(
+            Player player,
+            String tempTrackId,
+            String name,
+            String worldName,
+            int x,
+            int y,
+            int z,
+            Material icon
+    ) {
+        if (player == null || tempTrackId == null) {
+            return;
+        }
+        UUID uuid = player.getUniqueId();
+        Waypoint wp = new Waypoint(
+                tempTrackId,
+                name,
+                worldName,
+                x, y, z,
+                tempTrackId.startsWith(BIOME_TEMP_PREFIX) ? "生態域目標" : "原版遺蹟目標",
+                icon != null ? icon : Material.COMPASS
+        );
+        temporaryTargets.put(uuid, wp);
+        activeTrackingId.put(uuid, tempTrackId);
+        evaluateNavigationForPlayer(player, true);
+    }
+
+    public CreateResult saveTemporaryAsPermanent(Player player) {
+        if (player == null) {
+            return CreateResult.fail("無效的玩家。");
+        }
+        Waypoint temp = temporaryTargets.get(player.getUniqueId());
+        if (temp == null) {
+            return CreateResult.fail("目前沒有進行中的生態域或遺蹟追蹤目標。");
+        }
+        CreateResult res = createWaypointManual(player, temp.worldName(), temp.x(), temp.y(), temp.z(), temp.name());
+        if (res.success()) {
+            temporaryTargets.remove(player.getUniqueId());
+        }
+        return res;
     }
 
     /**
@@ -192,10 +244,6 @@ public class WaypointManager implements Listener {
             return null;
         }
         if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
-            return null;
-        }
-        if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(player.getWorld())) {
-            player.sendMessage(com.kubryan.sfutilitybridge.gui.BaseMenu.colorizeItemText("&c[地牢] 地牢實例內禁止建立個人路徑點。"));
             return null;
         }
         UUID uuid = player.getUniqueId();
@@ -295,6 +343,20 @@ public class WaypointManager implements Listener {
         return CreateResult.ok(wp);
     }
 
+    public static final String SQUAD_TRACK_PREFIX = "sq:";
+    public static final String BIOME_TEMP_PREFIX = "biome:";
+    public static final String STRUCT_TEMP_PREFIX = "struct:";
+
+    private final Map<UUID, Waypoint> temporaryTargets = new ConcurrentHashMap<>();
+
+    public record SharedSquadWaypoint(
+            UUID ownerUuid,
+            String ownerName,
+            Waypoint waypoint,
+            String resourceId
+    ) {
+    }
+
     public boolean deleteWaypoint(UUID uuid, String waypointId) {
         List<Waypoint> list = playerWaypoints.get(uuid);
         if (list == null) {
@@ -305,9 +367,72 @@ public class WaypointManager implements Listener {
             if (waypointId.equals(activeTrackingId.get(uuid))) {
                 activeTrackingId.remove(uuid);
             }
+            if (plugin.getSquadModule() != null) {
+                plugin.getSquadModule().getManager().unlinkResourceGlobally(
+                        com.kubryan.sfutilitybridge.squad.SquadLinkModule.WAYPOINT,
+                        com.kubryan.sfutilitybridge.squad.SquadModels.waypointResourceId(uuid, waypointId)
+                );
+            }
             save();
         }
         return removed;
+    }
+
+    public List<SharedSquadWaypoint> getSquadSharedWaypoints(UUID viewerUuid) {
+        var sqModule = plugin.getSquadModule();
+        if (sqModule == null || !sqModule.getManager().isModuleIntegrationEnabled(
+                com.kubryan.sfutilitybridge.squad.SquadLinkModule.WAYPOINT)) {
+            return List.of();
+        }
+        var links = sqModule.getManager().listSquadLinks(
+                viewerUuid, com.kubryan.sfutilitybridge.squad.SquadLinkModule.WAYPOINT);
+        if (links.isEmpty()) {
+            return List.of();
+        }
+        List<SharedSquadWaypoint> result = new ArrayList<>();
+        for (var link : links) {
+            var key = com.kubryan.sfutilitybridge.squad.SquadModels.parseWaypointResourceId(link.resourceId());
+            if (key == null) {
+                continue;
+            }
+            Waypoint wp = getWaypointById(key.ownerUuid(), key.waypointId());
+            if (wp == null) {
+                continue;
+            }
+            String ownerName = sqModule.resolvePlayerName(key.ownerUuid());
+            result.add(new SharedSquadWaypoint(key.ownerUuid(), ownerName, wp, link.resourceId()));
+        }
+        return result;
+    }
+
+    public boolean startTrackingSquadWaypoint(Player player, UUID ownerUuid, String waypointId) {
+        if (player == null || ownerUuid == null || waypointId == null) {
+            return false;
+        }
+        String resId = com.kubryan.sfutilitybridge.squad.SquadModels.waypointResourceId(ownerUuid, waypointId);
+        String trackKey = SQUAD_TRACK_PREFIX + resId;
+        if (trackKey.equals(activeTrackingId.get(player.getUniqueId()))) {
+            activeTrackingId.remove(player.getUniqueId());
+            return false;
+        }
+        if (findWaypoint(player.getUniqueId(), trackKey) == null) {
+            return false;
+        }
+        activeTrackingId.put(player.getUniqueId(), trackKey);
+        evaluateNavigationForPlayer(player, true);
+        return true;
+    }
+
+    public CreateResult copySquadWaypoint(Player player, UUID ownerUuid, String waypointId) {
+        if (player == null || ownerUuid == null || waypointId == null) {
+            return CreateResult.fail("無效的共用路徑點。");
+        }
+        String resId = com.kubryan.sfutilitybridge.squad.SquadModels.waypointResourceId(ownerUuid, waypointId);
+        Waypoint source = findWaypoint(player.getUniqueId(), SQUAD_TRACK_PREFIX + resId);
+        if (source == null) {
+            return CreateResult.fail("找不到該共用路徑點或權限已被撤銷。");
+        }
+        return createWaypointManual(player, source.worldName(), source.x(), source.y(), source.z(), source.name());
     }
 
     public boolean setWaypointIcon(Player player, String waypointId, @org.jetbrains.annotations.Nullable Material icon) {
@@ -333,10 +458,6 @@ public class WaypointManager implements Listener {
 
     public boolean relocateWaypoint(Player player, String waypointId) {
         if (player == null || waypointId == null) {
-            return false;
-        }
-        if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(player.getWorld())) {
-            player.sendMessage(BaseMenu.colorizeItemText("&c[地牢] 地牢實例內禁止重設路徑點位置。"));
             return false;
         }
         UUID uuid = player.getUniqueId();
@@ -577,6 +698,7 @@ public class WaypointManager implements Listener {
     public void onPlayerQuit(PlayerQuitEvent event) {
         UUID uuid = event.getPlayer().getUniqueId();
         activeTrackingId.remove(uuid);
+        temporaryTargets.remove(uuid);
         suppressedActionBarUntilMs.remove(uuid);
         pendingShares.values().removeIf(inv -> inv.receiverUuid().equals(uuid));
     }
@@ -584,7 +706,19 @@ public class WaypointManager implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerChangedWorld(PlayerChangedWorldEvent event) {
         Player player = event.getPlayer();
-        if (activeTrackingId.containsKey(player.getUniqueId())) {
+        UUID uuid = player.getUniqueId();
+        String activeId = activeTrackingId.get(uuid);
+        if (isTemporaryTrackId(activeId)) {
+            Waypoint temp = temporaryTargets.get(uuid);
+            if (temp != null && !player.getWorld().getName().equals(temp.worldName())) {
+                activeTrackingId.remove(uuid);
+                temporaryTargets.remove(uuid);
+                player.sendMessage(BaseMenu.colorizeItemText(
+                        "&7[生態域指南針] 已切換世界，自動停止暫存目標「&f" + temp.name() + "&7」。"));
+                return;
+            }
+        }
+        if (activeTrackingId.containsKey(uuid)) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (player.isOnline()) {
                     evaluateNavigationForPlayer(player, true);
@@ -685,22 +819,27 @@ public class WaypointManager implements Listener {
         double dz = (target.z() + 0.5) - loc.getZ();
         double horizontalDist = Math.hypot(dx, dz);
         double dist3D = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        boolean isBiomeTemp = targetId.startsWith(BIOME_TEMP_PREFIX);
 
-        if (dist3D <= arrivalRadius) {
+        if (isBiomeTemp ? (horizontalDist <= Math.max(8.0, arrivalRadius * 2.5)) : (dist3D <= arrivalRadius)) {
             activeTrackingId.remove(uuid);
+            temporaryTargets.remove(uuid);
             player.playSound(loc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.2f);
-            player.sendActionBar(
-                    Component.text("✔ 已抵達路徑點「" + target.name() + "」！", NamedTextColor.GREEN, TextDecoration.BOLD)
-            );
+            String arrivedMsg = isBiomeTemp
+                    ? "✔ 已抵達目標生態域方向「" + target.name() + "」！"
+                    : "✔ 已抵達路徑點「" + target.name() + "」！";
+            player.sendActionBar(Component.text(arrivedMsg, NamedTextColor.GREEN, TextDecoration.BOLD));
             BaseMenu.sendConfigMessage(plugin, player, "messages.waypoint-arrived",
-                    "&a✔ 已抵達路徑點「&f%name%&a」，已自動停止導航（路徑點仍保留於清單中）。",
+                    "&a" + arrivedMsg + "，已自動停止導航。",
                     s -> s.replace("%name%", target.name()));
             return;
         }
 
         String arrow = computeRelativeArrow(loc.getYaw(), dx, dz);
         int yDiff = (int) Math.round(dy);
-        String heightText = yDiff == 0 ? "同高度" : (yDiff > 0 ? "▲ +" + yDiff + "m" : "▼ " + yDiff + "m");
+        String heightText = isBiomeTemp
+                ? "水平方向"
+                : (yDiff == 0 ? "同高度" : (yDiff > 0 ? "▲ +" + yDiff + "m" : "▼ " + yDiff + "m"));
 
         Component bar = Component.text("🧭 ", NamedTextColor.AQUA)
                 .append(Component.text(target.name(), NamedTextColor.WHITE, TextDecoration.BOLD))
@@ -711,6 +850,27 @@ public class WaypointManager implements Listener {
     }
 
     private Waypoint findWaypoint(UUID uuid, String id) {
+        if (isTemporaryTrackId(id)) {
+            Waypoint temp = temporaryTargets.get(uuid);
+            return (temp != null && id.equals(temp.id())) ? temp : null;
+        }
+        if (id != null && id.startsWith(SQUAD_TRACK_PREFIX)) {
+            var sqModule = plugin.getSquadModule();
+            if (sqModule == null || !sqModule.getManager().isModuleIntegrationEnabled(
+                    com.kubryan.sfutilitybridge.squad.SquadLinkModule.WAYPOINT)) {
+                return null;
+            }
+            String resId = id.substring(SQUAD_TRACK_PREFIX.length());
+            if (!sqModule.getManager().hasResourceAccess(
+                    com.kubryan.sfutilitybridge.squad.SquadLinkModule.WAYPOINT, resId, uuid)) {
+                return null;
+            }
+            var key = com.kubryan.sfutilitybridge.squad.SquadModels.parseWaypointResourceId(resId);
+            if (key == null) {
+                return null;
+            }
+            return getWaypointById(key.ownerUuid(), key.waypointId());
+        }
         List<Waypoint> list = playerWaypoints.get(uuid);
         if (list == null) {
             return null;

@@ -2,7 +2,6 @@ package com.kubryan.sfutilitybridge.chat;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
-import com.kubryan.sfutilitybridge.enchant.SpecialEnchantment;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.storage.StorageNetworkManager;
 import io.papermc.paper.event.player.AsyncChatEvent;
@@ -200,19 +199,23 @@ public final class ChatItemShowcaseManager implements Listener {
 
         List<String> enchList = new ArrayList<>();
         for (Map.Entry<Enchantment, Integer> e : item.getEnchantments().entrySet()) {
-            enchList.add(e.getKey().getKey().getKey() + " " + SpecialEnchantment.toRoman(e.getValue()));
-        }
-        if (plugin.getSpecialEnchantManager() != null) {
-            Map<SpecialEnchantment, Integer> specials = plugin.getSpecialEnchantManager().getUtil().getEnchants(item);
-            for (Map.Entry<SpecialEnchantment, Integer> e : specials.entrySet()) {
-                String lvl = e.getKey().getMaxLevel() > 1 ? " " + SpecialEnchantment.toRoman(e.getValue()) : "";
-                enchList.add((e.getKey().isCurse() ? "⚠" : "✦") + e.getKey().getDisplayName() + lvl);
-            }
+            enchList.add(e.getKey().getKey().getKey() + " " + toRoman(e.getValue()));
         }
         if (!enchList.isEmpty()) {
             sb.append("\n附魔：").append(String.join("、", enchList));
         }
         return sb.toString();
+    }
+
+    private static String toRoman(int level) {
+        return switch (level) {
+            case 1 -> "I";
+            case 2 -> "II";
+            case 3 -> "III";
+            case 4 -> "IV";
+            case 5 -> "V";
+            default -> String.valueOf(level);
+        };
     }
 
     private String buildDiscordInvSummary(InventorySnapshot snap) {

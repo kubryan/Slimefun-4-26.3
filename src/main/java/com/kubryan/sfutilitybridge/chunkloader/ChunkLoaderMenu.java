@@ -132,24 +132,23 @@ public class ChunkLoaderMenu extends BaseMenu {
             );
         }
 
-        // 14: 燃料狀態與一鍵補充
+        // 14: 燃料緩存區入口
         setButton(
                 SLOT_FUEL,
-                "refuel_all",
+                "open_fuel_buffer",
                 record.getFuelSeconds() > 0 ? Material.BLAZE_POWDER : Material.COAL,
                 "&6&l燃料庫存：" + (record.getFuelSeconds() > 0 ? "&e" + ChunkLoaderManager.formatDuration(effectiveRemaining) : "&c已耗盡"),
                 List.of(
-                        "&7原始燃料儲量：&f" + ChunkLoaderManager.formatDuration(record.getFuelSeconds())
-                                + " &8/ " + ChunkLoaderManager.formatDuration(manager.getMaxFuelSeconds()),
-                        "&7目前消耗倍率：&e" + formatMult(multiplier) + " &8(" + record.getRangeLabel() + ")",
+                        "&7當前燃燒槽：&f" + ChunkLoaderManager.formatDuration(record.getFuelSeconds())
+                                + " &8（消耗倍率 " + formatMult(multiplier) + "）",
+                        "&7緩存區燃料：&a" + record.getUsedFuelBufferSlots() + " &7/ &f" + ChunkLoaderRecord.FUEL_BUFFER_SIZE
+                                + " 格 &8（共 " + record.getTotalFuelBufferItems() + " 個）",
                         "",
-                        "&7支援燃料（原版物品）：",
-                        "&f▪ 煤炭 / 木炭 / 煤炭塊 / 烈焰粉 / 烈焰桿",
-                        "&f▪ 終界珍珠 / 終界之眼 / 紫水晶碎片 / 下界之星",
-                        "&f▪ 所有原版食物（麵包、烤肉、金胡蘿蔔、金蘋果等）",
+                        "&7▪ 時間快耗盡時會&a自動吃掉緩存燃料&7維持加載",
+                        "&7▪ 破壞加載器時，&b緩存區內未消耗的燃料會完整掉出",
                         "",
-                        "&a▸ 直接點擊下方背包燃料：&f左鍵整組 / 右鍵 1 個",
-                        "&e▸ 點擊此圖示：&f一鍵投入主背包內所有支援燃料"
+                        "&e▸ 點擊開啟燃料緩存區（自由放入／取回燃料）",
+                        "&a▸ 或直接點擊下方背包燃料快速存入緩存區"
                 )
         );
 
@@ -241,8 +240,9 @@ public class ChunkLoaderMenu extends BaseMenu {
                 playClickSound(viewer);
                 refresh();
             }
-            case "refuel_all" -> {
-                handleRefuelAllFromBackpack();
+            case "open_fuel_buffer" -> {
+                playClickSound(viewer);
+                new ChunkLoaderFuelBufferMenu(plugin, manager, viewer, record).open();
             }
             case "preview" -> {
                 playClickSound(viewer);
@@ -279,26 +279,17 @@ public class ChunkLoaderMenu extends BaseMenu {
             return;
         }
 
-        double spaceSeconds = manager.getMaxFuelSeconds() - record.getFuelSeconds();
-        if (spaceSeconds < secPerItem) {
-            playErrorSound(viewer);
-            sendConfigMessage(plugin, viewer, "messages.chunk-loader-fuel-full",
-                    "&e此區塊加載器的燃料庫存已達上限！");
-            return;
-        }
-
         int desiredCount = (event.getClick() == ClickType.RIGHT) ? 1 : clicked.getAmount();
-        int maxFitCount = (int) Math.floor(spaceSeconds / secPerItem);
-        int consumeCount = Math.min(desiredCount, Math.max(1, maxFitCount));
-
-        double added = manager.addFuelSeconds(record, (double) consumeCount * secPerItem);
-        if (added <= 0) {
+        int inserted = manager.insertFuelIntoBuffer(record, clicked, desiredCount);
+        if (inserted <= 0) {
             playErrorSound(viewer);
+            sendConfigMessage(plugin, viewer, "messages.chunk-loader-buffer-full",
+                    "&e此區塊加載器的燃料緩存區已滿（27 格）！");
             return;
         }
 
         int slot = event.getSlot();
-        int remain = clicked.getAmount() - consumeCount;
+        int remain = clicked.getAmount() - inserted;
         if (remain <= 0) {
             viewer.getInventory().setItem(slot, null);
         } else {
@@ -307,60 +298,9 @@ public class ChunkLoaderMenu extends BaseMenu {
         }
 
         playSuccessSound(viewer);
-        sendConfigMessage(plugin, viewer, "messages.chunk-loader-refueled",
-                "&a已投入 &e%count% &a個燃料，增加 &b%time% &a運轉儲量！",
-                s -> s.replace("%count%", String.valueOf(consumeCount))
-                        .replace("%time%", ChunkLoaderManager.formatDuration(added)));
-        refresh();
-    }
-
-    private void handleRefuelAllFromBackpack() {
-        Inventory pInv = viewer.getInventory();
-        int totalItems = 0;
-        double totalSeconds = 0;
-
-        for (int slot = 9; slot < 36; slot++) {
-            double space = manager.getMaxFuelSeconds() - record.getFuelSeconds();
-            if (space <= 0) {
-                break;
-            }
-            ItemStack stack = pInv.getItem(slot);
-            int secPerItem = manager.getFuelSecondsPerItem(stack);
-            if (secPerItem <= 0) {
-                continue;
-            }
-            int fit = (int) Math.floor(space / secPerItem);
-            if (fit <= 0) {
-                continue;
-            }
-            int take = Math.min(stack.getAmount(), fit);
-            double added = manager.addFuelSeconds(record, (double) take * secPerItem);
-            if (added > 0) {
-                int remain = stack.getAmount() - take;
-                if (remain <= 0) {
-                    pInv.setItem(slot, null);
-                } else {
-                    stack.setAmount(remain);
-                    pInv.setItem(slot, stack);
-                }
-                totalItems += take;
-                totalSeconds += added;
-            }
-        }
-
-        if (totalItems > 0) {
-            playSuccessSound(viewer);
-            int finalCount = totalItems;
-            double finalSeconds = totalSeconds;
-            sendConfigMessage(plugin, viewer, "messages.chunk-loader-refueled",
-                    "&a已投入 &e%count% &a個燃料，增加 &b%time% &a運轉儲量！",
-                    s -> s.replace("%count%", String.valueOf(finalCount))
-                            .replace("%time%", ChunkLoaderManager.formatDuration(finalSeconds)));
-        } else {
-            playErrorSound(viewer);
-            sendConfigMessage(plugin, viewer, "messages.chunk-loader-no-fuel-in-backpack",
-                    "&7主背包（不含快捷欄）內沒有可投入的燃料，或燃料庫存已達上限。");
-        }
+        sendConfigMessage(plugin, viewer, "messages.chunk-loader-buffered",
+                "&a已放入 &e%count% &a個燃料至緩存區（時間快到時將自動消耗維持加載）。",
+                s -> s.replace("%count%", String.valueOf(inserted)));
         refresh();
     }
 

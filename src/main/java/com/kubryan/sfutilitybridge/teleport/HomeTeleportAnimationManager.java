@@ -503,24 +503,6 @@ public class HomeTeleportAnimationManager implements Listener {
                     buildTargetPlaceholders(safeKind, targetDisplayName)
             ));
         }
-        if (plugin.getDungeonManager() != null
-                && plugin.getDungeonManager().isDungeonWorld(destinationLocation.getWorld())
-                && !player.hasPermission(com.kubryan.sfutilitybridge.dungeon.DungeonTeleportGuard.PERMISSION_BYPASS)) {
-            return CompletableFuture.completedFuture(ServiceResult.fail(
-                    "messages.dungeon-teleport-blocked",
-                    "&c[地牢] 無法以傳送動畫進入地牢實例。"
-            ));
-        }
-        if (plugin.getDungeonManager() != null && plugin.getDungeonManager().isDungeonWorld(player.getWorld())) {
-            player.teleport(destinationLocation);
-            if (onArrivalRecorder != null) {
-                onArrivalRecorder.run();
-            }
-            return CompletableFuture.completedFuture(ServiceResult.ok(
-                    "messages.home-teleported",
-                    "&a已離開地牢並傳送至目的地。"
-            ));
-        }
 
         player.closeInventory();
 
@@ -1527,10 +1509,7 @@ public class HomeTeleportAnimationManager implements Listener {
         }
 
         // 1.5 無參數輸入 /home、/homes、/warp、/warps 時直接開啟 GUI（基岩版自動導向原生表單），
-        // 有帶名稱（如 /home 家園名）時仍維持直接傳送；地牢世界內則放行交由 DungeonTeleportGuard 攔截。
-        boolean inDungeon = plugin.getDungeonManager() != null
-                && plugin.getDungeonManager().isDungeonWorld(player.getWorld());
-        if (!inDungeon && parts.length == 1) {
+        if (parts.length == 1) {
             if (normalizedLabel.equals("homes") || normalizedLabel.equals("ehomes")
                     || isHomeTeleportCommandLabel(parts[0])) {
                 HomeService hs = plugin.getServiceManager().getHomeService();

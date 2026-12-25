@@ -23,6 +23,7 @@ public class WaypointMenu extends BaseMenu {
         ICON,
         RELOCATE,
         SHARE,
+        SQUAD_SHARE,
         DELETE
     }
 
@@ -44,6 +45,7 @@ public class WaypointMenu extends BaseMenu {
                 switch (mode) {
                     case DELETE -> "&8&lSFUtilityBridge &7| &c&l路徑點刪除模式";
                     case SHARE -> "&8&lSFUtilityBridge &7| &b&l路徑點分享模式";
+                    case SQUAD_SHARE -> "&8&lSFUtilityBridge &7| &a&l小隊共用綁定模式";
                     case ICON -> "&8&lSFUtilityBridge &7| &b&l路徑點圖示模式";
                     case RELOCATE -> "&8&lSFUtilityBridge &7| &6&l路徑點重設位置";
                     case NORMAL -> "&8&lSFUtilityBridge &7| &b個人探索路徑點";
@@ -88,6 +90,7 @@ public class WaypointMenu extends BaseMenu {
                 Material displayMat = switch (mode) {
                     case DELETE -> Material.TNT;
                     case SHARE -> Material.ENDER_EYE;
+                    case SQUAD_SHARE -> Material.CYAN_BANNER;
                     case RELOCATE -> Material.RECOVERY_COMPASS;
                     case ICON, NORMAL -> wp.icon();
                 };
@@ -97,6 +100,7 @@ public class WaypointMenu extends BaseMenu {
                     String title = switch (mode) {
                         case DELETE -> "&c&l[點擊刪除] &f" + wp.name();
                         case SHARE -> "&b&l[點擊分享] &f" + wp.name();
+                        case SQUAD_SHARE -> "&a&l[小隊綁定] &f" + wp.name();
                         case ICON -> "&b&l[更換圖示] &f" + wp.name();
                         case RELOCATE -> "&6&l[重設位置] &f" + wp.name();
                         case NORMAL -> (tracking ? "&a&l[導航中] &f" : "&b&l") + wp.name();
@@ -112,6 +116,15 @@ public class WaypointMenu extends BaseMenu {
                     switch (mode) {
                         case DELETE -> lore.add(colorizeItemText("&c&l▸ 點擊立即刪除此路徑點！"));
                         case SHARE -> lore.add(colorizeItemText("&b&l▸ 點擊選擇在線玩家私密分享此路徑點"));
+                        case SQUAD_SHARE -> {
+                            var sqMod = plugin.getSquadModule();
+                            boolean sqShared = sqMod != null && sqMod.getManager().getOwnLinkGrantLevel(
+                                    com.kubryan.sfutilitybridge.squad.SquadLinkModule.WAYPOINT,
+                                    com.kubryan.sfutilitybridge.squad.SquadModels.waypointResourceId(viewer.getUniqueId(), wp.id()),
+                                    viewer.getUniqueId()).isPresent();
+                            lore.add(colorizeItemText(sqShared ? "&7狀態：&a已共用給小隊" : "&7狀態：&7私有"));
+                            lore.add(colorizeItemText("&e▸ 單擊切換小隊共用狀態"));
+                        }
                         case ICON -> lore.add(colorizeItemText("&b&l▸ 點擊開啟 21 種主題圖示選擇器"));
                         case RELOCATE -> lore.add(colorizeItemText("&6&l▸ 點擊重新記錄為目前腳下位置"));
                         case NORMAL -> {
@@ -133,6 +146,36 @@ public class WaypointMenu extends BaseMenu {
                 getInventory().setItem(slot, icon);
                 slotActions.put(slot, "wp:" + wp.id());
             }
+        }
+
+        var sqModule = plugin.getSquadModule();
+        if (sqModule != null && sqModule.getManager().isModuleIntegrationEnabled(
+                com.kubryan.sfutilitybridge.squad.SquadLinkModule.WAYPOINT)) {
+            int sharedCount = wm.getSquadSharedWaypoints(viewer.getUniqueId()).size();
+            registerButton(
+                    null,
+                    "toggle-squad-share-mode",
+                    39,
+                    mode == Mode.SQUAD_SHARE ? Material.CYAN_DYE : Material.CYAN_BANNER,
+                    mode == Mode.SQUAD_SHARE ? "&a&l小隊共用綁定：&a開啟中" : "&b&l一鍵分享給小隊",
+                    List.of(
+                            "&7將路徑點動態綁定給目前小隊成員",
+                            "&7（擁有者更新／刪除／退隊會即時同步）",
+                            "&e▸ 單擊切換綁定模式"
+                    )
+            );
+            registerButton(
+                    null,
+                    "open-squad-shared",
+                    41,
+                    Material.ENDER_CHEST,
+                    "&b&l小隊共用路徑點 &8(" + sharedCount + ")",
+                    List.of(
+                            "&7檢視隊友動態共用給小隊的路徑點",
+                            "&7支援單擊直接追蹤或複製為個人路徑點",
+                            "&e▸ 單擊開啟"
+                    )
+            );
         }
 
         registerButton(
@@ -298,6 +341,30 @@ public class WaypointMenu extends BaseMenu {
                 return;
             }
 
+            if (mode == Mode.SQUAD_SHARE && wp != null) {
+                var sqMod = plugin.getSquadModule();
+                if (sqMod == null || !sqMod.getManager().isModuleIntegrationEnabled(
+                        com.kubryan.sfutilitybridge.squad.SquadLinkModule.WAYPOINT)) {
+                    playErrorSound(player);
+                    player.sendMessage(colorizeItemText("&e統一小隊路徑點整合目前尚未啟用。"));
+                    return;
+                }
+                var sqMgr = sqMod.getManager();
+                String resId = com.kubryan.sfutilitybridge.squad.SquadModels.waypointResourceId(player.getUniqueId(), wp.id());
+                boolean linked = sqMgr.getOwnLinkGrantLevel(
+                        com.kubryan.sfutilitybridge.squad.SquadLinkModule.WAYPOINT, resId, player.getUniqueId()).isPresent();
+                var res = linked
+                        ? sqMgr.unlinkResource(player.getUniqueId(),
+                                com.kubryan.sfutilitybridge.squad.SquadLinkModule.WAYPOINT, resId)
+                        : sqMgr.bindResource(player.getUniqueId(),
+                                com.kubryan.sfutilitybridge.squad.SquadLinkModule.WAYPOINT, resId,
+                                com.kubryan.sfutilitybridge.squad.SquadModels.GRANT_VIEW);
+                com.kubryan.sfutilitybridge.squad.SquadCommand.sendResult(player, res);
+                playToggleSound(player, !linked);
+                new WaypointMenu(plugin, player, Mode.SQUAD_SHARE).open();
+                return;
+            }
+
             if (mode == Mode.SHARE || (mode == Mode.NORMAL && event.isShiftClick())) {
                 if (wp != null) {
                     playClickSound(player);
@@ -385,6 +452,15 @@ public class WaypointMenu extends BaseMenu {
                     new WaypointWorldSelectMenu(plugin, player).open();
                 }
             }
+            case "toggle-squad-share-mode" -> {
+                Mode next = (mode == Mode.SQUAD_SHARE) ? Mode.NORMAL : Mode.SQUAD_SHARE;
+                playToggleSound(player, next == Mode.SQUAD_SHARE);
+                new WaypointMenu(plugin, player, next).open();
+            }
+            case "open-squad-shared" -> {
+                playClickSound(player);
+                new SquadSharedWaypointMenu(plugin, player).open();
+            }
             case "toggle-share-mode" -> {
                 Mode next = (mode == Mode.SHARE) ? Mode.NORMAL : Mode.SHARE;
                 playToggleSound(player, next == Mode.SHARE);
@@ -410,6 +486,136 @@ public class WaypointMenu extends BaseMenu {
                 player.closeInventory();
             }
             default -> {
+            }
+        }
+    }
+
+    /** 小隊共用路徑點瀏覽子頁（單擊開啟追蹤／複製子選單，免右鍵）。 */
+    private static final class SquadSharedWaypointMenu extends BaseMenu {
+        private final List<WaypointManager.SharedSquadWaypoint> items = new ArrayList<>();
+
+        private SquadSharedWaypointMenu(SFUtilityBridge plugin, Player viewer) {
+            super(plugin, viewer, "gui.waypoint-squad-shared", "&b&l小隊共用路徑點", 54);
+        }
+
+        @Override
+        protected void setupItems() {
+            items.clear();
+            fillBackground();
+            WaypointManager wm = plugin.getWaypointManager();
+            if (wm == null) {
+                registerButton(null, "back", 49, Material.ARROW, "&7返回個人路徑點", List.of());
+                return;
+            }
+            items.addAll(wm.getSquadSharedWaypoints(viewer.getUniqueId()));
+            String active = wm.getActiveTrackingId(viewer.getUniqueId());
+            if (items.isEmpty()) {
+                registerButton(null, "empty", 22, Material.COMPASS, "&7目前沒有小隊共用路徑點",
+                        List.of("&7請先加入小隊並由成員開啟「一鍵分享給小隊」"));
+            } else {
+                int[] slots = {
+                        10, 11, 12, 13, 14, 15, 16,
+                        19, 20, 21, 22, 23, 24, 25,
+                        28, 29, 30, 31, 32, 33, 34
+                };
+                for (int i = 0; i < Math.min(items.size(), slots.length); i++) {
+                    WaypointManager.SharedSquadWaypoint sw = items.get(i);
+                    WaypointManager.Waypoint wp = sw.waypoint();
+                    boolean tracking = (WaypointManager.SQUAD_TRACK_PREFIX + sw.resourceId()).equals(active);
+                    ItemStack icon = new ItemStack(wp.icon() != null ? wp.icon() : Material.COMPASS);
+                    ItemMeta meta = icon.getItemMeta();
+                    if (meta != null) {
+                        meta.displayName(colorizeItemText((tracking ? "&a&l[導航中] " : "&b&l") + wp.name()));
+                        meta.lore(List.of(
+                                colorizeItemText("&7擁有者：&f" + sw.ownerName()),
+                                colorizeItemText("&7世界：&f" + formatWorldDisplay(plugin, wp.worldName(), true)),
+                                colorizeItemText("&7座標：&a" + wp.x() + "&7, &a" + wp.y() + "&7, &a" + wp.z()),
+                                colorizeItemText("&8（動態同步；擁有者刪除或退隊即失效）"),
+                                Component.empty(),
+                                colorizeItemText("&e▸ 單擊選擇追蹤或複製為個人路徑點")
+                        ));
+                        if (tracking) {
+                            meta.setEnchantmentGlintOverride(true);
+                        }
+                        icon.setItemMeta(meta);
+                    }
+                    getInventory().setItem(slots[i], icon);
+                    slotActions.put(slots[i], "sw:" + i);
+                }
+            }
+            registerButton(null, "back", 49, Material.ARROW, "&7返回個人路徑點", List.of());
+        }
+
+        @Override
+        public void handleClick(InventoryClickEvent event) {
+            String action = slotActions.get(event.getSlot());
+            if (action == null) return;
+            Player player = (Player) event.getWhoClicked();
+            if (action.equals("back")) {
+                playClickSound(player);
+                new WaypointMenu(plugin, player, Mode.NORMAL).open();
+                return;
+            }
+            if (action.startsWith("sw:")) {
+                int idx = Integer.parseInt(action.substring(3));
+                if (idx >= 0 && idx < items.size()) {
+                    playClickSound(player);
+                    new SquadSharedActionMenu(plugin, player, items.get(idx)).open();
+                }
+            }
+        }
+    }
+
+    private static final class SquadSharedActionMenu extends BaseMenu {
+        private final WaypointManager.SharedSquadWaypoint shared;
+
+        private SquadSharedActionMenu(SFUtilityBridge plugin, Player viewer, WaypointManager.SharedSquadWaypoint shared) {
+            super(plugin, viewer, "gui.waypoint-squad-action", "&b&l共用路徑點：" + shared.waypoint().name(), 27);
+            this.shared = shared;
+        }
+
+        @Override
+        protected void setupItems() {
+            fillBackground();
+            registerButton(null, "track", 11, Material.COMPASS, "&a&l開啟／停止羅盤追蹤",
+                    List.of("&7直接追蹤隊友的即時座標（不佔用個人額度）", "&e▸ 單擊切換"));
+            registerButton(null, "copy", 15, Material.WRITABLE_BOOK, "&b&l複製為個人路徑點",
+                    List.of("&7建立一份獨立副本存入個人清單", "&e▸ 單擊複製"));
+            registerButton(null, "back", 22, Material.ARROW, "&7返回共用清單", List.of());
+        }
+
+        @Override
+        public void handleClick(InventoryClickEvent event) {
+            String action = slotActions.get(event.getSlot());
+            if (action == null) return;
+            Player player = (Player) event.getWhoClicked();
+            WaypointManager wm = plugin.getWaypointManager();
+            if (wm == null) return;
+            switch (action) {
+                case "track" -> {
+                    boolean now = wm.startTrackingSquadWaypoint(player, shared.ownerUuid(), shared.waypoint().id());
+                    playToggleSound(player, now);
+                    player.sendMessage(colorizeItemText(now
+                            ? "&a已啟動小隊共用路徑點「&f" + shared.waypoint().name() + "&a」的羅盤導航。"
+                            : "&e已停止羅盤導航。"));
+                    new SquadSharedWaypointMenu(plugin, player).open();
+                }
+                case "copy" -> {
+                    var res = wm.copySquadWaypoint(player, shared.ownerUuid(), shared.waypoint().id());
+                    if (res.success()) {
+                        playSuccessSound(player);
+                        player.sendMessage(colorizeItemText("&a已將「&f" + res.waypoint().name() + "&a」複製為你的個人路徑點。"));
+                    } else {
+                        playErrorSound(player);
+                        player.sendMessage(colorizeItemText("&c" + res.errorMessage()));
+                    }
+                    new SquadSharedWaypointMenu(plugin, player).open();
+                }
+                case "back" -> {
+                    playClickSound(player);
+                    new SquadSharedWaypointMenu(plugin, player).open();
+                }
+                default -> {}
             }
         }
     }

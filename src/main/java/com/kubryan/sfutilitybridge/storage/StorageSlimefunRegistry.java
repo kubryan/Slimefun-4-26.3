@@ -11,11 +11,13 @@ import io.github.thebusybiscuit.slimefun4.core.handlers.BlockUseHandler;
 import io.github.thebusybiscuit.slimefun4.core.handlers.ItemUseHandler;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
 import io.github.thebusybiscuit.slimefun4.implementation.items.SimpleSlimefunItem;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -173,23 +175,29 @@ public class StorageSlimefunRegistry {
         new TransceiverBlock(storageGroup, transceiverItem, RecipeType.ENHANCED_CRAFTING_TABLE, transceiverRecipe)
                 .register(plugin);
 
-        // 6. 無線儲存終端
+        // 6. 無線儲存終端（8 個最大階背包 RADIANT_BACKPACK + 中央進階電路板）
         ItemStack[] wirelessStorageRecipe = {
-                new ItemStack(Material.ENDER_PEARL), new ItemStack(Material.ENDER_EYE), new ItemStack(Material.ENDER_PEARL),
-                new ItemStack(Material.GOLD_INGOT), storageTerminalItem, new ItemStack(Material.GOLD_INGOT),
-                new ItemStack(Material.DIAMOND), SlimefunItems.ADVANCED_CIRCUIT_BOARD, new ItemStack(Material.DIAMOND)
+                SlimefunItems.RADIANT_BACKPACK, SlimefunItems.RADIANT_BACKPACK, SlimefunItems.RADIANT_BACKPACK,
+                SlimefunItems.RADIANT_BACKPACK, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.RADIANT_BACKPACK,
+                SlimefunItems.RADIANT_BACKPACK, SlimefunItems.RADIANT_BACKPACK, SlimefunItems.RADIANT_BACKPACK
         };
         new WirelessTerminalItem(storageGroup, wirelessStorageItem, RecipeType.ENHANCED_CRAFTING_TABLE, wirelessStorageRecipe, false)
                 .register(plugin);
 
-        // 7. 無線合成終端
+        // 7. 無線合成終端（四角最大階背包 + 工作台 + 2 鑽石 + 中央無線儲存終端 + 進階電路板）
         ItemStack[] wirelessCraftingRecipe = {
-                new ItemStack(Material.ENDER_EYE), new ItemStack(Material.CRAFTING_TABLE), new ItemStack(Material.ENDER_EYE),
+                SlimefunItems.RADIANT_BACKPACK, new ItemStack(Material.CRAFTING_TABLE), SlimefunItems.RADIANT_BACKPACK,
                 new ItemStack(Material.DIAMOND), wirelessStorageItem, new ItemStack(Material.DIAMOND),
-                new ItemStack(Material.NETHERITE_SCRAP), SlimefunItems.ADVANCED_CIRCUIT_BOARD, new ItemStack(Material.NETHERITE_SCRAP)
+                SlimefunItems.RADIANT_BACKPACK, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.RADIANT_BACKPACK
         };
         new WirelessTerminalItem(storageGroup, wirelessCraftingItem, RecipeType.ENHANCED_CRAFTING_TABLE, wirelessCraftingRecipe, true)
                 .register(plugin);
+
+        // 8. 註冊已使用背包防誤吃防護監聽（攔截增強型工作台消耗帶 ID 背包）
+        Bukkit.getPluginManager().registerEvents(
+                new WirelessTerminalCraftGuardListener(plugin, wirelessStorageRecipe, wirelessCraftingRecipe),
+                plugin
+        );
     }
 
     private static void addGlint(SlimefunItemStack item) {
@@ -302,6 +310,8 @@ public class StorageSlimefunRegistry {
         public @NotNull BlockUseHandler getItemHandler() {
             return e -> {
                 if (e.getPlayer().isSneaking()) {
+                    // 阻擋開啟底層鍛造台／合成台的原版介面，同時保留貼牆放方塊與工具使用
+                    e.setUseBlock(Event.Result.DENY);
                     return;
                 }
                 e.cancel();
@@ -338,7 +348,8 @@ public class StorageSlimefunRegistry {
                         e.cancel();
                         networkManager.bindWirelessTerminal(player, e.getItem(), block);
                     }
-                    // 蹲下且非手持無線終端時放行，允許貼著收發器放方塊或用扳手拆除
+                    // 蹲下且非手持無線終端時僅阻擋開啟原版烽火台介面，保留貼著收發器放方塊或用扳手拆除
+                    e.setUseBlock(Event.Result.DENY);
                     return;
                 }
                 e.cancel();

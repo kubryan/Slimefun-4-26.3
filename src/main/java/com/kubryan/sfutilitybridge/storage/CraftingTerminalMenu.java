@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * 合成終端介面（54 格，仿 Tom's Simple Storage Crafting Terminal）：
@@ -63,6 +64,7 @@ public class CraftingTerminalMenu extends BaseMenu {
     private static final int SLOT_DEPOSIT_BACKPACK = 49;
     private static final int SLOT_CLEAR_SEARCH = 50;
     private static final int SLOT_SWITCH_STORAGE = 51;
+    private static final int SLOT_CATEGORY = 52;
     private static final int SLOT_NEXT = 53;
 
     private final StorageNetworkManager networkManager;
@@ -133,7 +135,22 @@ public class CraftingTerminalMenu extends BaseMenu {
 
         StorageNetworkManager.SortMode sortMode = networkManager.getSortMode(viewer);
         StorageNetworkManager.WithdrawMode withdrawMode = networkManager.getWithdrawMode(viewer);
-        currentItems = networkManager.aggregateItems(currentNetwork, searchQuery, sortMode);
+        StorageNetworkManager.CategoryFilter activeCategory = networkManager.getCategoryFilter(viewer);
+
+        List<StorageNetworkManager.AggregatedItem> allMatching =
+                networkManager.aggregateItems(currentNetwork, searchQuery, sortMode, StorageNetworkManager.CategoryFilter.ALL);
+        Map<StorageNetworkManager.CategoryFilter, Integer> categoryCounts = networkManager.countCategories(allMatching);
+        if (activeCategory == StorageNetworkManager.CategoryFilter.ALL) {
+            currentItems = allMatching;
+        } else {
+            List<StorageNetworkManager.AggregatedItem> filtered = new ArrayList<>();
+            for (StorageNetworkManager.AggregatedItem entry : allMatching) {
+                if (StorageNetworkManager.matchesCategory(entry.template(), activeCategory)) {
+                    filtered.add(entry);
+                }
+            }
+            currentItems = filtered;
+        }
 
         int pageSize = STORAGE_SLOTS.length;
         totalPages = Math.max(1, (int) Math.ceil(currentItems.size() / (double) pageSize));
@@ -175,7 +192,7 @@ public class CraftingTerminalMenu extends BaseMenu {
         }
 
         renderCraftingPanel(withdrawMode);
-        renderBottomBar(sortMode);
+        renderBottomBar(sortMode, activeCategory, categoryCounts);
     }
 
     private void renderCraftingPanel(StorageNetworkManager.WithdrawMode withdrawMode) {
@@ -277,7 +294,11 @@ public class CraftingTerminalMenu extends BaseMenu {
                 ));
     }
 
-    private void renderBottomBar(StorageNetworkManager.SortMode sortMode) {
+    private void renderBottomBar(
+            StorageNetworkManager.SortMode sortMode,
+            StorageNetworkManager.CategoryFilter activeCategory,
+            Map<StorageNetworkManager.CategoryFilter, Integer> categoryCounts
+    ) {
         if (page > 0) {
             setControlButton(SLOT_PREV, "prev", Material.ARROW, "&e◀ 上一頁",
                     List.of("&7第 &f" + (page + 1) + " &7/ &f" + totalPages + " &7頁"));
@@ -309,9 +330,18 @@ public class CraftingTerminalMenu extends BaseMenu {
         }
 
         setControlButton(SLOT_SWITCH_STORAGE, "switch_storage", Material.BARREL, "&6&l切換大版面檢視",
-                List.of("&7暫時切換至 45 格純儲存版面", "&8（會先將合成格材料退回網路）", "", "&e▸ 點擊切換"));
+                List.of("&7暫時切換至大版面純儲存檢視（含頂部分類頁籤）", "&8（會先將合成格材料退回網路）", "", "&e▸ 點擊切換"));
 
-        setControlButton(52, "noop", Material.GRAY_STAINED_GLASS_PANE, " ", List.of());
+        List<String> catLore = new ArrayList<>();
+        for (StorageNetworkManager.CategoryFilter filter : StorageNetworkManager.CategoryFilter.values()) {
+            int count = categoryCounts.getOrDefault(filter, 0);
+            catLore.add((filter == activeCategory ? "&a▶ " : "&7  ") + filter.getLabel() + " &8(" + count + ")");
+        }
+        catLore.add("");
+        catLore.add("&e▸ 左鍵：&f切換下一個分類");
+        catLore.add("&7▸ 右鍵：&f重置為全部物品");
+        setControlButton(SLOT_CATEGORY, "cycle_category", activeCategory.getIcon(),
+                "&d&l分類篩選：&f" + activeCategory.getLabel(), catLore);
 
         if (page + 1 < totalPages) {
             setControlButton(SLOT_NEXT, "next", Material.ARROW, "&e下一頁 ▶",
@@ -547,6 +577,16 @@ public class CraftingTerminalMenu extends BaseMenu {
                 returnGridItemsSafely();
                 playClickSound(viewer);
                 new StorageTerminalMenu(plugin, networkManager, viewer, connectorBlock, wireless, 0, searchQuery).open();
+            }
+            case "cycle_category" -> {
+                if (event.getClick() == ClickType.RIGHT) {
+                    networkManager.setCategoryFilter(viewer, StorageNetworkManager.CategoryFilter.ALL);
+                } else {
+                    networkManager.cycleCategoryFilter(viewer);
+                }
+                page = 0;
+                playClickSound(viewer);
+                refresh();
             }
             default -> {
             }

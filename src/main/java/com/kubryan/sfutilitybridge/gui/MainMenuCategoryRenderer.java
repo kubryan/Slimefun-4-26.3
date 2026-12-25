@@ -124,12 +124,12 @@ final class MainMenuCategoryRenderer {
     }
 
     void setupSurvivalTab() {
-        // 第 3 排（核心與玩法系統，5 格對稱置中）
+        // 第 3 排（對稱 5 格：核心與收集系統）
         registerPreferencesHubButton(19);
         registerLandButton(20);
-        registerAccessoryHubButton(22);
-        registerMcMmoButton(24);
-        registerFishingCodexButton(25);
+        registerGourmetCodexButton(22);
+        registerFishingCodexButton(24);
+        registerMcMmoButton(25);
 
         // 第 4 排（進階工具與操作指南，5 格對稱置中，不再占用第 5 排分隔線）
         registerAutoSortButton(28);
@@ -262,28 +262,6 @@ final class MainMenuCategoryRenderer {
         );
     }
 
-    private void registerDungeonButton(int slot) {
-        var mgr = plugin.getDungeonManager();
-        if (mgr == null || !mgr.isFeatureEnabled()) {
-            return;
-        }
-        registerButton(
-                null,
-                "dungeon-menu",
-                slot,
-                Material.CRYING_OBSIDIAN,
-                "&5&l⚔ 虛空地牢實例",
-                List.of(
-                        "&7純原生虛空世界分區地牢（免外部插件）",
-                        "&7• 13 間主題房＋3 隻二階段特色 Boss",
-                        "&7• 假死保護不噴裝（回入口房）",
-                        "&8▸ 快捷指令：/dungeon",
-                        "",
-                        "&e▸ 點擊開啟地牢入口選單"
-                )
-        );
-    }
-
     private void registerFishingCodexButton(int slot) {
         var mgr = plugin.getFishingManager();
         if (mgr == null || !mgr.isFeatureEnabled()) {
@@ -306,23 +284,24 @@ final class MainMenuCategoryRenderer {
         );
     }
 
-    private void registerAccessoryHubButton(int slot) {
-        var mgr = plugin.getAccessoryManager();
-        if (mgr == null || !mgr.isFeatureEnabled()) {
+    private void registerGourmetCodexButton(int slot) {
+        var mgr = plugin.getGourmetCodexManager();
+        if (mgr == null || !mgr.isEnabled()) {
             return;
         }
+        int unlocked = mgr.getUnlockedCount(viewer.getUniqueId());
+        int total = mgr.getTotalCount();
         registerButton(
                 null,
-                "accessory-hub",
+                "gourmet-codex",
                 slot,
-                Material.TOTEM_OF_UNDYING,
-                "&d&l💍 飾品欄",
+                Material.COOKED_SALMON,
+                "&6&l🍽 美食料理圖鑑",
                 List.of(
-                        "&7三大獨立子分頁（Curios 式架構）：",
-                        "&7• 藥水護符頁 / 戰鬥飾品頁 / 探索與機能頁",
-                        "&8▸ 快捷指令：/acc [charm|combat|relic]",
+                        "&7收集進度：&f" + unlocked + " / " + total + " 道",
+                        "&7跨插件料理收集紀錄與純外觀稱號",
                         "",
-                        "&e▸ 點擊開啟飾品欄"
+                        "&e▸ 點擊開啟美食料理圖鑑"
                 )
         );
     }
@@ -424,19 +403,40 @@ final class MainMenuCategoryRenderer {
     }
 
     void setupExplorationTab(ServiceManager services) {
-        // 第 3 排（角色數值與挑戰，5 格對稱置中）
-        registerStatsOverviewButton(19);
-        registerWorldTierButton(20);
-        registerQuestsButton(22);
-        registerDungeonButton(24);
-        registerPlayerInfoButton(25, services);
+        // 第 3 排（探索工具、任務、資訊與清理倒數）
+        registerBiomeCompassButton(19);
+        registerQuestsButton(21);
+        registerPlayerInfoButton(23, services);
+        registerCleanupStatusButton(25);
 
-        // 第 4 排（雙圖鑑與 HUD 工具，5 格對稱置中）
-        registerEnchantCodexButton(28);
-        registerEliteCodexButton(29);
-        registerSidebarInfoButton(31);
-        registerHudToggleButton(33);
+        // 第 4 排（音樂與 HUD 工具，4+4 置中對稱）
+        registerMusicButton(28);
+        registerSidebarInfoButton(30);
+        registerHudToggleButton(32);
         registerSoulProjectionButton(34, false);
+    }
+
+    private void registerMusicButton(int slot) {
+        var music = plugin.getMusicModule();
+        if (music == null || !music.isEnabled()) {
+            return;
+        }
+        var pb = music.getCoordinator().getActivePlayback(viewer.getUniqueId());
+        String nowLine = pb.isPlaying() ? "&f" + pb.effectiveTrack().title() : "&8無播放中";
+        registerButton(
+                null,
+                "music-player",
+                slot,
+                Material.JUKEBOX,
+                "&d&l♪ 音樂播放器",
+                List.of(
+                        "&7目前播放：" + nowLine,
+                        "&7支援原版唱片、NBS 樂譜與材質包音檔",
+                        "&8預設靜默無提示，可於播放器內隨時調整",
+                        "",
+                        "&e▸ 點擊開啟音樂播放器 (/music)"
+                )
+        );
     }
 
     void setupAccountTab() {
@@ -444,81 +444,110 @@ final class MainMenuCategoryRenderer {
         registerLinkedInventoryButton(21);
         registerDiscordLinkButton(23);
         registerResourcePackButton(25);
+        registerSquadButton(29);
         registerAutoRestartStatusButton(31);
+        registerAfkStatusButton(33);
     }
 
-    private void registerStatsOverviewButton(int slot) {
-        registerButton(
-                null,
-                "stats-overview",
-                slot,
-                Material.NETHER_STAR,
-                "&6&l✦ 角色總屬性加成總覽",
-                List.of(
-                        "&7一次檢視實際生命／護甲／攻擊／移速",
-                        "&7並彙總全身 6 部位詞綴＋寶石與生效中特殊附魔",
-                        "",
-                        "&e▸ 點擊開啟總屬性總覽"
-                )
-        );
-    }
-
-    private void registerWorldTierButton(int slot) {
-        var eliteMgr = plugin.getEliteManager();
-        if (eliteMgr == null) {
+    private void registerBiomeCompassButton(int slot) {
+        var mgr = plugin.getBiomeCompassManager();
+        if (mgr == null || !mgr.isEnabled()) {
             return;
         }
-        var tier = eliteMgr.getPersonalTierManager().getEffectiveTierEnum(viewer);
+        boolean hasCompass = false;
+        for (ItemStack item : viewer.getInventory().getContents()) {
+            if (mgr.isBiomeCompass(item)) {
+                hasCompass = true;
+                break;
+            }
+        }
+        List<String> lore = new ArrayList<>();
+        lore.add("&7搜尋主世界／地獄／終界之生態域與遺蹟");
+        lore.add("&7整合 ActionBar 羅盤暫存追蹤（不佔上限）");
+        lore.add("");
+        lore.add(hasCompass
+                ? "&e▸ 背包已持有指南針，點擊開啟搜尋"
+                : "&7取得方式：&f黏液指南「建築工具」合成後使用");
         registerButton(
                 null,
-                "world-tier",
+                "biome-compass",
                 slot,
-                Material.AMETHYST_SHARD,
-                "&6&l✦ 個人世界階級 &7[" + tier.getColoredName() + "&7]",
-                List.of(
-                        "&7自由切換 T0～T4 難度與戰利品稀有度加成",
-                        "&7僅影響自身受擊與個人掉落，不連累隊友",
-                        "",
-                        "&e▸ 點擊切換個人世界階級"
-                )
+                Material.COMPASS,
+                "&b&l🧭 生態域指南針",
+                lore
         );
     }
 
-    private void registerEnchantCodexButton(int slot) {
-        var sem = plugin.getSpecialEnchantManager();
-        if (sem == null) {
+    private void registerCleanupStatusButton(int slot) {
+        var cleanup = plugin.getItemCleanupManager();
+        if (cleanup == null || !cleanup.isEnabled()) {
             return;
         }
-        int total = com.kubryan.sfutilitybridge.enchant.SpecialEnchantment.values().length;
+        String state = cleanup.isPaused() ? "&e暫停中" : "&a倒數中";
+        String remain = com.kubryan.sfutilitybridge.cleanup.ItemCleanupPolicy.formatCountdown(cleanup.getRemainingSeconds());
         registerButton(
                 null,
-                "enchant-codex",
+                "cleanup-status",
                 slot,
-                Material.ENCHANTED_BOOK,
-                "&d&l✦ 特殊附魔圖鑑 &8(" + total + " 種)",
+                Material.HOPPER,
+                "&a&l地面清理倒數",
                 List.of(
-                        "&7依分類瀏覽全部特殊附魔與紅字詛咒",
-                        "&7支援手持裝備相容高亮、互斥與取得／解咒說明",
+                        "&7狀態：" + state + " &8| &7剩餘：&f" + remain,
+                        "&7自動保護靈魂綁定、背包、界伏盒與死亡掉落物",
                         "",
-                        "&e▸ 點擊開啟特殊附魔圖鑑"
+                        "&e▸ 點擊於聊天欄查看詳細倒數"
                 )
         );
     }
 
-    private void registerEliteCodexButton(int slot) {
-        int total = com.kubryan.sfutilitybridge.elite.EliteAffix.values().length;
+    private void registerAfkStatusButton(int slot) {
+        var afk = plugin.getAfkProtectionManager();
+        if (afk == null || !afk.isEnabled()) {
+            return;
+        }
+        boolean isAfk = afk.isAfk(viewer);
+        String mode = afk.isUsingEssentials() ? "EssentialsX 連動" : "內建閒置備援";
         registerButton(
                 null,
-                "elite-codex",
+                "afk-status",
                 slot,
-                Material.WITHER_SKELETON_SKULL,
-                "&c&l✦ 菁英怪詞條圖鑑 &8(" + total + " 種)",
+                Material.CLOCK,
+                "&7&l智慧 AFK 掛機保護",
                 List.of(
-                        "&7依分類查詢 ★1～★4 菁英詞條效果與反制技巧",
-                        "&7含互斥規則、領地保護與僕從無掉落說明",
+                        "&7狀態：" + (isAfk ? "&e掛機中" : "&a在線活動中") + " &8| &7" + mode,
+                        "&7抗仇恨、防推擠、岩漿火窒息免疫",
+                        "&8戰鬥後 15 秒啟動，TPA／密語自動提示",
                         "",
-                        "&e▸ 點擊開啟菁英怪詞條圖鑑"
+                        "&e▸ 點擊查看完整掛機保護狀態"
                 )
+        );
+    }
+
+    private void registerSquadButton(int slot) {
+        var sqModule = plugin.getSquadModule();
+        if (sqModule == null || !sqModule.getManager().isEnabled()) {
+            return;
+        }
+        var sqOpt = sqModule.getManager().getPlayerSquad(viewer.getUniqueId());
+        List<String> lore = new ArrayList<>();
+        if (sqOpt.isPresent()) {
+            var sq = sqOpt.get();
+            int count = sqModule.getManager().getMembers(sq.squadId()).size();
+            lore.add("&7目前小隊：" + sq.colorCode() + sq.name() + " &8(" + count + "/" + sqModule.getConfig().getMaxMembers() + ")");
+        } else {
+            lore.add("&7目前尚未加入小隊");
+        }
+        lore.add("&7統一管理共居成員與跨模組資源授權");
+        lore.add("&8（領地／路徑點／傳送門皆需手動勾選）");
+        lore.add("");
+        lore.add("&e▸ 點擊開啟小隊選單");
+        registerButton(
+                null,
+                "squad-hub",
+                slot,
+                Material.CYAN_BANNER,
+                "&b&l✦ 統一小隊｜共居群組",
+                lore
         );
     }
 
