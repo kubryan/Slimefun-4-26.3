@@ -20,12 +20,14 @@ public final class SoundTrackEngine implements MusicEngine {
 
     private static final class ActiveSound {
         final MusicModels.MusicTrack track;
-        final boolean loop;
+        final SoundCategory category;
+        volatile boolean loop;
         float volumeMultiplier;
         long endsAtMs;
 
-        ActiveSound(MusicModels.MusicTrack track, boolean loop, float volumeMultiplier, long endsAtMs) {
+        ActiveSound(MusicModels.MusicTrack track, SoundCategory category, boolean loop, float volumeMultiplier, long endsAtMs) {
             this.track = track;
+            this.category = category;
             this.loop = loop;
             this.volumeMultiplier = volumeMultiplier;
             this.endsAtMs = endsAtMs;
@@ -47,6 +49,15 @@ public final class SoundTrackEngine implements MusicEngine {
         this.onTrackFinished = onFinished;
     }
 
+    /** 依曲目長度與音調計算實際播放毫秒數（避免低音調曲目提前重播自重疊）。 */
+    public static long computeEffectiveDurationMs(int durationSeconds, float pitch) {
+        if (durationSeconds <= 0) {
+            return -1L;
+        }
+        float safePitch = Math.clamp(pitch, 0.5f, 2.0f);
+        return Math.max(1000L, Math.round((durationSeconds * 1000.0) / safePitch));
+    }
+
     @Override
     public boolean supports(MusicModels.MusicTrack track) {
         return track != null && (track.type() == MusicModels.TrackType.VANILLA || track.type() == MusicModels.TrackType.OGG_PACK);
@@ -56,14 +67,15 @@ public final class SoundTrackEngine implements MusicEngine {
     public void start(Player player, MusicModels.MusicTrack track, float volumeMultiplier, boolean loop) {
         if (player == null || track == null) return;
         stop(player);
+        SoundCategory playCat = this.category;
         float vol = Math.clamp(track.volume() * volumeMultiplier, 0.0f, 1.5f);
         if (vol > 0.001f) {
-            player.playSound(player.getLocation(), track.source(), category, vol, track.pitch());
+            // 綁定玩家實體播放（取代固定座標），確保玩家移動超過 16 格或搭乘空中纜車時音樂全程不淡出
+            player.playSound(player, track.source(), playCat, vol, track.pitch());
         }
-        long endsAt = (track.durationSeconds() > 0)
-                ? System.currentTimeMillis() + track.durationSeconds() * 1000L
-                : Long.MAX_VALUE;
-        active.put(player.getUniqueId(), new ActiveSound(track, loop, volumeMultiplier, endsAt));
+        long durMs = computeEffectiveDurationMs(track.durationSeconds(), track.pitch());
+        long endsAt = (durMs > 0L) ? (System.currentTimeMillis() + durMs) : Long.MAX_VALUE;
+        active.put(player.getUniqueId(), new ActiveSound(track, playCat, loop, volumeMultiplier, endsAt));
         ensureTask();
     }
 
@@ -74,8 +86,17 @@ public final class SoundTrackEngine implements MusicEngine {
         if (st != null) {
             st.volumeMultiplier = volumeMultiplier;
             if (volumeMultiplier <= 0.001f) {
-                player.stopSound(st.track.source(), category);
+                player.stopSound(st.track.source(), st.category);
             }
+        }
+    }
+
+    @Override
+    public void setLoop(Player player, boolean loop) {
+        if (player == null) return;
+        ActiveSound st = active.get(player.getUniqueId());
+        if (st != null) {
+            st.loop = loop;
         }
     }
 
@@ -85,9 +106,9 @@ public final class SoundTrackEngine implements MusicEngine {
         ActiveSound prev = active.remove(player.getUniqueId());
         if (prev != null) {
             try {
-                player.stopSound(prev.track.source(), category);
+                player.stopSound(prev.track.source(), prev.category);
             } catch (Throwable ignored) {
-                player.stopSound(category);
+                player.stopSound(prev.category);
             }
         }
     }
@@ -107,7 +128,7 @@ public final class SoundTrackEngine implements MusicEngine {
             Player p = Bukkit.getPlayer(entry.getKey());
             if (p != null && p.isOnline()) {
                 try {
-                    p.stopSound(entry.getValue().track.source(), category);
+                    p.stopSound(entry.getValue().track.source(), entry.getValue().category);
                 } catch (Throwable ignored) {
                 }
             }
@@ -139,9 +160,11 @@ public final class SoundTrackEngine implements MusicEngine {
             if (st.loop) {
                 float vol = Math.clamp(st.track.volume() * st.volumeMultiplier, 0.0f, 1.5f);
                 if (vol > 0.001f) {
-                    p.playSound(p.getLocation(), st.track.source(), category, vol, st.track.pitch());
+                    p.stopSound(st.track.source(), st.category);
+                    p.playSound(p, st.track.source(), st.category, vol, st.track.pitch());
                 }
-                st.endsAtMs = now + st.track.durationSeconds() * 1000L;
+                long durMs = computeEffectiveDurationMs(st.track.durationSeconds(), st.track.pitch());
+                st.endsAtMs = (durMs > 0L) ? (now + durMs) : Long.MAX_VALUE;
             } else {
                 it.remove();
                 if (onTrackFinished != null) {

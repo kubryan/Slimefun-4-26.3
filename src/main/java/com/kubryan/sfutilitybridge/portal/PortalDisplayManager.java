@@ -78,6 +78,8 @@ public final class PortalDisplayManager implements Listener {
 
     public void start() {
         stopTasks();
+        pendingSpawns.clear();
+        clearAllDisplays();
         purgeOrphanedDisplaysInLoadedChunks();
         rebuildAllLoadedReadyNodes();
 

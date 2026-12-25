@@ -157,12 +157,22 @@ public final class AfkProtectionListener implements Listener {
     public void onAsyncChat(AsyncChatEvent event) {
         Player player = event.getPlayer();
         if (!manager.isUsingEssentials()) {
-            manager.recordActivity(player);
+            // AsyncChatEvent 執行於非同步執行緒，解除 AFK 需修改 playerListName／setCollidable，必須切回主執行緒
+            var pluginInstance = com.kubryan.sfutilitybridge.SFUtilityBridge.getInstance();
+            if (pluginInstance != null && pluginInstance.isEnabled()) {
+                org.bukkit.Bukkit.getScheduler().runTask(pluginInstance, () -> {
+                    if (player.isOnline()) {
+                        manager.recordActivity(player);
+                    }
+                });
+            }
+            return;
         }
         if (!manager.isEnabled() || !manager.config().chatPrefixEnabled()) {
             return;
         }
-        if (!manager.isAfk(player)) {
+        // 使用執行緒安全的記憶體快取狀態判斷，避免於非同步執行緒查詢 Essentials API
+        if (!manager.isCachedAfk(player.getUniqueId())) {
             return;
         }
         ChatRenderer prev = event.renderer();

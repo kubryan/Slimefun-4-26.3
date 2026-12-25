@@ -20,7 +20,6 @@ public final class SquadConfig {
     private boolean landAutoTrust = true;
     private boolean waypointAutoShare = true;
     private boolean portalSquadTier = true;
-    private boolean dungeonPartyHook = false;
 
     private boolean showOnlineCount = true;
     private boolean showMemberDimension = true;
@@ -49,7 +48,6 @@ public final class SquadConfig {
             this.landAutoTrust = integration.getBoolean("land-auto-trust", true);
             this.waypointAutoShare = integration.getBoolean("waypoint-auto-share", true);
             this.portalSquadTier = integration.getBoolean("portal-squad-tier", true);
-            this.dungeonPartyHook = integration.getBoolean("dungeon-party-hook", false);
         }
 
         ConfigurationSection sidebar = section.getConfigurationSection("sidebar");
@@ -106,10 +104,6 @@ public final class SquadConfig {
 
     public boolean isPortalSquadTier() {
         return portalSquadTier;
-    }
-
-    public boolean isDungeonPartyHook() {
-        return dungeonPartyHook;
     }
 
     public boolean isShowOnlineCount() {

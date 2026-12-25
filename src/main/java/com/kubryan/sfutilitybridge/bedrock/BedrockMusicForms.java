@@ -33,6 +33,7 @@ final class BedrockMusicForms {
         List<String> buttons = new ArrayList<>(List.of(
                 "§a瀏覽曲庫／點歌",
                 "§e我的收藏（" + settings.favorites().size() + "）",
+                "§b上一首",
                 "§b下一首",
                 "§c停止個人播放",
                 "§d音量與偏好設定"
@@ -55,15 +56,19 @@ final class BedrockMusicForms {
                         case 0 -> openTrackList(player, module, false);
                         case 1 -> openTrackList(player, module, true);
                         case 2 -> {
-                            module.getCoordinator().nextPersonal(player);
+                            module.getCoordinator().prevPersonal(player);
                             openMusicForm(player);
                         }
                         case 3 -> {
+                            module.getCoordinator().nextPersonal(player);
+                            openMusicForm(player);
+                        }
+                        case 4 -> {
                             module.getCoordinator().stopPersonal(player);
                             openMusicForm(player);
                         }
-                        case 4 -> openSettingsForm(player, module);
-                        case 5 -> {
+                        case 5 -> openSettingsForm(player, module);
+                        case 6 -> {
                             if (isAdmin) openBroadcastForm(player, module);
                         }
                     }
@@ -88,15 +93,49 @@ final class BedrockMusicForms {
         support.sendSimpleForm(
                 player,
                 favoritesOnly ? "我的收藏" : "曲庫清單",
-                tracks.isEmpty() ? "目前沒有曲目。" : "點選曲目即可立即播放：",
+                tracks.isEmpty() ? "目前沒有曲目。" : "點選曲目播放或加入收藏：",
                 buttons,
                 idx -> {
                     if (idx == null) return;
                     support.playClickSound(player);
                     if (idx < tracks.size()) {
-                        module.getCoordinator().playPersonal(player, tracks.get(idx).id(), null);
+                        openTrackActionForm(player, module, tracks.get(idx), favoritesOnly);
+                    } else {
+                        openMusicForm(player);
                     }
-                    openMusicForm(player);
+                },
+                null
+        );
+    }
+
+    private void openTrackActionForm(Player player, MusicModule module, MusicModels.MusicTrack track, boolean returnToFavorites) {
+        var settings = module.getRepository().getSettings(player.getUniqueId());
+        boolean fav = settings.favorites().contains(track.normalizedId());
+        String cleanTitle = track.title().replaceAll("[&§][0-9a-fk-orA-FK-OR]", "");
+        List<String> buttons = List.of(
+                "§a▶ 立即播放此曲",
+                fav ? "§c★ 從我的收藏移除" : "§e☆ 加入我的收藏",
+                "返回清單"
+        );
+        support.sendSimpleForm(
+                player,
+                cleanTitle,
+                "分類：" + track.category() + (track.artist() != null && !track.artist().isBlank() ? "\n作者：" + track.artist() : ""),
+                buttons,
+                idx -> {
+                    if (idx == null) return;
+                    support.playClickSound(player);
+                    switch (idx) {
+                        case 0 -> {
+                            module.getCoordinator().playPersonal(player, track.id(), null);
+                            openMusicForm(player);
+                        }
+                        case 1 -> {
+                            module.toggleFavorite(player, track.id());
+                            openTrackActionForm(player, module, track, returnToFavorites);
+                        }
+                        default -> openTrackList(player, module, returnToFavorites);
+                    }
                 },
                 null
         );

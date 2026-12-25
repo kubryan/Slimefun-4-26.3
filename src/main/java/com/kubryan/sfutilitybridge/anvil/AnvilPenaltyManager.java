@@ -9,6 +9,8 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.GameMode;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -17,10 +19,12 @@ import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.inventory.AnvilInventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.Repairable;
 import org.bukkit.inventory.view.AnvilView;
 
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -43,6 +47,7 @@ public final class AnvilPenaltyManager implements Listener {
 
     private boolean enabled;
     private boolean removeTooExpensiveCap;
+    private boolean blockOverMaxEnchantCapBypass;
     private int maxRepairCost;
     private int capActualCost;
     private boolean renameNoPenalty;
@@ -58,6 +63,7 @@ public final class AnvilPenaltyManager implements Listener {
     public void reload() {
         this.enabled = plugin.getConfig().getBoolean("anvil-penalty.enabled", true);
         this.removeTooExpensiveCap = plugin.getConfig().getBoolean("anvil-penalty.remove-too-expensive-cap", true);
+        this.blockOverMaxEnchantCapBypass = plugin.getConfig().getBoolean("anvil-penalty.block-over-max-enchant-cap-bypass", true);
         this.maxRepairCost = Math.max(40, plugin.getConfig().getInt("anvil-penalty.max-repair-cost", 999));
         this.capActualCost = Math.max(0, plugin.getConfig().getInt("anvil-penalty.cap-actual-cost", 0));
         this.renameNoPenalty = plugin.getConfig().getBoolean("anvil-penalty.rename-no-penalty", true);
@@ -72,6 +78,10 @@ public final class AnvilPenaltyManager implements Listener {
 
     public boolean isRemoveTooExpensiveCap() {
         return removeTooExpensiveCap;
+    }
+
+    public boolean isBlockOverMaxEnchantCapBypass() {
+        return blockOverMaxEnchantCapBypass;
     }
 
     public int getMaxRepairCost() {
@@ -197,27 +207,97 @@ public final class AnvilPenaltyManager implements Listener {
         return cost;
     }
 
+    /**
+     * 純邏輯判定是否應放寬原版鐵砧 40 級上限（含超原版上限附魔之合併／修補維持原版 40 級上限，須用黏液自動鐵砧）。
+     */
+    public static boolean shouldRelaxAnvilCap(
+            boolean removeTooExpensiveCap,
+            boolean blockOverMaxBypass,
+            boolean pureRename,
+            boolean anyOverMaxEnchant
+    ) {
+        if (!removeTooExpensiveCap) {
+            return false;
+        }
+        if (blockOverMaxBypass && !pureRename && anyOverMaxEnchant) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * 檢查物品（含裝備附魔與附魔書儲存附魔）是否帶有任一超過原版最高等級的附魔（例如幸運方塊時運 X、效率 X）。
+     */
+    public static boolean hasOverMaxVanillaEnchant(ItemStack stack) {
+        if (stack == null || stack.getType().isAir() || !stack.hasItemMeta()) {
+            return false;
+        }
+        ItemMeta meta = stack.getItemMeta();
+        if (meta == null) {
+            return false;
+        }
+        if (containsOverMax(meta.getEnchants())) {
+            return true;
+        }
+        if (meta instanceof EnchantmentStorageMeta storage) {
+            return containsOverMax(storage.getStoredEnchants());
+        }
+        return false;
+    }
+
+    private static boolean containsOverMax(Map<Enchantment, Integer> enchants) {
+        if (enchants == null || enchants.isEmpty()) {
+            return false;
+        }
+        for (Map.Entry<Enchantment, Integer> entry : enchants.entrySet()) {
+            Enchantment ench = entry.getKey();
+            Integer level = entry.getValue();
+            if (ench != null && level != null && level > ench.getMaxLevel()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onPrepareAnvil(PrepareAnvilEvent event) {
         if (!enabled) {
             return;
         }
         AnvilView view = event.getView();
-        if (removeTooExpensiveCap) {
-            view.setMaximumRepairCost(maxRepairCost);
-        }
-
-        ItemStack result = event.getResult();
-        if (result == null || result.getType().isAir()) {
-            return;
-        }
-
         AnvilInventory inv = event.getInventory();
         ItemStack first = inv.getFirstItem();
         ItemStack second = inv.getSecondItem();
         boolean hasFirst = (first != null && !first.getType().isAir());
         boolean hasSecond = (second != null && !second.getType().isAir());
         boolean pureRename = isPureRenameSlots(hasFirst, hasSecond);
+        ItemStack result = event.getResult();
+        boolean anyOverMax = hasOverMaxVanillaEnchant(first)
+                || hasOverMaxVanillaEnchant(second)
+                || hasOverMaxVanillaEnchant(result);
+
+        boolean relaxCap = shouldRelaxAnvilCap(removeTooExpensiveCap, blockOverMaxEnchantCapBypass, pureRename, anyOverMax);
+        // 維持放寬上限供原版計算；若命中超限附魔攔截則於下方主動清空 result 並設回 40，
+        // 同時避免「新開鐵砧 ActionBar 提示消失」與「切回正常裝備延遲一拍顯示過於昂貴」
+        if (removeTooExpensiveCap) {
+            view.setMaximumRepairCost(relaxCap ? maxRepairCost : 40);
+        }
+
+        int rawCost = view.getRepairCost();
+        if (!relaxCap && blockOverMaxEnchantCapBypass && !pureRename && anyOverMax && rawCost >= 40) {
+            if (view.getPlayer() instanceof Player player && player.getGameMode() != GameMode.CREATIVE) {
+                event.setResult(null);
+                view.setMaximumRepairCost(40);
+                player.sendActionBar(BaseMenu.colorizeItemText(
+                        "&e⚠ 含有超原版上限附魔，原版鐵砧維持 40 級上限（請使用黏液科技「自動鐵砧」操作）"
+                ));
+                return;
+            }
+        }
+
+        if (result == null || result.getType().isAir()) {
+            return;
+        }
 
         boolean resultModified = false;
 
@@ -241,9 +321,9 @@ public final class AnvilPenaltyManager implements Listener {
                 if (containsAllowedColorCode(renameText)) {
                     meta.displayName(parseSafeColoredComponent(renameText));
                 } else {
-                    // 僅含 &k 亂碼時移除亂碼字元
+                    // 僅含 &k 亂碼時移除亂碼字元；若清洗後為空字串則還原預設名稱，不產生隱形空白名稱
                     String cleaned = stripDisallowedColorCodes(renameText);
-                    meta.displayName(Component.text(cleaned));
+                    meta.displayName(cleaned.isBlank() ? null : Component.text(cleaned));
                 }
                 result.setItemMeta(meta);
                 resultModified = true;
@@ -254,20 +334,20 @@ public final class AnvilPenaltyManager implements Listener {
             event.setResult(result);
         }
 
-        // 3. 計算最終經驗花費（純改名固定 1 級，一般合成依上限設定）
+        // 3. 計算最終經驗花費（純改名固定 1 級，一般合成依上限設定；超限附魔合併不套用封頂）
         int originalCost = view.getRepairCost();
         int finalCost = computeEffectiveRepairCost(
                 originalCost,
                 pureRename,
                 renameNoPenalty,
                 renameCost,
-                removeTooExpensiveCap ? capActualCost : 0
+                relaxCap ? capActualCost : 0
         );
         if (finalCost != originalCost) {
             view.setRepairCost(finalCost);
         }
 
-        if (removeTooExpensiveCap && finalCost >= 40 && view.getPlayer() instanceof Player player) {
+        if (relaxCap && finalCost >= 40 && view.getPlayer() instanceof Player player) {
             player.sendActionBar(BaseMenu.colorizeItemText(
                     "&e鐵砧實際花費：&6&l" + finalCost + " 級 &7（已解除 40 級上限，直接點擊產物即可合成）"
             ));

@@ -615,9 +615,9 @@ public final class PortalGui extends BaseMenu {
                         "messages.portal-input-trusted-name",
                         "&d[傳送門] &f請輸入要加入信任名單的玩家 ID（輸入 cancel 取消）：",
                         raw -> {
-                            OfflinePlayer target = Bukkit.getOfflinePlayer(raw.trim());
-                            if (target.getUniqueId() == null) {
-                                player.sendMessage(colorizeItemText("&c[傳送門] 找不到該玩家。"));
+                            OfflinePlayer target = com.kubryan.sfutilitybridge.input.InputValidator.resolveCachedOfflinePlayer(raw);
+                            if (target == null || target.getUniqueId() == null) {
+                                player.sendMessage(colorizeItemText("&c[傳送門] 找不到曾上線過的玩家：" + raw.trim()));
                                 new TrustedPlayersGui(plugin, player, module, nodeId, frequencyId).open();
                                 return;
                             }

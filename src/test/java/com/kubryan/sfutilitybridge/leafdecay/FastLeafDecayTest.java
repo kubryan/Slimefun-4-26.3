@@ -1,6 +1,11 @@
 package com.kubryan.sfutilitybridge.leafdecay;
 
+import com.kubryan.sfutilitybridge.farm.AgroMachineRecord;
+import com.kubryan.sfutilitybridge.farm.AgroMachineType;
+import org.bukkit.Material;
 import org.junit.jupiter.api.Test;
+
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -47,5 +52,58 @@ class FastLeafDecayTest {
         assertTrue(FastLeafDecayManager.canDropAnotherSapling(3, 4));
         assertFalse(FastLeafDecayManager.canDropAnotherSapling(4, 4));
         assertFalse(FastLeafDecayManager.canDropAnotherSapling(0, 0));
+    }
+
+    @Test
+    void recognizesHangingSlimefunFruitSkullMaterials() {
+        assertTrue(FastLeafDecayManager.isHangingSlimefunFruitMaterial(Material.PLAYER_HEAD));
+        assertTrue(FastLeafDecayManager.isHangingSlimefunFruitMaterial(Material.PLAYER_WALL_HEAD));
+        assertFalse(FastLeafDecayManager.isHangingSlimefunFruitMaterial(Material.OAK_LEAVES));
+        assertFalse(FastLeafDecayManager.isHangingSlimefunFruitMaterial(Material.AIR));
+    }
+
+    @Test
+    void agroMachineRecordExtraFlagsToggleDestroyFilterSafely() {
+        AgroMachineRecord rec = new AgroMachineRecord(
+                "world:0,64,0", AgroMachineType.TREE_FORESTER, "world", 0, 64, 0,
+                UUID.randomUUID(), "Tester", true, false, 0
+        );
+        assertFalse(rec.isOptionFlag());
+        assertFalse(rec.isDestroyFilterEnabled());
+
+        rec.setDestroyFilterEnabled(true);
+        assertTrue(rec.isDestroyFilterEnabled());
+        assertEquals(AgroMachineRecord.FLAG_DESTROY_FILTER, rec.getExtraFlags());
+        assertTrue(rec.deepCopy().isDestroyFilterEnabled());
+
+        rec.setDestroyFilterEnabled(false);
+        assertFalse(rec.isDestroyFilterEnabled());
+        assertEquals(0, rec.getExtraFlags());
+    }
+
+    @Test
+    void harvestableFruitDescriptorRejectsSlimefunHeadMachines() {
+        // ExoticGarden 果實（無 BlockInventory、非 EnergyNetComponent）應放行
+        assertTrue(FastLeafDecayManager.isHarvestableFruitDescriptor(
+                "ExoticGarden", "io.github.thebusybiscuit.exoticgarden.items.ExoticGardenFruit",
+                "APPLE_FRUIT", false, false));
+
+        // Slimefun 能源電容／發電機（EnergyNetComponent）嚴禁破壞
+        assertFalse(FastLeafDecayManager.isHarvestableFruitDescriptor(
+                "ExoticGarden", "io.github.thebusybiscuit.slimefun4.implementation.items.electric.Capacitor",
+                "SMALL_CAPACITOR", false, true));
+
+        // 具有 BlockInventory 的貨運節點／垃圾桶嚴禁破壞
+        assertFalse(FastLeafDecayManager.isHarvestableFruitDescriptor(
+                "ExoticGarden", "io.github.thebusybiscuit.slimefun4.implementation.items.cargo.CargoNode",
+                "CARGO_INPUT_NODE", true, false));
+
+        // Slimefun 核心與 SFU 自訂頭顱機器（如通量收發器、區塊加載器）一律嚴禁破壞
+        assertFalse(FastLeafDecayManager.isHarvestableFruitDescriptor(
+                "Slimefun", "io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem",
+                "ENERGY_CONNECTOR", false, false));
+        assertFalse(FastLeafDecayManager.isHarvestableFruitDescriptor(
+                "SFUtilityBridge", "com.kubryan.sfutilitybridge.flux.FluxTransceiverItem",
+                "SFU_FLUX_PLUG", false, false));
     }
 }

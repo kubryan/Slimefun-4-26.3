@@ -218,6 +218,11 @@ public final class AfkProtectionManager implements BridgeModule {
 
     // ==================== 狀態管理與查詢 ====================
 
+    /** 執行緒安全快取查詢（供 AsyncChatEvent 等非同步監聽器使用，絕不觸碰 Essentials 主執行緒 API）。 */
+    public boolean isCachedAfk(@Nullable UUID uuid) {
+        return uuid != null && config.enabled() && afkSinceMs.containsKey(uuid);
+    }
+
     public boolean isAfk(@Nullable Player player) {
         if (player == null || !config.enabled()) {
             return false;

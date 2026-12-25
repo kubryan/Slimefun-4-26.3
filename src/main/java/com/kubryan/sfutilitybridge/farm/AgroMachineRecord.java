@@ -15,6 +15,7 @@ public final class AgroMachineRecord {
     public static final int INPUT_SLOT_COUNT = 9;
     public static final int OUTPUT_SLOT_COUNT = 9;
     public static final int MAX_STORED_EXP = 100_000;
+    public static final int FLAG_DESTROY_FILTER = 1;
 
     private final String blockKey;
     private final AgroMachineType type;
@@ -26,8 +27,10 @@ public final class AgroMachineRecord {
     private String ownerName;
 
     private boolean enabled;
-    /** 依機器類型而定的額外開關（例如農田管理器：true = 不收種子） */
+    /** 依機器類型而定的主要選項開關（農田：不收種子；牧場：先殺後採；林業：true=圍欄模式 / false=預設21×21模式） */
     private boolean optionFlag;
+    /** 依機器類型而定的擴充位元旗標（林業：bit 0 = 過濾銷毀模式開關） */
+    private int extraFlags;
     private int storedExp;
 
     private ItemStack tool;
@@ -50,6 +53,23 @@ public final class AgroMachineRecord {
             boolean optionFlag,
             int storedExp
     ) {
+        this(blockKey, type, worldName, x, y, z, ownerUuid, ownerName, enabled, optionFlag, 0, storedExp);
+    }
+
+    public AgroMachineRecord(
+            String blockKey,
+            AgroMachineType type,
+            String worldName,
+            int x,
+            int y,
+            int z,
+            UUID ownerUuid,
+            String ownerName,
+            boolean enabled,
+            boolean optionFlag,
+            int extraFlags,
+            int storedExp
+    ) {
         this.blockKey = blockKey;
         this.type = type;
         this.worldName = worldName;
@@ -60,6 +80,7 @@ public final class AgroMachineRecord {
         this.ownerName = ownerName != null ? ownerName : "Unknown";
         this.enabled = enabled;
         this.optionFlag = optionFlag;
+        this.extraFlags = extraFlags;
         this.storedExp = Math.clamp(storedExp, 0, MAX_STORED_EXP);
     }
 
@@ -81,6 +102,21 @@ public final class AgroMachineRecord {
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
     public boolean isOptionFlag() { return optionFlag; }
     public void setOptionFlag(boolean optionFlag) { this.optionFlag = optionFlag; }
+
+    public int getExtraFlags() { return extraFlags; }
+    public void setExtraFlags(int extraFlags) { this.extraFlags = extraFlags; }
+
+    public boolean isDestroyFilterEnabled() {
+        return (extraFlags & FLAG_DESTROY_FILTER) != 0;
+    }
+
+    public void setDestroyFilterEnabled(boolean enabled) {
+        if (enabled) {
+            this.extraFlags |= FLAG_DESTROY_FILTER;
+        } else {
+            this.extraFlags &= ~FLAG_DESTROY_FILTER;
+        }
+    }
 
     public int getStoredExp() { return storedExp; }
     public void setStoredExp(int storedExp) { this.storedExp = Math.clamp(storedExp, 0, MAX_STORED_EXP); }
@@ -112,7 +148,7 @@ public final class AgroMachineRecord {
     public AgroMachineRecord deepCopy() {
         AgroMachineRecord copy = new AgroMachineRecord(
                 blockKey, type, worldName, x, y, z, ownerUuid, ownerName,
-                enabled, optionFlag, storedExp
+                enabled, optionFlag, extraFlags, storedExp
         );
         copy.tool = (tool != null) ? tool.clone() : null;
         for (int i = 0; i < INPUT_SLOT_COUNT; i++) {
@@ -126,5 +162,24 @@ public final class AgroMachineRecord {
 
     public static String makeBlockKey(String worldName, int x, int y, int z) {
         return worldName + ":" + x + "," + y + "," + z;
+    }
+
+    /**
+     * 純離線可測之過濾銷毀比對邏輯：
+     * <ul>
+     *     <li>任一方帶有 Slimefun ID 時，嚴格比對相同 Slimefun ID（防止同底材的原版樹苗誤殺黏液果樹苗）。</li>
+     *     <li>雙方皆為原版物品時，比對原版 {@link org.bukkit.Material}。</li>
+     * </ul>
+     */
+    public static boolean matchesDestroyFilterKey(
+            String candSfId,
+            org.bukkit.Material candMat,
+            String filterSfId,
+            org.bukkit.Material filterMat
+    ) {
+        if (candSfId != null || filterSfId != null) {
+            return candSfId != null && candSfId.equalsIgnoreCase(filterSfId);
+        }
+        return candMat != null && candMat == filterMat;
     }
 }

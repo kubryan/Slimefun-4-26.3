@@ -345,18 +345,31 @@ public class ChunkLoaderManager implements Listener {
                 continue;
             }
 
-            // 卸載多餘的
+            // 卸載多餘的（透過共用引用計數票據註冊表，避免與區塊破壞器互踢票據）
+            var registry = plugin.getChunkTicketRegistry();
             Set<Long> toRemove = new HashSet<>(currentSet);
             toRemove.removeAll(targetSet);
             for (long packed : toRemove) {
-                world.removePluginChunkTicket(unpackChunkX(packed), unpackChunkZ(packed), plugin);
+                int cx = unpackChunkX(packed);
+                int cz = unpackChunkZ(packed);
+                if (registry != null) {
+                    registry.release(worldName, cx, cz, "chunkloader:pool");
+                } else {
+                    world.removePluginChunkTicket(cx, cz, plugin);
+                }
                 currentSet.remove(packed);
             }
 
             // 加入新增的
             for (long packed : targetSet) {
                 if (currentSet.add(packed)) {
-                    world.addPluginChunkTicket(unpackChunkX(packed), unpackChunkZ(packed), plugin);
+                    int cx = unpackChunkX(packed);
+                    int cz = unpackChunkZ(packed);
+                    if (registry != null) {
+                        registry.acquire(worldName, cx, cz, "chunkloader:pool");
+                    } else {
+                        world.addPluginChunkTicket(cx, cz, plugin);
+                    }
                 }
             }
         }
@@ -1021,10 +1034,15 @@ public class ChunkLoaderManager implements Listener {
             tickTask.cancel();
             tickTask = null;
         }
-        for (World world : Bukkit.getWorlds()) {
-            try {
-                world.removePluginChunkTickets(plugin);
-            } catch (Throwable ignored) {
+        var registry = plugin.getChunkTicketRegistry();
+        if (registry != null) {
+            registry.releaseAllByPrefix("chunkloader:");
+        } else {
+            for (World world : Bukkit.getWorlds()) {
+                try {
+                    world.removePluginChunkTickets(plugin);
+                } catch (Throwable ignored) {
+                }
             }
         }
         activeTickets.clear();

@@ -51,8 +51,8 @@ public final class ClaimManager {
     private final Map<UUID, PlayerLandProfile> profiles = new ConcurrentHashMap<>();
     private final Map<UUID, Claim> claimsById = new ConcurrentHashMap<>();
     private final Map<UUID, Set<UUID>> claimIdsByOwner = new ConcurrentHashMap<>();
-    // 空間索引：worldName(lowercase) -> chunkKey(x,z) -> 涵蓋該區塊的領地清單
-    private final Map<String, Map<Long, List<Claim>>> chunkIndex = new HashMap<>();
+    // 空間索引：worldName(lowercase) -> chunkKey(x,z) -> 涵蓋該區塊的領地清單（使用併發容器防跨執行緒讀取異常）
+    private final Map<String, Map<Long, List<Claim>>> chunkIndex = new ConcurrentHashMap<>();
 
     private volatile boolean dirty = false;
     private final AtomicLong dirtyVersion = new AtomicLong(0L);
@@ -1095,7 +1095,11 @@ public final class ClaimManager {
         if (colon > 0 && colon < query.length() - 1) {
             String ownerName = query.substring(0, colon).trim();
             String claimName = query.substring(colon + 1).trim();
-            org.bukkit.OfflinePlayer owner = Bukkit.getOfflinePlayer(ownerName);
+            Player onlineOwner = Bukkit.getPlayerExact(ownerName);
+            org.bukkit.OfflinePlayer owner = (onlineOwner != null) ? onlineOwner : Bukkit.getOfflinePlayerIfCached(ownerName);
+            if (owner == null) {
+                return null;
+            }
             Set<UUID> ids = claimIdsByOwner.getOrDefault(owner.getUniqueId(), Set.of());
             for (UUID id : ids) {
                 Claim c = claimsById.get(id);
@@ -1328,7 +1332,7 @@ public final class ClaimManager {
         if (cooldownMgr != null && !isAdmin) {
             long rem = cooldownMgr.getRemainingSeconds(player, "land-tp");
             if (rem > 0L) {
-                return ServiceResult.fail("messages.cooldown", "&e領地傳送冷卻中，請於 &f" + rem + " &e秒後再試。");
+                return ServiceResult.fail("messages.on-cooldown", "&e領地傳送冷卻中，請於 &f" + rem + " &e秒後再試。");
             }
         }
         Location dest = resolveClaimTeleportLocation(claim);

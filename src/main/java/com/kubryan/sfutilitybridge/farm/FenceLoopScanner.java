@@ -69,11 +69,12 @@ public final class FenceLoopScanner {
                 || Tag.WALLS.isTagged(block.getType())) {
             return true;
         }
-        // 允許農場管理器與牧場採集機彼此作為同一圈柵欄邊界的一員（支援並排或對面嵌於柵欄上）
+        // 允許農場管理器、牧場採集機與林業管理器作為封閉柵欄邊界的一員（支援嵌於柵欄上）
         try {
             String sfId = BlockStorage.checkID(block);
             if (FarmManagerService.FARM_MANAGER_ID.equals(sfId)
-                    || AgroMachineType.RANCH_COLLECTOR.getSlimefunId().equals(sfId)) {
+                    || AgroMachineType.RANCH_COLLECTOR.getSlimefunId().equals(sfId)
+                    || AgroMachineType.TREE_FORESTER.getSlimefunId().equals(sfId)) {
                 return true;
             }
         } catch (Throwable ignored) {

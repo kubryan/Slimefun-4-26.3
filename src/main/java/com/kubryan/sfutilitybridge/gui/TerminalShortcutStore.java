@@ -51,6 +51,8 @@ public final class TerminalShortcutStore {
         if (!dirty && file.exists()) {
             return;
         }
+        // 先重設 dirty 再序列化寫盤；若寫入期間主執行緒有新修改會重新設為 true，不致被舊存檔蓋回 false
+        dirty = false;
         File parent = file.getParentFile();
         if (parent != null && !parent.exists()) {
             parent.mkdirs();
@@ -60,9 +62,15 @@ public final class TerminalShortcutStore {
             yml.set("players." + entry.getKey(), TerminalShortcut.encode(entry.getValue()));
         }
         try {
-            yml.save(file);
-            dirty = false;
+            File tmp = new File(parent, file.getName() + ".tmp");
+            yml.save(tmp);
+            java.nio.file.Files.move(
+                    tmp.toPath(),
+                    file.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
+            );
         } catch (IOException ex) {
+            dirty = true;
             plugin.getLogger().warning("儲存終端個人捷徑失敗：" + ex.getMessage());
         }
     }

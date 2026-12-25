@@ -69,6 +69,7 @@ public final class VillagerInventoryManager implements Listener {
     public void shutdown() {
         for (VillagerInvHolder holder : new ArrayList<>(activeSessions.values())) {
             syncToVillager(holder);
+            restoreVillagerState(holder);
             Player viewer = Bukkit.getPlayer(holder.viewerUuid);
             if (viewer != null && viewer.isOnline()
                     && viewer.getOpenInventory().getTopInventory().getHolder() == holder) {
@@ -129,8 +130,14 @@ public final class VillagerInventoryManager implements Listener {
 
     private void openVillagerInventory(Player player, AbstractVillager villager) {
         String title = buildTitle(villager);
-        VillagerInvHolder holder = new VillagerInvHolder(villager, player.getUniqueId(), title);
+        boolean origAi = villager.hasAI();
+        boolean origPickup = villager.getCanPickupItems();
+        VillagerInvHolder holder = new VillagerInvHolder(villager, player.getUniqueId(), title, origAi, origPickup);
         Inventory gui = holder.getInventory();
+
+        // 檢視期間暫停村民 AI 與撿物，杜絕村民一邊丟麵包／種田、玩家一邊覆寫背包造成無限刷物
+        villager.setAI(false);
+        villager.setCanPickupItems(false);
 
         // 載入村民原生 8 格背包
         Inventory vInv = villager.getInventory();
@@ -148,6 +155,12 @@ public final class VillagerInventoryManager implements Listener {
         player.openInventory(gui);
     }
 
+    private boolean isWithinRange(org.bukkit.entity.HumanEntity viewer, AbstractVillager villager) {
+        return villager.isValid() && !villager.isDead()
+                && viewer.getWorld().equals(villager.getWorld())
+                && viewer.getLocation().distanceSquared(villager.getLocation()) <= 64.0;
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getView().getTopInventory().getHolder() instanceof VillagerInvHolder holder)) {
@@ -158,8 +171,8 @@ public final class VillagerInventoryManager implements Listener {
             event.setCancelled(true);
             return;
         }
-        // 檢查村民是否依然存活有效
-        if (!holder.villager.isValid() || holder.villager.isDead()) {
+        // 檢查村民是否依然存活有效且在互動距離內
+        if (!isWithinRange(event.getWhoClicked(), holder.villager)) {
             event.setCancelled(true);
             event.getWhoClicked().closeInventory();
             return;
@@ -177,7 +190,7 @@ public final class VillagerInventoryManager implements Listener {
             event.setCancelled(true);
             return;
         }
-        if (!holder.villager.isValid() || holder.villager.isDead()) {
+        if (!isWithinRange(event.getWhoClicked(), holder.villager)) {
             event.setCancelled(true);
             event.getWhoClicked().closeInventory();
             return;
@@ -191,6 +204,7 @@ public final class VillagerInventoryManager implements Listener {
             return;
         }
         syncToVillager(holder);
+        restoreVillagerState(holder);
         activeSessions.remove(holder.villager.getUniqueId(), holder);
     }
 
@@ -199,6 +213,7 @@ public final class VillagerInventoryManager implements Listener {
         VillagerInvHolder holder = activeSessions.remove(event.getEntity().getUniqueId());
         if (holder != null) {
             holder.closedByDeath = true;
+            restoreVillagerState(holder);
             Player viewer = Bukkit.getPlayer(holder.viewerUuid);
             if (viewer != null && viewer.isOnline()
                     && viewer.getOpenInventory().getTopInventory().getHolder() == holder) {
@@ -213,10 +228,22 @@ public final class VillagerInventoryManager implements Listener {
         activeSessions.values().removeIf(holder -> {
             if (holder.viewerUuid.equals(uuid)) {
                 syncToVillager(holder);
+                restoreVillagerState(holder);
                 return true;
             }
             return false;
         });
+    }
+
+    private void restoreVillagerState(VillagerInvHolder holder) {
+        if (holder == null || holder.stateRestored) {
+            return;
+        }
+        holder.stateRestored = true;
+        if (holder.villager.isValid() && !holder.villager.isDead()) {
+            holder.villager.setAI(holder.origAi);
+            holder.villager.setCanPickupItems(holder.origPickup);
+        }
     }
 
     private void syncToVillager(VillagerInvHolder holder) {
@@ -267,11 +294,16 @@ public final class VillagerInventoryManager implements Listener {
         private final AbstractVillager villager;
         private final UUID viewerUuid;
         private final Inventory inventory;
+        private final boolean origAi;
+        private final boolean origPickup;
         private boolean closedByDeath = false;
+        private boolean stateRestored = false;
 
-        private VillagerInvHolder(AbstractVillager villager, UUID viewerUuid, String title) {
+        private VillagerInvHolder(AbstractVillager villager, UUID viewerUuid, String title, boolean origAi, boolean origPickup) {
             this.villager = villager;
             this.viewerUuid = viewerUuid;
+            this.origAi = origAi;
+            this.origPickup = origPickup;
             this.inventory = Bukkit.createInventory(this, 9, BaseMenu.colorizeItemText(title));
         }
 

@@ -27,7 +27,7 @@ public enum TerminalShortcut {
     WAYPOINTS("waypoints", "waypoints", Material.MAP, "&e&l個人路徑點", "管理與傳送個人紀錄座標"),
     LAND("land", "land", Material.GOLDEN_SHOVEL, "&6&l領地管理", "管理領地圈選、權限與 Flag"),
     MCMMO("mcmmo", "mcmmo-skills", Material.DIAMOND_PICKAXE, "&b&lmcMMO 技能", "檢視 mcMMO 技能等級與排行"),
-    FISHING("fishing", "fishing-codex", Material.FISHING_ROD, "&3&l生態釣魚圖鑑", "檢視 36 種生態魚圖鑑與紀錄"),
+    FISHING("fishing", "fishing-codex", Material.FISHING_ROD, "&3&l生態釣魚圖鑑", "檢視 31 種生態魚圖鑑與紀錄"),
     GOURMET("gourmet", "gourmet-codex", Material.COOKED_SALMON, "&6&l美食料理圖鑑", "檢視跨插件料理收集紀錄與稱號"),
     MUSIC("music", "music-player", Material.JUKEBOX, "&d&l音樂播放器", "開啟個人／區域背景音樂播放器"),
     SQUAD("squad", "squad-hub", Material.CYAN_BANNER, "&b&l統一小隊", "管理共居小隊與跨模組授權"),

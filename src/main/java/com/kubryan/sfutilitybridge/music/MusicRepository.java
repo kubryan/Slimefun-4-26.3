@@ -181,7 +181,7 @@ public final class MusicRepository {
                 + "`context_enabled`=VALUES(`context_enabled`), `broadcast_enabled`=VALUES(`broadcast_enabled`), "
                 + "`repeat_mode`=VALUES(`repeat_mode`), `now_playing_mode`=VALUES(`now_playing_mode`), `favorites_csv`=VALUES(`favorites_csv`)";
         String favCsv = String.join(",", s.favorites());
-        db.runAsync(conn -> {
+        db.serializedTransactionVoidAsync("music-settings:" + s.playerUuid(), conn -> {
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, s.playerUuid().toString());
                 ps.setInt(2, s.muted() ? 1 : 0);

@@ -36,9 +36,8 @@ public final class CleanupConfig {
     private boolean protectBundles = false;
     private boolean protectNamedItems = false;
     private boolean protectEnchantedItems = false;
-    private Set<String> protectAffixRarities = Set.of();
 
-    private Set<String> excludedWorlds = Set.of("sfb_dungeon");
+    private Set<String> excludedWorlds = Set.of();
 
     public void load(ConfigurationSection section) {
         if (section == null) {
@@ -84,14 +83,6 @@ public final class CleanupConfig {
             this.protectBundles = prot.getBoolean("protect-bundles", false);
             this.protectNamedItems = prot.getBoolean("protect-named-items", false);
             this.protectEnchantedItems = prot.getBoolean("protect-enchanted-items", false);
-            List<String> rarities = prot.getStringList("protect-affix-rarities");
-            Set<String> norm = new HashSet<>();
-            for (String r : rarities) {
-                if (r != null && !r.isBlank()) {
-                    norm.add(r.trim().toUpperCase(Locale.ROOT));
-                }
-            }
-            this.protectAffixRarities = Set.copyOf(norm);
         }
 
         List<String> worlds = section.getStringList("excluded-worlds");
@@ -125,7 +116,6 @@ public final class CleanupConfig {
     public boolean isProtectBundles() { return protectBundles; }
     public boolean isProtectNamedItems() { return protectNamedItems; }
     public boolean isProtectEnchantedItems() { return protectEnchantedItems; }
-    public Set<String> getProtectAffixRarities() { return protectAffixRarities; }
     public Set<String> getExcludedWorlds() { return excludedWorlds; }
 
     public boolean isWorldExcluded(String worldName) {

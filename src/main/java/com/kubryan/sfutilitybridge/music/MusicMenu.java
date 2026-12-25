@@ -80,7 +80,7 @@ public final class MusicMenu extends BaseMenu {
         placeItem(4, Material.JUKEBOX, "&d&l目前播放狀態", statusLore, pb.isPlaying(), null);
 
         List<String> cats = new ArrayList<>(module.getLibrary().categories());
-        for (int i = 0; i < cats.size() && i < 3; i++) {
+        for (int i = 0; i < cats.size() && i < 2; i++) {
             String cat = cats.get(i);
             boolean active = cat.equalsIgnoreCase(categoryFilter);
             placeItem(6 + i, Material.MUSIC_DISC_STRAD, (active ? "&a&l▶ " : "&f") + cat,

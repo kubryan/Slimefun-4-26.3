@@ -50,7 +50,9 @@ import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -185,7 +187,19 @@ public final class CardboardBoxModule implements BridgeModule, Listener {
     }
 
     public ItemStack createEmptyBoxItem(int amount) {
-        ItemStack item = new ItemStack(Material.PAPER, Math.max(1, amount));
+        int qty = Math.max(1, amount);
+        try {
+            if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+                SlimefunItem sf = SlimefunItem.getById(EMPTY_BOX_ID);
+                if (sf != null && sf.getItem() != null) {
+                    ItemStack cloned = sf.getItem().clone();
+                    cloned.setAmount(qty);
+                    return cloned;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        ItemStack item = new ItemStack(Material.PAPER, qty);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
             meta.displayName(BaseMenu.colorizeItemText("&6&l方塊打包箱"));
@@ -331,6 +345,16 @@ public final class CardboardBoxModule implements BridgeModule, Listener {
             player.sendMessage(BaseMenu.colorizeItemText("&c[打包箱] 嚴禁打包 Slimefun 機器或方塊！"));
             return;
         }
+        if (block.getType() == Material.HOPPER) {
+            var hf = plugin.getHopperFilterManager();
+            var hc = plugin.getHopperCounterManager();
+            boolean hasFilter = hf != null && hf.readLiveFilter(block) != null;
+            boolean hasCounter = hc != null && (hc.getOrEmptyForMenu(block).isActive() || hc.getOrEmptyForMenu(block).isEverStarted());
+            if (hasFilter || hasCounter) {
+                player.sendMessage(BaseMenu.colorizeItemText("&c[打包箱] 此漏斗已啟用 SFU 過濾／計數器設定，請直接破壞或先關閉設定後再搬移。"));
+                return;
+            }
+        }
         if (!CardboardBoxPolicy.isAllowedContainer(block.getType(), config.allowedMaterials())) {
             player.sendMessage(BaseMenu.colorizeItemText("&c[打包箱] 此方塊不在允許打包的白名單內。"));
             return;
@@ -433,8 +457,22 @@ public final class CardboardBoxModule implements BridgeModule, Listener {
 
         event.setDropItems(false);
         event.setExpToDrop(0);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockBreakCommit(BlockBreakEvent event) {
+        if (!config.enabled()) {
+            return;
+        }
+        Block block = event.getBlock();
+        var key = CardboardBoxPolicy.BlockKey.of(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
+        CardboardBoxRepository.WrappedSummary summary = repository.getWrappedAt(key);
+        if (summary == null) {
+            return;
+        }
+
+        Player player = event.getPlayer();
         if (!repository.transitionWrappedToPacked(summary.boxId(), key)) {
-            event.setCancelled(true);
             player.sendMessage(BaseMenu.colorizeItemText("&c[打包箱] 紙箱狀態異常或已被領取，已攔截重複掉落！"));
             return;
         }
@@ -601,20 +639,62 @@ public final class CardboardBoxModule implements BridgeModule, Listener {
         }
     }
 
+    private static boolean isShulkerTopInventory(Inventory top) {
+        return top != null && (top.getType() == InventoryType.SHULKER_BOX
+                || top.getHolder() instanceof com.kubryan.sfutilitybridge.shulker.ShulkerOpenInHandManager.ShulkerSessionHolder);
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
         if (!config.enabled()) {
             return;
         }
-        if (event.getView().getTopInventory().getType() != InventoryType.SHULKER_BOX) {
+        Inventory top = event.getView().getTopInventory();
+        if (!isShulkerTopInventory(top)) {
             return;
         }
-        if (readPackedBoxId(event.getCurrentItem()) != null || readPackedBoxId(event.getCursor()) != null) {
-            if (event.getClickedInventory() == event.getView().getTopInventory() || event.isShiftClick()) {
+        boolean clickedTop = event.getClickedInventory() == top;
+        boolean packedInvolved = readPackedBoxId(event.getCurrentItem()) != null
+                || readPackedBoxId(event.getCursor()) != null;
+
+        if (!packedInvolved && clickedTop && event.getClick() == ClickType.NUMBER_KEY) {
+            int btn = event.getHotbarButton();
+            if (btn >= 0) {
+                packedInvolved = readPackedBoxId(event.getWhoClicked().getInventory().getItem(btn)) != null;
+            }
+        }
+        if (!packedInvolved && clickedTop && event.getClick() == ClickType.SWAP_OFFHAND) {
+            packedInvolved = readPackedBoxId(event.getWhoClicked().getInventory().getItemInOffHand()) != null;
+        }
+
+        if (packedInvolved && (clickedTop || event.isShiftClick())) {
+            event.setCancelled(true);
+            if (event.getWhoClicked() instanceof Player p) {
+                p.sendMessage(BaseMenu.colorizeItemText("&c[打包箱] 嚴禁將已打包紙箱放入界伏盒內！"));
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (!config.enabled()) {
+            return;
+        }
+        Inventory top = event.getView().getTopInventory();
+        if (!isShulkerTopInventory(top)) {
+            return;
+        }
+        if (readPackedBoxId(event.getOldCursor()) == null) {
+            return;
+        }
+        int topSize = top.getSize();
+        for (int rawSlot : event.getRawSlots()) {
+            if (rawSlot < topSize) {
                 event.setCancelled(true);
                 if (event.getWhoClicked() instanceof Player p) {
                     p.sendMessage(BaseMenu.colorizeItemText("&c[打包箱] 嚴禁將已打包紙箱放入界伏盒內！"));
                 }
+                return;
             }
         }
     }
@@ -674,7 +754,11 @@ public final class CardboardBoxModule implements BridgeModule, Listener {
                     sender.sendMessage(BaseMenu.colorizeItemText("&e用法：&f/sfbridge box list <玩家名稱>"));
                     return;
                 }
-                OfflinePlayer target = Bukkit.getOfflinePlayer(args[2]);
+                OfflinePlayer target = com.kubryan.sfutilitybridge.input.InputValidator.resolveCachedOfflinePlayer(args[2]);
+                if (target == null) {
+                    sender.sendMessage(BaseMenu.colorizeItemText("&c找不到曾上線過的玩家：" + args[2]));
+                    return;
+                }
                 List<CardboardBoxRepository.BoxRecord> list = repository.findActiveByOwner(target.getUniqueId());
                 if (list.isEmpty()) {
                     sender.sendMessage(BaseMenu.colorizeItemText("&7該玩家目前沒有尚未還原的打包箱。"));
@@ -728,7 +812,7 @@ public final class CardboardBoxModule implements BridgeModule, Listener {
 
     // ==================== 內部 Helper ====================
 
-    private boolean isWrappedBlock(Block block) {
+    public boolean isWrappedBlock(Block block) {
         if (!config.enabled() || block == null) {
             return false;
         }

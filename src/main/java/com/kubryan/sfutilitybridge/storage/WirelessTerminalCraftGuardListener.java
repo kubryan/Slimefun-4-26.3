@@ -66,9 +66,9 @@ public final class WirelessTerminalCraftGuardListener implements Listener {
 
         ItemStack[] contents = dispenser.getInventory().getContents();
         ItemStack[] matchedRecipe = null;
-        if (matchesEnhancedTableRecipe(contents, wirelessStorageRecipe)) {
+        if (matchesEnhancedTableRecipe(plugin, contents, wirelessStorageRecipe)) {
             matchedRecipe = wirelessStorageRecipe;
-        } else if (matchesEnhancedTableRecipe(contents, wirelessCraftingRecipe)) {
+        } else if (matchesEnhancedTableRecipe(plugin, contents, wirelessCraftingRecipe)) {
             matchedRecipe = wirelessCraftingRecipe;
         }
         if (matchedRecipe == null) {
@@ -94,14 +94,18 @@ public final class WirelessTerminalCraftGuardListener implements Listener {
      * 比對方式與 Slimefun {@code EnhancedCraftingTable#isCraftable} 完全一致：
      * 一般材料嚴格比對 lore，背包材料放寬 lore 比對。
      */
-    private static boolean matchesEnhancedTableRecipe(ItemStack[] contents, ItemStack[] recipe) {
+    private static boolean matchesEnhancedTableRecipe(SFUtilityBridge plugin, ItemStack[] contents, ItemStack[] recipe) {
         if (contents == null || recipe == null || contents.length < 9 || recipe.length < 9) {
             return false;
         }
+        var eq = plugin.getRecipeEquivalenceManager();
         for (int i = 0; i < 9; i++) {
             ItemStack actual = contents[i];
             ItemStack expected = recipe[i];
             if (SlimefunUtils.isItemSimilar(actual, expected, true, true, false)) {
+                continue;
+            }
+            if (eq != null && eq.areItemsEquivalent(actual, expected)) {
                 continue;
             }
             if (SlimefunItem.getByItem(expected) instanceof SlimefunBackpack

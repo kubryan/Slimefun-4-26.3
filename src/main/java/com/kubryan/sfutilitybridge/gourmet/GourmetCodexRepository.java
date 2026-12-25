@@ -245,7 +245,7 @@ public final class GourmetCodexRepository {
                 : "INSERT INTO " + db.getDialect().quote(table)
                 + " (`player_uuid`, `entry_key`, `source`, `first_eaten_at`, `eat_count`) VALUES (?, ?, ?, ?, ?) "
                 + "ON DUPLICATE KEY UPDATE `eat_count`=VALUES(`eat_count`)";
-        db.runAsync(conn -> {
+        db.serializedTransactionVoidAsync("gourmet-codex:" + rec.playerUuid(), conn -> {
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, rec.playerUuid().toString());
                 ps.setString(2, rec.entryKey());
@@ -278,7 +278,7 @@ public final class GourmetCodexRepository {
                 + " (`player_uuid`, `equipped_title_id`, `unlocked_titles_csv`, `updated_at`) VALUES (?, ?, ?, ?) "
                 + "ON DUPLICATE KEY UPDATE `equipped_title_id`=VALUES(`equipped_title_id`), "
                 + "`unlocked_titles_csv`=VALUES(`unlocked_titles_csv`), `updated_at`=VALUES(`updated_at`)";
-        db.runAsync(conn -> {
+        db.serializedTransactionVoidAsync("gourmet-codex:" + playerUuid, conn -> {
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, playerUuid.toString());
                 ps.setString(2, equipped);

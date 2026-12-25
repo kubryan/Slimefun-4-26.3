@@ -126,6 +126,7 @@ public final class ChunkDestroyerManager implements Listener, BridgeModule {
     @Override
     public void reload() {
         var cfg = plugin.getConfig();
+        boolean wasEnabled = this.enabled;
         this.enabled = cfg.getBoolean("chunk-destroyer.enabled", true);
         this.maxRunningPerPlayer = Math.max(1, cfg.getInt("chunk-destroyer.max-running-per-player", 2));
         this.globalMaxBlocksPerBatch = Math.clamp(cfg.getInt("chunk-destroyer.global-max-blocks-per-batch", 64), 8, 256);
@@ -141,6 +142,21 @@ public final class ChunkDestroyerManager implements Listener, BridgeModule {
                     cfg.getInt(base + "energy-per-block", tier.defaultEnergyPerBlock())));
             tierCapacity.put(tier, Math.max(4096,
                     cfg.getInt(base + "capacity", tier.defaultCapacity())));
+        }
+
+        if (!this.enabled) {
+            stop();
+            for (DestroyerMachine m : machines.values()) {
+                World w = Bukkit.getWorld(m.worldName());
+                if (w != null) {
+                    if (w.isChunkLoaded(m.chunkX(), m.chunkZ())) {
+                        ChunkDestroyerStructure.retractAllPistons(w.getBlockAt(m.x(), m.y(), m.z()));
+                    }
+                    releaseChunkTicket(m, w);
+                }
+            }
+        } else if (!wasEnabled || (this.tickTask == null && plugin.isEnabled() && !machines.isEmpty())) {
+            start();
         }
     }
 
@@ -271,10 +287,19 @@ public final class ChunkDestroyerManager implements Listener, BridgeModule {
         if (m == null) {
             return true;
         }
-        if (canOperateMachine(player, m)) {
+        if (player.isOp() || player.hasPermission("sfutilitybridge.admin") || m.ownerUuid().equals(player.getUniqueId())) {
             return true;
         }
-        player.sendMessage(BaseMenu.colorizeItemText("&c[區塊破壞器] 只有擁有者、領地信任成員或管理員可拆除這台機器。"));
+        ClaimManager cm = plugin.getClaimManager();
+        if (cm != null && cm.settings().isEnabled()) {
+            Claim claim = cm.getClaimAt(block.getLocation());
+            if (claim != null
+                    && cm.flagResolver().isAllowed(player, claim, LandFlag.DESTROY)
+                    && cm.flagResolver().isAllowed(player, claim, LandFlag.SF_MACHINE_BREAK)) {
+                return true;
+            }
+        }
+        player.sendMessage(BaseMenu.colorizeItemText("&c[區塊破壞器] 只有擁有者、具破壞權限之領地成員或管理員可拆除這台機器。"));
         return false;
     }
 
@@ -752,6 +777,9 @@ public final class ChunkDestroyerManager implements Listener, BridgeModule {
         if (plugin.getGlassDisplayManager() != null && plugin.getGlassDisplayManager().isEncased(target)) {
             return true;
         }
+        if (plugin.getCardboardBoxModule() != null && plugin.getCardboardBoxModule().isWrappedBlock(target)) {
+            return true;
+        }
         BlockState state = target.getState();
         return state instanceof InventoryHolder;
     }
@@ -773,21 +801,41 @@ public final class ChunkDestroyerManager implements Listener, BridgeModule {
         return false;
     }
 
+    private boolean canAccessExternalContainer(UUID ownerUuid, Location targetLoc) {
+        ClaimManager cm = plugin.getClaimManager();
+        if (cm == null || !cm.settings().isEnabled()) {
+            return true;
+        }
+        Claim claim = cm.getClaimAt(targetLoc);
+        if (claim == null) {
+            return true;
+        }
+        OfflinePlayer ownerOffline = Bukkit.getOfflinePlayer(ownerUuid);
+        return cm.flagResolver().isAllowed(ownerOffline, claim, LandFlag.CONTAINER);
+    }
+
     private boolean canAcceptDrops(DestroyerMachine m, Block coreBlock, List<ItemStack> drops) {
         // 模擬檢查內建 27 格輸出槽是否放得下，或 T3+ 外接容器／儲物網路有空位
         if (canFitAllInSlots(m.outputSlots(), drops)) {
             return true;
         }
         if (m.tier().supportsExternalPush()) {
+            StorageNetworkManager storageMgr = plugin.getStorageNetworkManager();
             for (Block neighbor : ChunkDestroyerStructure.getExternalNeighborBlocks(coreBlock)) {
+                if (!canAccessExternalContainer(m.ownerUuid(), neighbor.getLocation())) {
+                    continue;
+                }
                 if (isPushableVanillaChest(neighbor)) {
                     Container c = (Container) neighbor.getState();
                     if (c.getInventory().firstEmpty() >= 0) {
                         return true;
                     }
                 }
-                if (isStorageNetworkConductor(neighbor)) {
-                    return true;
+                if (storageMgr != null && storageMgr.isEnabled() && isStorageNetworkConductor(neighbor)) {
+                    StorageNetworkManager.StorageNetwork net = storageMgr.scanNetwork(neighbor);
+                    if (net != null && net.usedSlots() < net.totalSlots()) {
+                        return true;
+                    }
                 }
             }
         }
@@ -797,12 +845,15 @@ public final class ChunkDestroyerManager implements Listener, BridgeModule {
     private void routeDrop(DestroyerMachine m, Block coreBlock, ItemStack drop) {
         ItemStack remaining = drop.clone();
 
-        // T3+ 優先推入緊鄰之簡易儲物網路或原版箱子／木桶
+        // T3+ 優先推入緊鄰之簡易儲物網路或原版箱子／木桶（驗證領地 CONTAINER 權限防止跨界塞箱）
         if (m.tier().supportsExternalPush()) {
             StorageNetworkManager storageMgr = plugin.getStorageNetworkManager();
             for (Block neighbor : ChunkDestroyerStructure.getExternalNeighborBlocks(coreBlock)) {
                 if (remaining == null || remaining.getType().isAir() || remaining.getAmount() <= 0) {
                     return;
+                }
+                if (!canAccessExternalContainer(m.ownerUuid(), neighbor.getLocation())) {
+                    continue;
                 }
                 if (storageMgr != null && storageMgr.isEnabled() && isStorageNetworkConductor(neighbor)) {
                     StorageNetworkManager.StorageNetwork net = storageMgr.scanNetwork(neighbor);
@@ -923,7 +974,12 @@ public final class ChunkDestroyerManager implements Listener, BridgeModule {
     private void acquireChunkTicket(DestroyerMachine m, World w) {
         if (!m.isChunkTicketHeld()) {
             try {
-                w.addPluginChunkTicket(m.chunkX(), m.chunkZ(), plugin);
+                var registry = plugin.getChunkTicketRegistry();
+                if (registry != null) {
+                    registry.acquire(w.getName(), m.chunkX(), m.chunkZ(), "chunkdestroyer:" + m.blockKey());
+                } else {
+                    w.addPluginChunkTicket(m.chunkX(), m.chunkZ(), plugin);
+                }
                 m.setChunkTicketHeld(true);
             } catch (Throwable ex) {
                 plugin.getLogger().log(Level.WARNING, "[ChunkDestroyer] 申請單區塊加載票據失敗", ex);
@@ -934,7 +990,12 @@ public final class ChunkDestroyerManager implements Listener, BridgeModule {
     private void releaseChunkTicket(DestroyerMachine m, World w) {
         if (m.isChunkTicketHeld()) {
             try {
-                w.removePluginChunkTicket(m.chunkX(), m.chunkZ(), plugin);
+                var registry = plugin.getChunkTicketRegistry();
+                if (registry != null) {
+                    registry.release(w.getName(), m.chunkX(), m.chunkZ(), "chunkdestroyer:" + m.blockKey());
+                } else {
+                    w.removePluginChunkTicket(m.chunkX(), m.chunkZ(), plugin);
+                }
             } catch (Throwable ignored) {
             }
             m.setChunkTicketHeld(false);

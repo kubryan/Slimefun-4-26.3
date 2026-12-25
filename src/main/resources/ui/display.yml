@@ -17,6 +17,8 @@ hud:
   show-animal-breeding: true
   show-mining-progress: true
   show-sfu-module-details: true
+  show-horse-stats: true
+  show-villager-trades: true
 
 sidebar:
   enabled: true

@@ -34,8 +34,6 @@ squad:
     waypoint-auto-share: true
     # 允許傳送門 TRUSTED 模式額外納入小隊授權成員
     portal-squad-tier: true
-    # 預留給未來地牢 Phase 2 組隊系統
-    dungeon-party-hook: false
 
   sidebar:
     show-online-count: true

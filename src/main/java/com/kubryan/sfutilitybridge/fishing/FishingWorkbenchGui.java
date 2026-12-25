@@ -234,7 +234,10 @@ public final class FishingWorkbenchGui extends BaseMenu {
 
         SlimefunItem modItem = SlimefunItem.getById(removed.slimefunId());
         if (modItem != null) {
-            viewer.getInventory().addItem(modItem.getItem().clone());
+            var overflow = viewer.getInventory().addItem(modItem.getItem().clone());
+            for (ItemStack extra : overflow.values()) {
+                viewer.getWorld().dropItemNaturally(viewer.getLocation(), extra);
+            }
         }
         viewer.playSound(viewer.getLocation(), Sound.BLOCK_GRINDSTONE_USE, 0.8f, 1.2f);
         viewer.sendMessage(colorizeItemText("&a[釣魚] 已拆下模組：" + removed.getDisplayName() + "。"));

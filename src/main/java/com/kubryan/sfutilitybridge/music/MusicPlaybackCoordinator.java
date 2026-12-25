@@ -69,14 +69,21 @@ public final class MusicPlaybackCoordinator {
 
     public void reload(MusicConfig nextConfig) {
         this.config = nextConfig;
-        this.soundEngine.configure(nextConfig.soundCategory(), this::handleTrackFinished);
-        this.nbsEngine.configure(nextConfig.soundCategory(), nextConfig.nbsMaxFileSizeMb(), this::handleTrackFinished);
-        this.nbsEngine.clearCache();
         stopPoll();
         if (!nextConfig.enabled()) {
             stopAll();
+            this.soundEngine.configure(nextConfig.soundCategory(), this::handleTrackFinished);
+            this.nbsEngine.configure(nextConfig.soundCategory(), nextConfig.nbsMaxFileSizeMb(), this::handleTrackFinished);
+            this.nbsEngine.clearCache();
             return;
         }
+        // 先停止舊音效再套用新 SoundCategory，避免換分類後殘留舊音軌重疊
+        this.soundEngine.shutdown();
+        this.nbsEngine.shutdown();
+        this.activeResolved.clear();
+        this.soundEngine.configure(nextConfig.soundCategory(), this::handleTrackFinished);
+        this.nbsEngine.configure(nextConfig.soundCategory(), nextConfig.nbsMaxFileSizeMb(), this::handleTrackFinished);
+        this.nbsEngine.clearCache();
         startPoll();
         for (Player p : Bukkit.getOnlinePlayers()) {
             refreshPlayer(p, true);
@@ -332,6 +339,12 @@ public final class MusicPlaybackCoordinator {
                 && ((current.effectiveTrack() == null && resolved.effectiveTrack() == null)
                 || (current.effectiveTrack() != null && resolved.effectiveTrack() != null
                 && current.effectiveTrack().id().equals(resolved.effectiveTrack().id())))) {
+            // 若玩家在曲目播放中切換 RepeatMode，即時同步更新引擎的 loop 狀態
+            if (current.loop() != resolved.loop()) {
+                activeResolved.put(uuid, resolved);
+                soundEngine.setLoop(player, resolved.loop());
+                nbsEngine.setLoop(player, resolved.loop());
+            }
             return;
         }
 
@@ -359,11 +372,30 @@ public final class MusicPlaybackCoordinator {
         }
     }
 
+    /** 純邏輯判斷播完的曲目是否屬於目前個人層（含 fallback 降級曲目），供離線單元測試。 */
+    public static boolean isFinishedTrackPersonal(
+            @Nullable String personalTrackId,
+            @Nullable MusicModels.ResolvedPlayback active,
+            @Nullable String finishedTrackId
+    ) {
+        if (personalTrackId == null || finishedTrackId == null) {
+            return false;
+        }
+        if (personalTrackId.equalsIgnoreCase(finishedTrackId)) {
+            return true;
+        }
+        return active != null
+                && active.layer() == MusicModels.MusicLayer.PERSONAL
+                && active.effectiveTrack() != null
+                && active.effectiveTrack().id().equalsIgnoreCase(finishedTrackId);
+    }
+
     private void handleTrackFinished(UUID uuid, MusicModels.MusicTrack finished) {
         Player player = Bukkit.getPlayer(uuid);
         if (player == null || !player.isOnline()) return;
         PersonalState personal = personalTracks.get(uuid);
-        if (personal == null || !personal.trackId().equalsIgnoreCase(finished.id())) {
+        MusicModels.ResolvedPlayback active = activeResolved.get(uuid);
+        if (personal == null || !isFinishedTrackPersonal(personal.trackId(), active, finished != null ? finished.id() : null)) {
             // 非個人曲目（單次廣播或單次情境），重新評估回到下層
             activeResolved.remove(uuid);
             refreshPlayer(player, true);
@@ -371,6 +403,7 @@ public final class MusicPlaybackCoordinator {
         }
         var settings = repository.getSettings(uuid);
         if (settings.repeatMode() == MusicModels.RepeatMode.REPEAT_ONE) {
+            activeResolved.remove(uuid);
             refreshPlayer(player, true);
         } else if (settings.repeatMode() == MusicModels.RepeatMode.REPEAT_LIST) {
             nextPersonal(player);
@@ -392,6 +425,9 @@ public final class MusicPlaybackCoordinator {
     }
 
     private boolean canClientPlay(Player player, MusicModels.MusicTrack track) {
+        if (track.permission() != null && !track.permission().isBlank() && !player.hasPermission(track.permission())) {
+            return false;
+        }
         boolean bedrock = InputValidator.isBedrockPlayer(player);
         ResourcePackManager rpm = plugin.getResourcePackManager();
         boolean javaLoaded = rpm != null && rpm.hasLoadedPack(player);

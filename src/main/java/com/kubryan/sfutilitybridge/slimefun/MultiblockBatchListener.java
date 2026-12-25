@@ -113,10 +113,13 @@ public class MultiblockBatchListener implements Listener {
         activeBatchPlayers.add(uuid);
 
         int executed = 0;
+        RecipeEquivalenceManager eq = plugin.getRecipeEquivalenceManager();
         try {
             for (int i = 0; i < maxBatch; i++) {
                 int beforeState = computeInteractionStateHash(player, clicked);
-                machine.onInteract(player, clicked);
+                if (eq == null || !eq.isFeatureEnabled() || !eq.executeWithEquivalentIngredients(machine, player, clicked)) {
+                    machine.onInteract(player, clicked);
+                }
                 int afterState = computeInteractionStateHash(player, clicked);
 
                 if (beforeState == afterState) {

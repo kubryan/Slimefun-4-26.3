@@ -416,6 +416,11 @@ public class LinkedInventoryManager implements Listener {
             return;
         }
 
+        // 若未啟用功能或玩家未綁定雙向帳號，略過離線快照同步 DB 查詢，避免無謂阻塞主執行緒
+        if (!isFeatureEnabled() || plugin.getAccountLinkManager() == null || !plugin.getAccountLinkManager().isLinked(uuid)) {
+            return;
+        }
+
         // 情況 2：離線期間曾被綁定帳號修改（dirty == true）-> 寫回背包並清除 dirty
         YamlConfiguration offlineCfg = loadOfflineSnapshotConfig(uuid);
         if (offlineCfg != null && offlineCfg.getBoolean("dirty", false)) {
@@ -479,8 +484,9 @@ public class LinkedInventoryManager implements Listener {
             return;
         }
 
-        // 一般登出：若已死亡則保留 onPlayerDeathSnapshot 寫入的 dead=true 快照，防止死亡斷線複製
-        if (!player.isDead()) {
+        // 一般登出：若未啟用功能或未綁定帳號，略過同步 DB 寫入；若已死亡則保留 onPlayerDeathSnapshot 寫入的 dead=true 快照
+        if (!player.isDead() && isFeatureEnabled()
+                && plugin.getAccountLinkManager() != null && plugin.getAccountLinkManager().isLinked(uuid)) {
             saveOfflineSnapshot(uuid, extractPlayerContents(player.getInventory()), false, false);
         }
     }
@@ -489,6 +495,9 @@ public class LinkedInventoryManager implements Listener {
     public void onPlayerRespawn(PlayerRespawnEvent event) {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
+        if (!isFeatureEnabled() || plugin.getAccountLinkManager() == null || !plugin.getAccountLinkManager().isLinked(uuid)) {
+            return;
+        }
         // 延後 1 tick 以確保 Slimefun 靈魂綁定等重生還原邏輯完成後再刷新快照
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (!player.isOnline() || player.isDead()) {

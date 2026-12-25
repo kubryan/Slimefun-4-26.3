@@ -359,6 +359,20 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
         if (removed.getSourceItem() != null) toReturn.add(removed.getSourceItem());
         if (removed.getOutputItem() != null) toReturn.add(removed.getOutputItem());
 
+        // 立即清空舊工作階段欄位並關閉所有正在檢視此核心的介面，徹底杜絕拆機瞬間點擊刷物
+        removed.setRunning(false);
+        removed.setPausedNoPower(false);
+        removed.setProgressTicks(0);
+        removed.setBaseItem(null);
+        removed.setSourceItem(null);
+        removed.setOutputItem(null);
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.getOpenInventory().getTopInventory().getHolder() instanceof SoulInscriptionMenu menu
+                    && key.equals(menu.getBlockKey())) {
+                online.closeInventory();
+            }
+        }
+
         for (ItemStack item : toReturn) {
             if (breaker != null && breaker.isOnline()) {
                 Map<Integer, ItemStack> left = breaker.getInventory().addItem(item);
@@ -392,8 +406,12 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
         return Math.max(8_192, energyPerTick * 4);
     }
 
+    private boolean isActiveSession(@Nullable ForgeSession session) {
+        return session != null && sessionsByKey.get(session.getBlockKey()) == session;
+    }
+
     public ServiceResult tryInsertFromPlayerSlot(Player player, ForgeSession session, int playerInvSlot) {
-        if (session == null) return ServiceResult.fail("messages.internal-error", "&c找不到銘刻台工作階段。");
+        if (!isActiveSession(session)) return ServiceResult.fail("messages.internal-error", "&c找不到銘刻台工作階段，核心可能已被拆除。");
         if (session.isRunning()) {
             return ServiceResult.fail("messages.soul-forge-locked", "&e鑄魂加工進行中，材料已鎖定；請先中止加工再更換材料。");
         }
@@ -447,7 +465,7 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
     }
 
     public ServiceResult withdrawBase(Player player, ForgeSession session) {
-        if (session == null || session.getBaseItem() == null) {
+        if (!isActiveSession(session) || session.getBaseItem() == null) {
             return ServiceResult.fail("messages.soul-forge-empty", "&7基底槽目前為空。");
         }
         if (session.isRunning()) {
@@ -461,7 +479,7 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
     }
 
     public ServiceResult withdrawSource(Player player, ForgeSession session) {
-        if (session == null || session.getSourceItem() == null) {
+        if (!isActiveSession(session) || session.getSourceItem() == null) {
             return ServiceResult.fail("messages.soul-forge-empty", "&7來源槽目前為空。");
         }
         if (session.isRunning()) {
@@ -475,7 +493,7 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
     }
 
     public ServiceResult startForging(Player player, ForgeSession session) {
-        if (session == null) return ServiceResult.fail("messages.internal-error", "&c找不到銘刻台。");
+        if (!isActiveSession(session)) return ServiceResult.fail("messages.internal-error", "&c找不到銘刻台，核心可能已被拆除。");
         if (!enabled) return ServiceResult.fail("messages.feature-not-enabled", "&e鑄魂銘刻台目前已停用。");
         if (session.isRunning()) return ServiceResult.fail("messages.soul-forge-already-running", "&e鑄魂加工正在進行中。");
         if (session.getOutputItem() != null) {
@@ -509,7 +527,7 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
     }
 
     public ServiceResult cancelForging(Player player, ForgeSession session) {
-        if (session == null || !session.isRunning()) {
+        if (!isActiveSession(session) || !session.isRunning()) {
             return ServiceResult.fail("messages.soul-forge-not-running", "&7目前沒有進行中的鑄魂加工。");
         }
         ItemStack base = session.getBaseItem();
@@ -528,7 +546,7 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
     }
 
     public ServiceResult claimOutput(Player player, ForgeSession session) {
-        if (session == null || session.getOutputItem() == null) {
+        if (!isActiveSession(session) || session.getOutputItem() == null) {
             return ServiceResult.fail("messages.soul-forge-no-output", "&7目前尚無可領取的銘刻成品。");
         }
         ItemStack output = session.getOutputItem();

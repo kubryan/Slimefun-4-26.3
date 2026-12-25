@@ -121,8 +121,31 @@ public final class ChatItemShowcaseManager implements Listener {
 
         Component updated = original;
 
-        if (hasItemTag) {
-            ItemStack hand = player.getInventory().getItemInMainHand().clone();
+        // AsyncChatEvent 執行於非同步執行緒，所有對玩家背包／NMS ItemStack 的讀取一律切回主執行緒安全快照
+        record SyncShowcaseData(ItemStack handCopy, InventorySnapshot snapshot) {}
+        SyncShowcaseData syncData;
+        try {
+            if (Bukkit.isPrimaryThread()) {
+                ItemStack h = hasItemTag ? player.getInventory().getItemInMainHand().clone() : null;
+                InventorySnapshot s = hasInvTag ? createSnapshot(player) : null;
+                syncData = new SyncShowcaseData(h, s);
+            } else {
+                syncData = Bukkit.getScheduler().callSyncMethod(plugin, () -> {
+                    if (!player.isOnline()) return null;
+                    ItemStack h = hasItemTag ? player.getInventory().getItemInMainHand().clone() : null;
+                    InventorySnapshot s = hasInvTag ? createSnapshot(player) : null;
+                    return new SyncShowcaseData(h, s);
+                }).get(500L, java.util.concurrent.TimeUnit.MILLISECONDS);
+            }
+        } catch (Throwable ex) {
+            return;
+        }
+        if (syncData == null) {
+            return;
+        }
+
+        if (hasItemTag && syncData.handCopy() != null) {
+            ItemStack hand = syncData.handCopy();
             if (!hand.getType().isAir() && hand.getAmount() > 0) {
                 Component badge = buildItemComponent(hand);
                 updated = updated.replaceText(TextReplacementConfig.builder()
@@ -138,9 +161,9 @@ public final class ChatItemShowcaseManager implements Listener {
             }
         }
 
-        if (hasInvTag) {
+        if (hasInvTag && syncData.snapshot() != null) {
             purgeExpiredSnapshots();
-            InventorySnapshot snap = createSnapshot(player);
+            InventorySnapshot snap = syncData.snapshot();
             snapshots.put(snap.token(), snap);
 
             Component invBadge = Component.text("[🎒 " + player.getName() + " 的背包]", NamedTextColor.GOLD)
@@ -162,6 +185,11 @@ public final class ChatItemShowcaseManager implements Listener {
         }
 
         event.message(updated);
+    }
+
+    @EventHandler
+    public void onPlayerQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+        cooldowns.remove(event.getPlayer().getUniqueId());
     }
 
     private Component buildItemComponent(ItemStack item) {

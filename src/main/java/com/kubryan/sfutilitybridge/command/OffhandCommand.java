@@ -1,5 +1,6 @@
 package com.kubryan.sfutilitybridge.command;
 
+import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import org.bukkit.Sound;
 import org.bukkit.command.Command;
@@ -8,6 +9,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -26,6 +28,29 @@ public final class OffhandCommand implements CommandExecutor {
     }
 
     public static void swapOffhand(Player player) {
+        if (player == null || !player.isOnline() || player.isDead()) {
+            return;
+        }
+        SFUtilityBridge plugin = null;
+        try {
+            plugin = JavaPlugin.getPlugin(SFUtilityBridge.class);
+        } catch (Throwable ignored) {
+        }
+        if (plugin != null) {
+            if (plugin.getShulkerOpenInHandManager() != null && plugin.getShulkerOpenInHandManager().hasOpenSession(player)) {
+                player.sendActionBar(BaseMenu.colorizeItemText("&c開啟手持界伏盒期間無法交換副手！"));
+                return;
+            }
+            if (plugin.getLinkedInventoryManager() != null
+                    && plugin.getLinkedInventoryManager().getSessionByTarget(player.getUniqueId()) != null) {
+                player.sendActionBar(BaseMenu.colorizeItemText("&c背包正在被連結帳號檢視中，暫時無法交換副手！"));
+                return;
+            }
+            if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+                player.sendActionBar(BaseMenu.colorizeItemText("&c靈魂出竅期間無法交換副手！"));
+                return;
+            }
+        }
         PlayerInventory inv = player.getInventory();
         ItemStack main = inv.getItemInMainHand().clone();
         ItemStack off = inv.getItemInOffHand().clone();

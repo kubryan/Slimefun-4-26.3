@@ -20,7 +20,6 @@ import org.jetbrains.annotations.Nullable;
  * {@code /top} 指令：快速傳送玩家至目前 X/Z 座標的最上層安全實心方塊上方。
  * <ul>
  *     <li>預設開放全體玩家（{@value #PERMISSION_TOP}，{@code default: true}），冷卻 5 秒（{@code cooldowns.top}）。</li>
- *     <li>地牢世界（{@code sfb_dungeon}）一律禁止；其他世界（含地獄基岩頂層、主世界、終界）皆正常傳送。</li>
  *     <li>自動排除岩漿、火焰、仙人掌、岩漿塊等危險表面，且在虛空上方無實心方塊時安全拒絕。</li>
  * </ul>
  */

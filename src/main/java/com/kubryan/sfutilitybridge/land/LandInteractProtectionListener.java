@@ -105,6 +105,11 @@ final class LandInteractProtectionListener implements Listener {
     ) {
         // 0. Slimefun 放置機器／方塊（涵蓋頭顱型發電機、電容、Networks 節點、無線收發器等）
         if (action == Action.RIGHT_CLICK_BLOCK && LandProtectionSupport.isSlimefunBlock(block)) {
+            // 空中纜車公開／小隊路線之車站與月台候車終端允許具搭乘權限訪客直接操作
+            if (support.plugin.getCablewayManager() != null
+                    && support.plugin.getCablewayManager().shouldBypassLandUseProtection(block, player)) {
+                return true;
+            }
             if (!resolver.isAllowed(player, claim, LandFlag.SF_MACHINE_USE)) {
                 event.setCancelled(true);
                 support.notifyDenied(player, "messages.land-deny-sf-use", "&c你沒有權限操作此領地內的黏液科技機器。");
@@ -234,6 +239,10 @@ final class LandInteractProtectionListener implements Listener {
         if (!claimManager.settings().isEnabled()) {
             return;
         }
+        if (support.plugin.getCablewayManager() != null
+                && support.plugin.getCablewayManager().isCablewayEntity(event.getRightClicked())) {
+            return;
+        }
         Claim claim = claimManager.getClaimAt(event.getRightClicked().getLocation());
         if (claim != null && !claimManager.flagResolver().isAllowed(event.getPlayer(), claim, LandFlag.CONTAINER)) {
             event.setCancelled(true);
@@ -247,6 +256,10 @@ final class LandInteractProtectionListener implements Listener {
             return;
         }
         Entity target = event.getRightClicked();
+        if (support.plugin.getCablewayManager() != null
+                && support.plugin.getCablewayManager().isCablewayEntity(target)) {
+            return;
+        }
         Claim claim = claimManager.getClaimAt(target.getLocation());
         if (claim == null) {
             return;

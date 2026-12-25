@@ -160,8 +160,11 @@ public final class GlassDisplayManager implements BridgeModule, Listener, Comman
     private final SFUtilityBridge plugin;
     private final File storageFile;
     private final Map<BlockKey, DisplayRecord> records = new ConcurrentHashMap<>();
+    /** 區塊空間索引：world:cx:cz -> BlockKey 集合（O(1) 支援 ChunkLoad/ChunkUnload） */
+    private final Map<String, Set<BlockKey>> chunkIndex = new ConcurrentHashMap<>();
     private final Map<BlockKey, DisplayPair> spawnedEntities = new ConcurrentHashMap<>();
     private final Set<UUID> bedrockItemUuids = ConcurrentHashMap.newKeySet();
+    private final Object diskIoLock = new Object();
     private volatile boolean enabled = true;
     private volatile double bedrockItemYOffset = DEFAULT_BEDROCK_ITEM_Y_OFFSET;
 
@@ -215,9 +218,37 @@ public final class GlassDisplayManager implements BridgeModule, Listener, Comman
         }
     }
 
+    private static String chunkKeyOf(String world, int cx, int cz) {
+        return world + ":" + cx + ":" + cz;
+    }
+
+    private static String chunkKeyOf(BlockKey key) {
+        return chunkKeyOf(key.world(), key.x() >> 4, key.z() >> 4);
+    }
+
+    private void putRecord(DisplayRecord rec) {
+        records.put(rec.key(), rec);
+        chunkIndex.computeIfAbsent(chunkKeyOf(rec.key()), k -> ConcurrentHashMap.newKeySet()).add(rec.key());
+    }
+
+    private @Nullable DisplayRecord removeRecordOnly(BlockKey key) {
+        DisplayRecord removed = records.remove(key);
+        if (removed != null) {
+            String ck = chunkKeyOf(key);
+            Set<BlockKey> set = chunkIndex.get(ck);
+            if (set != null) {
+                set.remove(key);
+                if (set.isEmpty()) {
+                    chunkIndex.remove(ck, set);
+                }
+            }
+        }
+        return removed;
+    }
+
     public void shutdown() {
         despawnAll();
-        saveToDisk();
+        saveToDiskSync();
     }
 
     /**
@@ -269,7 +300,7 @@ public final class GlassDisplayManager implements BridgeModule, Listener, Comman
         ItemStack stored = heldItem.clone();
         stored.setAmount(1);
         DisplayRecord rec = new DisplayRecord(key, stored, player.getUniqueId());
-        records.put(key, rec);
+        putRecord(rec);
         spawnDisplay(glassBlock.getWorld(), rec);
         saveToDisk();
 
@@ -336,7 +367,7 @@ public final class GlassDisplayManager implements BridgeModule, Listener, Comman
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
-    public void onBlockBreak(BlockBreakEvent event) {
+    public void onBlockBreakPermission(BlockBreakEvent event) {
         if (!enabled) return;
         Block block = event.getBlock();
         BlockKey key = BlockKey.of(block);
@@ -345,6 +376,15 @@ public final class GlassDisplayManager implements BridgeModule, Listener, Comman
         }
         if (!checkClaimPermission(event.getPlayer(), block.getLocation(), LandFlag.DESTROY)) {
             event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockBreakCommit(BlockBreakEvent event) {
+        if (!enabled) return;
+        Block block = event.getBlock();
+        BlockKey key = BlockKey.of(block);
+        if (!records.containsKey(key)) {
             return;
         }
         DisplayRecord removed = removeRecordAndEntity(key);
@@ -390,17 +430,14 @@ public final class GlassDisplayManager implements BridgeModule, Listener, Comman
     public void onChunkLoad(ChunkLoadEvent event) {
         if (!enabled || records.isEmpty()) return;
         Chunk chunk = event.getChunk();
-        String worldName = chunk.getWorld().getName();
-        int cx = chunk.getX();
-        int cz = chunk.getZ();
-        for (DisplayRecord rec : records.values()) {
-            if (rec.key().world().equals(worldName)
-                    && (rec.key().x() >> 4) == cx
-                    && (rec.key().z() >> 4) == cz) {
-                DisplayPair existing = spawnedEntities.get(rec.key());
-                if (existing == null || !existing.isValid()) {
-                    spawnDisplay(chunk.getWorld(), rec);
-                }
+        Set<BlockKey> keys = chunkIndex.get(chunkKeyOf(chunk.getWorld().getName(), chunk.getX(), chunk.getZ()));
+        if (keys == null || keys.isEmpty()) return;
+        for (BlockKey key : keys) {
+            DisplayRecord rec = records.get(key);
+            if (rec == null) continue;
+            DisplayPair existing = spawnedEntities.get(key);
+            if (existing == null || !existing.isValid()) {
+                spawnDisplay(chunk.getWorld(), rec);
             }
         }
     }
@@ -409,15 +446,10 @@ public final class GlassDisplayManager implements BridgeModule, Listener, Comman
     public void onChunkUnload(ChunkUnloadEvent event) {
         if (spawnedEntities.isEmpty()) return;
         Chunk chunk = event.getChunk();
-        String worldName = chunk.getWorld().getName();
-        int cx = chunk.getX();
-        int cz = chunk.getZ();
-        for (BlockKey key : List.copyOf(spawnedEntities.keySet())) {
-            if (key.world().equals(worldName)
-                    && (key.x() >> 4) == cx
-                    && (key.z() >> 4) == cz) {
-                despawnOne(key);
-            }
+        Set<BlockKey> keys = chunkIndex.get(chunkKeyOf(chunk.getWorld().getName(), chunk.getX(), chunk.getZ()));
+        if (keys == null || keys.isEmpty()) return;
+        for (BlockKey key : keys) {
+            despawnOne(key);
         }
     }
 
@@ -470,7 +502,7 @@ public final class GlassDisplayManager implements BridgeModule, Listener, Comman
             return true;
         }
         if (!enabled) {
-            player.sendMessage(BaseMenu.colorizeItemText("&e展示玻璃封裝功能目前未啟用（config.yml）。"));
+            player.sendMessage(BaseMenu.colorizeItemText("&e展示玻璃封裝功能目前未啟用（gameplay/decor-and-building.yml）。"));
             return true;
         }
         Block target = player.getTargetBlockExact(6);
@@ -614,7 +646,7 @@ public final class GlassDisplayManager implements BridgeModule, Listener, Comman
 
     private @Nullable DisplayRecord removeRecordAndEntity(BlockKey key) {
         despawnOne(key);
-        return records.remove(key);
+        return removeRecordOnly(key);
     }
 
     private void despawnOne(BlockKey key) {
@@ -639,6 +671,7 @@ public final class GlassDisplayManager implements BridgeModule, Listener, Comman
 
     private void loadFromDisk() {
         records.clear();
+        chunkIndex.clear();
         if (!storageFile.isFile()) return;
         YamlConfiguration yml = YamlConfiguration.loadConfiguration(storageFile);
         ConfigurationSection sec = yml.getConfigurationSection("displays");
@@ -659,7 +692,7 @@ public final class GlassDisplayManager implements BridgeModule, Listener, Comman
                 if (rawOwner != null && !rawOwner.isBlank()) {
                     try { owner = UUID.fromString(rawOwner); } catch (IllegalArgumentException ignored) {}
                 }
-                records.put(key, new DisplayRecord(key, decoded[0], owner));
+                putRecord(new DisplayRecord(key, decoded[0], owner));
             } catch (Throwable ex) {
                 plugin.getLogger().log(Level.WARNING, "[GlassDisplay] 反序列化展示玻璃失敗：" + encodedKey, ex);
             }
@@ -667,11 +700,7 @@ public final class GlassDisplayManager implements BridgeModule, Listener, Comman
         plugin.getLogger().info("[GlassDisplay] 已載入 " + records.size() + " 顆展示玻璃封裝紀錄。");
     }
 
-    private void saveToDisk() {
-        File parent = storageFile.getParentFile();
-        if (parent != null && !parent.exists()) {
-            parent.mkdirs();
-        }
+    private String buildSerializedYamlString() {
         YamlConfiguration yml = new YamlConfiguration();
         for (Map.Entry<BlockKey, DisplayRecord> e : records.entrySet()) {
             String path = "displays." + e.getKey().encode();
@@ -686,11 +715,40 @@ public final class GlassDisplayManager implements BridgeModule, Listener, Comman
                 plugin.getLogger().log(Level.WARNING, "[GlassDisplay] 序列化展示玻璃失敗：" + e.getKey().encode(), ex);
             }
         }
-        try {
-            yml.save(storageFile);
-        } catch (IOException ex) {
-            plugin.getLogger().log(Level.WARNING, "[GlassDisplay] 寫入 glass-displays.yml 失敗", ex);
+        return yml.saveToString();
+    }
+
+    private void writeYamlAtomically(String content) {
+        synchronized (diskIoLock) {
+            File parent = storageFile.getParentFile();
+            if (parent != null && !parent.exists()) {
+                parent.mkdirs();
+            }
+            try {
+                File tmp = new File(parent, storageFile.getName() + ".tmp");
+                java.nio.file.Files.writeString(tmp.toPath(), content, java.nio.charset.StandardCharsets.UTF_8);
+                java.nio.file.Files.move(
+                        tmp.toPath(),
+                        storageFile.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                );
+            } catch (IOException ex) {
+                plugin.getLogger().log(Level.WARNING, "[GlassDisplay] 寫入 glass-displays.yml 失敗", ex);
+            }
         }
+    }
+
+    private void saveToDisk() {
+        String content = buildSerializedYamlString();
+        if (plugin.isEnabled()) {
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> writeYamlAtomically(content));
+        } else {
+            writeYamlAtomically(content);
+        }
+    }
+
+    private void saveToDiskSync() {
+        writeYamlAtomically(buildSerializedYamlString());
     }
 
     private boolean checkClaimPermission(Player player, Location loc, LandFlag flag) {

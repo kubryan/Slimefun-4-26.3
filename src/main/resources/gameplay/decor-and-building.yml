@@ -1,0 +1,43 @@
+# ==============================================================================
+# SFUtilityBridge 建築、裝飾與方塊互動優化設定（gameplay/decor-and-building.yml）
+# ------------------------------------------------------------------------------
+# 包含：原地染色、展示玻璃封裝、雙扇木門同步、工具防誤改方塊、畫作切換器、裝飾調整工具
+# 修改後輸入 /sfbridge reload 即可套用。
+# ==============================================================================
+
+# 原地染色（手持 16 色染料右鍵已放置方塊原地換色；單次 1 格、支援未染色玻璃／玻璃片／蠟燭直染）
+wool-dye-in-place:
+  enabled: true
+  particles: true
+  categories:
+    wool: true
+    carpet: true
+    glass: true
+    candle: true
+
+# 展示玻璃封裝（將龍蛋或任意物品居中封裝進玻璃／染色玻璃／遮光玻璃）
+# 雙端分流：Java 版顯示 BlockDisplay/ItemDisplay；基岩版顯示鎖定於玻璃內的專屬浮空物品實體，互不重疊
+glass-display:
+  enabled: true
+  # 基岩版展示物品於玻璃內的垂直微調偏移（相對於玻璃方塊底部 Y，預設 0.25 剛好居中）
+  bedrock-item-y-offset: 0.25
+
+# 雙扇木門同步開關（僅木門，排除鐵門、銅門、柵欄門與活板門；蹲下可繞過；可於個人總控切換）
+double-door-sync:
+  enabled: true
+
+# 工具右鍵改方塊保護（防止斧／鏟／鋤普通右鍵誤觸去皮、刮銅、去蠟、鏟徑、耕地；蹲下右鍵放行）
+tool-transform-guard:
+  enabled: true
+
+# 畫作切換器（空手蹲下右鍵畫作開啟選圖 GUI／基岩表單，支援尺寸分組、牆面空間檢測與領地 BUILD 權限）
+painting-switch:
+  enabled: true
+
+# 裝飾調整工具（Slimefun TOOLS 批量工具：切換展示框／盔甲座／告示牌狀態，共用原版屬性；關閉不影響裝飾編輯 GUI）
+decor-tool:
+  enabled: true
+  # 手持工具靠近空的隱形展示框時，粒子提示偵測半徑（格）
+  hint-radius: 8.0
+  # 空隱形展示框粒子提示掃描間隔（tick，預設 20 = 每秒 1 次）
+  hint-interval-ticks: 20

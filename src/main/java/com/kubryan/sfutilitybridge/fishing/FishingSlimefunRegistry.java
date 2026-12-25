@@ -250,9 +250,36 @@ public final class FishingSlimefunRegistry {
             List<PotionEffect> effects,
             boolean clearDebuffs
     ) {
-        SlimefunItemStack item = new SlimefunItemStack(id, mat, name, "&7生態鮮魚料理");
+        List<String> lore = new ArrayList<>();
+        lore.add("&7生態鮮魚料理 &8｜ &a飽食 +" + nutrition + " &7／ &e飽和 +" + String.format(java.util.Locale.ROOT, "%.1f", saturation));
+        if (clearDebuffs) {
+            lore.add("&b✦ 食用效果：&f解除中毒與飢餓並補滿飽食度");
+        }
+        if (effects != null) {
+            for (PotionEffect eff : effects) {
+                lore.add("&b✦ 食用效果：&f" + formatDishEffect(eff));
+            }
+        }
+        SlimefunItemStack item = new SlimefunItemStack(id, mat, name, lore.toArray(new String[0]));
         new EcologyFishDish(group, item, RecipeType.ENHANCED_CRAFTING_TABLE, recipe, nutrition, saturation, effects, clearDebuffs)
                 .register(plugin);
+    }
+
+    private static String formatDishEffect(PotionEffect eff) {
+        int sec = Math.max(1, eff.getDuration() / 20);
+        String time = (sec >= 60 && sec % 60 == 0) ? ((sec / 60) + " 分鐘") : (sec + " 秒");
+        String label = switch (eff.getType().getKey().getKey()) {
+            case "regeneration" -> "生命回復";
+            case "haste" -> "挖掘加速";
+            case "night_vision" -> "夜視";
+            case "water_breathing" -> "水下呼吸";
+            case "dolphins_grace" -> "海豚的恩惠";
+            case "slow_falling" -> "緩降";
+            case "luck" -> "幸運";
+            default -> eff.getType().getKey().getKey();
+        };
+        int lv = eff.getAmplifier() + 1;
+        return label + (lv > 1 ? (" " + lv) : "") + "（" + time + "）";
     }
 
     private void onWorkbenchUse(PlayerRightClickEvent event) {
@@ -344,6 +371,23 @@ public final class FishingSlimefunRegistry {
         @Override
         public @NotNull ItemConsumptionHandler getItemHandler() {
             return (event, player, item) -> {
+                int beforeFood = player.getFoodLevel();
+                float beforeSat = player.getSaturation();
+                // 1 tick 後依本料理自訂的 foodValue 與 saturation 補齊至正確數值（不受底材原版飽食度拖累）
+                org.bukkit.Bukkit.getScheduler().runTask(
+                        org.bukkit.plugin.java.JavaPlugin.getPlugin(SFUtilityBridge.class),
+                        () -> {
+                            if (!player.isOnline() || player.isDead()) return;
+                            int targetFood = clearDebuffs ? 20 : Math.min(20, beforeFood + foodValue);
+                            if (player.getFoodLevel() < targetFood) {
+                                player.setFoodLevel(targetFood);
+                            }
+                            float targetSat = Math.min(player.getFoodLevel(), beforeSat + saturation);
+                            if (player.getSaturation() < targetSat) {
+                                player.setSaturation(targetSat);
+                            }
+                        }
+                );
                 if (clearDebuffs) {
                     player.removePotionEffect(PotionEffectType.POISON);
                     player.removePotionEffect(PotionEffectType.HUNGER);

@@ -309,8 +309,8 @@ public final class ItemCleanupManager implements BridgeModule, Listener {
                 config.isProtectNamedItems(),
                 hasEnchants,
                 config.isProtectEnchantedItems(),
-                affixRarityId,
-                config.getProtectAffixRarities()
+                null,
+                java.util.Set.of()
         );
     }
 

@@ -80,13 +80,17 @@ final class HikariDatabaseProvider implements DatabaseProvider {
             if (parent != null && !parent.exists()) {
                 parent.mkdirs();
             }
-            hikari.setJdbcUrl("jdbc:sqlite:" + dbFile.getAbsolutePath());
+            StringBuilder url = new StringBuilder("jdbc:sqlite:").append(dbFile.getAbsolutePath())
+                    .append("?foreign_keys=on&busy_timeout=").append(config.sqliteBusyTimeoutMs());
+            if (config.sqliteWalMode()) {
+                url.append("&journal_mode=WAL&synchronous=NORMAL");
+            }
+            hikari.setJdbcUrl(url.toString());
             // SQLite 單一連線池可完全避免多執行緒同時寫入觸發 SQLITE_BUSY
             hikari.setMaximumPoolSize(1);
             hikari.setMinimumIdle(1);
-            hikari.setConnectionInitSql(
-                    "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = " + config.sqliteBusyTimeoutMs() + ";"
-            );
+            // 單一陳述式避免 sqlite-jdbc 忽略分號後指令；其餘 PRAGMA 由 URL 參數在每次重建連線時自動套用
+            hikari.setConnectionInitSql("PRAGMA foreign_keys = ON;");
             return hikari;
         }
 

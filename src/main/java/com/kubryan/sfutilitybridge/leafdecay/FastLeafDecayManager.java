@@ -2,9 +2,11 @@ package com.kubryan.sfutilitybridge.leafdecay;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
 import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import org.bukkit.*;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.type.Leaves;
 import org.bukkit.event.block.LeavesDecayEvent;
 import org.bukkit.inventory.ItemStack;
@@ -42,6 +44,8 @@ public final class FastLeafDecayManager {
     private final Map<LeafCoord, Integer> leafTreeIds = new HashMap<>();
     private final Map<Integer, Integer> treePendingCounts = new HashMap<>();
     private final Map<Integer, Integer> treeSaplingDrops = new HashMap<>();
+    /** 標記為 Slimefun／ExoticGarden 結構果樹的 treeId（允許其連通的 persistent=true 樹冠樹葉在無原木時正常凋零） */
+    private final Set<Integer> slimefunTreeIds = new HashSet<>();
     private int nextTreeId = 1;
     private volatile double slimefunSaplingDropChance;
     private volatile int slimefunMaxSaplingsPerTree;
@@ -85,6 +89,7 @@ public final class FastLeafDecayManager {
         leafTreeIds.clear();
         treePendingCounts.clear();
         treeSaplingDrops.clear();
+        slimefunTreeIds.clear();
         currentTick = 0L;
     }
 
@@ -179,6 +184,63 @@ public final class FastLeafDecayManager {
         return queuedCoords.size();
     }
 
+    /**
+     * 玩家手動單格砍掉黏液科技／ExoticGarden 果樹最後一截原木（例如蹲下砍樹或使用伐木斧未觸發連鎖砍樹）時呼叫：
+     * 若相鄰偵測到 Slimefun 果樹樹葉且附近已無原木，將整冠樹葉排入快速凋零，徹底避免浮空樹葉與浮空果實頭顱。
+     */
+    public void onManualLogBroken(Block brokenLog) {
+        if (!config.enabled() || brokenLog == null) {
+            return;
+        }
+        World world = brokenLog.getWorld();
+        if (world == null) {
+            return;
+        }
+        // 先確認 26 鄰格內是否接觸任何 Slimefun 果樹樹葉
+        boolean touchesSfLeaf = false;
+        for (int[] off : FULL_NEIGHBOR_OFFSETS) {
+            int nx = brokenLog.getX() + off[0];
+            int ny = brokenLog.getY() + off[1];
+            int nz = brokenLog.getZ() + off[2];
+            if (ny < world.getMinHeight() || ny >= world.getMaxHeight()) continue;
+            if (!world.isChunkLoaded(nx >> 4, nz >> 4)) continue;
+            if (isSlimefunTreeLeafBlock(world.getBlockAt(nx, ny, nz))) {
+                touchesSfLeaf = true;
+                break;
+            }
+        }
+        if (!touchesSfLeaf) {
+            return;
+        }
+        // 等 1 tick 確認原本方塊已變 AIR 且周圍無殘餘原木後再排程整冠樹葉
+        Location loc = brokenLog.getLocation().clone();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!config.enabled()) return;
+            Block check = loc.getBlock();
+            if (!hasNearbyLog(check, 2)) {
+                collectAndScheduleFromLogs(world, List.of(new IntPos(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ())));
+            }
+        }, 1L);
+    }
+
+    /**
+     * 判斷某方塊是否為 Slimefun／ExoticGarden 果樹的可凋零樹葉方塊。
+     */
+    public boolean isSlimefunTreeLeafBlock(Block block) {
+        if (block == null || !Tag.LEAVES.isTagged(block.getType())) {
+            return false;
+        }
+        SlimefunItem sf = getSlimefunBlock(block);
+        return sf != null && isDecayableSlimefunLeaf(sf);
+    }
+
+    /**
+     * 判斷某方塊是否為懸掛於樹葉下方的 Slimefun／ExoticGarden 果實頭顱。
+     */
+    public static boolean isHangingSlimefunFruitMaterial(Material type) {
+        return type == Material.PLAYER_HEAD || type == Material.PLAYER_WALL_HEAD;
+    }
+
     private void collectAndScheduleFromLogs(World world, List<IntPos> logPositions) {
         FastLeafDecayConfig cfg = this.config;
         UUID worldId = world.getUID();
@@ -186,6 +248,9 @@ public final class FastLeafDecayManager {
         int maxLeaves = cfg.maxLeavesPerTree();
         int minY = world.getMinHeight();
         int maxY = world.getMaxHeight();
+
+        // 預掃描倒下原木 26 鄰格與半徑 2 格是否帶有 Slimefun／ExoticGarden 樹葉標記
+        boolean isSlimefunSchematicTree = detectSlimefunTreeAroundLogs(world, logPositions);
 
         Set<IntPos> visited = new HashSet<>(logPositions.size() * 4);
         ArrayDeque<BfsNode> queue = new ArrayDeque<>(logPositions.size() * 2);
@@ -225,8 +290,11 @@ public final class FastLeafDecayManager {
                 }
 
                 Block block = world.getBlockAt(nx, ny, nz);
-                if (!isEligibleLeafCandidate(block)) {
+                if (!isEligibleLeafCandidate(block, isSlimefunSchematicTree)) {
                     continue;
+                }
+                if (!isSlimefunSchematicTree && isSlimefunTreeLeafBlock(block)) {
+                    isSlimefunSchematicTree = true;
                 }
 
                 LeafCoord coord = new LeafCoord(worldId, nx, ny, nz);
@@ -242,11 +310,37 @@ public final class FastLeafDecayManager {
         }
 
         if (!candidates.isEmpty()) {
-            scheduleCandidates(candidates);
+            scheduleCandidates(candidates, isSlimefunSchematicTree);
         }
     }
 
+    private boolean detectSlimefunTreeAroundLogs(World world, List<IntPos> logPositions) {
+        int minY = world.getMinHeight();
+        int maxY = world.getMaxHeight();
+        for (IntPos pos : logPositions) {
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dy = -1; dy <= 2; dy++) {
+                    int ny = pos.y() + dy;
+                    if (ny < minY || ny >= maxY) continue;
+                    for (int dz = -2; dz <= 2; dz++) {
+                        int nx = pos.x() + dx;
+                        int nz = pos.z() + dz;
+                        if (!world.isChunkLoaded(nx >> 4, nz >> 4)) continue;
+                        if (isSlimefunTreeLeafBlock(world.getBlockAt(nx, ny, nz))) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     private boolean isEligibleLeafCandidate(Block block) {
+        return isEligibleLeafCandidate(block, false);
+    }
+
+    private boolean isEligibleLeafCandidate(Block block, boolean allowPersistentForSlimefunTree) {
         if (!Tag.LEAVES.isTagged(block.getType())) {
             return false;
         }
@@ -258,10 +352,10 @@ public final class FastLeafDecayManager {
             if (!isDecayableSlimefunLeaf(sfItem)) {
                 return false;
             }
-            // 原生 Slimefun 樹苗樹葉可能帶 persistent=true，改於執行腐爛時檢查附近是否已無原木
-            return !leaves.isPersistent() || isSaplingTaggedSlimefunLeaf(sfItem);
+            // Slimefun／ExoticGarden 果樹結構貼出的樹葉通常帶 persistent=true，於執行腐爛時檢查附近是否已無原木
+            return true;
         }
-        return !leaves.isPersistent();
+        return !leaves.isPersistent() || allowPersistentForSlimefunTree;
     }
 
     private boolean isDecayableSlimefunLeaf(SlimefunItem sfItem) {
@@ -370,6 +464,10 @@ public final class FastLeafDecayManager {
     }
 
     private void scheduleCandidates(List<LeafCoord> candidates) {
+        scheduleCandidates(candidates, false);
+    }
+
+    private void scheduleCandidates(List<LeafCoord> candidates, boolean isSlimefunTree) {
         FastLeafDecayConfig cfg = this.config;
         Collections.shuffle(candidates, ThreadLocalRandom.current());
 
@@ -381,6 +479,9 @@ public final class FastLeafDecayManager {
         int treeId = nextTreeId++;
         treePendingCounts.put(treeId, candidates.size());
         treeSaplingDrops.put(treeId, 0);
+        if (isSlimefunTree) {
+            slimefunTreeIds.add(treeId);
+        }
         for (LeafCoord coord : candidates) {
             leafTreeIds.put(coord, treeId);
             long targetTick = currentTick + minDelay + random.nextInt(span);
@@ -441,6 +542,7 @@ public final class FastLeafDecayManager {
         if (remaining <= 0) {
             treePendingCounts.remove(treeId);
             treeSaplingDrops.remove(treeId);
+            slimefunTreeIds.remove(treeId);
         } else {
             treePendingCounts.put(treeId, remaining);
         }
@@ -477,10 +579,14 @@ public final class FastLeafDecayManager {
             return;
         }
 
+        Integer treeId = leafTreeIds.get(coord);
+        boolean isSlimefunTree = (treeId != null && slimefunTreeIds.contains(treeId));
+
         if (leaves.isPersistent()) {
-            // 僅對 Slimefun 樹苗樹葉（如 ExoticGarden 果樹）於周圍無原木時放行腐爛；保留玩家手放樹葉
-            if (sfItem == null || !isSaplingTaggedSlimefunLeaf(sfItem)
-                    || hasNearbyLog(block, PERSISTENT_SAPLING_LOG_CHECK_RADIUS)) {
+            // 僅對 Slimefun／ExoticGarden 果樹（含同樹冠未掛 BlockStorage 的 persistent 樹葉）於周圍無原木時放行腐爛；
+            // 普通原版建築／玩家手放樹葉仍維持 100% 保護！
+            boolean allowedPersistent = (sfItem != null && isDecayableSlimefunLeaf(sfItem)) || isSlimefunTree;
+            if (!allowedPersistent || hasNearbyLog(block, PERSISTENT_SAPLING_LOG_CHECK_RADIUS)) {
                 releaseLeafTracking(coord);
                 return;
             }
@@ -494,51 +600,59 @@ public final class FastLeafDecayManager {
             return;
         }
 
-        Integer treeId = leafTreeIds.get(coord);
-        releaseLeafTracking(coord);
+        // 先讀取目前已掉落樹苗數，再於結尾釋放追蹤（避免最後一片樹葉被 releaseLeafTracking 提前清零繞過上限）
+        int droppedBefore = (treeId != null) ? treeSaplingDrops.getOrDefault(treeId, 0) : 0;
+
         if (!canDecayInRegion.test(block)) {
+            releaseLeafTracking(coord);
             return;
         }
 
         LeavesDecayEvent event = new LeavesDecayEvent(block);
         Bukkit.getPluginManager().callEvent(event);
         if (event.isCancelled()) {
+            releaseLeafTracking(coord);
             return;
         }
 
+        // 若樹葉下方懸掛 ExoticGarden 果實頭顱（PLAYER_HEAD / PLAYER_WALL_HEAD），一併自然收穫並清除 BlockStorage 防浮空！
+        dropHangingSlimefunFruitIfPresent(block);
+
         // 事件返回後重新確認方塊與 BlockStorage 狀態（避免 ExoticGarden 已在事件中處理後又重複掉落樹苗）
         if (!Tag.LEAVES.isTagged(block.getType())) {
+            releaseLeafTracking(coord);
             return;
         }
         SlimefunItem postEventSf = getSlimefunBlock(block);
         if (postEventSf != null) {
             if (config.playBreakEffect()) {
-                world.playEffect(block.getLocation(), Effect.STEP_SOUND, block.getType());
+                world.spawnParticle(Particle.BLOCK, block.getLocation().add(0.5, 0.5, 0.5), 8, 0.3, 0.3, 0.3, block.getBlockData());
             }
             BlockStorage.clearBlockInfo(block);
             block.setType(Material.AIR);
 
-            int dropped = (treeId != null) ? treeSaplingDrops.getOrDefault(treeId, 0) : 0;
             if (isSaplingTaggedSlimefunLeaf(postEventSf)
                     && postEventSf.getItem() != null
                     && slimefunSaplingDropChance > 0.0
-                    && canDropAnotherSapling(dropped, slimefunMaxSaplingsPerTree)
+                    && canDropAnotherSapling(droppedBefore, slimefunMaxSaplingsPerTree)
                     && ThreadLocalRandom.current().nextDouble() < slimefunSaplingDropChance) {
-                if (treeId != null && treePendingCounts.containsKey(treeId)) {
-                    treeSaplingDrops.put(treeId, dropped + 1);
+                if (treeId != null) {
+                    treeSaplingDrops.put(treeId, droppedBefore + 1);
                 }
                 ItemStack saplingDrop = postEventSf.getItem().clone();
                 saplingDrop.setAmount(1);
                 world.dropItemNaturally(block.getLocation().add(0.5, 0.5, 0.5), saplingDrop);
             }
+            releaseLeafTracking(coord);
             return;
         }
         if (sfItem != null) {
             // 事件前有 Slimefun 資料、事件後已被其他外掛清除但方塊仍在 → 清除方塊避免浮空，不再二次掉落
             if (config.playBreakEffect()) {
-                world.playEffect(block.getLocation(), Effect.STEP_SOUND, block.getType());
+                world.spawnParticle(Particle.BLOCK, block.getLocation().add(0.5, 0.5, 0.5), 8, 0.3, 0.3, 0.3, block.getBlockData());
             }
             block.setType(Material.AIR);
+            releaseLeafTracking(coord);
             return;
         }
 
@@ -547,6 +661,83 @@ public final class FastLeafDecayManager {
         } else {
             block.breakNaturally();
         }
+        releaseLeafTracking(coord);
+    }
+
+    /**
+     * 純邏輯判定該 Slimefun 頭顱方塊是否屬於「樹葉正下方懸掛果實」（如 ExoticGarden 果實），
+     * 嚴格排除所有 Slimefun 電容、貨運節點、通量收發器、區塊加載器、太陽能與具庫存／能源介面的機器！
+     */
+    public static boolean isHarvestableFruitDescriptor(
+            String addonName,
+            String className,
+            String itemId,
+            boolean hasBlockInventory,
+            boolean isEnergyComponent
+    ) {
+        if (hasBlockInventory || isEnergyComponent) {
+            return false;
+        }
+        if (itemId == null || itemId.isBlank()) {
+            return false;
+        }
+        String upperId = itemId.toUpperCase(Locale.ROOT);
+        if (upperId.startsWith("SFU_")) {
+            return false;
+        }
+        if (addonName != null) {
+            String lowerAddon = addonName.toLowerCase(Locale.ROOT);
+            if (lowerAddon.equals("slimefun") || lowerAddon.equals("sfutilitybridge")) {
+                return false;
+            }
+            if (lowerAddon.contains("exoticgarden") || lowerAddon.contains("garden") || lowerAddon.contains("fruit")) {
+                return true;
+            }
+        }
+        if (className != null) {
+            String lowerClass = className.toLowerCase(Locale.ROOT);
+            return lowerClass.contains("exoticgarden")
+                    || lowerClass.contains(".fruit")
+                    || lowerClass.contains("plant")
+                    || lowerClass.contains("customfood");
+        }
+        return false;
+    }
+
+    public static boolean isHarvestableSlimefunFruit(Block below, SlimefunItem sfFruit) {
+        if (below == null || sfFruit == null || sfFruit.getItem() == null) {
+            return false;
+        }
+        if (!isHangingSlimefunFruitMaterial(below.getType())) {
+            return false;
+        }
+        boolean hasInv = false;
+        try {
+            hasInv = BlockStorage.hasInventory(below);
+        } catch (Throwable ignored) {
+        }
+        boolean isEnergy = sfFruit instanceof EnergyNetComponent;
+        String addonName = (sfFruit.getAddon() != null) ? sfFruit.getAddon().getName() : null;
+        return isHarvestableFruitDescriptor(addonName, sfFruit.getClass().getName(), sfFruit.getId(), hasInv, isEnergy);
+    }
+
+    private void dropHangingSlimefunFruitIfPresent(Block leafBlock) {
+        Block below = leafBlock.getRelative(BlockFace.DOWN);
+        if (!isHangingSlimefunFruitMaterial(below.getType())) {
+            return;
+        }
+        if (!canDecayInRegion.test(below)) {
+            return;
+        }
+        SlimefunItem sfFruit = getSlimefunBlock(below);
+        if (!isHarvestableSlimefunFruit(below, sfFruit)) {
+            return;
+        }
+        BlockStorage.clearBlockInfo(below);
+        below.setType(Material.AIR);
+        ItemStack drop = sfFruit.getItem().clone();
+        drop.setAmount(1);
+        below.getWorld().dropItemNaturally(below.getLocation().add(0.5, 0.5, 0.5), drop);
     }
 
     private record LeafCoord(UUID worldId, int x, int y, int z) {}

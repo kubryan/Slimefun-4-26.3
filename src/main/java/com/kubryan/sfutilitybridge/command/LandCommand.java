@@ -234,7 +234,11 @@ public final class LandCommand implements CommandExecutor, TabCompleter {
             player.sendMessage(BaseMenu.colorizeItemText("&e用法：&f/land ban <玩家>"));
             return;
         }
-        org.bukkit.OfflinePlayer target = org.bukkit.Bukkit.getOfflinePlayer(args[1]);
+        org.bukkit.OfflinePlayer target = com.kubryan.sfutilitybridge.input.InputValidator.resolveCachedOfflinePlayer(args[1]);
+        if (target == null) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c找不到曾上線過的玩家：" + args[1]));
+            return;
+        }
         BaseMenu.sendResult(plugin, player, cm.banPlayerFromClaim(player, standing, target));
     }
 
@@ -248,7 +252,11 @@ public final class LandCommand implements CommandExecutor, TabCompleter {
             player.sendMessage(BaseMenu.colorizeItemText("&e用法：&f/land unban <玩家>"));
             return;
         }
-        org.bukkit.OfflinePlayer target = org.bukkit.Bukkit.getOfflinePlayer(args[1]);
+        org.bukkit.OfflinePlayer target = com.kubryan.sfutilitybridge.input.InputValidator.resolveCachedOfflinePlayer(args[1]);
+        if (target == null) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c找不到曾上線過的玩家：" + args[1]));
+            return;
+        }
         String name = target.getName() != null ? target.getName() : args[1];
         BaseMenu.sendResult(plugin, player, cm.unbanPlayerFromClaim(player, standing, target.getUniqueId(), name));
     }

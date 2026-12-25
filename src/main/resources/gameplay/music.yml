@@ -2,7 +2,7 @@
 # SFUtilityBridge 音樂系統設定（gameplay/music.yml）
 # ------------------------------------------------------------------------------
 # 支援 VANILLA 原版唱片／音效、OGG_PACK 材質包音檔（智慧降級）與 NBS 音符盒樂譜。
-# 註：Dungeon 模組已移除，Phase 1 內建 WorldMusicProvider（預留 Land／Environment 介面）。
+# 內建空中纜車觀光、領地自訂、情境自動與世界預設多層優先權 BGM 引擎。
 # 修改後輸入 /music reload 或 /sfbridge reload music 即可單獨熱重載。
 # ==============================================================================
 

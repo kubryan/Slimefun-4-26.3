@@ -30,7 +30,7 @@ public final class LandSettings {
     private boolean enabled;
     private boolean allowAllWorlds;
     private Set<String> allowedWorlds = Set.of();
-    private Set<String> blockedWorlds = Set.of("sfb_dungeon");
+    private Set<String> blockedWorlds = Set.of();
 
     private int initialArea;
     private int areaPerHour;
@@ -96,7 +96,6 @@ public final class LandSettings {
         this.allowedWorlds = Set.copyOf(normalizedWorlds);
 
         Set<String> blocked = new HashSet<>();
-        blocked.add("sfb_dungeon");
         for (String w : cfg.getStringList("blocked-worlds")) {
             if (w != null && !w.isBlank()) {
                 blocked.add(w.trim().toLowerCase(Locale.ROOT));
@@ -185,25 +184,23 @@ public final class LandSettings {
     public boolean isEnabled() { return enabled; }
 
     public boolean isWorldAllowed(String worldName) {
-        return isWorldAllowed(worldName, allowAllWorlds, allowedWorlds, blockedWorlds, "sfb_dungeon");
+        return isWorldAllowed(worldName, allowAllWorlds, allowedWorlds, blockedWorlds, null);
     }
 
-    /** 純邏輯世界白名單與硬封鎖檢查（無視 allowed-worlds: ["*"]，便於 JUnit 5 單元測試）。 */
+    /** 純邏輯世界白名單與封鎖檢查（無視 allowed-worlds: ["*"]，便於 JUnit 5 單元測試）。 */
     public static boolean isWorldAllowed(
             String worldName,
             boolean allowAll,
             Set<String> allowed,
             Set<String> blocked,
-            String dungeonWorldName
+            String extraBlockedWorld
     ) {
         if (worldName == null || worldName.isBlank()) {
             return false;
         }
         String key = worldName.trim().toLowerCase(Locale.ROOT);
-        if ("sfb_dungeon".equals(key)) {
-            return false;
-        }
-        if (dungeonWorldName != null && key.equals(dungeonWorldName.trim().toLowerCase(Locale.ROOT))) {
+        if (extraBlockedWorld != null && !extraBlockedWorld.isBlank()
+                && key.equals(extraBlockedWorld.trim().toLowerCase(Locale.ROOT))) {
             return false;
         }
         if (blocked != null && blocked.contains(key)) {

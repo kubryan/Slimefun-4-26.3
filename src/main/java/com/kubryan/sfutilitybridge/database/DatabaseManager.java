@@ -65,6 +65,19 @@ public final class DatabaseManager {
      * 同時保持底層連線池開啟，讓各模組隨後可於主執行緒安全執行最終同步落盤，避免舊快照回蓋新資料。
      */
     public synchronized void drainAsyncTasks() {
+        // 先等待所有已鏈結的 moduleWriteQueues（thenCompose 佇列）完整執行完畢，避免關閉 executor 後靜默丟棄後續寫入
+        List<CompletableFuture<Void>> pendingChains = new ArrayList<>(moduleWriteQueues.values());
+        if (!pendingChains.isEmpty()) {
+            try {
+                CompletableFuture.allOf(pendingChains.toArray(new CompletableFuture[0]))
+                        .get(SHUTDOWN_AWAIT_SECONDS, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (Exception ex) {
+                plugin.getLogger().warning("等待資料庫序列化寫入佇列完成時發生異常：" + ex.getMessage());
+            }
+        }
+
         ExecutorService exec = this.executor;
         this.executor = null;
         if (exec != null) {

@@ -44,6 +44,7 @@ public class BedrockFormManager {
     private final BedrockFluxForms fluxForms;
     private final BedrockSignWaypointForms signWaypointForms;
     private final BedrockChunkDestroyerForms chunkDestroyerForms;
+    private final BedrockCablewayForms cablewayForms;
 
     public BedrockFormManager(SFUtilityBridge plugin) {
         this.support = new BedrockFormSupport(plugin);
@@ -65,6 +66,7 @@ public class BedrockFormManager {
         this.fluxForms = new BedrockFluxForms(support, this);
         this.signWaypointForms = new BedrockSignWaypointForms(support);
         this.chunkDestroyerForms = new BedrockChunkDestroyerForms(support);
+        this.cablewayForms = new BedrockCablewayForms(support);
     }
 
     // ==================== 生命週期與可用性 ====================
@@ -197,6 +199,12 @@ public class BedrockFormManager {
 
     public boolean openChunkDestroyerForm(Player player, String blockKey) {
         return chunkDestroyerForms.openChunkDestroyerForm(player, blockKey);
+    }
+
+    // ==================== 空中纜車（Aerial Cableway） ====================
+
+    public boolean openCablewayForm(Player player, java.util.UUID lineId, int currentStationIdx) {
+        return cablewayForms.openCablewayForm(player, lineId, currentStationIdx);
     }
 
     // ==================== 領地管理 ====================

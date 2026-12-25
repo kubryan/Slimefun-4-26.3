@@ -450,6 +450,7 @@ public final class ConvenienceGuideMenu extends BaseMenu {
         boolean ponderOn = plugin.getMultiblockHologramManager() != null;
         boolean musicOn = plugin.getMusicModule() != null && plugin.getMusicModule().isEnabled();
         boolean vehicleOn = plugin.getVehicleQoLManager() != null && plugin.getVehicleQoLManager().isFeatureEnabled();
+        boolean cablewayOn = plugin.getCablewayManager() != null && plugin.getCablewayManager().isFeatureEnabled();
 
         return List.of(
                 new GuideCard(Material.SHULKER_BOX, "&d&l界伏盒免放置開啟", shulkerOn, List.of(
@@ -498,7 +499,13 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                         "&f▪ 載具直接回包 &7：打掉船隻或空礦車直接進背包（不再沉海／掉岩漿）",
                         "&f▪ 高速鐵軌 &7：充能動力鐵軌下墊&6銅塊 (1.5×)&7 或 &e金塊 (2.0×) &7提速",
                         "&8僅玩家乘坐時提速，轉彎／上下坡前 2 格自動降速防脫軌"
-                ), null, false)
+                ), null, false),
+                new GuideCard(Material.MINECART, "&b&l空中纜車＆觀光交通網 &7(/cableway)", cablewayOn, List.of(
+                        "&7於黏液指南「&b空中交通工坊&7」合成 7 件套架設跨山谷懸鏈纜車：",
+                        "&f▪ 客運共乘 &7：1～4 人平順滑行、4 套主題車廂、進站報站與觀光 BGM",
+                        "&f▪ 貨運吊籃 &7：27 格對接箱子／簡易儲物網（中途 0 區塊加載）",
+                        "&8基礎客運免電、接電 2× 超頻；連按兩次 Shift 跳車附 12 秒緩降"
+                ), null, true)
         );
     }
 

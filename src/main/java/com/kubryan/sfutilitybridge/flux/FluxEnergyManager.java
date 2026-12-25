@@ -857,8 +857,11 @@ public final class FluxEnergyManager implements BridgeModule, Listener {
         if (name.isEmpty()) {
             return ServiceResult.fail("messages.player-not-found", "&c請輸入有效的玩家名稱。");
         }
-        Player online = Bukkit.getPlayerExact(name);
-        UUID targetUuid = (online != null) ? online.getUniqueId() : Bukkit.getOfflinePlayer(name).getUniqueId();
+        org.bukkit.OfflinePlayer resolved = com.kubryan.sfutilitybridge.input.InputValidator.resolveCachedOfflinePlayer(name);
+        if (resolved == null) {
+            return ServiceResult.fail("messages.player-not-found", "&c找不到曾上線過的玩家：" + name);
+        }
+        UUID targetUuid = resolved.getUniqueId();
         if (targetUuid.equals(net.getOwnerUuid())) {
             return ServiceResult.fail("messages.flux-member-self", "&7擁有者本身已具備完整權限。");
         }
@@ -870,7 +873,7 @@ public final class FluxEnergyManager implements BridgeModule, Listener {
         return ServiceResult.ok(
                 "messages.flux-member-added",
                 "&a已將 &f%player% &a加入網路授權成員清單。",
-                Map.of("%player%", online != null ? online.getName() : name)
+                Map.of("%player%", resolved.getName() != null ? resolved.getName() : name)
         );
     }
 

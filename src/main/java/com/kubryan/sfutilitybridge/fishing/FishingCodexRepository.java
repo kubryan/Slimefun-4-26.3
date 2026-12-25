@@ -241,7 +241,7 @@ public final class FishingCodexRepository {
                 : "INSERT INTO " + db.getDialect().quote(table)
                 + " (`player_uuid`, `selected_title`, `updated_at`) VALUES (?, ?, ?) "
                 + "ON DUPLICATE KEY UPDATE `selected_title`=VALUES(`selected_title`), `updated_at`=VALUES(`updated_at`)";
-        db.runAsync(conn -> {
+        db.serializedTransactionVoidAsync("fishing-codex:" + playerId, conn -> {
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, playerId.toString());
                 ps.setString(2, val);
@@ -267,7 +267,7 @@ public final class FishingCodexRepository {
                 : "INSERT INTO " + db.getDialect().quote(table)
                 + " (`player_uuid`, `player_name`, `fish_id`, `catch_count`, `max_size_cm`, `first_caught_at`) VALUES (?, ?, ?, ?, ?, ?) "
                 + "ON DUPLICATE KEY UPDATE `player_name`=VALUES(`player_name`), `catch_count`=VALUES(`catch_count`), `max_size_cm`=VALUES(`max_size_cm`)";
-        db.runAsync(conn -> {
+        db.serializedTransactionVoidAsync("fishing-codex:" + e.playerId(), conn -> {
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, e.playerId().toString());
                 ps.setString(2, e.playerName());

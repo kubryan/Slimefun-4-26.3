@@ -110,7 +110,7 @@ public final class FoodTooltipManager implements Listener {
         if (!enabled) {
             return;
         }
-        // 每 2 秒輕量檢查在線玩家背包，涵蓋 /sf give、Slimefun 機器產出與其他插件發放的食物
+        // 每 10 秒輕量兜底檢查在線玩家背包（日常撿起／點擊／開啟／切換皆已即時事件驅動）
         periodicSyncTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (!enabled || foodValues.isEmpty()) {
                 return;
@@ -118,7 +118,7 @@ public final class FoodTooltipManager implements Listener {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 normalizeInventory(player.getInventory());
             }
-        }, 40L, 40L);
+        }, 200L, 200L);
     }
 
     public boolean isFeatureEnabled() {
@@ -449,8 +449,8 @@ public final class FoodTooltipManager implements Listener {
             return;
         }
         Inventory top = event.getView().getTopInventory();
-        // 僅正規化真正的原版方塊容器（避免污染 Slimefun 指南／機器 BlockMenu、Networks 過濾格與自訂終端）
-        org.bukkit.inventory.InventoryHolder holder = top.getHolder();
+        // 僅正規化真正的原版方塊容器（useSnapshot=false 避免每次開箱深拷貝 TileEntity）
+        org.bukkit.inventory.InventoryHolder holder = top.getHolder(false);
         if (holder instanceof org.bukkit.block.Container container) {
             boolean allowed = true;
             if (plugin.getClaimManager() != null && plugin.getClaimManager().settings().isEnabled()) {

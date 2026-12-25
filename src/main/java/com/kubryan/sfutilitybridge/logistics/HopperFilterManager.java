@@ -250,7 +250,7 @@ public final class HopperFilterManager implements Listener, BridgeModule {
         if (chunk == null || !chunk.isLoaded()) {
             return;
         }
-        for (BlockState state : chunk.getTileEntities()) {
+        for (BlockState state : chunk.getTileEntities(false)) {
             if (!isSupportedFilterTile(state)) {
                 continue;
             }
@@ -656,7 +656,7 @@ public final class HopperFilterManager implements Listener, BridgeModule {
         // 1. 若來源為有過濾設定的投擲器主動向相鄰容器投出，檢查來源投擲器過濾規則
         Location sourceLoc = event.getSource().getLocation();
         if (sourceLoc != null && event.getInitiator().equals(event.getSource())
-                && event.getSource().getHolder() instanceof Dropper) {
+                && event.getSource().getHolder(false) instanceof Dropper) {
             BlockCoordKey sourceKey = BlockCoordKey.of(sourceLoc);
             if (sourceKey != null && !activeDispenseBypass.contains(sourceKey)) {
                 HopperFilterData sourceFilter = activeFilters.get(sourceKey);

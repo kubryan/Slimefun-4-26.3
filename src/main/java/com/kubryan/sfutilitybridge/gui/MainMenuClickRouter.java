@@ -745,7 +745,7 @@ final class MainMenuClickRouter {
         sendConfigMessage(
                 plugin,
                 player,
-                nowEnabled ? "messages.home-anim-enabled" : "messages.home-anim-disabled",
+                nowEnabled ? "messages.home-teleport-anim-enabled" : "messages.home-teleport-anim-disabled",
                 nowEnabled
                         ? "&a已開啟無縫傳送鏡頭動畫。"
                         : "&e已關閉無縫傳送鏡頭動畫（將改用一般傳送）。"

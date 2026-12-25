@@ -66,14 +66,18 @@ final class BedrockChunkDestroyerForms {
         // 啟停
         buttons.add(m.isRunning() ? "§c§l[暫停] 停止機器並收回活塞" : "§a§l[啟動] 開始／續挖本區塊");
         actions.add(() -> {
-            mgr.toggleRunning(player, m);
+            DestroyerMachine live = mgr.getMachine(blockKey);
+            if (live == null) return;
+            mgr.toggleRunning(player, live);
             openChunkDestroyerForm(player, blockKey);
         });
 
         // 一鍵領取輸出
         buttons.add("§a§l[領取] 一鍵領取全部輸出槽物品§r\n§8把 27 格輸出槽物品全數收進背包");
         actions.add(() -> {
-            int moved = mgr.collectAllOutputToPlayer(player, m);
+            DestroyerMachine live = mgr.getMachine(blockKey);
+            if (live == null) return;
+            int moved = mgr.collectAllOutputToPlayer(player, live);
             player.sendMessage(BaseMenu.colorizeItemText(
                     moved > 0 ? "&a[區塊破壞器] 已領取 &f" + moved + " &a個物品！" : "&7[區塊破壞器] 輸出槽為空或背包已滿。"
             ));
@@ -81,8 +85,9 @@ final class BedrockChunkDestroyerForms {
         });
 
         // 開啟箱子視圖（拿單獨物品或設定 T4 過濾名單）
-        buttons.add("§b§l[緩存] 開啟 27 格輸出槽與過濾視圖§r\n§8使用箱子介面直接拿取物品或拖放設定過濾");
+        buttons.add("§b§l[快取] 開啟 27 格輸出槽與過濾視圖§r\n§8使用箱子介面直接拿取物品或拖放設定過濾");
         actions.add(() -> {
+            if (mgr.getMachine(blockKey) == null) return;
             support.playClickSound(player);
             new ChunkDestroyerMenu(plugin, mgr, player, blockKey, false).open();
         });
@@ -91,7 +96,9 @@ final class BedrockChunkDestroyerForms {
         if (tier.supportsOreOnlyMode()) {
             buttons.add("§e§l[模式] 目前：" + m.mode().displayName() + "§r\n§8點擊切換「整地挖空 ↔ 精準採礦」");
             actions.add(() -> {
-                m.setMode(m.mode() == MiningMode.CLEAR ? MiningMode.ORE_ONLY : MiningMode.CLEAR);
+                DestroyerMachine live = mgr.getMachine(blockKey);
+                if (live == null) return;
+                live.setMode(live.mode() == MiningMode.CLEAR ? MiningMode.ORE_ONLY : MiningMode.CLEAR);
                 mgr.saveDirtyAsync();
                 support.playClickSound(player);
                 openChunkDestroyerForm(player, blockKey);
@@ -101,7 +108,9 @@ final class BedrockChunkDestroyerForms {
         // 雜物虛空
         buttons.add("§6§l[雜物] 基礎雜物虛空：" + (m.isVoidDefaultTrash() ? "§a開" : "§c關"));
         actions.add(() -> {
-            m.setVoidDefaultTrash(!m.isVoidDefaultTrash());
+            DestroyerMachine live = mgr.getMachine(blockKey);
+            if (live == null) return;
+            live.setVoidDefaultTrash(!live.isVoidDefaultTrash());
             mgr.saveDirtyAsync();
             support.playClickSound(player);
             openChunkDestroyerForm(player, blockKey);
@@ -111,14 +120,18 @@ final class BedrockChunkDestroyerForms {
         if (tier.supportsLiquidDrain()) {
             buttons.add("§b§l[抽液] 抽乾水／岩漿：" + (m.isDrainLiquids() ? "§a開" : "§c關"));
             actions.add(() -> {
-                m.setDrainLiquids(!m.isDrainLiquids());
+                DestroyerMachine live = mgr.getMachine(blockKey);
+                if (live == null) return;
+                live.setDrainLiquids(!live.isDrainLiquids());
                 mgr.saveDirtyAsync();
                 support.playClickSound(player);
                 openChunkDestroyerForm(player, blockKey);
             });
             buttons.add("§3§l[防灌] 邊緣自動補玻璃牆：" + (m.isSealLiquidWalls() ? "§a開" : "§c關"));
             actions.add(() -> {
-                m.setSealLiquidWalls(!m.isSealLiquidWalls());
+                DestroyerMachine live = mgr.getMachine(blockKey);
+                if (live == null) return;
+                live.setSealLiquidWalls(!live.isSealLiquidWalls());
                 mgr.saveDirtyAsync();
                 support.playClickSound(player);
                 openChunkDestroyerForm(player, blockKey);
@@ -129,7 +142,9 @@ final class BedrockChunkDestroyerForms {
         if (tier.supportsSilkTouch()) {
             buttons.add("§d§l[絲綢] 絲綢之觸採集：" + (m.isSilkTouch() ? "§a開" : "§c關"));
             actions.add(() -> {
-                m.setSilkTouch(!m.isSilkTouch());
+                DestroyerMachine live = mgr.getMachine(blockKey);
+                if (live == null) return;
+                live.setSilkTouch(!live.isSilkTouch());
                 mgr.saveDirtyAsync();
                 support.playClickSound(player);
                 openChunkDestroyerForm(player, blockKey);
@@ -139,7 +154,9 @@ final class BedrockChunkDestroyerForms {
         // 特效靜音
         buttons.add("§e§l[特效] 碎裂粒子與音效：" + (m.isEffectsEnabled() ? "§a開" : "§c靜音"));
         actions.add(() -> {
-            m.setEffectsEnabled(!m.isEffectsEnabled());
+            DestroyerMachine live = mgr.getMachine(blockKey);
+            if (live == null) return;
+            live.setEffectsEnabled(!live.isEffectsEnabled());
             mgr.saveDirtyAsync();
             support.playClickSound(player);
             openChunkDestroyerForm(player, blockKey);
@@ -148,9 +165,11 @@ final class BedrockChunkDestroyerForms {
         // 重置斷點
         buttons.add("§c§l[重置] 重新從頂層開始掃描");
         actions.add(() -> {
-            m.resetCursor();
+            DestroyerMachine live = mgr.getMachine(blockKey);
+            if (live == null) return;
+            live.resetCursor();
             mgr.saveDirtyAsync();
-            player.sendMessage(BaseMenu.colorizeItemText("&a[區塊破壞器] 已重置掃描斷點至 Y=" + m.yMax() + "。"));
+            player.sendMessage(BaseMenu.colorizeItemText("&a[區塊破壞器] 已重置掃描斷點至 Y=" + live.yMax() + "。"));
             openChunkDestroyerForm(player, blockKey);
         });
 

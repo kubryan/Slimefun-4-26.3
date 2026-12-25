@@ -263,18 +263,38 @@ public final class FarmManagerService implements Listener {
         cachedScans.remove(key);
         if (removed == null) return;
 
+        ItemStack weapon = removed.getWeapon();
+        List<ItemStack> toDrop = new ArrayList<>();
+        if (weapon != null && !weapon.getType().isAir()) {
+            toDrop.add(weapon);
+        }
+        for (int i = 0; i < removed.getFoodSlots().length; i++) {
+            ItemStack s = removed.getFoodSlots()[i];
+            if (s != null && !s.getType().isAir()) toDrop.add(s);
+            removed.getFoodSlots()[i] = null;
+        }
+        for (int i = 0; i < removed.getLootSlots().length; i++) {
+            ItemStack s = removed.getLootSlots()[i];
+            if (s != null && !s.getType().isAir()) toDrop.add(s);
+            removed.getLootSlots()[i] = null;
+        }
+        int dropXp = removed.getStoredExp();
+        removed.setWeapon(null);
+        removed.setStoredExp(0);
+
+        // 關閉所有正開啟此機器的介面，徹底防止拆機重放 Stale Reference 刷物
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.getOpenInventory().getTopInventory().getHolder() instanceof FarmManagerMenu menu
+                    && menu.getRecord() == removed) {
+                online.closeInventory();
+            }
+        }
+
         Location dropLoc = block.getLocation().add(0.5, 0.5, 0.5);
-        if (removed.getWeapon() != null) {
-            block.getWorld().dropItemNaturally(dropLoc, removed.getWeapon());
+        for (ItemStack s : toDrop) {
+            block.getWorld().dropItemNaturally(dropLoc, s);
         }
-        for (ItemStack s : removed.getFoodSlots()) {
-            if (s != null && !s.getType().isAir()) block.getWorld().dropItemNaturally(dropLoc, s);
-        }
-        for (ItemStack s : removed.getLootSlots()) {
-            if (s != null && !s.getType().isAir()) block.getWorld().dropItemNaturally(dropLoc, s);
-        }
-        if (removed.getStoredExp() > 0) {
-            int dropXp = removed.getStoredExp();
+        if (dropXp > 0) {
             block.getWorld().spawn(dropLoc, org.bukkit.entity.ExperienceOrb.class, orb -> orb.setExperience(dropXp));
         }
         saveNowAsync();
@@ -426,6 +446,20 @@ public final class FarmManagerService implements Listener {
         return result;
     }
 
+    private boolean canOwnerAffectLocation(FarmManagerRecord record, Location targetLoc, LandFlag flag) {
+        if (record == null || targetLoc == null) return false;
+        ClaimManager cm = plugin.getClaimManager();
+        if (cm == null || !cm.settings().isEnabled()) {
+            return true;
+        }
+        Claim claim = cm.getClaimAt(targetLoc);
+        if (claim == null) {
+            return true;
+        }
+        org.bukkit.OfflinePlayer owner = Bukkit.getOfflinePlayer(record.getOwnerUuid());
+        return cm.flagResolver().isAllowed(owner, claim, flag);
+    }
+
     private void collectExperienceOrbsInPen(World world, int baseY, FenceLoopScanner.ScanResult scan, FarmManagerRecord record) {
         if (world == null || scan == null || !scan.valid() || scan.interiorTiles().isEmpty()) {
             return;
@@ -455,6 +489,9 @@ public final class FarmManagerService implements Listener {
                 continue;
             }
             if (!scan.interiorTiles().contains(new FenceLoopScanner.TileCoord(ol.getBlockX(), ol.getBlockZ()))) {
+                continue;
+            }
+            if (!canOwnerAffectLocation(record, ol, LandFlag.ANIMAL_DAMAGE)) {
                 continue;
             }
             int xp = orb.getExperience();
@@ -526,6 +563,7 @@ public final class FarmManagerService implements Listener {
 
         for (Animals a : penAnimals) {
             if (!a.isAdult()) continue;
+            if (!canOwnerAffectLocation(record, a.getLocation(), LandFlag.ANIMAL_DAMAGE)) continue;
             totalAdultsByType.merge(a.getType(), 1, Integer::sum);
             if (a.customName() == null && !a.isLoveMode()) {
                 cullableByType.computeIfAbsent(a.getType(), k -> new ArrayList<>()).add(a);
@@ -650,11 +688,14 @@ public final class FarmManagerService implements Listener {
         }
         ItemStack remaining = stack.clone();
 
-        // 1. 優先輸出至緊鄰箱子／木桶／界伏盒
+        // 1. 優先輸出至緊鄰箱子／木桶／界伏盒（驗證領地 CONTAINER 權限防跨界塞箱）
         for (BlockFace face : ALL_FACES) {
             if (remaining == null || remaining.getAmount() <= 0) return;
             Block nb = managerBlock.getRelative(face);
             if (!VanillaContainerAdapter.isSupportedVanillaStorageMaterial(nb.getType())) {
+                continue;
+            }
+            if (!canOwnerAffectLocation(record, nb.getLocation(), LandFlag.CONTAINER)) {
                 continue;
             }
             if (nb.getState() instanceof Container container) {

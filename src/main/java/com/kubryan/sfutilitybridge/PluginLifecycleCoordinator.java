@@ -19,6 +19,8 @@ import com.kubryan.sfutilitybridge.bedrock.BedrockFormManager;
 import com.kubryan.sfutilitybridge.beehive.BeehiveInfoManager;
 import com.kubryan.sfutilitybridge.chat.ChatItemShowcaseManager;
 import com.kubryan.sfutilitybridge.chop.TreeChopManager;
+import com.kubryan.sfutilitybridge.cableway.CablewayCommand;
+import com.kubryan.sfutilitybridge.cableway.CablewayManager;
 import com.kubryan.sfutilitybridge.chunkdestroyer.ChunkDestroyerManager;
 import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager;
 import com.kubryan.sfutilitybridge.command.LandCommand;
@@ -92,6 +94,7 @@ import com.kubryan.sfutilitybridge.shulker.ShulkerOpenInHandManager;
 import com.kubryan.sfutilitybridge.signwaypoint.SignWaypointCommand;
 import com.kubryan.sfutilitybridge.signwaypoint.SignWaypointManager;
 import com.kubryan.sfutilitybridge.slimefun.MultiblockBatchListener;
+import com.kubryan.sfutilitybridge.slimefun.RecipeEquivalenceManager;
 import com.kubryan.sfutilitybridge.slimefun.SlimefunRegistry;
 import com.kubryan.sfutilitybridge.sort.AutoSortManager;
 import com.kubryan.sfutilitybridge.soul.SoulProjectionManager;
@@ -163,6 +166,9 @@ final class PluginLifecycleCoordinator {
         if (plugin.chunkDestroyerManager != null) {
             plugin.chunkDestroyerManager.registerSlimefunItems();
         }
+        if (plugin.cablewayManager != null) {
+            plugin.cablewayManager.registerSlimefunItems();
+        }
         startScheduledModules();
         // 所有 SFU Slimefun 物品註冊完成後，統一掛載 Slimefun 經驗研究解鎖
         SfuResearchRegistry.registerAll(plugin);
@@ -226,6 +232,7 @@ final class PluginLifecycleCoordinator {
         plugin.soulProjectionManager = new SoulProjectionManager(plugin);
         plugin.resourcePackManager = new ResourcePackManager(plugin);
         plugin.storageNetworkManager = new StorageNetworkManager(plugin);
+        plugin.chunkTicketRegistry = new com.kubryan.sfutilitybridge.chunkloader.PluginChunkTicketRegistry(plugin);
         plugin.chunkLoaderManager = new ChunkLoaderManager(plugin);
         plugin.tutorialManager = new TutorialManager(plugin);
         plugin.materialPlannerManager = new MaterialPlannerManager(plugin);
@@ -238,9 +245,8 @@ final class PluginLifecycleCoordinator {
         plugin.chatItemShowcaseManager = new ChatItemShowcaseManager(plugin);
         plugin.multiblockHologramManager = new MultiblockHologramManager(plugin);
 
-        // 分模組熱重載註冊表
+        // 分模組熱重載註冊表（先初始化空表，待下方所有核心模組實例化後再統一呼叫 registerManagedModules）
         plugin.moduleRegistry = new ModuleRegistry();
-        registerManagedModules();
 
         // 世界便利功能與外部軟依賴橋接
         plugin.villagerInventoryManager = new VillagerInventoryManager(plugin);
@@ -266,6 +272,10 @@ final class PluginLifecycleCoordinator {
         plugin.soulInscriptionManager.initializeDatabase();
         plugin.chunkDestroyerManager = new ChunkDestroyerManager(plugin);
         plugin.chunkDestroyerManager.initializeDatabase();
+        plugin.cablewayManager = new CablewayManager(plugin);
+        plugin.cablewayManager.initializeDatabase();
+        // 所有核心模組（含 Portal / Flux / SoulForge / ChunkDestroyer / Cableway）已實例化，統一註冊進熱重載表
+        registerManagedModules();
         plugin.squadModule = new com.kubryan.sfutilitybridge.squad.SquadModule(plugin);
         plugin.squadModule.initializeDatabase();
         plugin.moduleRegistry.register(plugin.squadModule);
@@ -287,6 +297,8 @@ final class PluginLifecycleCoordinator {
         plugin.musicModule.initializeDatabase();
         plugin.musicModule.registerContextProvider(
                 new com.kubryan.sfutilitybridge.music.provider.LandMusicProvider(plugin.claimManager));
+        plugin.musicModule.registerContextProvider(
+                new com.kubryan.sfutilitybridge.music.provider.CablewayMusicProvider(plugin.cablewayManager));
         plugin.moduleRegistry.register(plugin.musicModule);
         plugin.glassDisplayManager = new GlassDisplayManager(plugin);
         plugin.moduleRegistry.register(plugin.glassDisplayManager);
@@ -315,6 +327,8 @@ final class PluginLifecycleCoordinator {
     /** 階段 3：顯式註冊所有事件監聽器（維持既有優先順序） */
     private void registerAllListeners(PluginManager pm) {
         if (pm.isPluginEnabled("Slimefun")) {
+            plugin.recipeEquivalenceManager = new RecipeEquivalenceManager(plugin);
+            pm.registerEvents(plugin.recipeEquivalenceManager, plugin);
             plugin.multiblockBatchListener = new MultiblockBatchListener(plugin);
             pm.registerEvents(plugin.multiblockBatchListener, plugin);
             pm.registerEvents(plugin.questManager, plugin);
@@ -349,6 +363,7 @@ final class PluginLifecycleCoordinator {
         pm.registerEvents(plugin.soulInscriptionManager, plugin);
         pm.registerEvents(plugin.soulInscriptionManager.getEffectListener(), plugin);
         pm.registerEvents(plugin.chunkDestroyerManager, plugin);
+        pm.registerEvents(plugin.cablewayManager, plugin);
         pm.registerEvents(plugin.tutorialManager, plugin);
         pm.registerEvents(plugin.leashEnhancementManager, plugin);
         pm.registerEvents(plugin.farmManagerService, plugin);
@@ -593,6 +608,12 @@ final class PluginLifecycleCoordinator {
             signWpCommand.setExecutor(swc);
             signWpCommand.setTabCompleter(swc);
         }
+        PluginCommand cablewayCommand = plugin.getCommand("cableway");
+        if (cablewayCommand != null) {
+            var cwc = new CablewayCommand(plugin);
+            cablewayCommand.setExecutor(cwc);
+            cablewayCommand.setTabCompleter(cwc);
+        }
     }
 
     private void startScheduledModules() {
@@ -622,6 +643,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.chunkDestroyerManager != null) {
             plugin.chunkDestroyerManager.start();
+        }
+        if (plugin.cablewayManager != null) {
+            plugin.cablewayManager.start();
         }
         if (plugin.itemCleanupManager != null) {
             plugin.itemCleanupManager.start();
@@ -664,6 +688,7 @@ final class PluginLifecycleCoordinator {
         plugin.moduleRegistry.register(plugin.fluxEnergyManager);
         plugin.moduleRegistry.register(plugin.soulInscriptionManager);
         plugin.moduleRegistry.register(plugin.chunkDestroyerManager);
+        plugin.moduleRegistry.register(plugin.cablewayManager);
         plugin.moduleRegistry.registerSimple("chat", "聊天物品展示", () -> {
             if (plugin.chatItemShowcaseManager != null) plugin.chatItemShowcaseManager.reload();
         });
@@ -737,6 +762,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.linkedInventoryManager != null) {
             plugin.linkedInventoryManager.closeAllSessionsForReload();
         }
+        if (plugin.accountLinkManager != null) plugin.accountLinkManager.save();
         plugin.reloadConfig();
         mergeDefaultConfig();
         if (plugin.configManager != null) plugin.configManager.reload();
@@ -764,7 +790,6 @@ final class PluginLifecycleCoordinator {
         if (plugin.durabilityGuardManager != null) plugin.durabilityGuardManager.reload();
         if (plugin.tpaRequestManager != null) plugin.tpaRequestManager.reload();
         if (plugin.bedrockFormManager != null) plugin.bedrockFormManager.reload();
-        if (plugin.accountLinkManager != null) plugin.accountLinkManager.save();
         if (plugin.claimManager != null) plugin.claimManager.reload();
         if (plugin.storageNetworkManager != null) plugin.storageNetworkManager.reload();
         if (plugin.chunkLoaderManager != null) plugin.chunkLoaderManager.reload();
@@ -793,6 +818,8 @@ final class PluginLifecycleCoordinator {
         if (plugin.fluxEnergyManager != null) plugin.fluxEnergyManager.reload();
         if (plugin.soulInscriptionManager != null) plugin.soulInscriptionManager.reload();
         if (plugin.chunkDestroyerManager != null) plugin.chunkDestroyerManager.reload();
+        if (plugin.recipeEquivalenceManager != null) plugin.recipeEquivalenceManager.reload();
+        if (plugin.cablewayManager != null) plugin.cablewayManager.reload();
         if (plugin.squadModule != null) plugin.squadModule.reload();
         if (plugin.itemCleanupManager != null) plugin.itemCleanupManager.reload();
         if (plugin.woolDyeInPlaceManager != null) plugin.woolDyeInPlaceManager.reload();
@@ -841,6 +868,11 @@ final class PluginLifecycleCoordinator {
             runShutdownSafely("PoseManager", plugin.poseManager::shutdown);
         }
         runShutdownSafely("GUIListener.closeAllMenus", GUIListener::closeAllMenus);
+
+        // 先讓依賴非同步資料庫佇列的 XpBankManager 完成待寫入再排空 DB 執行緒池
+        if (plugin.xpBankManager != null) {
+            runShutdownSafely("XpBankManager", plugin.xpBankManager::shutdown);
+        }
 
         // 階段 2：先停止並排空既有的非同步資料庫寫入佇列（保持連線池開啟），
         // 防止舊的非同步快照晚於後續主執行緒同步落盤才執行而回蓋最新資料
@@ -921,9 +953,6 @@ final class PluginLifecycleCoordinator {
         if (plugin.researchSyncManager != null) {
             runShutdownSafely("ResearchSyncManager", plugin.researchSyncManager::shutdown);
         }
-        if (plugin.xpBankManager != null) {
-            runShutdownSafely("XpBankManager", plugin.xpBankManager::shutdown);
-        }
         if (plugin.autoRestartManager != null) {
             runShutdownSafely("AutoRestartManager", plugin.autoRestartManager::shutdown);
         }
@@ -947,6 +976,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.chunkDestroyerManager != null) {
             runShutdownSafely("ChunkDestroyerManager", plugin.chunkDestroyerManager::shutdown);
+        }
+        if (plugin.cablewayManager != null) {
+            runShutdownSafely("CablewayManager", plugin.cablewayManager::shutdown);
         }
         if (plugin.squadModule != null) {
             runShutdownSafely("SquadModule", plugin.squadModule::shutdown);
@@ -1002,6 +1034,12 @@ final class PluginLifecycleCoordinator {
         if (plugin.claimManager != null) {
             runShutdownSafely("ClaimManager", plugin.claimManager::shutdown);
         }
+        if (plugin.chunkTicketRegistry != null) {
+            runShutdownSafely("PluginChunkTicketRegistry", plugin.chunkTicketRegistry::releaseAll);
+        }
+        runShutdownSafely("ResearchMenu.clearStaticState", com.kubryan.sfutilitybridge.gui.ResearchMenu::clearStaticState);
+        runShutdownSafely("MainMenu.clearStaticState", com.kubryan.sfutilitybridge.gui.MainMenu::clearStaticState);
+        runShutdownSafely("LogisticsTransferHelper.clearState", com.kubryan.sfutilitybridge.logistics.LogisticsTransferHelper::clearState);
 
         // 階段 4：所有模組皆已完成最終同步落盤後，關閉資料庫連線池
         if (plugin.databaseManager != null) {

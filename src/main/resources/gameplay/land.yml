@@ -5,8 +5,7 @@ allowed-worlds:
   - "*"
 
 # 永遠禁止圈地的世界（無視 allowed-worlds: ["*"]）
-blocked-worlds:
-  - sfb_dungeon
+blocked-worlds: []
 
 area:
   initial: 400

@@ -13,6 +13,8 @@ public interface MusicEngine {
 
     void updateVolume(Player player, float volumeMultiplier);
 
+    default void setLoop(Player player, boolean loop) {}
+
     void stop(Player player);
 
     boolean isRunning(Player player);

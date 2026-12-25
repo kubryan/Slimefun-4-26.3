@@ -178,7 +178,12 @@ public final class ResourcePackManager implements Listener {
         PlayerResourcePackStatusEvent.Status status = event.getStatus();
         playerStatuses.put(player.getUniqueId(), status);
 
-        if (status == PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD
+        if (status == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) {
+            var music = plugin.getMusicModule();
+            if (music != null && music.isEnabled()) {
+                music.getCoordinator().refreshPlayer(player, true);
+            }
+        } else if (status == PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD
                 || status == PlayerResourcePackStatusEvent.Status.FAILED_RELOAD
                 || status == PlayerResourcePackStatusEvent.Status.INVALID_URL) {
             plugin.getLogger().warning("玩家 " + player.getName() + " 套用附加材質包失敗（狀態：" + status.name()

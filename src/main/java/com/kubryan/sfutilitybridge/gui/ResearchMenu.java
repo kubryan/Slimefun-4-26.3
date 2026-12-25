@@ -46,6 +46,16 @@ public class ResearchMenu extends BaseMenu {
     private static final Map<UUID, PendingSearch> PENDING_SEARCHES = new ConcurrentHashMap<>();
     private static final AtomicBoolean LISTENER_REGISTERED = new AtomicBoolean(false);
 
+    public static void clearStaticState() {
+        for (PendingSearch ps : PENDING_SEARCHES.values()) {
+            if (ps != null && ps.timeoutTask() != null) {
+                ps.timeoutTask().cancel();
+            }
+        }
+        PENDING_SEARCHES.clear();
+        LISTENER_REGISTERED.set(false);
+    }
+
     private final int page;
     private final boolean onlyUnlockable;
     private final String searchQuery;

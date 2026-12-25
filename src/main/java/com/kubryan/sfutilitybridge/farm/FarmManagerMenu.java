@@ -48,6 +48,10 @@ public final class FarmManagerMenu extends BaseMenu {
         this.record = record;
     }
 
+    public FarmManagerRecord getRecord() {
+        return record;
+    }
+
     @Override
     protected void setupItems() {
         FenceLoopScanner.ScanResult scan = service.getOrScanPen(record);
@@ -424,7 +428,7 @@ public final class FarmManagerMenu extends BaseMenu {
     }
 
     private boolean validateExists() {
-        if (record.toLocation() == null || service.getFarmAt(record.toLocation().getBlock()) == null) {
+        if (record.toLocation() == null || service.getFarmAt(record.toLocation().getBlock()) != record) {
             viewer.closeInventory();
             return false;
         }

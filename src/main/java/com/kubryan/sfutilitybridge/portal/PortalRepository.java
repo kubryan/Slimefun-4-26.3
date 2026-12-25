@@ -751,7 +751,8 @@ public final class PortalRepository {
                     return null;
                 });
             } catch (SQLException ex) {
-                logger.log(Level.WARNING, "刪除傳送門節點寫入失敗: " + nodeId, ex);
+                logger.log(Level.WARNING, "刪除傳送門節點寫入失敗（保留記憶體快取防止重啟後幽靈節點復活）: " + nodeId, ex);
+                return Optional.empty();
             }
         }
 

@@ -157,16 +157,14 @@ public final class PortalConfig {
         return allowedWorlds;
     }
 
-    /** 判斷指定世界是否允許放置與連入科技傳送門（硬封鎖地牢世界）。 */
-    public boolean isWorldAllowed(String worldName, String dungeonWorldName) {
+    /** 判斷指定世界是否允許放置與連入科技傳送門。 */
+    public boolean isWorldAllowed(String worldName, String extraBlockedWorld) {
         if (worldName == null || worldName.isBlank()) {
             return false;
         }
         String key = worldName.trim().toLowerCase(Locale.ROOT);
-        if (key.equals(DEFAULT_DUNGEON_WORLD)) {
-            return false;
-        }
-        if (dungeonWorldName != null && key.equals(dungeonWorldName.trim().toLowerCase(Locale.ROOT))) {
+        if (extraBlockedWorld != null && !extraBlockedWorld.isBlank()
+                && key.equals(extraBlockedWorld.trim().toLowerCase(Locale.ROOT))) {
             return false;
         }
         return allowedWorlds.contains(key);

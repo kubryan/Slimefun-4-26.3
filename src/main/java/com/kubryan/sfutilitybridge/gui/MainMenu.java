@@ -177,6 +177,16 @@ public class MainMenu extends BaseMenu {
     private static final String MENU_PATH = "gui.main-menu";
     private static final Map<UUID, Category> LAST_CATEGORY = new ConcurrentHashMap<>();
 
+    public static void clearPlayerState(UUID uuid) {
+        if (uuid != null) {
+            LAST_CATEGORY.remove(uuid);
+        }
+    }
+
+    public static void clearStaticState() {
+        LAST_CATEGORY.clear();
+    }
+
     private final Category currentCategory;
     private final MainMenuCategoryRenderer categoryRenderer;
     private final MainMenuClickRouter clickRouter;

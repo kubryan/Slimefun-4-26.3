@@ -43,6 +43,10 @@ public final class SoulInscriptionMenu extends BaseMenu {
         this.blockKey = blockKey;
     }
 
+    public String getBlockKey() {
+        return blockKey;
+    }
+
     @Override
     public void open() {
         super.open();

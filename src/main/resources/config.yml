@@ -2,19 +2,33 @@
 # SFUtilityBridge 核心主設定檔（config.yml）
 # ------------------------------------------------------------------------------
 # 本檔案僅保留核心系統、跨平台入口與伺服器級設定。
-# 其餘模組設定已依類別整理至各資料夾，修改後輸入 /sfbridge reload 即可套用：
-#   - system/database.yml     資料庫連線設定
-#   - system/discord.yml      Discord 雙向連通設定
-#   - ui/messages.yml         全插件訊息文本
-#   - ui/gui.yml              選單外觀與按鈕排版
-#   - ui/display.yml          Jade HUD、側邊欄記分板、食物飽食度顯示
-#   - gameplay/teleport.yml   傳送冷卻、TPA、RTP、路標、歸航動畫、靈魂出竅
-#   - gameplay/survival.yml   生存與黏液輔助（砍樹、挖礦、收割、補貨、整理、快問快答等）
-#   - gameplay/storage.yml    簡易儲物網路、區塊加載器與燃料表
-#   - gameplay/land.yml       領地保護系統設定
-#   - content/quests.yml      SFU 任務書定義
-#   - content/quiz.yml        快問快答題庫
-#   - content/warps.yml       公開地標資料
+# 其餘模組設定皆已依類別整理至子資料夾，修改後輸入 /sfbridge reload 即可套用：
+#   - system/database.yml            資料庫連線設定
+#   - system/discord.yml             Discord 雙向連通設定
+#   - system/cleanup.yml             智慧掉落物清理設定
+#   - system/integrations.yml        外部整合設定（JEI 橋接、原版↔黏液等價配方）
+#   - ui/messages.yml                全插件訊息文本
+#   - ui/gui.yml                     選單外觀與按鈕排版
+#   - ui/display.yml                 Jade HUD、側邊欄記分板、食物飽食度顯示
+#   - gameplay/teleport.yml          傳送冷卻、TPA、RTP、路標、動畫、靈魂出竅、載具、快捷路牌
+#   - gameplay/survival.yml          生存與黏液輔助（砍樹、挖礦、收割、補貨、整理、界伏盒等）
+#   - gameplay/storage.yml           簡易儲物網路、區塊加載器、通量電力、鑄魂台、區塊破壞器
+#   - gameplay/decor-and-building.yml 原地染色、展示玻璃、雙門同步、工具保護、畫作與裝飾工具
+#   - gameplay/logistics.yml         熔爐原料守衛、漏斗過濾器、漏斗計數器
+#   - gameplay/cableway.yml          空中纜車與觀光交通網
+#   - gameplay/land.yml              領地保護系統設定
+#   - gameplay/squad.yml             統一小隊系統
+#   - gameplay/music.yml             音樂與情境 BGM 系統
+#   - gameplay/fishing.yml           生態域釣魚系統
+#   - gameplay/gourmet-codex.yml     美食圖鑑系統
+#   - gameplay/portal.yml            科技傳送門網路
+#   - gameplay/afk-protection.yml    智慧 AFK 掛機保護
+#   - gameplay/biome-compass.yml     生態域探尋羅盤
+#   - gameplay/cardboard-box.yml     紙箱搬家系統
+#   - content/quests.yml             SFU 任務書定義
+#   - content/quiz.yml               快問快答題庫
+#   - content/tutorial.yml           黏液科技互動教學百科
+#   - content/warps.yml              公開地標資料
 # ==============================================================================
 
 services:
@@ -114,138 +128,3 @@ resource-pack:
   required: false
   delay-ticks: 20
   prompt: "&b[SFUtilityBridge] &f套用伺服器專屬附加材質包"
-
-# 原地染色（手持 16 色染料右鍵已放置方塊原地換色；單次 1 格、支援未染色玻璃／玻璃片／蠟燭直染）
-wool-dye-in-place:
-  enabled: true
-  particles: true
-  categories:
-    wool: true
-    carpet: true
-    glass: true
-    candle: true
-
-# 展示玻璃封裝（將龍蛋或任意物品居中封裝進玻璃／染色玻璃／遮光玻璃）
-# 雙端分流：Java 版顯示 BlockDisplay/ItemDisplay；基岩版顯示鎖定於玻璃內的專屬浮空物品實體，互不重疊
-glass-display:
-  enabled: true
-  # 基岩版展示物品於玻璃內的垂直微調偏移（相對於玻璃方塊底部 Y，預設 0.25 剛好居中）
-  bedrock-item-y-offset: 0.25
-
-# 純伺服器端 JEI 協議橋接（免裝伴侶模組，支援 Fabric / NeoForge JEI 26.x 與 1.21.x）
-# 支援原版工作台／熔爐／釀造台／鍛造台等容器的「+」號一鍵擺料（含 Shift 最大組數），不影響未裝模組與基岩版玩家
-jei-bridge:
-  enabled: true
-  # 是否開放 OP（須同時具備 sfutilitybridge.jei.cheat 權限）使用 JEI 作弊模式刪除游標物品（預設關閉）
-  allow-cheat-mode: false
-  # 若開啟 allow-cheat-mode，是否也允許創造模式玩家使用（預設關閉）
-  allow-cheat-for-creative: false
-  # 除錯模式：記錄每次 JEI 配方轉移封包與異常封包
-  debug: false
-
-# 雙扇木門同步開關（僅木門，排除鐵門、銅門、柵欄門與活板門；蹲下可繞過；可於個人總控切換）
-double-door-sync:
-  enabled: true
-
-# 工具右鍵改方塊保護（防止斧／鏟／鋤普通右鍵誤觸去皮、刮銅、去蠟、鏟徑、耕地；蹲下右鍵放行）
-tool-transform-guard:
-  enabled: true
-
-# 界伏盒免放置開啟（主手手持界伏盒右鍵空氣或 /shulker 開啟 27 格介面；鎖格防複製、死亡優先寫回）
-shulker-open-in-hand:
-  enabled: true
-
-# 畫作切換器（空手蹲下右鍵畫作開啟選圖 GUI／基岩表單，支援尺寸分組、牆面空間檢測與領地 BUILD 權限）
-painting-switch:
-  enabled: true
-
-# 裝飾調整工具（Slimefun TOOLS 批量工具：切換展示框鎖定／隱形，共用原版 setFixed/setVisible；關閉不影響裝飾編輯 GUI）
-decor-tool:
-  enabled: true
-  # 手持工具靠近空的隱形展示框時，粒子提示偵測半徑（格）
-  hint-radius: 8.0
-  # 空隱形展示框粒子提示掃描間隔（tick，預設 20 = 每秒 1 次）
-  hint-interval-ticks: 20
-
-# 熔爐／煙燻爐／高爐原料格守衛（攔截上方漏斗／投擲器推入不可燒雜物，側面燃料與下方抽成品不受影響）
-furnace-ingredient-guard:
-  enabled: true
-  # 擋下上游第 0 格雜物後，自動掃描上游剩餘格位將第一個可燒物品送入原料格（維持原版 8 tick 速度，防止爐子餓死）
-  smart-skip-ahead: true
-
-# 漏斗／發射器／投擲器過濾系統（TileState PDC 儲存、9/18/27 格升級、黏貼板、智慧跳格防卡格）
-hopper-filter:
-  enabled: true
-  # 擋下不符合物品後，自動掃描來源容器剩餘格位並以原版 8 tick 速度搬運第一個符合物品
-  smart-skip-ahead: true
-
-# 漏斗計數器（Slimefun LOGISTICS 道具：統計總數／分種類／每小時產量，於 MONITOR 層確保僅累計實際進入物品）
-hopper-counter:
-  enabled: true
-
-# 載具體驗優化（破壞船隻／空礦車直接回背包防沉海掉岩漿；銅塊 1.5×／金塊 2.0× 高速鐵軌含過彎自動預判降速）
-vehicle-qol:
-  enabled: true
-  pickup-to-inventory: true
-  high-speed-rails:
-    enabled: true
-    # 僅玩家乘坐時提速，不干擾無人紅石卸貨礦車
-    require-player-passenger: true
-    copper-multiplier: 1.5
-    gold-multiplier: 2.0
-
-# 快捷路牌（Sign Waypoint：告示牌寫入 [/warp ...] 等白名單指令即可右鍵觸發並搭配個人傳送動畫，支援雙面獨立、[?] 互動精靈與 /signwp 自訂色碼）
-sign-waypoints:
-  enabled: true
-  # 允許在路牌標題（title:）、說明（msg:）與備註中使用 & 與 &#RRGGBB 色碼（自動封鎖 &k 亂碼）
-  allow-color-codes: true
-  # 領地保護中是否放行路人以「一般右鍵」使用已生效的快捷路牌（修改與破壞仍受領地建造權限保護）
-  allow-public-use-in-claims: true
-  # 點擊防連點冷卻（毫秒）
-  click-cooldown-ms: 1500
-  # 白名單快捷指令清單（可自由增減，僅能開啟安全傳送或玩家自身介面）
-  allowed-commands:
-    - warp
-    - home
-    - back
-    - rtp
-    - land
-    - spawn
-    - menu
-    - xpbank
-    - quests
-    - music
-    - flux
-    - rank
-    - guide
-
-# 區塊破壞器（Chunk Destroyer：T1～T5 五階 5×5×4 重型龍門鑽井架，全階固定 1×1 區塊，無倍率通膨，零實體掉落防卡服）
-chunk-destroyer:
-  enabled: true
-  # 每位玩家同時運轉中的區塊破壞器上限（管理員豁免）
-  max-running-per-player: 2
-  # 全服每批（0.5 秒）合計最大破壞格數預算（鎖定主執行緒耗時防掉 TPS）
-  global-max-blocks-per-batch: 64
-  # 禁止放置與啟動區塊破壞器的世界清單
-  disabled-worlds: []
-  tiers:
-    t1:
-      blocks-per-batch: 1    # 2 格/秒
-      energy-per-block: 120
-      capacity: 16384
-    t2:
-      blocks-per-batch: 2    # 4 格/秒
-      energy-per-block: 200
-      capacity: 32768
-    t3:
-      blocks-per-batch: 4    # 8 格/秒
-      energy-per-block: 320
-      capacity: 65536
-    t4:
-      blocks-per-batch: 8    # 16 格/秒
-      energy-per-block: 500
-      capacity: 131072
-    t5:
-      blocks-per-batch: 16   # 32 格/秒
-      energy-per-block: 800
-      capacity: 262144

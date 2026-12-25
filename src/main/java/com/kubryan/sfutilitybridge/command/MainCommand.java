@@ -91,6 +91,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(BaseMenu.colorizeItemText("&e此子指令僅供遊戲內玩家查詢自身掛機狀態。"));
                 return true;
             }
+            if (!player.hasPermission(PERMISSION_USE)) {
+                BaseMenu.sendConfigMessage(plugin, player, "messages.no-permission", "&c你沒有使用此功能的權限。");
+                return true;
+            }
             var afk = plugin.getAfkProtectionManager();
             if (afk == null) {
                 sender.sendMessage(BaseMenu.colorizeItemText("&e智慧 AFK 保護模組尚未初始化。"));
@@ -103,6 +107,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         if (args.length > 0 && args[0].equalsIgnoreCase("gourmet")) {
             if (!(sender instanceof Player player)) {
                 sender.sendMessage(BaseMenu.colorizeItemText("&e此子指令僅供遊戲內玩家開啟美食料理圖鑑。"));
+                return true;
+            }
+            if (!player.hasPermission(PERMISSION_USE)) {
+                BaseMenu.sendConfigMessage(plugin, player, "messages.no-permission", "&c你沒有使用此功能的權限。");
                 return true;
             }
             var gourmet = plugin.getGourmetCodexManager();
@@ -136,6 +144,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         }
 
         if (args.length > 0 && args[0].equalsIgnoreCase("pack")) {
+            if (sender instanceof Player p && !p.hasPermission(PERMISSION_USE)) {
+                BaseMenu.sendConfigMessage(plugin, p, "messages.no-permission", "&c你沒有使用此功能的權限。");
+                return true;
+            }
             handlePackSubcommand(sender, args);
             return true;
         }
@@ -159,6 +171,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         }
 
         if (args.length > 0 && (args[0].equalsIgnoreCase("fish") || args[0].equalsIgnoreCase("fishing"))) {
+            if (sender instanceof Player p && !p.hasPermission(PERMISSION_USE)) {
+                BaseMenu.sendConfigMessage(plugin, p, "messages.no-permission", "&c你沒有使用此功能的權限。");
+                return true;
+            }
             handleFishingSubcommand(sender, args);
             return true;
         }

@@ -344,7 +344,12 @@ public class TrashFilterManager implements Listener {
         if (stack.hasItemMeta()) {
             ItemMeta meta = stack.getItemMeta();
             if (meta != null) {
-                if (meta.hasDisplayName() || meta.hasLore() || meta.hasEnchants() || meta.hasCustomModelData()) {
+                if (meta.hasDisplayName()
+                        || meta.hasItemName()
+                        || meta.hasLore()
+                        || meta.hasEnchants()
+                        || meta.hasCustomModelDataComponent()
+                        || meta.hasItemModel()) {
                     return false;
                 }
                 if (meta instanceof EnchantmentStorageMeta esm && esm.hasStoredEnchants()) {

@@ -7,7 +7,7 @@
 portal:
   enabled: false
 
-  # 允許放置與互連的世界白名單（預設隔離 sfb_dungeon 與 Galactifun 星球世界）
+  # 允許放置與互連的世界白名單（預設僅限主世界／地獄／終界，隔離 Galactifun 星球世界）
   allowed-worlds:
     - world
     - world_nether

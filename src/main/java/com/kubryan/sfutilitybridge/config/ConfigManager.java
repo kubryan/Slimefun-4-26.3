@@ -51,6 +51,10 @@ public final class ConfigManager {
     public static final String CARDBOARD_BOX_PATH = "gameplay/cardboard-box.yml";
     public static final String BIOME_COMPASS_PATH = "gameplay/biome-compass.yml";
     public static final String MUSIC_PATH = "gameplay/music.yml";
+    public static final String INTEGRATIONS_PATH = "system/integrations.yml";
+    public static final String DECOR_BUILDING_PATH = "gameplay/decor-and-building.yml";
+    public static final String LOGISTICS_PATH = "gameplay/logistics.yml";
+    public static final String CABLEWAY_PATH = "gameplay/cableway.yml";
 
     /** 舊版根目錄檔案 -> 新版分類子路徑 */
     private static final Map<String, String> LEGACY_FILE_MOVES = new LinkedHashMap<>();
@@ -70,16 +74,25 @@ public final class ConfigManager {
         MODULE_SECTIONS.put(DISPLAY_PATH, List.of("hud", "sidebar", "food-tooltip"));
         MODULE_SECTIONS.put(TELEPORT_PATH, List.of(
                 "cooldowns", "teleport-warmup", "tpa-notify", "rtp",
-                "waypoints", "home-teleport-animation", "soul-projection"
+                "waypoints", "home-teleport-animation", "soul-projection",
+                "vehicle-qol", "sign-waypoints"
         ));
         MODULE_SECTIONS.put(SURVIVAL_PATH, List.of(
                 "durability-guard", "head-equip-guard", "linked-inventory",
                 "research-sync", "research", "xp-bank", "quests", "multiblock-batch",
                 "tree-chop", "fast-leaf-decay", "vein-miner", "auto-restock",
                 "auto-sort", "right-click-harvest", "trash-filter", "ammo-quiz",
-                "soul-fire-alchemy"
+                "soul-fire-alchemy", "shulker-open-in-hand",
+                "material-planner", "debug-stick", "leash-enhancement",
+                "farm-manager", "agro-machines", "villager-inventory",
+                "special-naming", "copper-oxidation", "beehive-info",
+                "auto-best-tool", "nether-roof-pass", "phantom-control",
+                "anvil-penalty", "chat-showcase", "decor-editor",
+                "pose", "mcmmo-bridge", "xp-orb"
         ));
-        MODULE_SECTIONS.put(STORAGE_PATH, List.of("storage-network", "chunk-loader"));
+        MODULE_SECTIONS.put(STORAGE_PATH, List.of(
+                "storage-network", "chunk-loader", "flux-energy", "soul-inscription", "chunk-destroyer"
+        ));
         MODULE_SECTIONS.put(FISHING_PATH, List.of("fishing"));
         MODULE_SECTIONS.put(PORTAL_PATH, List.of("portal"));
         MODULE_SECTIONS.put(SQUAD_PATH, List.of("squad"));
@@ -89,6 +102,15 @@ public final class ConfigManager {
         MODULE_SECTIONS.put(CARDBOARD_BOX_PATH, List.of("cardboard-box"));
         MODULE_SECTIONS.put(BIOME_COMPASS_PATH, List.of("biome-compass"));
         MODULE_SECTIONS.put(MUSIC_PATH, List.of("music"));
+        MODULE_SECTIONS.put(INTEGRATIONS_PATH, List.of("jei-bridge", "recipe-equivalence"));
+        MODULE_SECTIONS.put(DECOR_BUILDING_PATH, List.of(
+                "wool-dye-in-place", "glass-display", "double-door-sync",
+                "tool-transform-guard", "painting-switch", "decor-tool"
+        ));
+        MODULE_SECTIONS.put(LOGISTICS_PATH, List.of(
+                "furnace-ingredient-guard", "hopper-filter", "hopper-counter"
+        ));
+        MODULE_SECTIONS.put(CABLEWAY_PATH, List.of("cableway"));
     }
 
     private final SFUtilityBridge plugin;
@@ -232,7 +254,7 @@ public final class ConfigManager {
                 if (!coreConfig.contains(sectionKey)) {
                     continue;
                 }
-                if (targetWasJustCreated && targetYaml != null) {
+                if (targetYaml != null && (targetWasJustCreated || !targetYaml.contains(sectionKey))) {
                     ConfigurationSection legacySec = coreConfig.getConfigurationSection(sectionKey);
                     if (legacySec != null) {
                         for (String subKey : legacySec.getKeys(true)) {
@@ -265,7 +287,12 @@ public final class ConfigManager {
                     plugin.getLogger().warning("備份 config.yml 失敗: " + e.getMessage());
                 }
             }
-            plugin.saveConfig();
+            // 直接儲存 coreConfig，絕不呼叫 plugin.saveConfig()（因為 getConfig() 回傳 mergedConfig，會把所有模組設定寫回撐爆 config.yml）
+            try {
+                coreConfig.save(mainFile);
+            } catch (IOException e) {
+                plugin.getLogger().warning("儲存瘦身後的 config.yml 失敗: " + e.getMessage());
+            }
             plugin.getLogger().info("已自動將舊版 config.yml 內的模組設定遷移至分類子資料夾（原檔已備份為 config.yml.bak）。");
         }
     }

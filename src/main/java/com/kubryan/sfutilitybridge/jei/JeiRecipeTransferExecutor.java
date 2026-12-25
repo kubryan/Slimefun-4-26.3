@@ -1,8 +1,10 @@
 package com.kubryan.sfutilitybridge.jei;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.logistics.FurnaceIngredientGuardManager;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -40,6 +42,14 @@ public final class JeiRecipeTransferExecutor {
         if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
             return false;
         }
+        if (plugin.getLinkedInventoryManager() != null
+                && plugin.getLinkedInventoryManager().getSessionByTarget(player.getUniqueId()) != null) {
+            return false;
+        }
+        if (plugin.getShulkerOpenInHandManager() != null
+                && plugin.getShulkerOpenInHandManager().hasOpenSession(player)) {
+            return false;
+        }
 
         InventoryView view = player.getOpenInventory();
         if (view == null) {
@@ -59,6 +69,19 @@ public final class JeiRecipeTransferExecutor {
         List<RequiredTransfer> requiredTransfers = buildRequiredTransfers(view, request.transferOperations());
         if (requiredTransfers == null || requiredTransfers.isEmpty()) {
             return false;
+        }
+
+        // 若目標為原版熔爐／煙燻爐／高爐原料格（slot 0），遵守熔爐原料格守衛避免透過 JEI 塞入 Slimefun 不可燒物品
+        FurnaceIngredientGuardManager.FurnaceKind furnaceKind = resolveFurnaceKind(view.getType());
+        if (furnaceKind != null) {
+            FurnaceIngredientGuardManager guard = plugin.getFurnaceIngredientGuardManager();
+            if (guard != null && guard.isFeatureEnabled()) {
+                for (RequiredTransfer req : requiredTransfers) {
+                    if (req.craftingSlot() == 0 && !guard.canSmelt(furnaceKind, req.template())) {
+                        return false;
+                    }
+                }
+            }
         }
 
         boolean transferAsCompleteSets = request.requireCompleteSets() || !request.maxTransfer();
@@ -86,6 +109,18 @@ public final class JeiRecipeTransferExecutor {
 
         player.updateInventory();
         return true;
+    }
+
+    private static @Nullable FurnaceIngredientGuardManager.FurnaceKind resolveFurnaceKind(InventoryType type) {
+        if (type == null) {
+            return null;
+        }
+        return switch (type) {
+            case FURNACE -> FurnaceIngredientGuardManager.FurnaceKind.FURNACE;
+            case SMOKER -> FurnaceIngredientGuardManager.FurnaceKind.SMOKER;
+            case BLAST_FURNACE -> FurnaceIngredientGuardManager.FurnaceKind.BLAST_FURNACE;
+            default -> null;
+        };
     }
 
     private static @Nullable List<RequiredTransfer> buildRequiredTransfers(

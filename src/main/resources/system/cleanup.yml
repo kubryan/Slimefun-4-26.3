@@ -52,13 +52,10 @@ cleanup:
     protect-soulbound: true
     protect-slimefun-backpacks: true
     protect-shulker-boxes: true
-    # 選配額外保護（預設關閉：一般 Slimefun 散料與普通詞綴裝仍可掃掉）
+    # 選配額外保護（預設關閉：一般 Slimefun 散料仍可掃掉）
     protect-bundles: false
     protect-named-items: false
     protect-enchanted-items: false
-    # 可填入如 ["EPIC", "MYTHIC"] 保護指定稀有度詞綴裝
-    protect-affix-rarities: []
 
-  # 略過自動清理的世界（預設排除地牢副本世界）
-  excluded-worlds:
-    - sfb_dungeon
+  # 略過自動清理的世界清單（例如自訂活動世界）
+  excluded-worlds: []

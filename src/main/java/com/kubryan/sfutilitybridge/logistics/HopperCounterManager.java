@@ -201,7 +201,7 @@ public final class HopperCounterManager implements Listener, BridgeModule {
         if (chunk == null || !chunk.isLoaded()) {
             return;
         }
-        for (BlockState state : chunk.getTileEntities()) {
+        for (BlockState state : chunk.getTileEntities(false)) {
             if (!(state instanceof Hopper)) {
                 continue;
             }

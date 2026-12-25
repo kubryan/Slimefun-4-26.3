@@ -480,7 +480,7 @@ public class TpaRequestManager implements Listener {
             BaseMenu.sendConfigMessage(
                     plugin,
                     player,
-                    "messages.cooldown-active",
+                    "messages.on-cooldown",
                     "&c請稍候 &e%seconds% &c秒後再使用此功能。",
                     text -> text.replace("%seconds%", String.valueOf(remaining))
             );

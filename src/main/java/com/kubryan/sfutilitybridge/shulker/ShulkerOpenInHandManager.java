@@ -84,18 +84,21 @@ public final class ShulkerOpenInHandManager implements BridgeModule, Listener, C
             UUID playerUuid,
             int lockedHotbarSlot,
             Material shulkerMaterial,
+            String sessionTag,
             Inventory inventory
     ) {
     }
 
     private final SFUtilityBridge plugin;
     private final NamespacedKey playerToggleKey;
+    private final NamespacedKey sessionTagKey;
     private final Map<UUID, ShulkerSession> activeSessions = new ConcurrentHashMap<>();
     private volatile boolean enabled = true;
 
     public ShulkerOpenInHandManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
         this.playerToggleKey = new NamespacedKey(plugin, "sfu_shulker_open_in_hand");
+        this.sessionTagKey = new NamespacedKey(plugin, "sfu_shulker_session_tag");
         reload();
     }
 
@@ -225,7 +228,12 @@ public final class ShulkerOpenInHandManager implements BridgeModule, Listener, C
             }
         }
 
-        ShulkerSession session = new ShulkerSession(player.getUniqueId(), heldSlot, held.getType(), gui);
+        // 打上唯一暫存會話標籤，確保死亡寫回時只更新真正開啟的那一顆界伏盒，不誤覆寫其他同色界伏盒
+        String sessionTag = UUID.randomUUID().toString();
+        bsm.getPersistentDataContainer().set(sessionTagKey, PersistentDataType.STRING, sessionTag);
+        held.setItemMeta(bsm);
+
+        ShulkerSession session = new ShulkerSession(player.getUniqueId(), heldSlot, held.getType(), sessionTag, gui);
         activeSessions.put(player.getUniqueId(), session);
         player.playSound(player.getLocation(), Sound.BLOCK_SHULKER_BOX_OPEN, 0.7f, 1.0f);
         player.openInventory(gui);
@@ -247,18 +255,23 @@ public final class ShulkerOpenInHandManager implements BridgeModule, Listener, C
         }
 
         ItemStack held = player.getInventory().getItem(session.lockedHotbarSlot());
-        boolean written = writeContentsIntoShulker(held, session.shulkerMaterial(), updatedContents);
+        boolean written = writeContentsIntoShulker(held, session.shulkerMaterial(), session.sessionTag(), sessionTagKey, updatedContents);
 
-        // 若死亡事件已先建立 drops 清單且裡面持有不同複本，同步更新對應的那顆界伏盒
-        if (deathDrops != null && written && held != null && held.hasItemMeta()) {
+        // 若死亡事件已先建立 drops 清單且裡面持有不同複本，僅同步更新帶有相同 sessionTag 的那一顆界伏盒
+        if (deathDrops != null) {
             for (int i = 0; i < deathDrops.size(); i++) {
                 ItemStack drop = deathDrops.get(i);
                 if (drop == held) {
-                    break; // 同一物件實例已原地更新
+                    if (written) {
+                        break;
+                    }
+                    continue;
                 }
-                if (drop != null && drop.getType() == session.shulkerMaterial() && drop.getAmount() == 1
-                        && writeContentsIntoShulker(drop, session.shulkerMaterial(), updatedContents)) {
-                    break;
+                if (drop != null && hasMatchingSessionTag(drop, session.sessionTag(), sessionTagKey)) {
+                    if (writeContentsIntoShulker(drop, session.shulkerMaterial(), session.sessionTag(), sessionTagKey, updatedContents)) {
+                        written = true;
+                        break;
+                    }
                 }
             }
         }
@@ -282,9 +295,19 @@ public final class ShulkerOpenInHandManager implements BridgeModule, Listener, C
         }
     }
 
+    private static boolean hasMatchingSessionTag(@Nullable ItemStack item, String expectedTag, NamespacedKey tagKey) {
+        if (item == null || !item.hasItemMeta()) {
+            return false;
+        }
+        String tag = item.getItemMeta().getPersistentDataContainer().get(tagKey, PersistentDataType.STRING);
+        return expectedTag.equals(tag);
+    }
+
     private static boolean writeContentsIntoShulker(
             @Nullable ItemStack target,
             Material expectedMaterial,
+            String expectedTag,
+            NamespacedKey tagKey,
             ItemStack[] contents
     ) {
         if (target == null || !isValidWriteBackTarget(expectedMaterial.name(), target.getType().name(), target.getAmount())) {
@@ -293,8 +316,13 @@ public final class ShulkerOpenInHandManager implements BridgeModule, Listener, C
         if (!(target.getItemMeta() instanceof BlockStateMeta bsm) || !(bsm.getBlockState() instanceof ShulkerBox state)) {
             return false;
         }
+        String actualTag = bsm.getPersistentDataContainer().get(tagKey, PersistentDataType.STRING);
+        if (!expectedTag.equals(actualTag)) {
+            return false;
+        }
         state.getInventory().setContents(contents);
         bsm.setBlockState(state);
+        bsm.getPersistentDataContainer().remove(tagKey);
         target.setItemMeta(bsm);
         return true;
     }

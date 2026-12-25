@@ -605,7 +605,12 @@ final class BedrockLandForms {
                 raw -> {
                     Claim latest = cm.getClaimById(claimId);
                     if (latest != null && raw != null && !raw.isBlank()) {
-                        BaseMenu.sendResult(plugin, player, cm.banPlayerFromClaim(player, latest, Bukkit.getOfflinePlayer(raw.trim())));
+                        OfflinePlayer target = com.kubryan.sfutilitybridge.input.InputValidator.resolveCachedOfflinePlayer(raw);
+                        if (target == null) {
+                            BaseMenu.sendConfigMessage(plugin, player, "messages.land-player-not-found", "&c找不到曾上線過的玩家紀錄。");
+                        } else {
+                            BaseMenu.sendResult(plugin, player, cm.banPlayerFromClaim(player, latest, target));
+                        }
                     }
                     openLandBanForm(player, claimId);
                 },
@@ -771,8 +776,7 @@ final class BedrockLandForms {
                     "",
                     input -> {
                         String name = (input == null) ? "" : input.trim();
-                        Player online = Bukkit.getPlayerExact(name);
-                        OfflinePlayer target = (online != null) ? online : Bukkit.getOfflinePlayer(name);
+                        OfflinePlayer target = com.kubryan.sfutilitybridge.input.InputValidator.resolveCachedOfflinePlayer(name);
                         if (target == null || (!target.isOnline() && !target.hasPlayedBefore())) {
                             support.playErrorSound(player);
                             BaseMenu.sendConfigMessage(plugin, player, "messages.land-player-not-found", "&c找不到該玩家紀錄。");

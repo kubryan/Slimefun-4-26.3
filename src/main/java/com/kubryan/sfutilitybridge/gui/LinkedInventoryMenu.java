@@ -1,8 +1,8 @@
 package com.kubryan.sfutilitybridge.gui;
 
 import com.kubryan.sfutilitybridge.manager.LinkedInventoryManager;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -57,7 +57,7 @@ public class LinkedInventoryMenu implements InventoryHolder {
         this.manager = manager;
         this.targetUuid = targetUuid;
         this.targetName = targetName;
-        String title = color("&8綁定背包 | &f" + targetName);
+        Component title = BaseMenu.colorizeItemText("&8綁定背包 | &f" + targetName);
         this.inventory = Bukkit.createInventory(this, GUI_SIZE, title);
         setupStaticFrame(onlineMode);
     }
@@ -91,13 +91,13 @@ public class LinkedInventoryMenu implements InventoryHolder {
         SkullMeta meta = (SkullMeta) head.getItemMeta();
         if (meta != null) {
             meta.setOwningPlayer(Bukkit.getOfflinePlayer(targetUuid));
-            meta.setDisplayName(color("&e&l" + targetName + " &7的背包"));
-            meta.setLore(List.of(
-                    color(onlineMode ? "&a● 狀態：線上即時同步" : "&6● 狀態：離線快取存取"),
-                    color(onlineMode
+            meta.displayName(BaseMenu.colorizeItemText("&e&l" + targetName + " &7的背包"));
+            meta.lore(List.of(
+                    BaseMenu.colorizeItemText(onlineMode ? "&a● 狀態：線上即時同步" : "&6● 狀態：離線快取存取"),
+                    BaseMenu.colorizeItemText(onlineMode
                             ? "&7所有異動將即時寫入對方背包"
                             : "&7變更將於對方下次上線時自動套用"),
-                    color("&8下方依序為主背包 (3 列) 與快捷欄 (底列)")
+                    BaseMenu.colorizeItemText("&8下方依序為主背包 (3 列) 與快捷欄 (底列)")
             ));
             head.setItemMeta(meta);
         }
@@ -333,9 +333,9 @@ public class LinkedInventoryMenu implements InventoryHolder {
         ItemStack item = new ItemStack(mat);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.setDisplayName(color(name));
+            meta.displayName(BaseMenu.colorizeItemText(name));
             if (lore != null && !lore.isEmpty()) {
-                meta.setLore(lore.stream().map(LinkedInventoryMenu::color).toList());
+                meta.lore(lore.stream().map(BaseMenu::colorizeItemText).toList());
             }
             item.setItemMeta(meta);
         }
@@ -358,9 +358,5 @@ public class LinkedInventoryMenu implements InventoryHolder {
 
     private static ItemStack cloneOrNull(ItemStack item) {
         return (item == null || item.getType().isAir()) ? null : item.clone();
-    }
-
-    private static String color(String text) {
-        return ChatColor.translateAlternateColorCodes('&', text);
     }
 }

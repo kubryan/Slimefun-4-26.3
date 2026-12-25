@@ -297,6 +297,9 @@ public final class FurnaceIngredientGuardManager implements Listener, BridgeModu
         if (kind == null || item == null || item.getType().isAir()) {
             return false;
         }
+        if (!recipesLoaded) {
+            rebuildRecipeCache();
+        }
         List<RecipeChoice.ExactChoice> exacts = exactRecipeChoices.get(kind);
         if (exacts != null) {
             for (RecipeChoice.ExactChoice exact : exacts) {

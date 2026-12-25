@@ -27,7 +27,7 @@ libraries:
 commands:
   sfbridge:
     description: 開啟 SFUtilityBridge 主選單或重載設定
-    usage: /sfbridge [reload|hud|guard|research|trash|homeanim|discord|restart|cleanup|afk|gourmet|box|rollback|quiz|soul|pack]
+    usage: /sfbridge [reload|hud|guard|research|trash|homeanim|discord|restart|cleanup|afk|gourmet|box|rollback|quiz|soul|pack|fish|shortcuts|prefs|wp|tutorial|planner|multiblock|bp]
   linv:
     description: 雙向綁定帳號跨線上／離線背包
     usage: /linv [open|code|bind|unbind|status]
@@ -44,7 +44,7 @@ commands:
     permission: sfutilitybridge.soul
   land:
     description: 領地管理與 Residence 風格進階領地指令
-    usage: /land [expand|contract|info|preset|setmsg|setspawn|tp|public|kick|ban|unban|banlist]
+    usage: /land [expand|contract|info|list|preset|setmsg|setspawn|tp|public|kick|ban|unban|banlist|guestbook|sign]
     aliases: [ res, claim ]
   bt:
     description: 開關「自動切換效率最高工具」
@@ -116,6 +116,11 @@ commands:
     usage: /signwp [set|title|msg|wizard|info|clear|help]
     aliases: [ swp, signwaypoint ]
     permission: sfutilitybridge.use
+  cableway:
+    description: 空中纜車與觀光交通網輔助指令（路線列表、快速教學與管理員實體清理）
+    usage: /cableway [help|list|cleanup]
+    aliases: [ cw, 纜車 ]
+    permission: sfutilitybridge.use
 
 permissions:
   sfutilitybridge.use:
@@ -175,3 +180,15 @@ permissions:
   sfutilitybridge.flux.admin:
     description: 允許管理員存取、管理與刪除所有通量無線電力網路與節點
     default: op
+  sfutilitybridge.chunkloader.bypass:
+    description: 繞過個人區塊加載器放置數量上限
+    default: op
+  sfutilitybridge.farmmanager.bypass:
+    description: 繞過個人農場管理器放置數量上限
+    default: op
+  sfutilitybridge.land.use:
+    description: 允許使用領地保護系統相關功能
+    default: true
+  sfutilitybridge.rtp:
+    description: 允許使用隨機傳送（RTP）功能
+    default: true

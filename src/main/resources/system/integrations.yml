@@ -1,0 +1,28 @@
+# ==============================================================================
+# SFUtilityBridge 客戶端協議與外部整合設定（system/integrations.yml）
+# ------------------------------------------------------------------------------
+# 包含：純伺服器端 JEI 協議橋接、原版 ↔ Slimefun 全配方等價材料兼容引擎
+# 修改後輸入 /sfbridge reload 即可套用。
+# ==============================================================================
+
+# 純伺服器端 JEI 協議橋接（免裝伴侶模組，支援 Fabric / NeoForge JEI 26.x 與 1.21.x）
+# 支援原版工作台／熔爐／釀造台／鍛造台等容器的「+」號一鍵擺料（含 Shift 最大組數），不影響未裝模組與基岩版玩家
+jei-bridge:
+  enabled: true
+  # 是否開放 OP（須同時具備 sfutilitybridge.jei.cheat 權限）使用 JEI 作弊模式刪除游標物品（預設關閉）
+  allow-cheat-mode: false
+  # 若開啟 allow-cheat-mode，是否也允許創造模式玩家使用（預設關閉）
+  allow-cheat-for-creative: false
+  # 除錯模式：記錄每次 JEI 配方轉移封包與異常封包
+  debug: false
+
+# 原版 ↔ Slimefun 全配方等價材料兼容（自動套用於所有增強型工作台、冶煉爐、魔法工作台、盔甲鍛造台等多方塊配方）
+# 未消耗的材料會自動還原為玩家原本放置的物品（零免費轉化漏洞，並完整支援 Shift 批次合成）
+# 注意：僅將前置產線與定位完全等價的材料列入（例如原版銅錠 ↔ 黏液銅錠）；人造鑽石／人造綠寶石／人造界伏殼因前置科技線與 Lore 用途不同，預設不互通。
+recipe-equivalence:
+  enabled: true
+  # 格式：VANILLA:<原版Material> 與 SF:<Slimefun物品ID>，同一群組內的物品在所有多方塊配方皆可雙向互換
+  groups:
+    copper_ingot:
+      - "VANILLA:COPPER_INGOT"
+      - "SF:COPPER_INGOT"

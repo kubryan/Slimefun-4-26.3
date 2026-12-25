@@ -69,6 +69,8 @@ public final class SpecialNamingManager implements Listener {
     private final NamespacedKey nmoveModifierKey;
     private final NamespacedKey silentAppliedKey;
     private final NamespacedKey nbrAppliedKey;
+    /** 僅追蹤實際套用過或含有特殊命名標籤的生物 UUID，避免每 5 秒掃描全服所有生物造成 TPS 損耗 */
+    private final Set<java.util.UUID> trackedSpecialEntities = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private boolean enabled;
     private boolean nbrWitherOnly;
@@ -270,17 +272,21 @@ public final class SpecialNamingManager implements Listener {
     // ==================== 狀態同步與屬性套用 ====================
 
     private void syncLoadedNamedEntities() {
-        if (!enabled) {
+        if (!enabled || trackedSpecialEntities.isEmpty()) {
             return;
         }
-        for (World world : Bukkit.getWorlds()) {
-            for (LivingEntity living : world.getLivingEntities()) {
-                if (isExcludedEntity(living)) {
-                    continue;
-                }
-                if (living.customName() != null || hasAnyAppliedMarker(living)) {
-                    syncEntityState(living, null, false);
-                }
+        java.util.Iterator<java.util.UUID> it = trackedSpecialEntities.iterator();
+        while (it.hasNext()) {
+            java.util.UUID id = it.next();
+            Entity entity = Bukkit.getEntity(id);
+            if (!(entity instanceof LivingEntity living) || !living.isValid() || living.isDead() || isExcludedEntity(living)) {
+                it.remove();
+                continue;
+            }
+            if (living.customName() != null || hasAnyAppliedMarker(living)) {
+                syncEntityState(living, null, false);
+            } else {
+                it.remove();
             }
         }
     }
@@ -291,6 +297,11 @@ public final class SpecialNamingManager implements Listener {
      */
     public void syncEntityState(LivingEntity living, Player feedbackPlayer, boolean notify) {
         Set<SpecialNamingTag> tags = getEntityTags(living);
+        if (!tags.isEmpty() || hasAnyAppliedMarker(living)) {
+            trackedSpecialEntities.add(living.getUniqueId());
+        } else {
+            trackedSpecialEntities.remove(living.getUniqueId());
+        }
         PersistentDataContainer pdc = living.getPersistentDataContainer();
 
         List<String> activeList = new ArrayList<>();

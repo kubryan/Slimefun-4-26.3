@@ -1083,8 +1083,7 @@ public class LandDetailMenu extends BaseMenu {
                 "&e請輸入要設定權限的玩家名稱（輸入 &fcancel &e或 &f取消 &e以中止）：",
                 input -> {
                     String trimmed = (input == null) ? "" : input.trim();
-                    Player online = Bukkit.getPlayerExact(trimmed);
-                    OfflinePlayer target = (online != null) ? online : Bukkit.getOfflinePlayer(trimmed);
+                    OfflinePlayer target = com.kubryan.sfutilitybridge.input.InputValidator.resolveCachedOfflinePlayer(trimmed);
                     if (target == null || (!target.isOnline() && !target.hasPlayedBefore())) {
                         playErrorSound(player);
                         sendConfigMessage(plugin, player, "messages.land-player-not-found", "&c找不到該玩家紀錄。");

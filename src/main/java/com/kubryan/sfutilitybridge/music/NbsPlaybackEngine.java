@@ -46,7 +46,7 @@ public final class NbsPlaybackEngine implements MusicEngine {
     private static final class PlaybackState {
         final MusicModels.MusicTrack track;
         final NbsSong song;
-        final boolean loop;
+        volatile boolean loop;
         float volumeMultiplier;
         int currentTick = 0;
         double accumulator = 0.0;
@@ -62,6 +62,9 @@ public final class NbsPlaybackEngine implements MusicEngine {
     private final SFUtilityBridge plugin;
     private final Path musicDir;
     private final Map<String, NbsSong> songCache = new ConcurrentHashMap<>();
+    /** 負快取：不存在或解析失敗的 .nbs 檔名，避免每秒輪詢重複讀碟與洗主控台警告（重載時清空） */
+    private final java.util.Set<String> failedSongCache = ConcurrentHashMap.newKeySet();
+    private final java.util.Set<String> loadingSongs = ConcurrentHashMap.newKeySet();
     private final Map<UUID, PlaybackState> activePlayers = new ConcurrentHashMap<>();
     private volatile SoundCategory category = SoundCategory.RECORDS;
     private volatile int maxFileSizeMb = 4;
@@ -81,6 +84,8 @@ public final class NbsPlaybackEngine implements MusicEngine {
 
     public void clearCache() {
         songCache.clear();
+        failedSongCache.clear();
+        loadingSongs.clear();
     }
 
     public @Nullable NbsSong loadSong(String fileName) {
@@ -92,16 +97,38 @@ public final class NbsPlaybackEngine implements MusicEngine {
         if (cached != null) {
             return cached;
         }
-        try {
-            Path resolved = musicDir.resolve(fileName).normalize();
-            if (!resolved.startsWith(musicDir.normalize())) {
-                return null;
+        if (failedSongCache.contains(safe)) {
+            return null;
+        }
+        Path resolved = musicDir.resolve(fileName).normalize();
+        if (!resolved.startsWith(musicDir.normalize())) {
+            failedSongCache.add(safe);
+            return null;
+        }
+        // 非同步預載，不在主執行緒同步讀大型 .nbs 檔案
+        if (Bukkit.isPrimaryThread() && plugin.isEnabled()) {
+            if (loadingSongs.add(safe)) {
+                Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+                    try {
+                        NbsSong parsed = NbsParser.parseFile(resolved, maxFileSizeMb);
+                        songCache.put(safe, parsed);
+                    } catch (Exception ex) {
+                        failedSongCache.add(safe);
+                        plugin.getLogger().log(Level.WARNING, "[Music] 讀取 NBS 樂譜失敗（已快取略過，重載可重試）：" + fileName + " -> " + ex.getMessage());
+                    } finally {
+                        loadingSongs.remove(safe);
+                    }
+                });
             }
+            return null;
+        }
+        try {
             NbsSong parsed = NbsParser.parseFile(resolved, maxFileSizeMb);
             songCache.put(safe, parsed);
             return parsed;
         } catch (Exception ex) {
-            plugin.getLogger().log(Level.WARNING, "[Music] 讀取 NBS 樂譜失敗：" + fileName + " -> " + ex.getMessage());
+            failedSongCache.add(safe);
+            plugin.getLogger().log(Level.WARNING, "[Music] 讀取 NBS 樂譜失敗（已快取略過，重載可重試）：" + fileName + " -> " + ex.getMessage());
             return null;
         }
     }
@@ -137,6 +164,15 @@ public final class NbsPlaybackEngine implements MusicEngine {
     }
 
     @Override
+    public void setLoop(Player player, boolean loop) {
+        if (player == null) return;
+        PlaybackState st = activePlayers.get(player.getUniqueId());
+        if (st != null) {
+            st.loop = loop;
+        }
+    }
+
+    @Override
     public void stop(Player player) {
         if (player != null) {
             activePlayers.remove(player.getUniqueId());
@@ -156,6 +192,8 @@ public final class NbsPlaybackEngine implements MusicEngine {
         }
         activePlayers.clear();
         songCache.clear();
+        failedSongCache.clear();
+        loadingSongs.clear();
     }
 
     private void ensureTaskRunning() {

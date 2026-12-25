@@ -140,6 +140,22 @@ public final class InputValidator {
         }
     }
 
+    /**
+     * 零網路阻塞解析玩家名稱：先查線上玩家，再查 Paper 本地離線快取（{@code getOfflinePlayerIfCached}），
+     * 徹底避免輸入未知或拼錯玩家名時在主執行緒同步呼叫 Mojang HTTP API 導致卡服。
+     */
+    public static org.bukkit.OfflinePlayer resolveCachedOfflinePlayer(String rawName) {
+        if (rawName == null || rawName.isBlank()) {
+            return null;
+        }
+        String trimmed = rawName.trim();
+        Player online = org.bukkit.Bukkit.getPlayerExact(trimmed);
+        if (online != null) {
+            return online;
+        }
+        return org.bukkit.Bukkit.getOfflinePlayerIfCached(trimmed);
+    }
+
     private static String getGeyserUsername(UUID uuid) {
         try {
             Class<?> apiClass = Class.forName("org.geysermc.geyser.api.GeyserApi");

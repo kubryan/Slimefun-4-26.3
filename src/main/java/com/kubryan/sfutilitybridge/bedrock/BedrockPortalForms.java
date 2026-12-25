@@ -275,11 +275,15 @@ final class BedrockPortalForms {
                 "",
                 raw -> {
                     if (raw != null && !raw.isBlank()) {
-                        OfflinePlayer target = Bukkit.getOfflinePlayer(raw.trim());
-                        OpResult<PortalFrequency> res = repo.addTrusted(
-                                freq.id(), player.getUniqueId(), isAdmin,
-                                target.getUniqueId(), module.getConfig().getMaxTrustedPerFrequency());
-                        player.sendMessage(BaseMenu.colorizeItemText((res.success() ? "&a" : "&c") + "[傳送門] " + res.message()));
+                        OfflinePlayer target = com.kubryan.sfutilitybridge.input.InputValidator.resolveCachedOfflinePlayer(raw);
+                        if (target == null) {
+                            player.sendMessage(BaseMenu.colorizeItemText("&c[傳送門] 找不到曾上線過的玩家：" + raw.trim()));
+                        } else {
+                            OpResult<PortalFrequency> res = repo.addTrusted(
+                                    freq.id(), player.getUniqueId(), isAdmin,
+                                    target.getUniqueId(), module.getConfig().getMaxTrustedPerFrequency());
+                            player.sendMessage(BaseMenu.colorizeItemText((res.success() ? "&a" : "&c") + "[傳送門] " + res.message()));
+                        }
                     }
                     repo.getFrequency(freq.id()).ifPresent(updated -> openTrustedForm(player, module, node, updated));
                 },

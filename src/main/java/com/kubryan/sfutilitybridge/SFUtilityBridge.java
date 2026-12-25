@@ -13,6 +13,7 @@ import com.kubryan.sfutilitybridge.bedrock.BedrockFormManager;
 import com.kubryan.sfutilitybridge.beehive.BeehiveInfoManager;
 import com.kubryan.sfutilitybridge.chat.ChatItemShowcaseManager;
 import com.kubryan.sfutilitybridge.chop.TreeChopManager;
+import com.kubryan.sfutilitybridge.cableway.CablewayManager;
 import com.kubryan.sfutilitybridge.chunkdestroyer.ChunkDestroyerManager;
 import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager;
 import com.kubryan.sfutilitybridge.config.ConfigManager;
@@ -33,7 +34,6 @@ import com.kubryan.sfutilitybridge.farm.FarmManagerService;
 import com.kubryan.sfutilitybridge.filter.TrashFilterManager;
 import com.kubryan.sfutilitybridge.fishing.FishingManager;
 import com.kubryan.sfutilitybridge.food.FoodTooltipManager;
-import com.kubryan.sfutilitybridge.gui.MenuSessionManager;
 import com.kubryan.sfutilitybridge.harvest.RightClickHarvestManager;
 import com.kubryan.sfutilitybridge.hud.JadeHudManager;
 import com.kubryan.sfutilitybridge.hud.SidebarInfoManager;
@@ -65,6 +65,7 @@ import com.kubryan.sfutilitybridge.resourcepack.ResourcePackManager;
 import com.kubryan.sfutilitybridge.restock.AutoRestockManager;
 import com.kubryan.sfutilitybridge.service.ServiceManager;
 import com.kubryan.sfutilitybridge.slimefun.MultiblockBatchListener;
+import com.kubryan.sfutilitybridge.slimefun.RecipeEquivalenceManager;
 import com.kubryan.sfutilitybridge.sort.AutoSortManager;
 import com.kubryan.sfutilitybridge.soul.SoulProjectionManager;
 import com.kubryan.sfutilitybridge.storage.StorageNetworkManager;
@@ -107,7 +108,6 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     // 各模組實例（package-private，由 PluginLifecycleCoordinator 依相依順序初始化與管理）
     ServiceManager serviceManager;
     ChatInputManager chatInputManager;
-    MenuSessionManager menuSessionManager;
     GUIListener guiListener;
     CooldownManager cooldownManager;
     JadeHudManager jadeHudManager;
@@ -143,8 +143,10 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     SelectionManager selectionManager;
     LandProtectionListener landProtectionListener;
     MultiblockBatchListener multiblockBatchListener;
+    RecipeEquivalenceManager recipeEquivalenceManager;
     StorageNetworkManager storageNetworkManager;
     ChunkLoaderManager chunkLoaderManager;
+    com.kubryan.sfutilitybridge.chunkloader.PluginChunkTicketRegistry chunkTicketRegistry;
     TutorialManager tutorialManager;
     MaterialPlannerManager materialPlannerManager;
     MultiblockManager multiblockManager;
@@ -195,6 +197,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     VehicleQoLManager vehicleQoLManager;
     SignWaypointManager signWaypointManager;
     ChunkDestroyerManager chunkDestroyerManager;
+    CablewayManager cablewayManager;
 
     @Override
     public void onEnable() {
@@ -239,7 +242,6 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public static SFUtilityBridge getInstance() { return instance; }
     public ServiceManager getServiceManager() { return serviceManager; }
     public ChatInputManager getChatInputManager() { return chatInputManager; }
-    public MenuSessionManager getMenuSessionManager() { return menuSessionManager; }
     public GUIListener getGuiListener() { return guiListener; }
     public CooldownManager getCooldownManager() { return cooldownManager; }
     public ResearchSyncManager getResearchSyncManager() { return researchSyncManager; }
@@ -274,8 +276,10 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public BoundaryDisplayManager getBoundaryDisplayManager() { return boundaryDisplayManager; }
     public SelectionManager getSelectionManager() { return selectionManager; }
     public MultiblockBatchListener getMultiblockBatchListener() { return multiblockBatchListener; }
+    public RecipeEquivalenceManager getRecipeEquivalenceManager() { return recipeEquivalenceManager; }
     public StorageNetworkManager getStorageNetworkManager() { return storageNetworkManager; }
     public ChunkLoaderManager getChunkLoaderManager() { return chunkLoaderManager; }
+    public com.kubryan.sfutilitybridge.chunkloader.PluginChunkTicketRegistry getChunkTicketRegistry() { return chunkTicketRegistry; }
     public TutorialManager getTutorialManager() { return tutorialManager; }
     public MaterialPlannerManager getMaterialPlannerManager() { return materialPlannerManager; }
     public MultiblockManager getMultiblockManager() { return multiblockManager; }
@@ -326,6 +330,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public VehicleQoLManager getVehicleQoLManager() { return vehicleQoLManager; }
     public SignWaypointManager getSignWaypointManager() { return signWaypointManager; }
     public ChunkDestroyerManager getChunkDestroyerManager() { return chunkDestroyerManager; }
+    public CablewayManager getCablewayManager() { return cablewayManager; }
 
     @Override
     public @NotNull JavaPlugin getJavaPlugin() { return this; }

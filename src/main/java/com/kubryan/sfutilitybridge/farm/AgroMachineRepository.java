@@ -67,6 +67,25 @@ public final class AgroMachineRepository extends AbstractRepository {
                                 + ")"
                 );
             }
+        }, new DatabaseMigration() {
+            @Override
+            public String moduleId() { return "agro_machines"; }
+
+            @Override
+            public int version() { return 2; }
+
+            @Override
+            public String description() { return "Add extra_flags column to agro_machines"; }
+
+            @Override
+            public void migrate(MigrationContext context) throws SQLException {
+                String tbl = context.table("agro_machines");
+                try {
+                    context.execute("ALTER TABLE " + tbl + " ADD COLUMN extra_flags INT NOT NULL DEFAULT 0");
+                } catch (SQLException ignored) {
+                    // 欄位若已存在則略過
+                }
+            }
         });
     }
 
@@ -74,7 +93,7 @@ public final class AgroMachineRepository extends AbstractRepository {
         if (isDatabaseAvailable()) {
             try {
                 String sql = "SELECT block_key, machine_type, world_name, x, y, z, owner_uuid, owner_name, "
-                        + "enabled, option_flag, stored_exp, tool_b64, inputs_b64, outputs_b64 FROM "
+                        + "enabled, option_flag, extra_flags, stored_exp, tool_b64, inputs_b64, outputs_b64 FROM "
                         + table("agro_machines");
                 return db.withConnection(conn -> {
                     List<AgroMachineRecord> list = new ArrayList<>();
@@ -96,6 +115,7 @@ public final class AgroMachineRepository extends AbstractRepository {
                                         rs.getString("owner_name"),
                                         rs.getInt("enabled") != 0,
                                         rs.getInt("option_flag") != 0,
+                                        rs.getInt("extra_flags"),
                                         rs.getInt("stored_exp")
                                 );
                                 rec.setTool(decodeItem(rs.getString("tool_b64")));
@@ -159,8 +179,8 @@ public final class AgroMachineRepository extends AbstractRepository {
             return;
         }
         String insert = "INSERT INTO " + tbl
-                + " (block_key, machine_type, world_name, x, y, z, owner_uuid, owner_name, enabled, option_flag, stored_exp, tool_b64, inputs_b64, outputs_b64) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + " (block_key, machine_type, world_name, x, y, z, owner_uuid, owner_name, enabled, option_flag, extra_flags, stored_exp, tool_b64, inputs_b64, outputs_b64) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = conn.prepareStatement(insert)) {
             for (AgroMachineRecord r : snapshot) {
                 ps.setString(1, r.getBlockKey());
@@ -173,10 +193,11 @@ public final class AgroMachineRepository extends AbstractRepository {
                 ps.setString(8, r.getOwnerName());
                 ps.setInt(9, r.isEnabled() ? 1 : 0);
                 ps.setInt(10, r.isOptionFlag() ? 1 : 0);
-                ps.setInt(11, r.getStoredExp());
-                ps.setString(12, encodeItem(r.getTool()));
-                ps.setString(13, encodeArray(r.getInputSlots()));
-                ps.setString(14, encodeArray(r.getOutputSlots()));
+                ps.setInt(11, r.getExtraFlags());
+                ps.setInt(12, r.getStoredExp());
+                ps.setString(13, encodeItem(r.getTool()));
+                ps.setString(14, encodeArray(r.getInputSlots()));
+                ps.setString(15, encodeArray(r.getOutputSlots()));
                 ps.addBatch();
             }
             ps.executeBatch();
@@ -210,6 +231,7 @@ public final class AgroMachineRepository extends AbstractRepository {
                         sec.getString("owner-name", "Unknown"),
                         sec.getBoolean("enabled", true),
                         sec.getBoolean("option-flag", false),
+                        sec.getInt("extra-flags", 0),
                         sec.getInt("stored-exp", 0)
                 );
                 rec.setTool(decodeItem(sec.getString("tool", "")));
@@ -236,6 +258,7 @@ public final class AgroMachineRepository extends AbstractRepository {
             yaml.set(p + ".owner-name", r.getOwnerName());
             yaml.set(p + ".enabled", r.isEnabled());
             yaml.set(p + ".option-flag", r.isOptionFlag());
+            yaml.set(p + ".extra-flags", r.getExtraFlags());
             yaml.set(p + ".stored-exp", r.getStoredExp());
             yaml.set(p + ".tool", encodeItem(r.getTool()));
             yaml.set(p + ".inputs", encodeArray(r.getInputSlots()));

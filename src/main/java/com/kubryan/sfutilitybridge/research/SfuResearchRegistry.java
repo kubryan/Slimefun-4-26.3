@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.research;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.cableway.CablewayModels;
 import com.kubryan.sfutilitybridge.chunkdestroyer.ChunkDestroyerTier;
 import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager;
 import com.kubryan.sfutilitybridge.debugstick.DebugStickManager;
@@ -210,6 +211,21 @@ public final class SfuResearchRegistry {
                                 ChunkDestroyerTier.T4.multiblockItemId(),
                                 ChunkDestroyerTier.T5.coreItemId(),
                                 ChunkDestroyerTier.T5.multiblockItemId()
+                        )
+                ),
+                new ResearchSpec(
+                        "sky_transit",
+                        850021,
+                        "空中交通工坊（空中纜車系統）",
+                        20,
+                        List.of(
+                                CablewayModels.STATION_ID,
+                                CablewayModels.PYLON_ID,
+                                CablewayModels.CALL_PANEL_ID,
+                                CablewayModels.LINKER_ID,
+                                CablewayModels.CABLE_COIL_ID,
+                                CablewayModels.GONDOLA_ITEM_ID,
+                                CablewayModels.CARGO_BASKET_ITEM_ID
                         )
                 )
         );

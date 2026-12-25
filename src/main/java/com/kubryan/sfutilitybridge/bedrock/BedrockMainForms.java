@@ -1245,7 +1245,21 @@ final class BedrockMainForms {
             case SQUAD -> manager.openSquadHome(player);
             case BIOME_COMPASS -> {
                 var bc = plugin.getBiomeCompassManager();
-                if (bc != null && bc.isEnabled()) bc.openMenu(player);
+                if (bc != null && bc.isEnabled()) {
+                    boolean ownsCompass = false;
+                    for (org.bukkit.inventory.ItemStack st : player.getInventory().getContents()) {
+                        if (bc.isBiomeCompass(st)) {
+                            ownsCompass = true;
+                            break;
+                        }
+                    }
+                    if (!ownsCompass) {
+                        support.playErrorSound(player);
+                        player.sendMessage(BaseMenu.colorizeItemText("&e[生態域指南針] 請先於黏液指南合成並隨身攜帶「生態域指南針」！"));
+                    } else {
+                        bc.openMenu(player);
+                    }
+                }
             }
             case QUESTS -> new QuestMenu(plugin, player).open();
             case PREFERENCES -> openPreferencesHubForm(player);
@@ -1267,7 +1281,7 @@ final class BedrockMainForms {
                 }
             }
             case RANK -> {
-                if (!manager.openHonorLeaderboardForm(player, com.kubryan.sfutilitybridge.ranking.HonorLeaderboardService.RankCategory.MCMMO_POWER)) {
+                if (!manager.openHonorLeaderboardForm(player, null)) {
                     new com.kubryan.sfutilitybridge.ranking.HonorLeaderboardMenu(plugin, player).open();
                 }
             }
@@ -1372,14 +1386,14 @@ final class BedrockMainForms {
                 "§a§l[世界] 世界互動便利§r\n§8快捷路牌、雙扇木門、工具防誤改、方塊直染、銅氧還、蜂箱與基岩穿透（11 項）",
                 "§d§l[裝飾] 裝飾與展示系統§r\n§8畫作切換器、裝飾調整工具、盔甲座／展示框、玻璃封裝與彩色文字（5 項）",
                 "§b§l[物流] 物流與自動化§r\n§8熔爐守衛、漏斗過濾／計數、儲物網路、區塊加載、傳送門、通量電力、鑄魂與區塊破壞器（11 項）",
-                "§e§l[隨身] 隨身工具與探索§r\n§8界伏盒免放 (/shulker)、生態指南針、雙圖鑑、Ponder、音樂與高速鐵軌（7 項）",
+                "§e§l[隨身] 隨身工具與探索§r\n§8界伏盒免放 (/shulker)、生態指南針、雙圖鑑、Ponder、音樂、高速鐵軌與空中纜車（8 項）",
                 "§6§l[系統] 系統與協作功能§r\n§8JEI 橋接、小隊、AFK 保護、地面清理、聊天展示 [i] 與坐下／落葉（6 項）",
                 "§e◀ 返回主選單"
         );
         return support.sendSimpleForm(
                 player,
                 "§b§l✦ 世界便利功能指南",
-                "§7已整理為 5 大分類（共收錄 40 項本服特色系統），請選擇要查看的分類：",
+                "§7已整理為 5 大分類（共收錄 41 項本服特色系統），請選擇要查看的分類：",
                 buttons,
                 idx -> {
                     support.playClickSound(player);
@@ -1448,7 +1462,8 @@ final class BedrockMainForms {
                         "§6§l4. 跨插件美食料理圖鑑§r\n§7輸入 /sfbridge gourmet 查看；動態收錄跨插件與魚料理（不含原版食物），解鎖純外觀稱號。",
                         "§b§l5. Ponder 多方塊教學§r\n§7輸入 /ponder 開啟 3D 逐格組裝投影（免板手），內建 13 座 Slimefun 核心並自動匯入所有已安裝擴充多方塊（支援分頁）。",
                         "§d§l6. 音樂播放器＆領地／情境 BGM§r\n§7輸入 /music 播放唱片／NBS／材質包音檔（/music check 檢視診斷），支援領地專屬 BGM 與釣魚／雨夜自動情境 BGM。",
-                        "§6§l7. 載具回包＆銅／金塊高速鐵軌§r\n§7生存打掉船隻或空礦車直接進背包防沉海掉岩漿；充能動力鐵軌下墊銅塊 (1.5×) 或金塊 (2.0×) 自動提速，轉彎／上下坡前自動降速防脫軌。"
+                        "§6§l7. 載具回包＆銅／金塊高速鐵軌§r\n§7生存打掉船隻或空礦車直接進背包防沉海掉岩漿；充能動力鐵軌下墊銅塊 (1.5×) 或金塊 (2.0×) 自動提速，轉彎／上下坡前自動降速防脫軌。",
+                        "§b§l8. 空中纜車與觀光交通網 (/cableway)§r\n§7黏液「空中交通工坊」合成 7 件套架設跨山谷懸鏈纜車：支援 1～4 人共乘、4 套主題車廂、進站報站與觀光 BGM、27 格自動貨運吊籃（中途 0 區塊加載）；基礎免電、接電 2× 超頻，連按兩次 Shift 跳車附 12 秒緩降。"
                 );
             }
             default -> {

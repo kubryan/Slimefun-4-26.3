@@ -569,7 +569,7 @@ final class LandEntityProtectionListener implements Listener {
                 support.notifyDenied(player, "messages.land-deny-ender-pearl", "&c此領地禁止使用終界珍珠傳送。");
                 return;
             }
-        } else if (cause == PlayerTeleportEvent.TeleportCause.CHORUS_FRUIT) {
+        } else if (cause == PlayerTeleportEvent.TeleportCause.CONSUMABLE_EFFECT) {
             if ((toClaim != null && !resolver.isAllowed(player, toClaim, LandFlag.CHORUS_FRUIT))
                     || (fromClaim != null && !resolver.isAllowed(player, fromClaim, LandFlag.CHORUS_FRUIT))) {
                 event.setCancelled(true);

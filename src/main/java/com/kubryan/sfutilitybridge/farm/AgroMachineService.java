@@ -5,6 +5,7 @@ import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.land.Claim;
 import com.kubryan.sfutilitybridge.land.ClaimManager;
 import com.kubryan.sfutilitybridge.land.LandFlag;
+import com.kubryan.sfutilitybridge.leafdecay.FastLeafDecayManager;
 import io.github.thebusybiscuit.slimefun4.api.events.PlayerRightClickEvent;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
@@ -13,6 +14,7 @@ import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.core.handlers.BlockBreakHandler;
 import io.github.thebusybiscuit.slimefun4.core.handlers.BlockPlaceHandler;
 import io.github.thebusybiscuit.slimefun4.core.handlers.BlockUseHandler;
+import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.DyeColor;
@@ -96,6 +98,7 @@ public final class AgroMachineService implements Listener {
     private boolean enabled;
     private int maxPerTypePerPlayer;
     private int defaultRadius;
+    private int forestryRadius;
     private int maxTreeHeight;
     private int sprinklerIntervalCycles;
     private int sprinklerBaseMinCrops;
@@ -120,6 +123,7 @@ public final class AgroMachineService implements Listener {
         this.enabled = plugin.getConfig().getBoolean("agro-machines.enabled", true);
         this.maxPerTypePerPlayer = Math.max(1, plugin.getConfig().getInt("agro-machines.max-per-type-per-player", 4));
         this.defaultRadius = Math.clamp(plugin.getConfig().getInt("agro-machines.radius", 4), 2, 8);
+        this.forestryRadius = Math.clamp(plugin.getConfig().getInt("agro-machines.forestry-radius", 10), 4, 16);
         this.maxTreeHeight = Math.clamp(plugin.getConfig().getInt("agro-machines.max-tree-height", 40), 16, 64);
         int intervalSec = Math.clamp(plugin.getConfig().getInt("agro-machines.sprinkler.interval-seconds", 6), 2, 60);
         this.sprinklerIntervalCycles = Math.max(1, Math.round(intervalSec / 2.0f));
@@ -154,6 +158,20 @@ public final class AgroMachineService implements Listener {
     }
 
     public int getDefaultRadius() {
+        return defaultRadius;
+    }
+
+    public int getForestryRadius() {
+        return forestryRadius;
+    }
+
+    public int getRadiusFor(AgroMachineType type) {
+        if (type == AgroMachineType.AUTO_FISHER) {
+            return 1;
+        }
+        if (type == AgroMachineType.TREE_FORESTER) {
+            return forestryRadius;
+        }
         return defaultRadius;
     }
 
@@ -221,14 +239,15 @@ public final class AgroMachineService implements Listener {
         );
 
         // 3. 林業管理器
+        int forestrySize = forestryRadius * 2 + 1;
         registerMachine(
                 farmGroup,
                 AgroMachineType.TREE_FORESTER,
                 "&2&lSFU 林業管理器",
                 new String[]{
-                        "&7自動砍伐周圍 &f9×9 &7林區長成的樹木（最高支援 40 格大雲杉！）",
-                        "&7▪ 連通砍伐原木並清理樹葉，自動在樹根原位補種對應樹苗",
-                        "&7▪ 2×2 大型樹木砍伐後會自動把 4 格樹根全部補種樹苗",
+                        "&7預設自動砍伐周圍 &f" + forestrySize + "×" + forestrySize + " &7林區（可於介面切換「圍欄模式」）",
+                        "&7▪ 支援原版大樹（含 40 格大雲杉 2×2 全補種）與 &a黏液／ExoticGarden 果樹自動收果補種",
+                        "&7▪ 內建 9 格「&c過濾銷毀模式&7」，多餘樹苗／木棒自動銷毀不塞箱",
                         "&7▪ 工具槽放斧頭吃時運（多掉樹苗／蘋果）且&a不消耗耐久",
                         "&7▪ 產物優先自動輸出至旁貼箱子／木桶",
                         "",
@@ -392,17 +411,42 @@ public final class AgroMachineService implements Listener {
             block.setBlockData(wl, false);
         }
         Location dropLoc = block.getLocation().add(0.5, 0.5, 0.5);
+        List<ItemStack> toDrop = new ArrayList<>();
         if (removed.getTool() != null && !removed.getTool().getType().isAir()) {
-            block.getWorld().dropItemNaturally(dropLoc, removed.getTool());
+            toDrop.add(removed.getTool());
         }
-        for (ItemStack s : removed.getInputSlots()) {
-            if (s != null && !s.getType().isAir()) block.getWorld().dropItemNaturally(dropLoc, s);
+        removed.setTool(null);
+        // 林業管理器的 inputSlots 為「過濾銷毀範例槽（不消耗玩家物品）」，拆機時嚴禁掉落防刷物！
+        boolean dropInputs = removed.getType().hasInputSlots();
+        for (int i = 0; i < removed.getInputSlots().length; i++) {
+            ItemStack s = removed.getInputSlots()[i];
+            if (dropInputs && s != null && !s.getType().isAir()) {
+                toDrop.add(s);
+            }
+            removed.getInputSlots()[i] = null;
         }
-        for (ItemStack s : removed.getOutputSlots()) {
-            if (s != null && !s.getType().isAir()) block.getWorld().dropItemNaturally(dropLoc, s);
+        for (int i = 0; i < removed.getOutputSlots().length; i++) {
+            ItemStack s = removed.getOutputSlots()[i];
+            if (s != null && !s.getType().isAir()) {
+                toDrop.add(s);
+            }
+            removed.getOutputSlots()[i] = null;
         }
-        if (removed.getStoredExp() > 0) {
-            int dropXp = removed.getStoredExp();
+        int dropXp = removed.getStoredExp();
+        removed.setStoredExp(0);
+
+        // 關閉所有正檢視此機器的介面，徹底防止拆機重放 Stale Reference 刷物
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.getOpenInventory().getTopInventory().getHolder() instanceof AgroMachineMenu menu
+                    && menu.getRecord() == removed) {
+                online.closeInventory();
+            }
+        }
+
+        for (ItemStack s : toDrop) {
+            block.getWorld().dropItemNaturally(dropLoc, s);
+        }
+        if (dropXp > 0) {
             block.getWorld().spawn(dropLoc, ExperienceOrb.class, orb -> orb.setExperience(dropXp));
         }
         saveNowAsync();
@@ -483,6 +527,22 @@ public final class AgroMachineService implements Listener {
         }
     }
 
+    private boolean canAffectLocation(AgroMachineRecord rec, Location targetLoc, LandFlag flag) {
+        if (rec == null || targetLoc == null) {
+            return false;
+        }
+        ClaimManager cm = plugin.getClaimManager();
+        if (cm == null || !cm.settings().isEnabled()) {
+            return true;
+        }
+        Claim claim = cm.getClaimAt(targetLoc);
+        if (claim == null) {
+            return true;
+        }
+        org.bukkit.OfflinePlayer owner = Bukkit.getOfflinePlayer(rec.getOwnerUuid());
+        return cm.flagResolver().isAllowed(owner, claim, flag);
+    }
+
     // ---------- 1. 農田管理器 ----------
 
     private void tickCropHarvester(AgroMachineRecord rec, Block center) {
@@ -498,8 +558,12 @@ public final class AgroMachineService implements Listener {
             for (int dx = -r; dx <= r && harvestedThisTick < 12; dx++) {
                 for (int dz = -r; dz <= r && harvestedThisTick < 12; dz++) {
                     if (dx == 0 && dy == 0 && dz == 0) continue;
-                    Block b = world.getBlockAt(cx + dx, cy + dy, cz + dz);
+                    int bx = cx + dx, bz = cz + dz;
+                    if (!world.isChunkLoaded(bx >> 4, bz >> 4)) continue;
+                    Block b = world.getBlockAt(bx, cy + dy, bz);
                     Material mat = b.getType();
+                    if (mat.isAir() || isSlimefunManagedBlock(b)) continue;
+                    if (!canAffectLocation(rec, b.getLocation(), LandFlag.DESTROY)) continue;
 
                     if (mat == Material.MELON || mat == Material.PUMPKIN) {
                         b.setType(Material.AIR, true);
@@ -787,6 +851,7 @@ public final class AgroMachineService implements Listener {
         for (Entity e : nearby) {
             // 1. 剪羊毛
             if (e instanceof Sheep sheep && sheep.isAdult() && !sheep.isSheared() && !sheep.isDead()) {
+                if (!canAffectLocation(rec, sheep.getLocation(), LandFlag.ANIMAL_DAMAGE)) continue;
                 sheep.setSheared(true);
                 Material wool = dyeColorToWool(sheep.getColor());
                 int amt = ThreadLocalRandom.current().nextInt(1, 4);
@@ -797,6 +862,7 @@ public final class AgroMachineService implements Listener {
             }
             // 2. 擠牛奶（需耗材槽有空桶，每次巡檢擠 1 桶避免瞬間抽乾）
             if (!milkedOne && e instanceof Cow cow && cow.isAdult() && !cow.isDead()) {
+                if (!canAffectLocation(rec, cow.getLocation(), LandFlag.ANIMAL_DAMAGE)) continue;
                 if (consumeOneInput(rec.getInputSlots(), Material.BUCKET)) {
                     storeOutput(rec, center, new ItemStack(Material.MILK_BUCKET, 1));
                     world.spawnParticle(Particle.SPLASH, cow.getLocation().add(0, 0.8, 0), 6, 0.25, 0.25, 0.25, 0.02);
@@ -807,6 +873,7 @@ public final class AgroMachineService implements Listener {
             }
             // 3. 撿起雞蛋、羽毛、龜鱗、犰狳鱗片
             if (e instanceof Item itemEntity && itemEntity.isValid() && !itemEntity.isDead()) {
+                if (!canAffectLocation(rec, itemEntity.getLocation(), LandFlag.CONTAINER)) continue;
                 ItemStack stack = itemEntity.getItemStack();
                 if (RANCH_DROP_ITEMS.contains(stack.getType())) {
                     storeOutput(rec, center, stack.clone());
@@ -822,8 +889,13 @@ public final class AgroMachineService implements Listener {
         for (int dy = -2; dy <= 2; dy++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
-                    Block b = world.getBlockAt(cx + dx, cy + dy, cz + dz);
+                    int bx = cx + dx, bz = cz + dz;
+                    if (!world.isChunkLoaded(bx >> 4, bz >> 4)) continue;
+                    Block b = world.getBlockAt(bx, cy + dy, bz);
                     if (b.getType() != Material.BEEHIVE && b.getType() != Material.BEE_NEST) {
+                        continue;
+                    }
+                    if (!canAffectLocation(rec, b.getLocation(), LandFlag.CONTAINER)) {
                         continue;
                     }
                     if (b.getBlockData() instanceof Beehive hive && hive.getHoneyLevel() >= hive.getMaximumHoneyLevel()) {
@@ -871,29 +943,57 @@ public final class AgroMachineService implements Listener {
 
     // ---------- 3. 林業管理器 ----------
 
+    public FenceLoopScanner.ScanResult resolveForesterPen(AgroMachineRecord rec) {
+        World world = Bukkit.getWorld(rec.getWorldName());
+        if (world == null) {
+            return FenceLoopScanner.ScanResult.invalid("世界未載入。", List.of());
+        }
+        Block center = world.getBlockAt(rec.getX(), rec.getY(), rec.getZ());
+        // 林業圍欄給予充裕上限（周長 256 格、內部面積 1600 格 ≈ 40×40 大型造林區）
+        return FenceLoopScanner.scanPenWithVerticalFallback(center, 256, 1600);
+    }
+
     private void tickTreeForester(AgroMachineRecord rec, Block center) {
         // 每 2 個週期（4 秒）砍 1 棵樹，避免同 tick 一次砍多棵巨樹造成卡頓
         if (tickCounter % 2 != 0) {
             return;
         }
-        int r = defaultRadius;
         World world = center.getWorld();
         int cx = center.getX(), cy = center.getY(), cz = center.getZ();
         int fortune = rec.getTool() != null ? rec.getTool().getEnchantmentLevel(Enchantment.FORTUNE) : 0;
 
+        // 圍欄模式（optionFlag = true）：僅掃描封閉柵欄／石牆內部格點
+        if (rec.isOptionFlag()) {
+            FenceLoopScanner.ScanResult pen = resolveForesterPen(rec);
+            if (!pen.valid()) {
+                return;
+            }
+            for (FenceLoopScanner.TileCoord tile : pen.interiorTiles()) {
+                if (!world.isChunkLoaded(tile.x() >> 4, tile.z() >> 4)) {
+                    continue;
+                }
+                for (int dy = -2; dy <= 1; dy++) {
+                    Block base = world.getBlockAt(tile.x(), cy + dy, tile.z());
+                    if (tryFellTreeCandidate(rec, center, base, fortune)) {
+                        return;
+                    }
+                }
+            }
+            return;
+        }
+
+        // 預設林區模式（optionFlag = false）：以自身為中心 21×21（forestry-radius）
+        int r = forestryRadius;
         for (int dy = -2; dy <= 1; dy++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
-                    Block base = world.getBlockAt(cx + dx, cy + dy, cz + dz);
-                    Material logType = base.getType();
-                    if (!Tag.LOGS.isTagged(logType)) {
+                    int bx = cx + dx;
+                    int bz = cz + dz;
+                    if (!world.isChunkLoaded(bx >> 4, bz >> 4)) {
                         continue;
                     }
-                    if (!isTreeSoil(base.getRelative(BlockFace.DOWN).getType())) {
-                        continue;
-                    }
-                    // 往上檢查是否真的連著樹葉（避免誤砍木頭建築）
-                    if (fellTreeFromRoot(rec, center, base, logType, fortune)) {
+                    Block base = world.getBlockAt(bx, cy + dy, bz);
+                    if (tryFellTreeCandidate(rec, center, base, fortune)) {
                         return;
                     }
                 }
@@ -901,10 +1001,28 @@ public final class AgroMachineService implements Listener {
         }
     }
 
+    private boolean tryFellTreeCandidate(AgroMachineRecord rec, Block center, Block base, int fortune) {
+        Material logType = base.getType();
+        if (!Tag.LOGS.isTagged(logType)) {
+            return false;
+        }
+        if (!isTreeSoil(base.getRelative(BlockFace.DOWN).getType())) {
+            return false;
+        }
+        if (isSlimefunManagedBlock(base)) {
+            return false;
+        }
+        if (!canAffectLocation(rec, base.getLocation(), LandFlag.DESTROY)) {
+            return false;
+        }
+        return fellTreeFromRoot(rec, center, base, logType, fortune);
+    }
+
     private boolean fellTreeFromRoot(AgroMachineRecord rec, Block center, Block startRoot, Material logType, int fortune) {
         World world = startRoot.getWorld();
         int minY = startRoot.getY();
         int maxY = Math.min(world.getMaxHeight() - 1, minY + maxTreeHeight);
+        boolean slimefunEnabled = Bukkit.getPluginManager().isPluginEnabled("Slimefun");
 
         Set<Block> logs = new HashSet<>();
         ArrayDeque<Block> queue = new ArrayDeque<>();
@@ -918,10 +1036,16 @@ public final class AgroMachineService implements Listener {
                 for (int dy = 0; dy <= 1; dy++) {
                     for (int dz = -1; dz <= 1; dz++) {
                         if (dx == 0 && dy == 0 && dz == 0) continue;
-                        Block nb = cur.getRelative(dx, dy, dz);
-                        if (nb.getY() < minY || nb.getY() > maxY) continue;
+                        int nx = cur.getX() + dx;
+                        int ny = cur.getY() + dy;
+                        int nz = cur.getZ() + dz;
+                        if (ny < minY || ny > maxY || !world.isChunkLoaded(nx >> 4, nz >> 4)) continue;
+                        Block nb = world.getBlockAt(nx, ny, nz);
                         Material nbMat = nb.getType();
-                        if (nbMat == logType && logs.size() < 256 && logs.add(nb)) {
+                        if (nbMat == logType && logs.size() < 256
+                                && (!slimefunEnabled || BlockStorage.check(nb) == null)
+                                && canAffectLocation(rec, nb.getLocation(), LandFlag.DESTROY)
+                                && logs.add(nb)) {
                             queue.add(nb);
                         } else if (Tag.LEAVES.isTagged(nbMat)) {
                             foundLeaves = true;
@@ -935,16 +1059,49 @@ public final class AgroMachineService implements Listener {
             return false;
         }
 
-        // 收集鄰近樹葉（半徑 3 格內，最多 320 格）
+        // 收集鄰近樹葉（半徑 3 格內，最多 448 格），並偵測是否為 Slimefun／ExoticGarden 果樹
         Set<Block> leaves = new HashSet<>();
+        SlimefunItem sfTreeSapling = null;
+        boolean isSlimefunTree = false;
+
         for (Block log : logs) {
-            for (int dx = -3; dx <= 3 && leaves.size() < 320; dx++) {
-                for (int dy = -1; dy <= 2 && leaves.size() < 320; dy++) {
-                    for (int dz = -3; dz <= 3 && leaves.size() < 320; dz++) {
-                        Block nb = log.getRelative(dx, dy, dz);
-                        if (Tag.LEAVES.isTagged(nb.getType())) {
-                            leaves.add(nb);
+            for (int dx = -3; dx <= 3 && leaves.size() < 448; dx++) {
+                for (int dy = -1; dy <= 2 && leaves.size() < 448; dy++) {
+                    for (int dz = -3; dz <= 3 && leaves.size() < 448; dz++) {
+                        int nx = log.getX() + dx;
+                        int ny = log.getY() + dy;
+                        int nz = log.getZ() + dz;
+                        if (ny < world.getMinHeight() || ny >= world.getMaxHeight() || !world.isChunkLoaded(nx >> 4, nz >> 4)) {
+                            continue;
                         }
+                        Block nb = world.getBlockAt(nx, ny, nz);
+                        if (!Tag.LEAVES.isTagged(nb.getType())) {
+                            continue;
+                        }
+                        if (!canAffectLocation(rec, nb.getLocation(), LandFlag.DESTROY)) {
+                            continue;
+                        }
+                        SlimefunItem sfLeaf = slimefunEnabled ? BlockStorage.check(nb) : null;
+                        if (sfLeaf != null) {
+                            ItemStack sfItemStack = sfLeaf.getItem();
+                            boolean isSaplingMat = sfItemStack != null && Tag.SAPLINGS.isTagged(sfItemStack.getType());
+                            if (!isDecayableSlimefunLeafIdSafe(sfLeaf.getId(), isSaplingMat)) {
+                                // 非樹葉／果樹類的 Slimefun 方塊（如裝飾機件）跳過不破壞
+                                continue;
+                            }
+                            if (sfTreeSapling != null && !sfTreeSapling.getId().equals(sfLeaf.getId())) {
+                                // 相鄰另一種不同 ExoticGarden 果樹的樹葉，跳過避免跨樹誤清或混種
+                                continue;
+                            }
+                            isSlimefunTree = true;
+                            if (sfTreeSapling == null && isSaplingTaggedSlimefunLeafIdSafe(sfLeaf.getId(), isSaplingMat)) {
+                                sfTreeSapling = sfLeaf;
+                            }
+                        } else if (!isSlimefunTree && nb.getBlockData() instanceof org.bukkit.block.data.type.Leaves leafData && leafData.isPersistent()) {
+                            // 保護玩家手擺的裝飾樹葉（非黏液果樹時）
+                            continue;
+                        }
+                        leaves.add(nb);
                     }
                 }
             }
@@ -962,48 +1119,150 @@ public final class AgroMachineService implements Listener {
         int logCount = logs.size();
         while (logCount > 0) {
             int batch = Math.min(64, logCount);
-            storeOutput(rec, center, new ItemStack(logType, batch));
+            storeOutputWithFilter(rec, center, new ItemStack(logType, batch));
             logCount -= batch;
         }
 
-        Material saplingMat = logToSapling(logType);
+        Material vanillaSaplingMat = logToSapling(logType);
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         double saplingChance = Math.min(0.20, 0.05 + 0.025 * fortune);
+        double sfSaplingChance = Math.min(0.12, 0.04 + 0.015 * fortune);
         double appleChance = Math.min(0.06, 0.008 + 0.008 * fortune);
-        boolean dropsApple = (logType == Material.OAK_LOG || logType == Material.DARK_OAK_LOG);
+        boolean dropsApple = !isSlimefunTree && (logType == Material.OAK_LOG || logType == Material.DARK_OAK_LOG);
         int extraSaplings = 0;
+        int extraSfSaplings = 0;
         int apples = 0;
         int sticks = 0;
 
         for (Block leaf : leaves) {
-            leaf.setType(Material.AIR, false);
-            if (saplingMat != null && rng.nextDouble() < saplingChance) extraSaplings++;
-            if (dropsApple && rng.nextDouble() < appleChance) apples++;
-            if (rng.nextDouble() < 0.02) sticks++;
-        }
-
-        // 在所有樹根位置自動補種對應樹苗
-        if (saplingMat != null) {
-            for (Block rootPos : rootPositions) {
-                if (rootPos.getType().isAir() && isTreeSoil(rootPos.getRelative(BlockFace.DOWN).getType())) {
-                    rootPos.setType(saplingMat, false);
+            SlimefunItem sfLeaf = slimefunEnabled ? BlockStorage.check(leaf) : null;
+            // 收穫懸掛於果樹葉正下方的 ExoticGarden 果實頭顱（嚴格排除所有黏液頭顱機器並檢查領地！）
+            if (slimefunEnabled) {
+                Block below = leaf.getRelative(BlockFace.DOWN);
+                if (FastLeafDecayManager.isHangingSlimefunFruitMaterial(below.getType())
+                        && canAffectLocation(rec, below.getLocation(), LandFlag.DESTROY)) {
+                    SlimefunItem sfFruit = BlockStorage.check(below);
+                    if (FastLeafDecayManager.isHarvestableSlimefunFruit(below, sfFruit)) {
+                        BlockStorage.clearBlockInfo(below);
+                        below.setType(Material.AIR, false);
+                        ItemStack fruitDrop = sfFruit.getItem().clone();
+                        fruitDrop.setAmount(1);
+                        storeOutputWithFilter(rec, center, fruitDrop);
+                    }
                 }
             }
+
+            if (sfLeaf != null) {
+                BlockStorage.clearBlockInfo(leaf);
+                if (sfTreeSapling != null && extraSfSaplings < 4 && rng.nextDouble() < sfSaplingChance) {
+                    extraSfSaplings++;
+                }
+            } else if (!isSlimefunTree) {
+                if (vanillaSaplingMat != null && rng.nextDouble() < saplingChance) extraSaplings++;
+                if (dropsApple && rng.nextDouble() < appleChance) apples++;
+                if (rng.nextDouble() < 0.02) sticks++;
+            }
+            leaf.setType(Material.AIR, false);
         }
 
-        if (extraSaplings > 0 && saplingMat != null) {
-            storeOutput(rec, center, new ItemStack(saplingMat, Math.min(64, extraSaplings)));
+        // 在所有樹根位置自動補種對應樹苗（Slimefun／ExoticGarden 果樹原地補種真正果樹苗＋寫入 BlockStorage！）
+        if (sfTreeSapling != null) {
+            ItemStack template = sfTreeSapling.getItem();
+            Material plantMat = (template != null && Tag.SAPLINGS.isTagged(template.getType()))
+                    ? template.getType()
+                    : (vanillaSaplingMat != null ? vanillaSaplingMat : Material.OAK_SAPLING);
+            for (Block rootPos : rootPositions) {
+                if (rootPos.getType().isAir() && isTreeSoil(rootPos.getRelative(BlockFace.DOWN).getType())) {
+                    rootPos.setType(plantMat, false);
+                    BlockStorage.store(rootPos, sfTreeSapling.getId());
+                }
+            }
+            if (extraSfSaplings > 0 && template != null) {
+                ItemStack sfDrop = template.clone();
+                sfDrop.setAmount(Math.min(64, extraSfSaplings));
+                storeOutputWithFilter(rec, center, sfDrop);
+            }
+        } else if (vanillaSaplingMat != null) {
+            for (Block rootPos : rootPositions) {
+                if (rootPos.getType().isAir() && isTreeSoil(rootPos.getRelative(BlockFace.DOWN).getType())) {
+                    rootPos.setType(vanillaSaplingMat, false);
+                }
+            }
+            if (extraSaplings > 0) {
+                storeOutputWithFilter(rec, center, new ItemStack(vanillaSaplingMat, Math.min(64, extraSaplings)));
+            }
         }
         if (apples > 0) {
-            storeOutput(rec, center, new ItemStack(Material.APPLE, Math.min(64, apples)));
+            storeOutputWithFilter(rec, center, new ItemStack(Material.APPLE, Math.min(64, apples)));
         }
         if (sticks > 0) {
-            storeOutput(rec, center, new ItemStack(Material.STICK, Math.min(64, sticks)));
+            storeOutputWithFilter(rec, center, new ItemStack(Material.STICK, Math.min(64, sticks)));
         }
 
         world.spawnParticle(Particle.HAPPY_VILLAGER, startRoot.getLocation().add(0.5, 1.0, 0.5), 10, 0.5, 0.5, 0.5, 0);
         dirty = true;
         return true;
+    }
+
+    private static boolean isSlimefunManagedBlock(Block block) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+            return false;
+        }
+        return BlockStorage.check(block) != null;
+    }
+
+    private static boolean isDecayableSlimefunLeafIdSafe(String sfId, boolean isSaplingMat) {
+        if (isSaplingMat) return true;
+        if (sfId == null || sfId.isBlank()) return false;
+        String upper = sfId.toUpperCase(java.util.Locale.ROOT);
+        return upper.endsWith("_SAPLING")
+                || upper.endsWith("_LEAVES")
+                || upper.endsWith("_LEAF")
+                || upper.endsWith("_BUSH")
+                || upper.endsWith("_TREE");
+    }
+
+    private static boolean isSaplingTaggedSlimefunLeafIdSafe(String sfId, boolean isSaplingMat) {
+        if (isSaplingMat) return true;
+        return sfId != null && sfId.toUpperCase(java.util.Locale.ROOT).endsWith("_SAPLING");
+    }
+
+    private void storeOutputWithFilter(AgroMachineRecord rec, Block center, ItemStack item) {
+        if (item == null || item.getType().isAir() || item.getAmount() <= 0) {
+            return;
+        }
+        if (rec.getType() == AgroMachineType.TREE_FORESTER
+                && rec.isDestroyFilterEnabled()
+                && matchesDestroyFilter(item, rec.getInputSlots())) {
+            // 命中過濾銷毀黑名單：直接安靜銷毀不佔用箱子與輸出槽
+            return;
+        }
+        storeOutput(rec, center, item);
+    }
+
+    public static boolean matchesDestroyFilter(ItemStack candidate, ItemStack[] filterSlots) {
+        if (candidate == null || candidate.getType().isAir() || filterSlots == null) {
+            return false;
+        }
+        String candSfId = resolveSlimefunId(candidate);
+        Material candMat = candidate.getType();
+        for (ItemStack slot : filterSlots) {
+            if (slot == null || slot.getType().isAir()) continue;
+            String filterSfId = resolveSlimefunId(slot);
+            if (AgroMachineRecord.matchesDestroyFilterKey(candSfId, candMat, filterSfId, slot.getType())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String resolveSlimefunId(ItemStack item) {
+        try {
+            SlimefunItem sf = SlimefunItem.getByItem(item);
+            return sf != null ? sf.getId() : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     // ---------- 4. 溫室灑水器 ----------
@@ -1048,7 +1307,10 @@ public final class AgroMachineService implements Listener {
         for (int dy = -2; dy <= 1; dy++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
-                    Block b = world.getBlockAt(cx + dx, cy + dy, cz + dz);
+                    int bx = cx + dx, bz = cz + dz;
+                    if (!world.isChunkLoaded(bx >> 4, bz >> 4)) continue;
+                    Block b = world.getBlockAt(bx, cy + dy, bz);
+                    if (!canAffectLocation(rec, b.getLocation(), LandFlag.BUILD)) continue;
                     BlockData data = b.getBlockData();
                     // 1. 自動幫 9×9 耕地保濕
                     if (data instanceof Farmland farmland && farmland.getMoisture() < farmland.getMaximumMoisture()) {
@@ -1242,7 +1504,24 @@ public final class AgroMachineService implements Listener {
             }
         }
 
-        int r = (rec.getType() == AgroMachineType.AUTO_FISHER) ? 1 : defaultRadius;
+        if (rec.getType() == AgroMachineType.TREE_FORESTER && rec.isOptionFlag()) {
+            FenceLoopScanner.ScanResult pen = resolveForesterPen(rec);
+            if (pen.valid()) {
+                for (FenceLoopScanner.TileCoord tc : pen.perimeterTiles()) {
+                    player.spawnParticle(Particle.DUST, new Location(world, tc.x() + 0.5, rec.getY() + 1.15, tc.z() + 0.5), 2, 0.1, 0.1, 0.1, green);
+                }
+                player.sendActionBar(BaseMenu.colorizeItemText("&a🌲 圍欄模式有效！管理林區面積：&f" + pen.interiorTiles().size() + " 格"));
+            } else {
+                Particle.DustOptions red = new Particle.DustOptions(Color.fromRGB(255, 70, 70), 1.3f);
+                for (Block err : pen.errorBlocks()) {
+                    player.spawnParticle(Particle.DUST, err.getLocation().add(0.5, 1.15, 0.5), 6, 0.15, 0.15, 0.15, red);
+                }
+                player.sendMessage(BaseMenu.colorizeItemText("&c[林業管理器·圍欄模式] " + pen.errorMessage()));
+            }
+            return;
+        }
+
+        int r = getRadiusFor(rec.getType());
         int cx = rec.getX(), cy = rec.getY(), cz = rec.getZ();
         for (int dx = -r; dx <= r; dx++) {
             player.spawnParticle(Particle.DUST, new Location(world, cx + dx + 0.5, cy + 0.8, cz - r + 0.5), 2, 0.05, 0.05, 0.05, green);
@@ -1260,11 +1539,14 @@ public final class AgroMachineService implements Listener {
         }
         ItemStack remaining = item.clone();
 
-        // 1. 優先輸出至相鄰箱子／木桶
+        // 1. 優先輸出至相鄰箱子／木桶（驗證領地 CONTAINER 權限防跨界塞箱）
         for (BlockFace face : ALL_FACES) {
             Block nb = center.getRelative(face);
             Material mat = nb.getType();
             if (mat == Material.CHEST || mat == Material.TRAPPED_CHEST || mat == Material.BARREL) {
+                if (!canAffectLocation(rec, nb.getLocation(), LandFlag.CONTAINER)) {
+                    continue;
+                }
                 if (nb.getState() instanceof Container container) {
                     Inventory inv = container.getInventory();
                     HashMap<Integer, ItemStack> overflow = inv.addItem(remaining);

@@ -124,15 +124,6 @@ public class TreeChopManager implements Listener {
         if (activeFellingPlayers.contains(player.getUniqueId())) {
             return;
         }
-        if (!isChopEnabledFor(player)) {
-            return;
-        }
-
-        boolean shouldTrigger = invertSneak ? player.isSneaking() : !player.isSneaking();
-        if (!shouldTrigger) {
-            return;
-        }
-
         Block startBlock = event.getBlock();
         if (!isChoppableLog(startBlock.getType())) {
             return;
@@ -141,8 +132,27 @@ public class TreeChopManager implements Listener {
             return;
         }
 
+        if (!isChopEnabledFor(player)) {
+            if (fastLeafDecay && plugin.getFastLeafDecayManager() != null) {
+                plugin.getFastLeafDecayManager().onManualLogBroken(startBlock);
+            }
+            return;
+        }
+
+        boolean shouldTrigger = invertSneak ? player.isSneaking() : !player.isSneaking();
+        if (!shouldTrigger) {
+            // 即使玩家蹲下單格手動砍伐，若打破的是黏液科技／ExoticGarden 果樹最後一截原木仍通知快速凋零防浮空
+            if (fastLeafDecay && plugin.getFastLeafDecayManager() != null) {
+                plugin.getFastLeafDecayManager().onManualLogBroken(startBlock);
+            }
+            return;
+        }
+
         ItemStack axe = player.getInventory().getItemInMainHand();
         if (!isAxe(axe)) {
+            if (fastLeafDecay && plugin.getFastLeafDecayManager() != null) {
+                plugin.getFastLeafDecayManager().onManualLogBroken(startBlock);
+            }
             return;
         }
         // 若玩家正在發動 mcMMO 伐木主動技（Tree Feller），自動暫讓給 mcMMO 避免雙重觸發
@@ -153,12 +163,18 @@ public class TreeChopManager implements Listener {
         // 排除 Slimefun 原生伐木專用工具（如伐木斧），避免與 Slimefun 內建 BlockBreakHandler 雙重觸發
         SlimefunItem heldSf = SlimefunItem.getByItem(axe);
         if (heldSf != null && "LUMBER_AXE".equalsIgnoreCase(heldSf.getId())) {
+            if (fastLeafDecay && plugin.getFastLeafDecayManager() != null) {
+                plugin.getFastLeafDecayManager().onManualLogBroken(startBlock);
+            }
             return;
         }
 
         TreeScanResult scan = scanTree(player, startBlock);
         if (scan.logs().size() <= 1 || scan.naturalLeavesCount() < minNaturalLeaves) {
-            // 單格原木或無自然樹葉（玩家建築原木），放行原版單格破壞
+            // 單格原木或無自然樹葉（玩家建築原木），放行原版單格破壞；若鄰接黏液果樹葉則通知快速凋零
+            if (fastLeafDecay && plugin.getFastLeafDecayManager() != null) {
+                plugin.getFastLeafDecayManager().onManualLogBroken(startBlock);
+            }
             return;
         }
 
@@ -313,7 +329,10 @@ public class TreeChopManager implements Listener {
                         Material type = neighbor.getType();
 
                         if (Tag.LEAVES.isTagged(type)) {
-                            if (neighbor.getBlockData() instanceof Leaves leaves && !leaves.isPersistent()) {
+                            boolean isNaturalLeaf = (neighbor.getBlockData() instanceof Leaves leaves && !leaves.isPersistent());
+                            boolean isSfLeaf = plugin.getFastLeafDecayManager() != null
+                                    && plugin.getFastLeafDecayManager().isSlimefunTreeLeafBlock(neighbor);
+                            if (isNaturalLeaf || isSfLeaf) {
                                 candidateLeaves.add(neighbor.getLocation());
                             }
                             continue;
@@ -363,10 +382,12 @@ public class TreeChopManager implements Listener {
                 for (int dy = 0; dy <= 2; dy++) {
                     for (int dz = -1; dz <= 1; dz++) {
                         Block b = topLog.getRelative(dx, dy, dz);
-                        if (Tag.LEAVES.isTagged(b.getType())
-                                && b.getBlockData() instanceof Leaves leaves
-                                && !leaves.isPersistent()) {
-                            candidateLeaves.add(b.getLocation());
+                        if (Tag.LEAVES.isTagged(b.getType()) && b.getBlockData() instanceof Leaves leaves) {
+                            boolean isSfLeaf = plugin.getFastLeafDecayManager() != null
+                                    && plugin.getFastLeafDecayManager().isSlimefunTreeLeafBlock(b);
+                            if (!leaves.isPersistent() || isSfLeaf) {
+                                candidateLeaves.add(b.getLocation());
+                            }
                         }
                     }
                 }

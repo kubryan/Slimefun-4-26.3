@@ -158,8 +158,10 @@ farm-manager:
 agro-machines:
   enabled: true
   max-per-type-per-player: 4
-  # 預設作用半徑（4 = 9×9）
+  # 農田／牧場／灑水器預設作用半徑（4 = 9×9，剛好對齊中央單格水源濕潤範圍）
   radius: 4
+  # 林業管理器專屬作用半徑（預設 10 = 21×21，可調範圍 4～16，方便種植多棵 2×2 大樹）
+  forestry-radius: 10
   # 林業管理器向上砍伐最大高度（預設 40 格，支援大型雲杉／大型叢林木）
   max-tree-height: 40
   # 溫室灑水器平衡參數（耕地保濕仍即時維持，以下控制生長催熟速率）
@@ -225,6 +227,8 @@ phantom-control:
 anvil-penalty:
   enabled: true
   remove-too-expensive-cap: true
+  # 若左右任一物品含有「超過原版上限的附魔」（如幸運方塊時運 X、效率 X），不放寬原版 40 級上限（保留黏液科技自動鐵砧價值；純改名仍放行）
+  block-over-max-enchant-cap-bypass: true
   # 解除上限後允許的最大等級（超過 40 級時會以 ActionBar 顯示實際等級）
   max-repair-cost: 999
   # 若設為 39 則會將超過 39 級的花費封頂在 39 級（Java／基岩版都不會出現紅字「太貴了！」）；0 代表照真實等級扣除
@@ -285,3 +289,7 @@ xp-orb:
   show-label: true
   # 智慧經驗修補（優先修耐久比例最低的裝備，修滿後剩餘 XP 全數進經驗條）
   smart-mending: true
+
+# 界伏盒免放置開啟（主手手持界伏盒右鍵空氣或 /shulker 開啟 27 格介面；鎖格防複製、死亡優先寫回）
+shulker-open-in-hand:
+  enabled: true
