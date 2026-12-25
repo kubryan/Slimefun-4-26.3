@@ -26,6 +26,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockFormEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -121,6 +123,76 @@ public final class CopperOxidationManager implements Listener {
             for (int i = 0; i < stages.length; i++) {
                 copperIndex.put(stages[i], new CopperEntry(stages, i));
             }
+        }
+    }
+
+    /**
+     * 全域保護：攔截所有 Slimefun 銅方塊（例如庫存線纜、通量輸入／輸出點）之自然氧化、雷擊去蠟或實體變更。
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSlimefunCopperOxidation(BlockFormEvent event) {
+        Block block = event.getBlock();
+        if (!isAnyCopperBlock(block.getType())) {
+            return;
+        }
+        if (isSlimefunBlock(block)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSlimefunCopperEntityChange(EntityChangeBlockEvent event) {
+        Block block = event.getBlock();
+        if (!isAnyCopperBlock(block.getType())) {
+            return;
+        }
+        if (isSlimefunBlock(block)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * 全域保護：防止玩家手持任何斧頭（特別是蹲下右鍵繞過 Slimefun 介面時）把 Slimefun 上蠟銅方塊刮蠟導致生鏽。
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSlimefunCopperScrapeGuard(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK) {
+            return;
+        }
+        Block block = event.getClickedBlock();
+        if (block == null || !isAnyCopperBlock(block.getType())) {
+            return;
+        }
+        ItemStack tool = event.getItem();
+        if (tool == null || !tool.getType().name().endsWith("_AXE")) {
+            return;
+        }
+        if (!isSlimefunBlock(block)) {
+            return;
+        }
+        // 未蹲下且方塊為通量節點時，保留 Slimefun BlockUseHandler 開啟 GUI（其內部已 cancel 原版事件不刮蠟）；
+        // 其餘情況（蹲下右鍵或無互動 GUI 的銅線纜）一律攔截，防止原版斧頭刮蠟
+        if (!event.getPlayer().isSneaking()) {
+            try {
+                SlimefunItem sf = BlockStorage.check(block);
+                if (sf != null && ("SFU_FLUX_PLUG".equals(sf.getId()) || "SFU_FLUX_POINT".equals(sf.getId()))) {
+                    return;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        event.setCancelled(true);
+    }
+
+    private boolean isAnyCopperBlock(Material mat) {
+        return mat != null && (copperIndex.containsKey(mat) || isWaxedCopperBlock(mat));
+    }
+
+    private static boolean isSlimefunBlock(Block block) {
+        try {
+            return BlockStorage.hasBlockInfo(block);
+        } catch (Throwable ignored) {
+            return false;
         }
     }
 

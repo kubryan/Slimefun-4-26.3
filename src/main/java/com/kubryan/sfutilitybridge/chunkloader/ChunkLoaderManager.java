@@ -7,8 +7,10 @@ import com.kubryan.sfutilitybridge.land.Claim;
 import com.kubryan.sfutilitybridge.land.ClaimManager;
 import com.kubryan.sfutilitybridge.land.LandFlag;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -20,6 +22,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -420,6 +423,84 @@ public class ChunkLoaderManager implements Listener {
             reconcileTickets();
             saveNowAsync();
         }
+    }
+
+    /**
+     * 從管理介面一鍵無損拆除並收回區塊加載器（解決強化深板岩／哭泣黑曜石挖掘過慢問題，保留原材質不變）。
+     *
+     * @return 是否成功收回
+     */
+    public boolean dismantleAndPickup(Player player, ChunkLoaderRecord record) {
+        if (player == null || record == null) {
+            return false;
+        }
+        Location loc = record.toLocation();
+        if (loc == null || loc.getWorld() == null) {
+            return false;
+        }
+        Block block = loc.getBlock();
+        boolean isOwnerOrAdmin = player.getUniqueId().equals(record.getOwnerUuid())
+                || player.hasPermission("sfutilitybridge.admin");
+        if (!isOwnerOrAdmin) {
+            ClaimManager cm = plugin.getClaimManager();
+            if (cm != null && cm.settings().isEnabled()) {
+                Claim claim = cm.getClaimAt(loc);
+                if (claim != null) {
+                    boolean canBreak = cm.flagResolver().isAllowed(player, claim, LandFlag.DESTROY)
+                            && cm.flagResolver().isAllowed(player, claim, LandFlag.SF_MACHINE_BREAK);
+                    if (!canBreak) {
+                        player.sendMessage(BaseMenu.colorizeItemText("&c你沒有權限拆除並收回他人的區塊加載器。"));
+                        return false;
+                    }
+                }
+            } else {
+                player.sendMessage(BaseMenu.colorizeItemText("&c僅主人（" + record.getOwnerName() + "）可透過介面收回此加載器。"));
+                return false;
+            }
+        }
+
+        String key = record.getBlockKey();
+        ChunkLoaderRecord removed = loaders.remove(key);
+        if (removed == null) {
+            return false;
+        }
+        fuelAlertStates.remove(key);
+
+        try {
+            BlockStorage.clearBlockInfo(block);
+        } catch (Throwable ignored) {
+        }
+        block.setType(Material.AIR, true);
+
+        // 將燃料緩存區全部退還至玩家背包（滿則掉在腳下）
+        for (int i = 0; i < ChunkLoaderRecord.FUEL_BUFFER_SIZE; i++) {
+            ItemStack item = removed.getFuelBufferItem(i);
+            if (item != null && !item.getType().isAir() && item.getAmount() > 0) {
+                removed.setFuelBufferItem(i, null);
+                Map<Integer, ItemStack> left = player.getInventory().addItem(item);
+                for (ItemStack extra : left.values()) {
+                    player.getWorld().dropItemNaturally(player.getLocation(), extra);
+                }
+            }
+        }
+
+        // 將區塊加載器本體（帶有 Slimefun 物品資料）直接放進玩家背包（滿則掉在腳下）
+        SlimefunItem sfItem = SlimefunItem.getById(removed.isAdvanced() ? ADVANCED_LOADER_ID : BASIC_LOADER_ID);
+        if (sfItem != null && sfItem.getItem() != null) {
+            Map<Integer, ItemStack> left = player.getInventory().addItem(sfItem.getItem().clone());
+            for (ItemStack extra : left.values()) {
+                player.getWorld().dropItemNaturally(player.getLocation(), extra);
+            }
+        }
+
+        reconcileTickets();
+        saveNowAsync();
+        player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.8f, 1.15f);
+        player.sendMessage(BaseMenu.colorizeItemText(
+                "&a已安全拆除並收回 " + (removed.isAdvanced() ? "&d進階區塊加載器" : "&b區塊加載器")
+                        + " &a至背包！（未消耗的緩存燃料已一併退還）"
+        ));
+        return true;
     }
 
     public ChunkLoaderRecord getLoaderAt(Block block) {
@@ -881,6 +962,31 @@ public class ChunkLoaderManager implements Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         Bukkit.getScheduler().runTaskLater(plugin, this::reconcileTickets, 2L);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onLoaderBlockBreakFallback(BlockBreakEvent event) {
+        Block block = event.getBlock();
+        ChunkLoaderRecord rec = getLoaderAt(block);
+        if (rec == null) {
+            return;
+        }
+        // 若 Slimefun BlockStorage 正常存在，交由 BlockBreakHandler 處理（避免重複掉落）
+        try {
+            if (BlockStorage.check(block) != null) {
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
+        // 退避救援：當 BlockStorage 意外脫鉤時仍完整退還燃料緩存與加載器本體（生存模式）
+        unregisterBrokenLoader(block);
+        if (event.getPlayer().getGameMode() != GameMode.CREATIVE) {
+            event.setDropItems(false);
+            SlimefunItem sfItem = SlimefunItem.getById(rec.isAdvanced() ? ADVANCED_LOADER_ID : BASIC_LOADER_ID);
+            if (sfItem != null && sfItem.getItem() != null) {
+                block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.5, 0.5), sfItem.getItem().clone());
+            }
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

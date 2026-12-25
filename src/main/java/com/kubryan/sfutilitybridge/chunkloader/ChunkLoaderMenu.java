@@ -33,9 +33,11 @@ public class ChunkLoaderMenu extends BaseMenu {
     private static final int SLOT_FUEL = 14;
     private static final int SLOT_PREVIEW = 15;
     private static final int SLOT_INFO = 16;
+    private static final int SLOT_DISMANTLE = 22;
 
     private final ChunkLoaderManager manager;
     private final ChunkLoaderRecord record;
+    private boolean confirmDismantle = false;
 
     public ChunkLoaderMenu(
             SFUtilityBridge plugin,
@@ -184,6 +186,37 @@ public class ChunkLoaderMenu extends BaseMenu {
                         "&e▸ 點擊重新整理狀態"
                 )
         );
+
+        // 22: 一鍵拆除並收回加載器（免苦挖強化深板岩／哭泣黑曜石，二次點擊防誤觸）
+        if (!confirmDismantle) {
+            setButton(
+                    SLOT_DISMANTLE,
+                    "dismantle_prompt",
+                    Material.NETHERITE_PICKAXE,
+                    "&e&l拆除並收回加載器",
+                    List.of(
+                            "&7一鍵拆除此區塊加載器並直接收回背包",
+                            "&7緩存區內未消耗的燃料也會一併退還",
+                            "&8（免徒手慢挖哭泣黑曜石／強化深板岩）",
+                            "",
+                            "&e▸ 點擊進入收回確認"
+                    )
+            );
+        } else {
+            setButton(
+                    SLOT_DISMANTLE,
+                    "dismantle_confirm",
+                    Material.RED_WOOL,
+                    "&c&l⚠ 再次點擊確認拆除收回",
+                    List.of(
+                            "&7將立即移除此方塊、釋放區塊載入票券",
+                            "&7並把加載器本體與緩存燃料退還至你的背包",
+                            "&8（當前燃燒槽剩餘秒數不會退還）",
+                            "",
+                            "&c▸ 立即確認收回"
+                    )
+            );
+        }
     }
 
     private void setButton(int slot, String action, Material material, String name, List<String> loreLines) {
@@ -253,8 +286,20 @@ public class ChunkLoaderMenu extends BaseMenu {
                         s -> s.replace("%range%", record.getRangeLabel()));
             }
             case "refresh" -> {
+                confirmDismantle = false;
                 playClickSound(viewer);
                 refresh();
+            }
+            case "dismantle_prompt" -> {
+                confirmDismantle = true;
+                playClickSound(viewer);
+                refresh();
+            }
+            case "dismantle_confirm" -> {
+                viewer.closeInventory();
+                if (!manager.dismantleAndPickup(viewer, record)) {
+                    playErrorSound(viewer);
+                }
             }
             default -> {
             }

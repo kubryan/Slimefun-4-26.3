@@ -110,6 +110,10 @@ public class ChunkLoaderSlimefunRegistry {
             addItemHandler(new BlockBreakHandler(false, false) {
                 @Override
                 public void onPlayerBreak(@NotNull BlockBreakEvent e, @NotNull ItemStack item, @NotNull List<ItemStack> drops) {
+                    if (e.getPlayer().getGameMode() != org.bukkit.GameMode.CREATIVE) {
+                        // 確保哭泣的黑曜石／強化深板岩不論挖掘工具階級，於生存模式皆必掉回區塊加載器本體
+                        e.setDropItems(true);
+                    }
                     manager.unregisterBrokenLoader(e.getBlock());
                 }
             });
