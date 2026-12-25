@@ -340,7 +340,8 @@ public class AutoSortManager implements Listener {
         }
         org.bukkit.inventory.InventoryHolder topHolder = event.getView().getTopInventory().getHolder();
         if (topHolder instanceof com.kubryan.sfutilitybridge.gui.BaseMenu
-                || topHolder instanceof com.kubryan.sfutilitybridge.gui.LinkedInventoryMenu) {
+                || topHolder instanceof com.kubryan.sfutilitybridge.gui.LinkedInventoryMenu
+                || topHolder instanceof com.kubryan.sfutilitybridge.shulker.ShulkerOpenInHandManager.ShulkerSessionHolder) {
             return;
         }
         if (event.getClick() != ClickType.SHIFT_RIGHT) {

@@ -309,6 +309,10 @@ public class BedrockFormManager {
         return toolDecorForms.openItemFrameEditorForm(player, frame);
     }
 
+    public boolean openPaintingSwitchForm(Player player, org.bukkit.entity.Painting painting) {
+        return toolDecorForms.openPaintingSwitchForm(player, painting);
+    }
+
     public boolean openPortalForm(Player player, com.kubryan.sfutilitybridge.portal.PortalModels.PortalNode node) {
         return portalForms.openPortalForm(player, node);
     }

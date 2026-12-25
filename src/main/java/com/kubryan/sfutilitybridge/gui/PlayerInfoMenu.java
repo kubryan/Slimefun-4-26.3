@@ -246,7 +246,7 @@ public class PlayerInfoMenu extends BaseMenu {
             }
             case "back-main" -> {
                 playClickSound(player);
-                new MainMenu(plugin, player, MainMenu.Category.EXPLORATION).open();
+                new MainMenu(plugin, player).open();
             }
             default -> {
             }

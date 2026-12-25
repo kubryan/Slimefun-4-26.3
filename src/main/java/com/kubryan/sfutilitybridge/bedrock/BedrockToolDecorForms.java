@@ -247,4 +247,144 @@ final class BedrockToolDecorForms {
             return false;
         }
     }
+
+    boolean openPaintingSwitchForm(Player player, org.bukkit.entity.Painting painting) {
+        if (painting == null || !painting.isValid() || painting.isDead() || !support.isAvailableFor(player)) {
+            return false;
+        }
+        List<Art> allArts = com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.loadAllArtsSorted();
+        java.util.Map<Art, com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.FitFailure> fitCache = new java.util.HashMap<>(allArts.size());
+        int totalFit = 0;
+        for (Art art : allArts) {
+            var fit = com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.evaluateFit(plugin, player, painting, art);
+            fitCache.put(art, fit);
+            if (fit.isFit()) {
+                totalFit++;
+            }
+        }
+
+        Art current = painting.getArt();
+        String currentName = com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.formatDisplayName(
+                com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.resolveKeyValue(current));
+        String currentSize = com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.formatSizeLabel(current.getBlockWidth(), current.getBlockHeight());
+
+        com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.SizeFilter[] filters =
+                com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.SizeFilter.values();
+        List<String> buttons = new ArrayList<>(filters.length + 1);
+        for (var filter : filters) {
+            int matchCount = 0;
+            int fitCount = 0;
+            for (Art art : allArts) {
+                if (filter.matches(art.getBlockWidth(), art.getBlockHeight())) {
+                    matchCount++;
+                    if (fitCache.get(art).isFit()) {
+                        fitCount++;
+                    }
+                }
+            }
+            String color = fitCount > 0 ? "§b§l" : "§8";
+            buttons.add(color + filter.displayName() + "§r\n§7可放入 §a" + fitCount + " §7/ §f" + matchCount + " 幅");
+        }
+        buttons.add("§7關閉選單");
+
+        String content = "§7目前畫作：§e" + currentName + " §7(" + currentSize + ")\n"
+                + "§7牆面朝向：§f" + com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.formatFacingZh(painting.getFacing())
+                + " §8| §7可放入：§a" + totalFit + " §7/ §f" + allArts.size() + " 幅\n"
+                + "§7請選擇尺寸分類：";
+
+        return support.sendSimpleForm(
+                player,
+                "§6§l畫作切換器",
+                content,
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < filters.length) {
+                        support.playClickSound(player);
+                        openPaintingCategoryForm(player, painting, filters[idx]);
+                    }
+                },
+                null
+        );
+    }
+
+    private boolean openPaintingCategoryForm(
+            Player player,
+            org.bukkit.entity.Painting painting,
+            com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.SizeFilter filter
+    ) {
+        if (painting == null || !painting.isValid() || painting.isDead()) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.painting-gone",
+                    "&c目標畫作已消失或被拆除，已關閉畫作切換器。");
+            return false;
+        }
+        if (!support.isAvailableFor(player)) {
+            return false;
+        }
+
+        List<Art> allArts = com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.loadAllArtsSorted();
+        List<Art> fittingArts = new ArrayList<>();
+        int blockedCount = 0;
+        for (Art art : allArts) {
+            if (!filter.matches(art.getBlockWidth(), art.getBlockHeight())) {
+                continue;
+            }
+            var fit = com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.evaluateFit(plugin, player, painting, art);
+            if (fit.isFit()) {
+                fittingArts.add(art);
+            } else {
+                blockedCount++;
+            }
+        }
+
+        Art current = painting.getArt();
+        String currentName = com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.formatDisplayName(
+                com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.resolveKeyValue(current));
+        String currentSize = com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.formatSizeLabel(current.getBlockWidth(), current.getBlockHeight());
+
+        List<String> buttons = new ArrayList<>(fittingArts.size() + 1);
+        for (Art art : fittingArts) {
+            String name = com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.formatDisplayName(
+                    com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.resolveKeyValue(art));
+            String size = com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.formatSizeLabel(art.getBlockWidth(), art.getBlockHeight());
+            if (art.equals(current)) {
+                buttons.add("§a§l★ " + name + " §7[" + size + "]§r\n§a目前使用中");
+            } else {
+                buttons.add("§f§l" + name + " §7[" + size + "]§r\n§e點擊立即套用");
+            }
+        }
+        buttons.add("§7返回尺寸分類");
+
+        StringBuilder content = new StringBuilder();
+        content.append("§7目前畫作：§e").append(currentName).append(" §7(").append(currentSize).append(")\n");
+        content.append("§7分類：§b").append(filter.displayName())
+                .append(" §8| §7可選：§a").append(fittingArts.size()).append(" 幅");
+        if (blockedCount > 0) {
+            content.append(" §8（已隱藏 ").append(blockedCount).append(" 幅空間不足畫作）");
+        }
+
+        return support.sendSimpleForm(
+                player,
+                "§6§l畫作切換 · " + filter.displayName(),
+                content.toString(),
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < fittingArts.size()) {
+                        Art chosen = fittingArts.get(idx);
+                        if (!painting.isValid() || painting.isDead()) {
+                            BaseMenu.sendConfigMessage(plugin, player, "messages.painting-gone",
+                                    "&c目標畫作已消失或被拆除，已關閉畫作切換器。");
+                            return;
+                        }
+                        com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.applyArt(plugin, player, painting, chosen);
+                        if (painting.isValid() && !painting.isDead()) {
+                            openPaintingCategoryForm(player, painting, filter);
+                        }
+                    } else {
+                        support.playClickSound(player);
+                        openPaintingSwitchForm(player, painting);
+                    }
+                },
+                () -> openPaintingSwitchForm(player, painting)
+        );
+    }
 }

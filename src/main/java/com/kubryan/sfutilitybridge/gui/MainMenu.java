@@ -61,22 +61,85 @@ import java.util.concurrent.ConcurrentHashMap;
 public class MainMenu extends BaseMenu {
 
     public enum Category {
-        TELEPORT(2, Material.ENDER_PEARL, Material.LIGHT_BLUE_STAINED_GLASS_PANE, "&b&l傳送與導航", "家園、TPA、公開地標、返回、RTP、路徑點與動畫"),
-        SURVIVAL(3, Material.IRON_PICKAXE, Material.LIME_STAINED_GLASS_PANE, "&a&l生存與領地", "個人總控、領地、飾品、mcMMO、釣魚、整理與工具"),
-        SLIMEFUN(4, Material.SLIME_BALL, Material.MAGENTA_STAINED_GLASS_PANE, "&d&l黏液科技", "指南書、研究助手、經驗銀行、背包與材料規劃"),
-        EXPLORATION(5, Material.FILLED_MAP, Material.CYAN_STAINED_GLASS_PANE, "&3&l戰鬥與圖鑑", "總屬性、世界階級、任務、地牢、雙圖鑑與 HUD"),
-        ACCOUNT(6, Material.ENDER_EYE, Material.PURPLE_STAINED_GLASS_PANE, "&5&l帳號與系統", "研究同步、跨帳號背包、Discord、材質包與重啟");
+        TELEPORT(
+                1, Material.ENDER_PEARL, Material.LIGHT_BLUE_STAINED_GLASS_PANE,
+                new Material[]{
+                        Material.WHITE_STAINED_GLASS_PANE,
+                        Material.LIGHT_BLUE_STAINED_GLASS_PANE,
+                        Material.CYAN_STAINED_GLASS_PANE,
+                        Material.BLUE_STAINED_GLASS_PANE
+                },
+                "&b&l傳送",
+                "家園、TPA、公開地標、返回、RTP、路徑點與生態指南針"
+        ),
+        SURVIVAL(
+                2, Material.IRON_PICKAXE, Material.LIME_STAINED_GLASS_PANE,
+                new Material[]{
+                        Material.WHITE_STAINED_GLASS_PANE,
+                        Material.LIME_STAINED_GLASS_PANE,
+                        Material.GREEN_STAINED_GLASS_PANE,
+                        Material.CYAN_STAINED_GLASS_PANE
+                },
+                "&a&l生存與領地",
+                "領地管理、統一小隊、靈魂出竅、一鍵整理與鐵砧查詢"
+        ),
+        SLIMEFUN(
+                3, Material.SLIME_BALL, Material.MAGENTA_STAINED_GLASS_PANE,
+                new Material[]{
+                        Material.WHITE_STAINED_GLASS_PANE,
+                        Material.PINK_STAINED_GLASS_PANE,
+                        Material.MAGENTA_STAINED_GLASS_PANE,
+                        Material.PURPLE_STAINED_GLASS_PANE
+                },
+                "&d&l黏液科技",
+                "研究助手、新手教學、Ponder 全息投影、經驗銀行、背包與規劃"
+        ),
+        COLLECTION(
+                4, Material.FILLED_MAP, Material.YELLOW_STAINED_GLASS_PANE,
+                new Material[]{
+                        Material.WHITE_STAINED_GLASS_PANE,
+                        Material.YELLOW_STAINED_GLASS_PANE,
+                        Material.ORANGE_STAINED_GLASS_PANE,
+                        Material.BROWN_STAINED_GLASS_PANE
+                },
+                "&e&l收集與任務",
+                "開荒任務書、生態釣魚與美食圖鑑、mcMMO 與音樂播放器"
+        ),
+        SETTINGS(
+                5, Material.COMPARATOR, Material.CYAN_STAINED_GLASS_PANE,
+                new Material[]{
+                        Material.WHITE_STAINED_GLASS_PANE,
+                        Material.LIGHT_GRAY_STAINED_GLASS_PANE,
+                        Material.CYAN_STAINED_GLASS_PANE,
+                        Material.GRAY_STAINED_GLASS_PANE
+                },
+                "&3&l個人設定",
+                "個人總控、自動整理、雜物過濾、收割、記分板、HUD 與動畫"
+        ),
+        ACCOUNT(
+                6, Material.ENDER_EYE, Material.PURPLE_STAINED_GLASS_PANE,
+                new Material[]{
+                        Material.WHITE_STAINED_GLASS_PANE,
+                        Material.MAGENTA_STAINED_GLASS_PANE,
+                        Material.PURPLE_STAINED_GLASS_PANE,
+                        Material.BLACK_STAINED_GLASS_PANE
+                },
+                "&5&l帳號與系統",
+                "研究同步、跨帳號背包、Discord 綁定、材質包與掛機保護"
+        );
 
         private final int tabSlot;
         private final Material icon;
         private final Material accentPane;
+        private final Material[] leftGradient;
         private final String title;
         private final String description;
 
-        Category(int tabSlot, Material icon, Material accentPane, String title, String description) {
+        Category(int tabSlot, Material icon, Material accentPane, Material[] leftGradient, String title, String description) {
             this.tabSlot = tabSlot;
             this.icon = icon;
             this.accentPane = accentPane;
+            this.leftGradient = leftGradient;
             this.title = title;
             this.description = description;
         }
@@ -93,12 +156,21 @@ public class MainMenu extends BaseMenu {
             return accentPane;
         }
 
+        public Material[] leftGradient() {
+            return leftGradient;
+        }
+
         public String title() {
             return title;
         }
 
         public String description() {
             return description;
+        }
+
+        /** 將標題轉為未選中頁籤的柔和灰色樣式（模擬降亮度）。 */
+        public String dimmedTitle() {
+            return "&7" + title.replaceAll("&[0-9a-fA-Fk-oK-OrR]", "");
         }
     }
 
@@ -133,21 +205,25 @@ public class MainMenu extends BaseMenu {
     protected void setupItems() {
         ServiceManager services = plugin.getServiceManager();
 
-        // 1. 頂部 5 大分類頁籤與指示分隔線
+        // 1. 頂部常駐列（0 頭顱｜1-6 分類頁籤｜7 黏液指南｜8 便利指南）與 L 形分隔骨架
         setupCategoryTabs();
         setupSeparatorRows();
 
-        // 2. 依目前頁籤顯示對應功能按鈕
+        // 2. 左排 4 格漸層資訊展示條（9, 18, 27, 36）
+        categoryRenderer.setupLeftInfoColumn(currentCategory);
+
+        // 3. 依目前頁籤顯示對應功能按鈕（第 3～4 排：19-25、28-34）
         switch (currentCategory) {
             case TELEPORT -> categoryRenderer.setupTeleportTab(services);
             case SURVIVAL -> categoryRenderer.setupSurvivalTab();
             case SLIMEFUN -> categoryRenderer.setupSlimefunTab();
-            case EXPLORATION -> categoryRenderer.setupExplorationTab(services);
+            case COLLECTION -> categoryRenderer.setupCollectionTab();
+            case SETTINGS -> categoryRenderer.setupSettingsTab();
             case ACCOUNT -> categoryRenderer.setupAccountTab();
         }
 
-        // 3. 底部固定常用捷徑列
-        categoryRenderer.setupBottomShortcuts(services);
+        // 4. 底部列（45 捷徑設定｜46-51 6 格自訂捷徑｜52 分隔｜53 固定紅色關閉）
+        categoryRenderer.setupBottomShortcuts(currentCategory);
 
         fillBackground();
     }
@@ -177,7 +253,20 @@ public class MainMenu extends BaseMenu {
         getInventory().setItem(0, head);
         slotActions.put(0, "player-info");
 
-        // Slot 8: 常駐便利功能指南入口
+        // Slot 7: 常駐黏液科技指南書入口（分類 3 不再重複擺放）
+        boolean sfAvailable = Bukkit.getPluginManager().isPluginEnabled("Slimefun");
+        placeCustomIcon(
+                7,
+                "sf-guide",
+                sfAvailable ? Material.KNOWLEDGE_BOOK : Material.GRAY_DYE,
+                sfAvailable ? "&a&l黏液科技指南書" : "&7黏液科技指南書",
+                sfAvailable
+                        ? List.of("&7免攜帶實體書，隨時一鍵開啟指南", "", "&e▸ 點擊開啟黏液指南")
+                        : List.of("&cSlimefun 尚未啟用"),
+                false
+        );
+
+        // Slot 8: 常駐世界便利功能指南入口
         placeCustomIcon(
                 8,
                 "convenience-guide",
@@ -199,7 +288,7 @@ public class MainMenu extends BaseMenu {
 
             String displayTitle = active
                     ? cat.title() + " &f●"
-                    : cat.title();
+                    : cat.dimmedTitle();
 
             placeCustomIcon(
                     cat.tabSlot(),
@@ -213,26 +302,33 @@ public class MainMenu extends BaseMenu {
     }
 
     private void setupSeparatorRows() {
-        ItemStack darkPane = createPlainPane(Material.BLACK_STAINED_GLASS_PANE, " ");
-        ItemStack accentPane = createPlainPane(currentCategory.accentPane(), " ");
-        ItemStack activeIndicator = createPlainPane(Material.WHITE_STAINED_GLASS_PANE, "&f▲ " + currentCategory.title());
+        ItemStack bezelPane = createPlainPane(Material.BLACK_STAINED_GLASS_PANE, " ");
+        ItemStack canvasPane = createPlainPane(Material.GRAY_STAINED_GLASS_PANE, " ");
+        ItemStack activeIndicator = createPlainPane(currentCategory.accentPane(), "&f▲ " + currentCategory.title());
 
-        // 頂排兩側與左右邊框修飾
-        getInventory().setItem(1, darkPane);
-        getInventory().setItem(7, darkPane);
-        getInventory().setItem(18, darkPane);
-        getInventory().setItem(26, darkPane);
-        getInventory().setItem(27, darkPane);
-        getInventory().setItem(35, darkPane);
-
-        // 主題色分隔線（隨目前分類自動變色）
+        // 第 2 排（10–17）：薄型指示分隔線（選中頁籤下方亮起主題色 ▲，其餘黑色外框）
         int indicatorSlot = currentCategory.tabSlot() + 9;
-        for (int slot = 9; slot <= 17; slot++) {
-            getInventory().setItem(slot, slot == indicatorSlot ? activeIndicator : accentPane);
+        for (int slot = 10; slot <= 17; slot++) {
+            getInventory().setItem(slot, slot == indicatorSlot ? activeIndicator : bezelPane);
         }
-        for (int slot = 36; slot <= 44; slot++) {
-            getInventory().setItem(slot, accentPane);
+
+        // 右側外框與第 5 排底部邊框（26, 35, 37–44）
+        getInventory().setItem(26, bezelPane);
+        getInventory().setItem(35, bezelPane);
+        for (int slot = 37; slot <= 44; slot++) {
+            getInventory().setItem(slot, bezelPane);
         }
+
+        // 第 3–4 排功能畫布區（19–25、28–34）採柔和深灰玻璃片，與黑色外框形成雙層質感卡片
+        for (int slot = 19; slot <= 25; slot++) {
+            getInventory().setItem(slot, canvasPane);
+        }
+        for (int slot = 28; slot <= 34; slot++) {
+            getInventory().setItem(slot, canvasPane);
+        }
+
+        // 第 6 排防誤觸分隔（保護 Slot 53 紅色關閉鈕）
+        getInventory().setItem(52, bezelPane);
     }
 
 

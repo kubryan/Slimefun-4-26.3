@@ -294,6 +294,51 @@ final class MainMenuClickRouter {
                 playClickSound(player);
                 openSubMenu(player, () -> music.openMenu(player));
             }
+            case "ponder" -> {
+                if (plugin.getMultiblockHologramManager() == null) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&ePonder 多方塊教學目前尚未啟用。");
+                    return;
+                }
+                playClickSound(player);
+                var bfm = plugin.getBedrockFormManager();
+                if (bfm != null && bfm.isAvailableFor(player) && bfm.openPonderForm(player)) {
+                    return;
+                }
+                openSubMenu(player, () -> new com.kubryan.sfutilitybridge.multiblock.PonderMenu(plugin, player).open());
+            }
+            case "shortcut-editor" -> {
+                if (plugin.getTerminalShortcutStore() == null) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e捷徑系統尚未就緒。");
+                    return;
+                }
+                playClickSound(player);
+                openSubMenu(player, () -> new TerminalShortcutEditorMenu(plugin, player, -1).open());
+            }
+            case "smart-alert" -> {
+                UUID uuid = player.getUniqueId();
+                TpaRequestManager tpaMgr = plugin.getTpaRequestManager();
+                int pendingTpa = (tpaMgr != null && tpaMgr.isFeatureEnabled())
+                        ? tpaMgr.getPendingRequests(uuid).size() : 0;
+                if (pendingTpa > 0) {
+                    playClickSound(player);
+                    openSubMenu(player, () -> new TeleportMenu(plugin, player).open());
+                    return;
+                }
+                QuestManager qm = plugin.getQuestManager();
+                if (qm != null && qm.isFeatureEnabled() && qm.getReadyToClaimCount(player) > 0) {
+                    playClickSound(player);
+                    openSubMenu(player, () -> new QuestMenu(plugin, player).open());
+                    return;
+                }
+                DiscordBridgeManager dcMgr = plugin.getDiscordBridgeManager();
+                if (dcMgr != null && dcMgr.isFeatureEnabled()
+                        && dcMgr.getLinkManager() != null && dcMgr.getLinkManager().isAvailable()
+                        && dcMgr.getLinkManager().getCachedByMcUuid(uuid).isEmpty()) {
+                    handleDiscordLinkClick(player, false);
+                }
+            }
             case "squad-hub" -> {
                 var sqModule = plugin.getSquadModule();
                 if (sqModule == null || !sqModule.getManager().isEnabled()) {

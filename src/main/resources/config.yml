@@ -131,3 +131,30 @@ glass-display:
   enabled: true
   # 基岩版展示物品於玻璃內的垂直微調偏移（相對於玻璃方塊底部 Y，預設 0.25 剛好居中）
   bedrock-item-y-offset: 0.25
+
+# 純伺服器端 JEI 協議橋接（免裝伴侶模組，支援 Fabric / NeoForge JEI 26.x 與 1.21.x）
+# 支援原版工作台／熔爐／釀造台／鍛造台等容器的「+」號一鍵擺料（含 Shift 最大組數），不影響未裝模組與基岩版玩家
+jei-bridge:
+  enabled: true
+  # 是否開放 OP（須同時具備 sfutilitybridge.jei.cheat 權限）使用 JEI 作弊模式刪除游標物品（預設關閉）
+  allow-cheat-mode: false
+  # 若開啟 allow-cheat-mode，是否也允許創造模式玩家使用（預設關閉）
+  allow-cheat-for-creative: false
+  # 除錯模式：記錄每次 JEI 配方轉移封包與異常封包
+  debug: false
+
+# 雙扇木門同步開關（僅木門，排除鐵門、銅門、柵欄門與活板門；蹲下可繞過；可於個人總控切換）
+double-door-sync:
+  enabled: true
+
+# 工具右鍵改方塊保護（防止斧／鏟／鋤普通右鍵誤觸去皮、刮銅、去蠟、鏟徑、耕地；蹲下右鍵放行）
+tool-transform-guard:
+  enabled: true
+
+# 界伏盒免放置開啟（主手手持界伏盒右鍵空氣或 /shulker 開啟 27 格介面；鎖格防複製、死亡優先寫回）
+shulker-open-in-hand:
+  enabled: true
+
+# 畫作切換器（空手蹲下右鍵畫作開啟選圖 GUI／基岩表單，支援尺寸分組、牆面空間檢測與領地 BUILD 權限）
+painting-switch:
+  enabled: true

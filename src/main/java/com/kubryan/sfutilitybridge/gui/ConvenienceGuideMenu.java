@@ -265,7 +265,7 @@ public final class ConvenienceGuideMenu extends BaseMenu {
         String action = slotActions.get(event.getRawSlot());
         if ("back".equals(action)) {
             playClickSound(viewer);
-            new MainMenu(plugin, viewer, MainMenu.Category.SURVIVAL).open();
+            new MainMenu(plugin, viewer).open();
         }
     }
 }

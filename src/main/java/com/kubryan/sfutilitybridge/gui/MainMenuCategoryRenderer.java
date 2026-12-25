@@ -113,40 +113,256 @@ final class MainMenuCategoryRenderer {
 
     private final java.util.Map<Integer, String> slotActions;
 
+    void setupLeftInfoColumn(MainMenu.Category category) {
+        Material[] gradient = category.leftGradient();
+        UUID uuid = viewer.getUniqueId();
+
+        // Slot 9: 個人狀態（遊玩時間、領地數量／上限、mcMMO 總等級）
+        long playTicks = viewer.getStatistic(org.bukkit.Statistic.PLAY_ONE_MINUTE);
+        double playHours = playTicks / 72000.0;
+        String claimLine;
+        ClaimManager cm = plugin.getClaimManager();
+        if (cm != null && cm.settings().isEnabled()) {
+            int owned = cm.getPlayerClaims(uuid).size();
+            int maxClaims = cm.settings().maxClaimsPerPlayer();
+            long remainArea = cm.getRemainingArea(uuid);
+            claimLine = "&7領地：&a" + owned + " &7/ &f" + maxClaims + " 塊 &8（餘 " + remainArea + " 格）";
+        } else {
+            claimLine = "&7領地：&8未啟用";
+        }
+        var mcmmoMgr = plugin.getMcMmoBridgeManager();
+        String mcmmoLine = (mcmmoMgr != null && mcmmoMgr.isAvailable())
+                ? "&7mcMMO 總等級：&e" + Math.max(0, mcmmoMgr.getPowerLevel(viewer))
+                : "&7mcMMO 總等級：&8未啟用";
+        getInventory().setItem(9, createPaneWithLore(
+                gradient[0],
+                "&f&l✦ 個人狀態",
+                List.of(
+                        "&7遊玩時間：&f" + String.format(java.util.Locale.ROOT, "%.1f", playHours) + " &7小時",
+                        claimLine,
+                        mcmmoLine
+                ),
+                false
+        ));
+        slotActions.remove(9);
+
+        // Slot 18: 伺服器狀態（在線人數、掃地倒數、重啟倒數）
+        int online = Bukkit.getOnlinePlayers().size();
+        int maxPlayers = Bukkit.getMaxPlayers();
+        var cleanup = plugin.getItemCleanupManager();
+        String cleanupLine;
+        if (cleanup != null && cleanup.isEnabled()) {
+            String remain = com.kubryan.sfutilitybridge.cleanup.ItemCleanupPolicy.formatCountdown(cleanup.getRemainingSeconds());
+            cleanupLine = cleanup.isPaused() ? "&7掃地倒數：&e暫停中" : "&7掃地倒數：&a" + remain;
+        } else {
+            cleanupLine = "&7掃地倒數：&8未啟用";
+        }
+        AutoRestartManager restartMgr = plugin.getAutoRestartManager();
+        String restartLine;
+        if (restartMgr != null && restartMgr.isFeatureEnabled()) {
+            restartLine = restartMgr.isScheduled()
+                    ? "&7重啟倒數：&e" + AutoRestartManager.formatDuration(restartMgr.getRemainingSeconds())
+                    : "&7重啟倒數：&7未排程";
+        } else {
+            restartLine = "&7重啟倒數：&8未啟用";
+        }
+        getInventory().setItem(18, createPaneWithLore(
+                gradient[1],
+                "&b&l✦ 伺服器狀態",
+                List.of(
+                        "&7在線人數：&f" + online + " &7/ &8" + maxPlayers,
+                        cleanupLine,
+                        restartLine
+                ),
+                false
+        ));
+        slotActions.remove(18);
+
+        // Slot 27: 待處理提醒（智慧點擊跳轉：TPA → 可領獎任務 → Discord 未綁定）
+        TpaRequestManager tpaMgr = plugin.getTpaRequestManager();
+        int pendingTpa = (tpaMgr != null && tpaMgr.isFeatureEnabled())
+                ? tpaMgr.getPendingRequests(uuid).size() : 0;
+        QuestManager qm = plugin.getQuestManager();
+        int readyQuests = (qm != null && qm.isFeatureEnabled()) ? qm.getReadyToClaimCount(viewer) : 0;
+        DiscordBridgeManager dcMgr = plugin.getDiscordBridgeManager();
+        boolean discordAvailable = dcMgr != null && dcMgr.isFeatureEnabled()
+                && dcMgr.getLinkManager() != null && dcMgr.getLinkManager().isAvailable();
+        boolean discordUnlinked = discordAvailable
+                && dcMgr.getLinkManager().getCachedByMcUuid(uuid).isEmpty();
+
+        List<String> alertLore = new ArrayList<>();
+        alertLore.add(pendingTpa > 0 ? "&6▪ TPA 待回應：&e" + pendingTpa + " 筆" : "&8▪ TPA 待回應：無");
+        alertLore.add(readyQuests > 0 ? "&a▪ 任務可領獎：&e" + readyQuests + " 項" : "&8▪ 任務可領獎：無");
+        if (discordAvailable) {
+            alertLore.add(discordUnlinked ? "&9▪ Discord：&e尚未綁定" : "&a▪ Discord：已綁定");
+        } else {
+            alertLore.add("&8▪ Discord：未啟用");
+        }
+        boolean hasAnyAction = pendingTpa > 0 || readyQuests > 0 || discordUnlinked;
+        if (hasAnyAction) {
+            alertLore.add("");
+            String targetName = pendingTpa > 0 ? "TPA 請求"
+                    : (readyQuests > 0 ? "開荒任務書" : "Discord 綁定");
+            alertLore.add("&e▸ 點擊前往：" + targetName);
+            placeCustomIcon(27, "smart-alert", gradient[2], "&6&l✦ 待處理提醒", alertLore, true);
+        } else {
+            alertLore.add("");
+            alertLore.add("&a✔ 目前沒有待處理項目");
+            getInventory().setItem(27, createPaneWithLore(gradient[2], "&a&l✦ 待處理提醒", alertLore, false));
+            slotActions.remove(27);
+        }
+
+        // Slot 36: 當前分類說明
+        getInventory().setItem(36, createPaneWithLore(
+                gradient[3],
+                category.title(),
+                List.of("&7" + category.description()),
+                false
+        ));
+        slotActions.remove(36);
+    }
+
+    private static ItemStack createPaneWithLore(Material mat, String name, List<String> loreLines, boolean glint) {
+        ItemStack pane = new ItemStack(mat);
+        ItemMeta meta = pane.getItemMeta();
+        if (meta != null) {
+            meta.displayName(colorizeItemText(name));
+            List<Component> lore = new ArrayList<>(loreLines.size());
+            for (String line : loreLines) {
+                lore.add(colorizeItemText(line));
+            }
+            meta.lore(lore);
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            if (glint) {
+                meta.setEnchantmentGlintOverride(true);
+            }
+            pane.setItemMeta(meta);
+        }
+        return pane;
+    }
+
     void setupTeleportTab(ServiceManager services) {
-        registerHomeButton(19, services);
+        // 第 3 排（以中軸 22 對稱置中：左 3 傳送群組 + 空 23 + 返回）
+        registerHomeButton(20, services);
         registerTeleportButton(21, services);
-        registerWarpButton(23, services);
-        registerBackButton(25, services);
-        registerRtpButton(29);
+        registerWarpButton(22, services);
+        registerBackButton(24, services);
+
+        // 第 4 排（3 顆探索導航工具居中於 30–32）
+        registerRtpButton(30);
         registerWaypointsButton(31);
-        registerHomeTpAnimButton(33);
+        registerBiomeCompassButton(32);
     }
 
     void setupSurvivalTab() {
-        // 第 3 排（對稱 5 格：核心與收集系統）
-        registerPreferencesHubButton(19);
-        registerLandButton(20);
-        registerGourmetCodexButton(22);
-        registerFishingCodexButton(24);
-        registerMcMmoButton(25);
+        // 第 3 排（3 顆領地與協作居中於 21–23）
+        registerLandButton(21);
+        registerSquadButton(22);
+        registerSoulProjectionButton(23, false);
 
-        // 第 4 排（進階工具與操作指南，5 格對稱置中，不再占用第 5 排分隔線）
-        registerAutoSortButton(28);
-        registerTrashFilterButton(29);
-        registerRightClickHarvestButton(31);
-        registerAnvilPenaltyButton(33);
-        registerConvenienceGuideButton(34);
+        // 第 4 排（2 顆行動工具對稱於 30、32）
+        registerQuickSortButton(30);
+        registerAnvilPenaltyButton(32);
     }
 
     void setupSlimefunTab() {
-        registerSlimefunGuideButton(19);
+        // 指南書已常駐頂排 Slot 7，此頁不重複擺放
+        // 第 3 排（3 顆研究與教學居中於 21–23）
         registerResearchButton(21);
-        registerXpBankButton(23);
-        registerMultiblockBatchButton(25);
-        registerTutorialButton(29);
-        registerQuickBackpackButton(31);
-        registerMaterialPlannerButton(33);
+        registerTutorialButton(22);
+        registerPonderButton(23);
+
+        // 第 4 排（2+2 對稱分組：經驗／背包 ｜ 空 31 ｜ 規劃／批次）
+        registerXpBankButton(29);
+        registerQuickBackpackButton(30);
+        registerMaterialPlannerButton(32);
+        registerMultiblockBatchButton(33);
+    }
+
+    void setupCollectionTab() {
+        // 第 3 排（3 顆任務與雙圖鑑居中於 21–23）
+        registerQuestsButton(21);
+        registerFishingCodexButton(22);
+        registerGourmetCodexButton(23);
+
+        // 第 4 排（2 顆技能與休閒對稱於 30、32）
+        registerMcMmoButton(30);
+        registerMusicButton(32);
+    }
+
+    void setupSettingsTab() {
+        // 第 3 排（2+2 對稱分組：總控／整理 ｜ 空 22 ｜ 過濾／收割）
+        registerPreferencesHubButton(20);
+        registerAutoSortButton(21);
+        registerTrashFilterButton(23);
+        registerRightClickHarvestButton(24);
+
+        // 第 4 排（3 顆 HUD 與動畫居中於 30–32）
+        registerSidebarInfoButton(30);
+        registerHudToggleButton(31);
+        registerHomeTpAnimButton(32);
+    }
+
+    private void registerQuickSortButton(int slot) {
+        var sortMgr = plugin.getAutoSortManager();
+        if (sortMgr == null || !sortMgr.isFeatureEnabled()) {
+            return;
+        }
+        registerButton(
+                null,
+                "quick-sort-now",
+                slot,
+                Material.HOPPER,
+                "&e&l一鍵整理背包",
+                List.of(
+                        "&7立即依分類順序整理你的主背包（9～35 格）",
+                        "&8（不動快捷欄與裝備格，靈魂出竅期間禁用）",
+                        "",
+                        "&e▸ 點擊立即整理"
+                )
+        );
+    }
+
+    private void registerPonderButton(int slot) {
+        if (plugin.getMultiblockHologramManager() == null) {
+            return;
+        }
+        registerButton(
+                null,
+                "ponder",
+                slot,
+                Material.SPECTRAL_ARROW,
+                "&b&l多方塊全息投影 &7(Ponder)",
+                List.of(
+                        "&7免扳手在眼前投影 3D 逐格組裝教學動畫",
+                        "&7內建 10 座 Slimefun 核心多方塊＋所有 SFU 多方塊",
+                        "",
+                        "&e▸ 點擊開啟 Ponder 控制面板 (/ponder)"
+                )
+        );
+    }
+
+    private void registerMusicButton(int slot) {
+        var music = plugin.getMusicModule();
+        if (music == null || !music.isEnabled()) {
+            return;
+        }
+        var pb = music.getCoordinator().getActivePlayback(viewer.getUniqueId());
+        String nowLine = pb.isPlaying() ? "&f" + pb.effectiveTrack().title() : "&8無播放中";
+        registerButton(
+                null,
+                "music-player",
+                slot,
+                Material.JUKEBOX,
+                "&d&l♪ 音樂播放器",
+                List.of(
+                        "&7目前播放：" + nowLine,
+                        "&7支援原版唱片、NBS 樂譜與材質包音檔",
+                        "&8預設靜默無提示，可於播放器內隨時調整",
+                        "",
+                        "&e▸ 點擊開啟音樂播放器 (/music)"
+                )
+        );
     }
 
     private void registerPreferencesHubButton(int slot) {
@@ -233,7 +449,7 @@ final class MainMenuCategoryRenderer {
                         "&7查看本服所有世界互動便利功能與操作方式：",
                         "&8▪ 生物特化命名 / 銅塊氧還 / 蜂箱資訊",
                         "&8▪ 地獄基岩穿透 / 村民背包 / 栓繩優化",
-                        "&8▪ 自動化農牧系統 / SFU 特殊附魔卷軸",
+                        "&8▪ 自動化農牧系統 / 生態釣魚 / Ponder 教學",
                         "",
                         "&e▸ 點擊開啟完整操作指南"
                 )
@@ -402,51 +618,13 @@ final class MainMenuCategoryRenderer {
         );
     }
 
-    void setupExplorationTab(ServiceManager services) {
-        // 第 3 排（探索工具、任務、資訊與清理倒數）
-        registerBiomeCompassButton(19);
-        registerQuestsButton(21);
-        registerPlayerInfoButton(23, services);
-        registerCleanupStatusButton(25);
-
-        // 第 4 排（音樂與 HUD 工具，4+4 置中對稱）
-        registerMusicButton(28);
-        registerSidebarInfoButton(30);
-        registerHudToggleButton(32);
-        registerSoulProjectionButton(34, false);
-    }
-
-    private void registerMusicButton(int slot) {
-        var music = plugin.getMusicModule();
-        if (music == null || !music.isEnabled()) {
-            return;
-        }
-        var pb = music.getCoordinator().getActivePlayback(viewer.getUniqueId());
-        String nowLine = pb.isPlaying() ? "&f" + pb.effectiveTrack().title() : "&8無播放中";
-        registerButton(
-                null,
-                "music-player",
-                slot,
-                Material.JUKEBOX,
-                "&d&l♪ 音樂播放器",
-                List.of(
-                        "&7目前播放：" + nowLine,
-                        "&7支援原版唱片、NBS 樂譜與材質包音檔",
-                        "&8預設靜默無提示，可於播放器內隨時調整",
-                        "",
-                        "&e▸ 點擊開啟音樂播放器 (/music)"
-                )
-        );
-    }
-
     void setupAccountTab() {
-        registerResearchSyncButton(19);
+        // 掃地／重啟倒數已常駐左排 Slot 18，此頁維持對稱 2+2 與下方置中 1 顆
+        registerResearchSyncButton(20);
         registerLinkedInventoryButton(21);
         registerDiscordLinkButton(23);
-        registerResourcePackButton(25);
-        registerSquadButton(29);
-        registerAutoRestartStatusButton(31);
-        registerAfkStatusButton(33);
+        registerResourcePackButton(24);
+        registerAfkStatusButton(31);
     }
 
     private void registerBiomeCompassButton(int slot) {
@@ -551,7 +729,11 @@ final class MainMenuCategoryRenderer {
         );
     }
 
-    void setupBottomShortcuts(ServiceManager services) {
+    void setupBottomShortcuts(MainMenu.Category currentCategory) {
+        // Slot 45: 純裝飾深色玻璃（與 Slot 52 對稱包夾 46～51 捷徑區；右鍵任一捷徑格或 /sfbridge shortcuts 即可編輯）
+        getInventory().setItem(45, MainMenu.createPlainPane(Material.BLACK_STAINED_GLASS_PANE, " "));
+        slotActions.remove(45);
+
         var store = plugin.getTerminalShortcutStore();
         TerminalShortcut[] layout = (store != null)
                 ? store.getLayout(viewer.getUniqueId())
@@ -561,7 +743,10 @@ final class MainMenuCategoryRenderer {
             int guiSlot = TerminalShortcut.SHORTCUT_GUI_SLOTS[i];
             TerminalShortcut sc = layout[i];
             if (sc == null || sc.isEmpty()) {
-                getInventory().setItem(guiSlot, MainMenu.createPlainPane(Material.BLACK_STAINED_GLASS_PANE, "&8[留空捷徑槽 #" + (i + 1) + "]"));
+                // 留空格位以主題色菱形玻璃修飾（Slot 48、49 強調主題色）
+                boolean centerDiamond = (guiSlot == 48 || guiSlot == 49);
+                Material emptyPane = centerDiamond ? currentCategory.accentPane() : Material.GRAY_STAINED_GLASS_PANE;
+                getInventory().setItem(guiSlot, MainMenu.createPlainPane(emptyPane, "&8[留空捷徑槽 #" + (i + 1) + "]"));
                 slotActions.remove(guiSlot);
                 continue;
             }
@@ -591,14 +776,14 @@ final class MainMenuCategoryRenderer {
             );
         }
 
-        // Slot 49 固定保留為「關閉終端」防卡死
+        // Slot 53 固定保留為紅色「關閉終端」（Slot 52 為防誤觸分隔玻璃）
         registerButton(
                 null,
                 "close",
-                49,
+                53,
                 Material.BARRIER,
                 "&c&l關閉終端",
-                List.of("&7點擊關閉介面", "&8▸ /sfbridge shortcuts 可開啟 8 格編輯總覽")
+                List.of("&7點擊關閉介面", "&8▸ /sfbridge shortcuts 可編輯底部 6 格捷徑")
         );
     }
 

@@ -187,7 +187,7 @@ public final class MusicMenu extends BaseMenu {
                 });
         placeItem(53, Material.OAK_DOOR, "&7◀ 返回主選單", List.of(), false, e -> {
             playClick();
-            new MainMenu(plugin, viewer, MainMenu.Category.EXPLORATION).open();
+            new MainMenu(plugin, viewer, MainMenu.Category.COLLECTION).open();
         });
     }
 

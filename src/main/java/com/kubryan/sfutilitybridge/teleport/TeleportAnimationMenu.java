@@ -177,7 +177,7 @@ public final class TeleportAnimationMenu extends BaseMenu {
         HomeTeleportAnimationManager mgr = plugin.getHomeTeleportAnimationManager();
         if ("back".equals(action)) {
             playClickSound(viewer);
-            new MainMenu(plugin, viewer, MainMenu.Category.TELEPORT).open();
+            new MainMenu(plugin, viewer, MainMenu.Category.SETTINGS).open();
             return;
         }
         if ("close".equals(action)) {

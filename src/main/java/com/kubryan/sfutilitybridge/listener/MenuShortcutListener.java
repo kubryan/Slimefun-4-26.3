@@ -78,7 +78,8 @@ public class MenuShortcutListener implements Listener {
         }
 
         Inventory topInventory = player.getOpenInventory().getTopInventory();
-        if (topInventory.getHolder() instanceof BaseMenu) {
+        if (topInventory.getHolder() instanceof BaseMenu
+                || (plugin.getShulkerOpenInHandManager() != null && plugin.getShulkerOpenInHandManager().hasOpenSession(player))) {
             return false;
         }
 

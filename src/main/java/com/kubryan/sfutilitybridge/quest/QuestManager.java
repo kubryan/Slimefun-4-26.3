@@ -536,6 +536,19 @@ public class QuestManager implements Listener {
         return progress == null ? 0 : progress.claimedQuests.size();
     }
 
+    public int getReadyToClaimCount(Player player) {
+        if (player == null || !isFeatureEnabled()) {
+            return 0;
+        }
+        int count = 0;
+        for (QuestDefinition quest : questsById.values()) {
+            if (getQuestStatus(player, quest) == QuestStatus.READY_TO_CLAIM) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     public SlimefunItem resolveGuideTarget(QuestDefinition quest) {
         if (quest == null || !Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
             return null;

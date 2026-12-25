@@ -96,6 +96,11 @@ commands:
     usage: /encase [remove]
     aliases: [ glassdisplay ]
     permission: sfutilitybridge.use
+  shulker:
+    description: 免放置直接開啟主手界伏盒（基岩版與鍵盤快速備案入口）
+    usage: /shulker
+    aliases: [ sb, shulkerbox ]
+    permission: sfutilitybridge.use
 
 permissions:
   sfutilitybridge.use:
@@ -148,4 +153,7 @@ permissions:
     default: true
   sfutilitybridge.music.admin:
     description: 允許管理員執行全服廣播音樂與熱重載曲庫
+    default: op
+  sfutilitybridge.jei.cheat:
+    description: 允許管理員在開啟 jei-bridge.allow-cheat-mode 時使用 JEI 作弊模式
     default: op

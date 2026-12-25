@@ -1,0 +1,35 @@
+package com.kubryan.sfutilitybridge.gui;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.HashSet;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class MainMenuLayoutTest {
+
+    @Test
+    void definesSixUniqueCategoriesOccupyingTopSlotsOneThroughSix() {
+        MainMenu.Category[] categories = MainMenu.Category.values();
+        assertEquals(6, categories.length);
+
+        Set<Integer> tabSlots = new HashSet<>();
+        for (MainMenu.Category cat : categories) {
+            assertTrue(cat.tabSlot() >= 1 && cat.tabSlot() <= 6, "Tab slot out of 1..6: " + cat);
+            assertTrue(tabSlots.add(cat.tabSlot()), "Duplicate tab slot: " + cat.tabSlot());
+            assertEquals(4, cat.leftGradient().length, "Gradient must have 4 rows for: " + cat);
+            assertFalse(cat.title().isBlank());
+            assertFalse(cat.description().isBlank());
+            assertTrue(cat.dimmedTitle().startsWith("&7"));
+        }
+    }
+
+    @Test
+    void ensuresNoOverlapBetweenShortcutsAndFixedSlots() {
+        Set<Integer> fixed = Set.of(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 18, 27, 36, 45, 52, 53);
+        for (int slot : TerminalShortcut.SHORTCUT_GUI_SLOTS) {
+            assertFalse(fixed.contains(slot), "Shortcut slot collides with fixed slot: " + slot);
+        }
+    }
+}

@@ -118,7 +118,21 @@ final class BedrockMainForms {
             });
         }
 
-        // 動態渲染玩家個人自訂的 8 格終端底部捷徑
+        buttons.add("§a§l[指南] 黏液科技指南書§r\n§8常駐入口 · 免攜帶實體書一鍵開啟");
+        actions.add(() -> {
+            support.playClickSound(player);
+            if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+                SlimefunGuide.openGuide(player, SlimefunGuideMode.SURVIVAL_MODE);
+            }
+        });
+
+        buttons.add("§b§l[便利] 世界便利功能指南§r\n§8查看本服特色互動與玩法教學");
+        actions.add(() -> {
+            support.playClickSound(player);
+            openConvenienceGuideForm(player);
+        });
+
+        // 動態渲染玩家個人自訂的 6 格終端底部捷徑
         var scStore = plugin.getTerminalShortcutStore();
         var layout = (scStore != null)
                 ? scStore.getLayout(player.getUniqueId())
@@ -131,7 +145,7 @@ final class BedrockMainForms {
             actions.add(() -> dispatchTerminalShortcut(player, services, sc));
         }
 
-        buttons.add("§6§l[設定] 自訂終端底部捷徑§r\n§8自由更換 8 格捷徑（與 Java 版同步）");
+        buttons.add("§6§l[設定] 自訂終端底部捷徑§r\n§8自由更換 6 格捷徑（與 Java 版同步）");
         actions.add(() -> {
             support.playClickSound(player);
             openShortcutEditorForm(player);
@@ -140,10 +154,40 @@ final class BedrockMainForms {
         buttons.add("§c§l[關閉] 關閉選單");
         actions.add(() -> support.playClickSound(player));
 
+        // 整合 Java 左排 4 格狀態資訊為基岩版開頭摘要段落
+        double playHours = player.getStatistic(Statistic.PLAY_ONE_MINUTE) / 72000.0;
+        ClaimManager cm = plugin.getClaimManager();
+        String claimText = (cm != null && cm.settings().isEnabled())
+                ? cm.getPlayerClaims(player.getUniqueId()).size() + "/" + cm.settings().maxClaimsPerPlayer() + " 塊"
+                : "未啟用";
+        var mcmmoMgr = plugin.getMcMmoBridgeManager();
+        String mcmmoText = (mcmmoMgr != null && mcmmoMgr.isAvailable())
+                ? String.valueOf(Math.max(0, mcmmoMgr.getPowerLevel(player)))
+                : "未啟用";
+        var cleanupMgr = plugin.getItemCleanupManager();
+        String cleanupText = (cleanupMgr != null && cleanupMgr.isEnabled())
+                ? (cleanupMgr.isPaused() ? "暫停" : com.kubryan.sfutilitybridge.cleanup.ItemCleanupPolicy.formatCountdown(cleanupMgr.getRemainingSeconds()))
+                : "未啟用";
+        AutoRestartManager restartMgr = plugin.getAutoRestartManager();
+        String restartText = (restartMgr != null && restartMgr.isFeatureEnabled() && restartMgr.isScheduled())
+                ? AutoRestartManager.formatDuration(restartMgr.getRemainingSeconds())
+                : "未排程";
+        QuestManager qm = plugin.getQuestManager();
+        int readyQuests = (qm != null && qm.isFeatureEnabled()) ? qm.getReadyToClaimCount(player) : 0;
+        String header = "§7個人：§f" + String.format(Locale.ROOT, "%.1fh", playHours)
+                + " §8｜ §7領地：§a" + claimText
+                + " §8｜ §7戰力：§e" + mcmmoText
+                + "\n§7在線：§f" + Bukkit.getOnlinePlayers().size() + "/" + Bukkit.getMaxPlayers()
+                + " §8｜ §7掃地：§a" + cleanupText
+                + " §8｜ §7重啟：§e" + restartText
+                + (pendingTpa > 0 || readyQuests > 0
+                ? "\n§6待處理：§eTPA " + pendingTpa + " 筆 §8｜ §a任務可領 " + readyQuests + " 項"
+                : "\n§a目前無待處理項目");
+
         return support.sendSimpleForm(
                 player,
                 "§8§l「§bSFU 終端§8§l」 §8▸ §f主選單",
-                "§7請選擇要開啟的功能分類，或直接使用下方常用捷徑：",
+                header + "\n\n§7請選擇分類或直接使用下方捷徑：",
                 buttons,
                 clickedIndex -> {
                     if (clickedIndex >= 0 && clickedIndex < actions.size()) {
@@ -238,29 +282,26 @@ final class BedrockMainForms {
                     });
                 }
 
-                HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
-                if (animManager != null && animManager.isFeatureEnabled()) {
-                    var curTheme = animManager.getTheme(player);
-                    boolean animOn = animManager.isAnimationEnabledFor(player);
-                    buttons.add("§b§l[動畫] 傳送動畫主題 §7[" + (animOn ? "§a" + curTheme.displayName() : "§c已關閉") + "§7]§r\n§8切換 4 大傳送特效、配色與 3 秒原地預覽");
+                var compassMgr = plugin.getBiomeCompassManager();
+                if (compassMgr != null && compassMgr.isEnabled()) {
+                    boolean hasCompass = false;
+                    for (org.bukkit.inventory.ItemStack it : player.getInventory().getContents()) {
+                        if (compassMgr.isBiomeCompass(it)) { hasCompass = true; break; }
+                    }
+                    buttons.add("§b§l[指南針] 生態域指南針§r\n§8" + (hasCompass ? "已持有 · 點擊搜尋生態域與遺蹟" : "請先於黏液指南「建築工具」合成"));
+                    boolean finalHasCompass = hasCompass;
                     actions.add(() -> {
-                        support.playClickSound(player);
-                        manager.openTeleportAnimationForm(player);
+                        if (finalHasCompass) {
+                            support.playClickSound(player);
+                            compassMgr.openMenu(player);
+                        } else {
+                            support.playErrorSound(player);
+                            player.sendMessage(BaseMenu.colorizeItemText("&e[生態域指南針] 請先於黏液科技指南「&f建築工具&e」分類合成專屬道具後再使用！"));
+                        }
                     });
                 }
             }
             case SURVIVAL -> {
-                // 1. 個人功能總控（集中 14 項開關，避免列表過長）
-                var prefsMgr = plugin.getPlayerPreferencesManager();
-                if (prefsMgr != null) {
-                    buttons.add("§b§l[總控] ⚙ 個人功能總控面板 §7(" + prefsMgr.getAvailableKeys().size() + " 項開關)§r\n§8砍樹、挖礦、補貨、最佳工具、防爆、頭飾、夜魅、HUD 一頁全控！");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        openPreferencesHubForm(player);
-                    });
-                }
-
-                // 2. 核心系統子選單
                 ClaimManager claimManager = plugin.getClaimManager();
                 if (claimManager != null && claimManager.settings().isEnabled()) {
                     int landCount = claimManager.getPlayerClaims(player.getUniqueId()).size();
@@ -272,6 +313,179 @@ final class BedrockMainForms {
                     });
                 }
 
+                var squadModule = plugin.getSquadModule();
+                if (squadModule != null && squadModule.getManager().isEnabled()) {
+                    var sqOpt = squadModule.getManager().getPlayerSquad(player.getUniqueId());
+                    String sqSub = sqOpt
+                            .map(sq -> "§a目前小隊：" + BedrockFormSupport.toBedrockSafeText(sq.name()))
+                            .orElse("§8尚未加入小隊 · 單擊建立或接受邀請");
+                    buttons.add("§b§l[小隊] 統一小隊｜共居群組§r\n" + sqSub);
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openSquadHome(player);
+                    });
+                }
+
+                var soulMgr = plugin.getSoulProjectionManager();
+                if (soulMgr != null && soulMgr.isFeatureEnabled() && player.hasPermission("sfutilitybridge.soul")) {
+                    boolean projecting = soulMgr.isProjecting(player);
+                    buttons.add(projecting
+                            ? "§b§l[靈魂] 立即回魂 §7[§a出竅中§7]§r\n§8點擊返回真身位置"
+                            : "§3§l[靈魂] 靈魂出竅 §7[§8未啟動§7]§r\n§8自由飛行查看建築與機器（最遠 " + (int) Math.round(soulMgr.getMaxDistance()) + " 格）");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        soulMgr.toggle(player);
+                    });
+                }
+
+                AutoSortManager sortManager = plugin.getAutoSortManager();
+                if (sortManager != null && sortManager.isFeatureEnabled()) {
+                    buttons.add("§e§l[整理] 一鍵整理背包§r\n§8立即依分類順序整理主背包（9～35 格）");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+                            support.playErrorSound(player);
+                            BaseMenu.sendConfigMessage(plugin, player, "messages.soul-action-blocked", "&e靈魂出竅期間無法整理背包，請先回魂！");
+                            return;
+                        }
+                        boolean changed = sortManager.sortPlayerMainInventory(player);
+                        BaseMenu.sendConfigMessage(plugin, player,
+                                changed ? "messages.auto-sort-manual-done" : "messages.auto-sort-manual-unchanged",
+                                changed ? "&a已完成主背包整理！" : "&7你的主背包目前已經是整齊狀態。");
+                    });
+                }
+
+                var anvilManager = plugin.getAnvilPenaltyManager();
+                if (anvilManager != null && anvilManager.isFeatureEnabled()) {
+                    buttons.add("§6§l[鐵砧] 鐵砧懲罰查詢 §7[/rct]§r\n§8查詢主手裝備／附魔書懲罰等級（本服已解除 40 級上限）");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        player.performCommand("rct");
+                    });
+                }
+
+                buttons.add("§a§l[副手] 快捷交換主／副手物品 §7[/offhand]§r\n§8手機基岩版免按 F 鍵一鍵交換主副手");
+                actions.add(() -> {
+                    support.playClickSound(player);
+                    com.kubryan.sfutilitybridge.command.OffhandCommand.swapOffhand(player);
+                });
+
+                var poseMgr = plugin.getPoseManager();
+                if (poseMgr != null && poseMgr.isFeatureEnabled()) {
+                    buttons.add("§d§l[動作] 原地坐下 §7[/sit]§r\n§8原地坐下休息（也可空手右鍵樓梯／半磚／地毯）");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        poseMgr.toggleSitInPlace(player);
+                    });
+                }
+            }
+            case SLIMEFUN -> {
+                if (plugin.getConfig().getBoolean("research.enabled", true)) {
+                    buttons.add("§d§l[研究] 科技研究助手§r\n§8檢視並一鍵解鎖黏液科技研究");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        new ResearchMenu(plugin, player).open();
+                    });
+                }
+
+                TutorialManager tutorialManager = plugin.getTutorialManager();
+                if (tutorialManager != null && tutorialManager.isFeatureEnabled()) {
+                    int read = tutorialManager.countReadChapters(player);
+                    int total = tutorialManager.getAllChapters().size();
+                    buttons.add("§6§l[教學] Slimefun 新手教學§r\n§8已讀 " + read + " / " + total + " 章 · 主線 12 章＋全擴充導覽");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openTutorialHomeForm(player);
+                    });
+                }
+
+                if (plugin.getMultiblockHologramManager() != null) {
+                    buttons.add("§b§l[投影] 多方塊全息投影 (Ponder)§r\n§8免板手 3D 逐格組裝教學動畫 (/ponder)");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        if (!manager.openPonderForm(player)) {
+                            new com.kubryan.sfutilitybridge.multiblock.PonderMenu(plugin, player).open();
+                        }
+                    });
+                }
+
+                XpBankManager xpBank = plugin.getXpBankManager();
+                if (xpBank != null && xpBank.isFeatureEnabled()) {
+                    int balance = xpBank.getBalance(player.getUniqueId());
+                    buttons.add("§e§l[銀行] 隨身經驗銀行§r\n§8存摺餘額：" + String.format(Locale.ROOT, "%,d", balance) + " 點 · 點擊存入或提領");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openXpBankForm(player);
+                    });
+                }
+
+                if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+                    int bpCount = BackpackQuickService.findBackpacks(player).size();
+                    buttons.add("§e§l[背包] 快速開啟黏液背包 §7(" + bpCount + " 個)§r\n§8免放快捷欄直接開啟（單一背包直接開／多個選單選擇）");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        BackpackQuickService.quickOpen(plugin, player);
+                    });
+                }
+
+                MaterialPlannerManager plannerManager = plugin.getMaterialPlannerManager();
+                if (plannerManager != null && plannerManager.isFeatureEnabled()) {
+                    int savedCount = plannerManager.getSavedPlans(player).size();
+                    buttons.add("§b§l[規劃] 製作材料規劃器§r\n§8已保存 " + savedCount + " 筆規劃 · 直接／基礎材料與背包缺料計算");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openPlannerHomeForm(player);
+                    });
+                }
+
+                MultiblockBatchListener batchListener = plugin.getMultiblockBatchListener();
+                if (batchListener != null && batchListener.isFeatureEnabled()) {
+                    boolean batchOn = batchListener.isBatchEnabledFor(player);
+                    buttons.add("§6§l[批次] 多方塊批次合成 §7[" + (batchOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8潛行右鍵多方塊機器單次最高合成 " + batchListener.getMaxOperations() + " 次");
+                    actions.add(() -> {
+                        boolean next = batchListener.toggleBatch(player);
+                        support.playToggleSound(player, next);
+                        BaseMenu.sendConfigMessage(plugin, player,
+                                next ? "messages.multiblock-batch-enabled" : "messages.multiblock-batch-disabled",
+                                next ? "&a已開啟黏液科技多方塊蹲下右鍵批次合成。" : "&e已關閉黏液科技多方塊蹲下右鍵批次合成。");
+                        openCategoryForm(player, category);
+                    });
+                }
+            }
+            case COLLECTION -> {
+                QuestManager questManager = plugin.getQuestManager();
+                if (questManager != null && questManager.isFeatureEnabled()) {
+                    int claimed = questManager.getClaimedCount(player.getUniqueId());
+                    int total = questManager.getTotalQuestCount();
+                    buttons.add("§6§l[任務] SFU 開荒任務書§r\n§8已完成 " + claimed + " / " + total + " 項開荒導引");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        new QuestMenu(plugin, player).open();
+                    });
+                }
+
+                var fishingMgr = plugin.getFishingManager();
+                if (fishingMgr != null && fishingMgr.isFeatureEnabled()) {
+                    int unlockedFish = fishingMgr.getRepository().getUniqueUnlockedCount(player.getUniqueId());
+                    int totalFish = com.kubryan.sfutilitybridge.fishing.FishSpecies.getActiveSpecies().size();
+                    buttons.add("§3§l[釣魚] 生態釣魚圖鑑 §7(" + unlockedFish + "/" + totalFish + ")§r\n§8查看各生態域魚池、最大尺寸紀錄與稱號");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        fishingMgr.openCodex(player);
+                    });
+                }
+
+                var gourmetMgr = plugin.getGourmetCodexManager();
+                if (gourmetMgr != null && gourmetMgr.isEnabled()) {
+                    int unlockedDish = gourmetMgr.getUnlockedCount(player.getUniqueId());
+                    int totalDish = gourmetMgr.getTotalCount();
+                    buttons.add("§6§l[美食] 美食料理圖鑑 §7(" + unlockedDish + "/" + totalDish + ")§r\n§8跨插件料理收集進度與純外觀里程碑稱號");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        gourmetMgr.openCodex(player);
+                    });
+                }
+
                 var mcmmoMgr = plugin.getMcMmoBridgeManager();
                 if (mcmmoMgr != null && mcmmoMgr.isAvailable()) {
                     int power = mcmmoMgr.getPowerLevel(player);
@@ -279,6 +493,27 @@ final class BedrockMainForms {
                     actions.add(() -> {
                         support.playClickSound(player);
                         openMcMmoForm(player);
+                    });
+                }
+
+                var musicMod = plugin.getMusicModule();
+                if (musicMod != null && musicMod.isEnabled()) {
+                    var pb = musicMod.getCoordinator().getActivePlayback(player.getUniqueId());
+                    String sub = pb.isPlaying() ? "播放中 · 點擊控制與選曲" : "點擊開啟音樂播放器 (/music)";
+                    buttons.add("§d§l[音樂] ♪ 音樂播放器§r\n§8" + sub);
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        musicMod.openMenu(player);
+                    });
+                }
+            }
+            case SETTINGS -> {
+                var prefsMgr = plugin.getPlayerPreferencesManager();
+                if (prefsMgr != null) {
+                    buttons.add("§b§l[總控] ⚙ 個人功能總控面板 §7(" + prefsMgr.getAvailableKeys().size() + " 項開關)§r\n§8砍樹、挖礦、補貨、最佳工具、防爆、頭飾、夜魅、雙扇門、HUD 一頁全控！");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        openPreferencesHubForm(player);
                     });
                 }
 
@@ -316,145 +551,6 @@ final class BedrockMainForms {
                     });
                 }
 
-                var fishingMgr = plugin.getFishingManager();
-                if (fishingMgr != null && fishingMgr.isFeatureEnabled()) {
-                    int unlockedFish = fishingMgr.getRepository().getUniqueUnlockedCount(player.getUniqueId());
-                    int totalFish = com.kubryan.sfutilitybridge.fishing.FishSpecies.getActiveSpecies().size();
-                    buttons.add("§3§l[釣魚] 生態釣魚圖鑑 §7(" + unlockedFish + "/" + totalFish + ")§r\n§8查看各生態域魚池、最大尺寸紀錄與稱號");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        fishingMgr.openCodex(player);
-                    });
-                }
-
-                var gourmetMgr = plugin.getGourmetCodexManager();
-                if (gourmetMgr != null && gourmetMgr.isEnabled()) {
-                    int unlockedDish = gourmetMgr.getUnlockedCount(player.getUniqueId());
-                    int totalDish = gourmetMgr.getTotalCount();
-                    buttons.add("§6§l[美食] 美食料理圖鑑 §7(" + unlockedDish + "/" + totalDish + ")§r\n§8跨插件料理收集進度與純外觀里程碑稱號");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        gourmetMgr.openCodex(player);
-                    });
-                }
-                // 3. 快捷工具與操作指南
-                var anvilManager = plugin.getAnvilPenaltyManager();
-                if (anvilManager != null && anvilManager.isFeatureEnabled()) {
-                    buttons.add("§6§l[鐵砧] 鐵砧懲罰查詢 §7[/rct]§r\n§8查詢主手裝備／附魔書懲罰等級（本服已解除 40 級上限）");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        player.performCommand("rct");
-                    });
-                }
-
-                buttons.add("§a§l[副手] 快捷交換主／副手物品 §7[/offhand]§r\n§8手機基岩版免按 F 鍵一鍵交換主副手");
-                actions.add(() -> {
-                    support.playClickSound(player);
-                    com.kubryan.sfutilitybridge.command.OffhandCommand.swapOffhand(player);
-                });
-
-                var poseMgr = plugin.getPoseManager();
-                if (poseMgr != null && poseMgr.isFeatureEnabled()) {
-                    buttons.add("§d§l[動作] 原地坐下 §7[/sit]§r\n§8原地坐下休息（也可空手右鍵樓梯／半磚／地毯）");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        poseMgr.toggleSitInPlace(player);
-                    });
-                }
-
-                buttons.add("§e§l[指南] 世界便利功能總覽§r\n§8特化命名、銅塊氧還、蜂箱資訊、基岩穿透、村民背包、自動化農牧、特殊附魔");
-                actions.add(() -> {
-                    support.playClickSound(player);
-                    openConvenienceGuideForm(player);
-                });
-            }
-            case SLIMEFUN -> {
-                TutorialManager tutorialManager = plugin.getTutorialManager();
-                if (tutorialManager != null && tutorialManager.isFeatureEnabled()) {
-                    int read = tutorialManager.countReadChapters(player);
-                    int total = tutorialManager.getAllChapters().size();
-                    buttons.add("§6§l[教學] Slimefun 新手教學§r\n§8已讀 " + read + " / " + total + " 章 · 主線 12 章＋全擴充導覽");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        manager.openTutorialHomeForm(player);
-                    });
-                }
-
-                MaterialPlannerManager plannerManager = plugin.getMaterialPlannerManager();
-                if (plannerManager != null && plannerManager.isFeatureEnabled()) {
-                    int savedCount = plannerManager.getSavedPlans(player).size();
-                    buttons.add("§b§l[規劃] 製作材料規劃器§r\n§8已保存 " + savedCount + " 筆規劃 · 直接／基礎材料與背包缺料計算");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        manager.openPlannerHomeForm(player);
-                    });
-                }
-
-                if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
-                    int bpCount = BackpackQuickService.findBackpacks(player).size();
-                    buttons.add("§e§l[背包] 快速開啟黏液背包 §7(" + bpCount + " 個)§r\n§8免放快捷欄直接開啟（單一背包直接開／多個選單選擇）");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        BackpackQuickService.quickOpen(plugin, player);
-                    });
-                }
-
-                if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
-                    buttons.add("§a§l[指南] 黏液科技指南書§r\n§8免攜帶實體書，點擊立即開啟");
-                    actions.add(() -> {
-                        player.playSound(player.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1.0f, 1.0f);
-                        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                            if (player.isOnline()) {
-                                SlimefunGuide.openGuide(player, SlimefunGuideMode.SURVIVAL_MODE);
-                            }
-                        }, 2L);
-                    });
-                }
-
-                if (plugin.getConfig().getBoolean("research.enabled", true)) {
-                    buttons.add("§d§l[研究] 科技研究助手§r\n§8檢視並一鍵解鎖黏液科技研究");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        new ResearchMenu(plugin, player).open();
-                    });
-                }
-
-                XpBankManager xpBank = plugin.getXpBankManager();
-                if (xpBank != null && xpBank.isFeatureEnabled()) {
-                    int balance = xpBank.getBalance(player.getUniqueId());
-                    buttons.add("§e§l[銀行] 隨身經驗銀行§r\n§8存摺餘額：" + String.format(Locale.ROOT, "%,d", balance) + " 點 · 點擊存入或提領");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        manager.openXpBankForm(player);
-                    });
-                }
-
-                MultiblockBatchListener batchListener = plugin.getMultiblockBatchListener();
-                if (batchListener != null && batchListener.isFeatureEnabled()) {
-                    boolean batchOn = batchListener.isBatchEnabledFor(player);
-                    buttons.add("§6§l[批次] 多方塊批次合成 §7[" + (batchOn ? "§a已開啟" : "§c已關閉") + "§7]§r\n§8潛行右鍵多方塊機器單次最高合成 " + batchListener.getMaxOperations() + " 次");
-                    actions.add(() -> {
-                        boolean next = batchListener.toggleBatch(player);
-                        support.playToggleSound(player, next);
-                        BaseMenu.sendConfigMessage(plugin, player,
-                                next ? "messages.multiblock-batch-enabled" : "messages.multiblock-batch-disabled",
-                                next ? "&a已開啟黏液科技多方塊蹲下右鍵批次合成。" : "&e已關閉黏液科技多方塊批次合成。");
-                        openCategoryForm(player, category);
-                    });
-                }
-            }
-            case EXPLORATION -> {
-                QuestManager questManager = plugin.getQuestManager();
-                if (questManager != null && questManager.isFeatureEnabled()) {
-                    int claimed = questManager.getClaimedCount(player.getUniqueId());
-                    int total = questManager.getTotalQuestCount();
-                    buttons.add("§6§l[任務] SFU 開荒任務書§r\n§8已完成 " + claimed + " / " + total + " 項開荒導引");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        new QuestMenu(plugin, player).open();
-                    });
-                }
-
                 SidebarInfoManager sidebarManager = plugin.getSidebarInfoManager();
                 if (sidebarManager != null && sidebarManager.isFeatureEnabled()) {
                     boolean sbOn = sidebarManager.isSidebarEnabledFor(player);
@@ -482,85 +578,14 @@ final class BedrockMainForms {
                     });
                 }
 
-                {
-                    String worldDisplay = BedrockFormSupport.toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, player.getWorld().getName(), true));
-                    buttons.add("§3§l[資訊] 玩家資訊儀表板§r\n§8" + worldDisplay + " · 延遲 " + PlayerPingResolver.getPing(player) + "ms · Lv." + player.getLevel());
+                HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
+                if (animManager != null && animManager.isFeatureEnabled()) {
+                    var curTheme = animManager.getTheme(player);
+                    boolean animOn = animManager.isAnimationEnabledFor(player);
+                    buttons.add("§b§l[動畫] 傳送動畫主題 §7[" + (animOn ? "§a" + curTheme.displayName() : "§c已關閉") + "§7]§r\n§8切換 4 大傳送特效、配色與 3 秒原地預覽");
                     actions.add(() -> {
                         support.playClickSound(player);
-                        openPlayerInfoForm(player);
-                    });
-                }
-
-                var soulMgr = plugin.getSoulProjectionManager();
-                if (soulMgr != null && soulMgr.isFeatureEnabled() && player.hasPermission("sfutilitybridge.soul")) {
-                    boolean projecting = soulMgr.isProjecting(player);
-                    buttons.add(projecting
-                            ? "§b§l[靈魂] 立即回魂 §7[§a出竅中§7]§r\n§8點擊返回真身位置"
-                            : "§3§l[靈魂] 靈魂出竅 §7[§8未啟動§7]§r\n§8自由飛行查看建築與機器（最遠 " + (int) Math.round(soulMgr.getMaxDistance()) + " 格）");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        soulMgr.toggle(player);
-                    });
-                }
-
-                var compassMgr = plugin.getBiomeCompassManager();
-                if (compassMgr != null && compassMgr.isEnabled()) {
-                    boolean hasCompass = false;
-                    for (org.bukkit.inventory.ItemStack it : player.getInventory().getContents()) {
-                        if (compassMgr.isBiomeCompass(it)) { hasCompass = true; break; }
-                    }
-                    buttons.add("§b§l[指南針] 生態域指南針§r\n§8" + (hasCompass ? "已持有 · 點擊搜尋生態域與遺蹟" : "請先於黏液指南「建築工具」合成"));
-                    boolean finalHasCompass = hasCompass;
-                    actions.add(() -> {
-                        if (finalHasCompass) {
-                            support.playClickSound(player);
-                            compassMgr.openMenu(player);
-                        } else {
-                            support.playErrorSound(player);
-                            player.sendMessage(BaseMenu.colorizeItemText("&e[生態域指南針] 請先於黏液科技指南「&f建築工具&e」分類合成專屬道具後再使用！"));
-                        }
-                    });
-                }
-
-                var musicMod = plugin.getMusicModule();
-                if (musicMod != null && musicMod.isEnabled()) {
-                    var pb = musicMod.getCoordinator().getActivePlayback(player.getUniqueId());
-                    String sub = pb.isPlaying() ? "播放中 · 點擊控制與選曲" : "點擊開啟音樂播放器 (/music)";
-                    buttons.add("§d§l[音樂] ♪ 音樂播放器§r\n§8" + sub);
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        musicMod.openMenu(player);
-                    });
-                }
-
-                var cleanupMgr = plugin.getItemCleanupManager();
-                if (cleanupMgr != null && cleanupMgr.isEnabled()) {
-                    String state = cleanupMgr.isPaused() ? "暫停中" : "倒數中";
-                    String remain = com.kubryan.sfutilitybridge.cleanup.ItemCleanupPolicy.formatCountdown(cleanupMgr.getRemainingSeconds());
-                    buttons.add("§a§l[清理] 地面清理倒數§r\n§8" + state + " · 尚餘 " + remain);
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        player.sendMessage(BaseMenu.colorizeItemText("&a[地面清理] &7狀態：&f" + state + " &8｜ &7尚餘 &e" + remain));
-                        openCategoryForm(player, category);
-                    });
-                }
-
-                AutoRestartManager restartManager = plugin.getAutoRestartManager();
-                if (restartManager != null && restartManager.isFeatureEnabled()) {
-                    String remain = restartManager.isScheduled()
-                            ? "尚餘 " + AutoRestartManager.formatDuration(restartManager.getRemainingSeconds())
-                            : "目前未排程";
-                    buttons.add("§6§l[重啟] 伺服器排程重啟§r\n§8" + remain + " · 點擊查看詳細運行時間");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        String uptime = AutoRestartManager.formatDuration(restartManager.getUptimeSeconds());
-                        if (restartManager.isScheduled()) {
-                            player.sendMessage(BaseMenu.colorizeItemText("&6&l[定時重啟] &7已運行 &f" + uptime
-                                    + " &8｜ &7距離下次重啟尚餘 &e" + AutoRestartManager.formatDuration(restartManager.getRemainingSeconds())));
-                        } else {
-                            player.sendMessage(BaseMenu.colorizeItemText("&6&l[定時重啟] &7已運行 &f" + uptime + " &8｜ &7目前無進行中的自動重啟排程。"));
-                        }
-                        openCategoryForm(player, category);
+                        manager.openTeleportAnimationForm(player);
                     });
                 }
             }
@@ -615,19 +640,6 @@ final class BedrockMainForms {
                     actions.add(() -> {
                         support.playClickSound(player);
                         player.sendMessage(BaseMenu.colorizeItemText("&d[材質包] &7基岩版材質包由 Geyser 自動發送，無需手動套用 Java 版附加材質包。"));
-                    });
-                }
-
-                var squadModule = plugin.getSquadModule();
-                if (squadModule != null && squadModule.getManager().isEnabled()) {
-                    var sqOpt = squadModule.getManager().getPlayerSquad(player.getUniqueId());
-                    String sqSub = sqOpt
-                            .map(sq -> "§a目前小隊：" + BedrockFormSupport.toBedrockSafeText(sq.name()))
-                            .orElse("§8尚未加入小隊 · 單擊建立或接受邀請");
-                    buttons.add("§b§l[小隊] 統一小隊｜共居群組§r\n" + sqSub);
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        manager.openSquadHome(player);
                     });
                 }
 
@@ -712,11 +724,11 @@ final class BedrockMainForms {
                         }
                         default -> {
                             support.playClickSound(player);
-                            openCategoryForm(player, MainMenu.Category.SURVIVAL);
+                            openCategoryForm(player, MainMenu.Category.SETTINGS);
                         }
                     }
                 },
-                () -> openCategoryForm(player, MainMenu.Category.SURVIVAL)
+                () -> openCategoryForm(player, MainMenu.Category.SETTINGS)
         );
     }
 
@@ -786,11 +798,11 @@ final class BedrockMainForms {
                         );
                         default -> {
                             support.playClickSound(player);
-                            openCategoryForm(player, MainMenu.Category.EXPLORATION);
+                            openCategoryForm(player, MainMenu.Category.COLLECTION);
                         }
                     }
                 },
-                () -> openCategoryForm(player, MainMenu.Category.EXPLORATION)
+                () -> openCategoryForm(player, MainMenu.Category.COLLECTION)
         );
     }
 
@@ -1078,7 +1090,7 @@ final class BedrockMainForms {
                 () -> { support.playClickSound(player); player.performCommand("mcstats"); },
                 () -> { support.playClickSound(player); player.performCommand("mctop"); },
                 () -> { support.playClickSound(player); player.performCommand("mcrank"); },
-                () -> { support.playClickSound(player); openCategoryForm(player, MainMenu.Category.SURVIVAL); }
+                () -> { support.playClickSound(player); openCategoryForm(player, MainMenu.Category.COLLECTION); }
         );
         return support.sendSimpleForm(player, "§6§l⚔ mcMMO 技能總覽", sb.toString(), buttons,
                 idx -> {
@@ -1118,7 +1130,7 @@ final class BedrockMainForms {
                         prefsMgr.applyBatch(player, updates);
                         support.playClickSound(player);
                         player.sendMessage(BaseMenu.colorizeItemText("&a已儲存你的所有個人功能開關設定！"));
-                        openCategoryForm(player, MainMenu.Category.SURVIVAL);
+                        openCategoryForm(player, MainMenu.Category.SETTINGS);
                     });
                 } catch (Throwable t) {
                     plugin.getLogger().log(Level.WARNING, "處理個人功能總控表單失敗", t);
@@ -1126,7 +1138,7 @@ final class BedrockMainForms {
             };
             Runnable closedHandler = () -> Bukkit.getScheduler().runTask(plugin, () -> {
                 if (player.isOnline()) {
-                    openCategoryForm(player, MainMenu.Category.SURVIVAL);
+                    openCategoryForm(player, MainMenu.Category.SETTINGS);
                 }
             });
             support.sendCustomForm(player, builder, validHandler, closedHandler);
@@ -1176,10 +1188,32 @@ final class BedrockMainForms {
             case LAND -> manager.openLandForm(player);
             case MCMMO -> openMcMmoForm(player);
             case FISHING -> manager.openFishingCodexForm(player);
+            case GOURMET -> {
+                var gm = plugin.getGourmetCodexManager();
+                if (gm != null && gm.isEnabled()) gm.openCodex(player);
+            }
+            case MUSIC -> {
+                var mm = plugin.getMusicModule();
+                if (mm != null && mm.isEnabled()) mm.openMenu(player);
+            }
+            case SQUAD -> manager.openSquadHome(player);
+            case BIOME_COMPASS -> {
+                var bc = plugin.getBiomeCompassManager();
+                if (bc != null && bc.isEnabled()) bc.openMenu(player);
+            }
             case QUESTS -> new QuestMenu(plugin, player).open();
             case PREFERENCES -> openPreferencesHubForm(player);
             case AUTO_SORT -> openAutoSortForm(player);
             case TRASH_FILTER -> new TrashFilterMenu(plugin, player).open();
+            case XP_BANK -> manager.openXpBankForm(player);
+            case QUICK_BACKPACK -> BackpackQuickService.quickOpen(plugin, player);
+            case MATERIAL_PLANNER -> manager.openPlannerHomeForm(player);
+            case TUTORIAL -> manager.openTutorialHomeForm(player);
+            case PONDER -> {
+                if (!manager.openPonderForm(player)) {
+                    new com.kubryan.sfutilitybridge.multiblock.PonderMenu(plugin, player).open();
+                }
+            }
             case CONVENIENCE_GUIDE -> openConvenienceGuideForm(player);
             default -> {}
         }
@@ -1232,7 +1266,7 @@ final class BedrockMainForms {
             buttons.add(BedrockFormSupport.toBedrockSafeText(sc.getDisplayName().replace("&", "§")));
         }
         buttons.add("§7清空此格（留白）");
-        buttons.add("§f返回 8 格總覽");
+        buttons.add("§f返回 6 格總覽");
         support.sendSimpleForm(
                 player,
                 "§6§l更換第 " + (slotIndex + 1) + " 格捷徑",
@@ -1288,12 +1322,12 @@ final class BedrockMainForms {
                 player,
                 "§b§l世界便利功能總覽",
                 content,
-                List.of("§e◀ 返回生存與領地選單"),
+                List.of("§e◀ 返回主選單"),
                 idx -> {
                     support.playClickSound(player);
-                    openCategoryForm(player, MainMenu.Category.SURVIVAL);
+                    openMainForm(player);
                 },
-                () -> openCategoryForm(player, MainMenu.Category.SURVIVAL)
+                () -> openMainForm(player)
         );
     }
 }

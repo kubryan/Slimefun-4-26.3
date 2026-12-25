@@ -32,6 +32,8 @@ import com.kubryan.sfutilitybridge.database.DatabaseManager;
 import com.kubryan.sfutilitybridge.debugstick.DebugStickManager;
 import com.kubryan.sfutilitybridge.decor.DecorEditorManager;
 import com.kubryan.sfutilitybridge.decor.GlassDisplayManager;
+import com.kubryan.sfutilitybridge.door.DoubleDoorSyncManager;
+import com.kubryan.sfutilitybridge.jei.JeiBridgeModule;
 import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
 import com.kubryan.sfutilitybridge.durability.DurabilityGuardManager;
 import com.kubryan.sfutilitybridge.durability.HeadEquipGuardManager;
@@ -78,6 +80,7 @@ import com.kubryan.sfutilitybridge.research.SfuResearchRegistry;
 import com.kubryan.sfutilitybridge.resourcepack.ResourcePackManager;
 import com.kubryan.sfutilitybridge.restock.AutoRestockManager;
 import com.kubryan.sfutilitybridge.service.ServiceManager;
+import com.kubryan.sfutilitybridge.shulker.ShulkerOpenInHandManager;
 import com.kubryan.sfutilitybridge.slimefun.MultiblockBatchListener;
 import com.kubryan.sfutilitybridge.slimefun.SlimefunRegistry;
 import com.kubryan.sfutilitybridge.sort.AutoSortManager;
@@ -87,6 +90,7 @@ import com.kubryan.sfutilitybridge.system.AutoRestartManager;
 import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
 import com.kubryan.sfutilitybridge.tool.AutoBestToolManager;
 import com.kubryan.sfutilitybridge.tool.BestToolCommand;
+import com.kubryan.sfutilitybridge.tool.ToolTransformGuardManager;
 import com.kubryan.sfutilitybridge.tpa.EssentialsTpaListener;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
 import com.kubryan.sfutilitybridge.tutorial.TutorialManager;
@@ -260,6 +264,14 @@ final class PluginLifecycleCoordinator {
         plugin.moduleRegistry.register(plugin.musicModule);
         plugin.glassDisplayManager = new GlassDisplayManager(plugin);
         plugin.moduleRegistry.register(plugin.glassDisplayManager);
+        plugin.jeiBridgeModule = new JeiBridgeModule(plugin);
+        plugin.moduleRegistry.register(plugin.jeiBridgeModule);
+        plugin.doubleDoorSyncManager = new DoubleDoorSyncManager(plugin);
+        plugin.moduleRegistry.register(plugin.doubleDoorSyncManager);
+        plugin.toolTransformGuardManager = new ToolTransformGuardManager(plugin);
+        plugin.moduleRegistry.register(plugin.toolTransformGuardManager);
+        plugin.shulkerOpenInHandManager = new ShulkerOpenInHandManager(plugin);
+        plugin.moduleRegistry.register(plugin.shulkerOpenInHandManager);
     }
 
     /** 階段 3：顯式註冊所有事件監聽器（維持既有優先順序） */
@@ -345,6 +357,15 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.glassDisplayManager != null) {
             pm.registerEvents(plugin.glassDisplayManager, plugin);
+        }
+        if (plugin.doubleDoorSyncManager != null) {
+            pm.registerEvents(plugin.doubleDoorSyncManager, plugin);
+        }
+        if (plugin.toolTransformGuardManager != null) {
+            pm.registerEvents(plugin.toolTransformGuardManager, plugin);
+        }
+        if (plugin.shulkerOpenInHandManager != null) {
+            pm.registerEvents(plugin.shulkerOpenInHandManager, plugin);
         }
         if (pm.isPluginEnabled("Slimefun")) {
             plugin.fishingManager.registerSlimefunItems();
@@ -481,6 +502,10 @@ final class PluginLifecycleCoordinator {
             encaseCommand.setExecutor(plugin.glassDisplayManager);
             encaseCommand.setTabCompleter(plugin.glassDisplayManager);
         }
+        PluginCommand shulkerCommand = plugin.getCommand("shulker");
+        if (shulkerCommand != null && plugin.shulkerOpenInHandManager != null) {
+            shulkerCommand.setExecutor(plugin.shulkerOpenInHandManager);
+        }
     }
 
     private void startScheduledModules() {
@@ -513,6 +538,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.glassDisplayManager != null) {
             plugin.glassDisplayManager.start();
+        }
+        if (plugin.jeiBridgeModule != null) {
+            plugin.jeiBridgeModule.start();
         }
         if (plugin.gourmetCodexManager != null) {
             plugin.gourmetCodexManager.start();
@@ -672,6 +700,10 @@ final class PluginLifecycleCoordinator {
         if (plugin.biomeCompassManager != null) plugin.biomeCompassManager.reload();
         if (plugin.musicModule != null) plugin.musicModule.reload();
         if (plugin.glassDisplayManager != null) plugin.glassDisplayManager.reload();
+        if (plugin.jeiBridgeModule != null) plugin.jeiBridgeModule.reload();
+        if (plugin.doubleDoorSyncManager != null) plugin.doubleDoorSyncManager.reload();
+        if (plugin.toolTransformGuardManager != null) plugin.toolTransformGuardManager.reload();
+        if (plugin.shulkerOpenInHandManager != null) plugin.shulkerOpenInHandManager.reload();
     }
 
     boolean reloadSingleModule(String moduleId) {
@@ -822,6 +854,12 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.glassDisplayManager != null) {
             runShutdownSafely("GlassDisplayManager", plugin.glassDisplayManager::shutdown);
+        }
+        if (plugin.jeiBridgeModule != null) {
+            runShutdownSafely("JeiBridgeModule", plugin.jeiBridgeModule::shutdown);
+        }
+        if (plugin.shulkerOpenInHandManager != null) {
+            runShutdownSafely("ShulkerOpenInHandManager", plugin.shulkerOpenInHandManager::shutdown);
         }
         if (plugin.discordBridgeManager != null) {
             runShutdownSafely("DiscordBridgeManager", plugin.discordBridgeManager::shutdown);

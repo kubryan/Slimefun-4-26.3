@@ -14,16 +14,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 終端底部 8 格捷徑自訂編輯器（Java 54 格；基岩版自動分流至原生表單）：
+ * 終端底部 6 格捷徑自訂編輯器（Java 54 格；基岩版自動分流至原生表單）：
  * <ul>
- *     <li>總覽模式（{@code selectedIndex < 0}）：1:1 鏡像呈現底部 8 格＋固定關閉鈕，點擊任一格切換功能。</li>
- *     <li>選取模式（{@code selectedIndex >= 0}）：列出全部 23 項候選功能（已存在別格自動互換）與清空留白。</li>
+ *     <li>總覽模式（{@code selectedIndex < 0}）：呈現底部 6 格（Slot 46～51），點擊任一格切換功能。</li>
+ *     <li>選取模式（{@code selectedIndex >= 0}）：列出全部候選功能（已存在別格自動互換）與清空留白。</li>
  * </ul>
  */
 public final class TerminalShortcutEditorMenu extends BaseMenu {
 
-    // 總覽模式：1:1 鏡像槽位（左 4 格、中央固定關閉鈕、右 4 格）
-    private static final int[] MIRROR_SLOTS = {18, 19, 20, 21, 23, 24, 25, 26};
+    // 總覽模式：6 格置中鏡像槽位（Slot 46..51）
+    private static final int[] MIRROR_SLOTS = {19, 20, 21, 23, 24, 25};
     private static final int MIRROR_LOCKED_CLOSE = 22;
     private static final int RESET_SLOT = 40;
 
@@ -87,7 +87,7 @@ public final class TerminalShortcutEditorMenu extends BaseMenu {
                 Material.COMPASS,
                 "&e&l點擊下方任一槽位更換功能",
                 List.of(
-                        "&7Slot 45～48 與 50～53 共 8 格皆可自由配置",
+                        "&7Slot 46～51 共 6 格皆可自由配置（45／52 為裝飾邊框、53 為關閉鈕）",
                         "&7若選擇的功能已放在別格，將自動互換位置防止重複",
                         "&8提示：亦可於終端主介面直接「右鍵」任一底部捷徑！"
                 ),
@@ -111,16 +111,16 @@ public final class TerminalShortcutEditorMenu extends BaseMenu {
         }
 
         inventory.setItem(MIRROR_LOCKED_CLOSE, makeItem(
-                Material.BARRIER,
-                "&c&l關閉終端 &8[固定鎖定]",
-                List.of("&7中間第 49 格固定保留為關閉按鈕，避免無法離開介面"),
+                Material.GRAY_STAINED_GLASS_PANE,
+                "&7底部防誤觸分隔",
+                List.of("&7終端第 53 格固定保留為紅色關閉按鈕"),
                 false
         ));
 
         inventory.setItem(RESET_SLOT, makeItem(
                 Material.TNT_MINECART,
                 "&c&l一鍵還原預設捷徑",
-                List.of("&7將 8 個槽位恢復為伺服器預設配置", "&e▸ 點擊立即還原"),
+                List.of("&7將 6 個槽位恢復為伺服器預設配置", "&e▸ 點擊立即還原"),
                 false
         ));
         inventory.setItem(BACK_SLOT, makeItem(Material.ARROW, "&a◀ 返回實用橋接終端", List.of(), false));
@@ -163,7 +163,7 @@ public final class TerminalShortcutEditorMenu extends BaseMenu {
                 List.of("&7移除第 " + (selectedIndex + 1) + " 格捷徑並保留空白"),
                 false
         ));
-        inventory.setItem(BACK_SLOT, makeItem(Material.ARROW, "&f返回 8 格編輯總覽", List.of(), false));
+        inventory.setItem(BACK_SLOT, makeItem(Material.ARROW, "&f返回 6 格編輯總覽", List.of(), false));
     }
 
     @Override

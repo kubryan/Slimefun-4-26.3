@@ -72,6 +72,10 @@ import com.kubryan.sfutilitybridge.gourmet.GourmetCodexManager;
 import com.kubryan.sfutilitybridge.cardboard.CardboardBoxModule;
 import com.kubryan.sfutilitybridge.compass.BiomeCompassManager;
 import com.kubryan.sfutilitybridge.decor.GlassDisplayManager;
+import com.kubryan.sfutilitybridge.door.DoubleDoorSyncManager;
+import com.kubryan.sfutilitybridge.jei.JeiBridgeModule;
+import com.kubryan.sfutilitybridge.shulker.ShulkerOpenInHandManager;
+import com.kubryan.sfutilitybridge.tool.ToolTransformGuardManager;
 import com.kubryan.sfutilitybridge.music.MusicModule;
 import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
 import com.kubryan.sfutilitybridge.wool.WoolDyeInPlaceManager;
@@ -169,6 +173,10 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     BiomeCompassManager biomeCompassManager;
     MusicModule musicModule;
     GlassDisplayManager glassDisplayManager;
+    JeiBridgeModule jeiBridgeModule;
+    DoubleDoorSyncManager doubleDoorSyncManager;
+    ToolTransformGuardManager toolTransformGuardManager;
+    ShulkerOpenInHandManager shulkerOpenInHandManager;
 
     @Override
     public void onEnable() {
@@ -287,6 +295,10 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public BiomeCompassManager getBiomeCompassManager() { return biomeCompassManager; }
     public MusicModule getMusicModule() { return musicModule; }
     public GlassDisplayManager getGlassDisplayManager() { return glassDisplayManager; }
+    public JeiBridgeModule getJeiBridgeModule() { return jeiBridgeModule; }
+    public DoubleDoorSyncManager getDoubleDoorSyncManager() { return doubleDoorSyncManager; }
+    public ToolTransformGuardManager getToolTransformGuardManager() { return toolTransformGuardManager; }
+    public ShulkerOpenInHandManager getShulkerOpenInHandManager() { return shulkerOpenInHandManager; }
 
     @Override
     public @NotNull JavaPlugin getJavaPlugin() { return this; }

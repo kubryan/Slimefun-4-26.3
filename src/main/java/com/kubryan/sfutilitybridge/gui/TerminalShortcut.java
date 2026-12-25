@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 終端底部 8 個自訂捷徑槽位（Slot 45～48、50～53；49 固定為關閉終端）之候選功能定義與純邏輯工具。
+ * 終端底部 6 個自訂捷徑槽位（Slot 46～51；45 為捷徑編輯器、52 為防誤觸分隔、53 固定為關閉終端）之候選功能定義與純邏輯工具。
  */
 public enum TerminalShortcut {
     EMPTY("empty", "", Material.GRAY_STAINED_GLASS_PANE, "&8[留空槽位]", "不放置任何快捷按鈕"),
@@ -27,19 +27,27 @@ public enum TerminalShortcut {
     LAND("land", "land", Material.GOLDEN_SHOVEL, "&6&l領地管理", "管理領地圈選、權限與 Flag"),
     MCMMO("mcmmo", "mcmmo-skills", Material.DIAMOND_PICKAXE, "&b&lmcMMO 技能", "檢視 mcMMO 技能等級與排行"),
     FISHING("fishing", "fishing-codex", Material.FISHING_ROD, "&3&l生態釣魚圖鑑", "檢視 36 種生態魚圖鑑與紀錄"),
+    GOURMET("gourmet", "gourmet-codex", Material.COOKED_SALMON, "&6&l美食料理圖鑑", "檢視跨插件料理收集紀錄與稱號"),
+    MUSIC("music", "music-player", Material.JUKEBOX, "&d&l音樂播放器", "開啟個人／區域背景音樂播放器"),
+    SQUAD("squad", "squad-hub", Material.CYAN_BANNER, "&b&l統一小隊", "管理共居小隊與跨模組授權"),
+    BIOME_COMPASS("biome_compass", "biome-compass", Material.COMPASS, "&b&l生態域指南針", "搜尋生態域與精選原版遺蹟"),
     QUESTS("quests", "quests", Material.WRITABLE_BOOK, "&6&l開荒任務書", "查看任務進度與領取獎勵"),
     PREFERENCES("prefs", "preferences-hub", Material.COMPARATOR, "&b&l個人總控面板", "集中管理所有個人功能開關"),
     AUTO_SORT("auto_sort", "auto-sort", Material.CHEST, "&e&l自動整理設定", "調整背包自動整理分類規則"),
     TRASH_FILTER("trash", "trash-filter", Material.LAVA_BUCKET, "&c&l雜物過濾器", "管理自動拾取過濾清單"),
+    XP_BANK("xp_bank", "xp-bank", Material.EXPERIENCE_BOTTLE, "&e&l隨身經驗銀行", "隨時存入或提領經驗點數"),
+    QUICK_BACKPACK("quick_backpack", "quick-backpack", Material.BUNDLE, "&e&l快速黏液背包", "免放快捷欄直接開啟黏液背包"),
+    MATERIAL_PLANNER("material_planner", "material-planner", Material.CRAFTING_TABLE, "&b&l材料規劃器", "計算 Slimefun 物品配方與缺料"),
+    TUTORIAL("tutorial", "slimefun-tutorial", Material.BOOK, "&6&lSlimefun 新手教學", "遊戲內閱讀繁中圖文教學"),
+    PONDER("ponder", "ponder", Material.SPECTRAL_ARROW, "&b&l多方塊全息教學", "開啟 Ponder 3D 逐格組裝教學"),
     CONVENIENCE_GUIDE("guide", "convenience-guide", Material.BOOK, "&b&l便利功能指南", "查看本服特色玩法與教學");
 
-    /** 對應終端底部實際 GUI 槽位（Slot 49 固定為關閉終端，不可更改）。 */
-    public static final int[] SHORTCUT_GUI_SLOTS = {45, 46, 47, 48, 50, 51, 52, 53};
+    /** 對應終端底部實際 GUI 槽位（Slot 45、52 為裝飾分隔，53 固定為關閉終端）。 */
+    public static final int[] SHORTCUT_GUI_SLOTS = {46, 47, 48, 49, 50, 51};
     public static final int SLOT_COUNT = SHORTCUT_GUI_SLOTS.length;
 
     public static final TerminalShortcut[] DEFAULT_LAYOUT = {
-            HOME, BACK, SOUL_PROJECTION, WAYPOINTS,
-            LAND, SF_GUIDE, QUICK_SORT, PREFERENCES
+            HOME, BACK, SOUL_PROJECTION, LAND, QUICK_SORT, PREFERENCES
     };
 
     private static final Map<String, TerminalShortcut> BY_ID = new HashMap<>();
@@ -115,7 +123,7 @@ public enum TerminalShortcut {
     /**
      * 指派新功能到指定槽位；若該非空功能已存在於其他槽位，則自動將兩格互換防重複。
      *
-     * @return 若發生互換回傳原所在槽位索引（0..7），否則回傳 -1。
+     * @return 若發生互換回傳原所在槽位索引（0..SLOT_COUNT-1），否則回傳 -1。
      */
     public static int assignWithSwap(TerminalShortcut[] layout, int targetIndex, TerminalShortcut chosen) {
         if (layout == null || layout.length != SLOT_COUNT || targetIndex < 0 || targetIndex >= SLOT_COUNT) {

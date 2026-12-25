@@ -6,10 +6,12 @@ import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.land.Claim;
 import com.kubryan.sfutilitybridge.land.ClaimManager;
 import com.kubryan.sfutilitybridge.land.LandFlag;
+import org.bukkit.GameMode;
 import org.bukkit.Sound;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemFrame;
+import org.bukkit.entity.Painting;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -26,6 +28,7 @@ public final class DecorEditorManager implements Listener {
 
     private final SFUtilityBridge plugin;
     private boolean enabled;
+    private boolean paintingSwitchEnabled;
 
     public DecorEditorManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
@@ -34,10 +37,15 @@ public final class DecorEditorManager implements Listener {
 
     public void reload() {
         this.enabled = plugin.getConfig().getBoolean("decor-editor.enabled", true);
+        this.paintingSwitchEnabled = plugin.getConfig().getBoolean("painting-switch.enabled", true);
     }
 
     public boolean isFeatureEnabled() {
         return enabled;
+    }
+
+    public boolean isPaintingSwitchEnabled() {
+        return paintingSwitchEnabled;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -96,7 +104,36 @@ public final class DecorEditorManager implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onInteractPainting(PlayerInteractEntityEvent event) {
+        if (!paintingSwitchEnabled || event.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
+        if (!(event.getRightClicked() instanceof Painting painting)) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (!player.isSneaking() || !player.getInventory().getItemInMainHand().getType().isAir()) {
+            return;
+        }
+        if (!canEditEntity(player, painting)) {
+            event.setCancelled(true);
+            return;
+        }
+        event.setCancelled(true);
+        player.playSound(painting.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.2f);
+        BedrockFormManager bedrock = plugin.getBedrockFormManager();
+        if (bedrock != null && bedrock.isAvailableFor(player) && bedrock.openPaintingSwitchForm(player, painting)) {
+            return;
+        }
+        new PaintingSwitchMenu(plugin, player, painting).open();
+    }
+
     public boolean canEditEntity(Player player, Entity entity) {
+        GameMode mode = player.getGameMode();
+        if (mode == GameMode.ADVENTURE || mode == GameMode.SPECTATOR) {
+            return false;
+        }
         if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
             return false;
         }
@@ -105,7 +142,7 @@ public final class DecorEditorManager implements Listener {
             Claim claim = cm.getClaimAt(entity.getLocation());
             if (claim != null && !cm.flagResolver().isAllowed(player, claim, LandFlag.BUILD)) {
                 BaseMenu.sendConfigMessage(plugin, player, "messages.decor-no-land-permission",
-                        "&c你在此領地沒有建築權限，無法編輯盔甲座或展示框。");
+                        "&c你在此領地沒有建築權限，無法編輯裝飾或畫作。");
                 return false;
             }
         }
