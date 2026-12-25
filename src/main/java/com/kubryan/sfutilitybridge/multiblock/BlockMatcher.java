@@ -5,12 +5,15 @@ import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * 多方塊結構單格方塊判定規則：
@@ -32,6 +35,17 @@ public interface BlockMatcher {
     /** 供指南與藍圖 GUI 顯示的代表性物品（Slimefun 方塊會回傳真實 Slimefun 物品） */
     ItemStack representativeItem();
 
+    /** 供 3D 實體投影（BlockDisplay）渲染使用的實際方塊材質（支援如 FIRE 等無物品形態的方塊） */
+    default Material previewBlockMaterial() {
+        ItemStack rep = representativeItem();
+        return (rep != null) ? rep.getType() : Material.STONE;
+    }
+
+    /** 供 3D 實體投影（BlockDisplay）渲染使用的方塊朝向（例如發射器朝上／朝下；null 表示預設） */
+    default @Nullable BlockFace previewBlockFacing() {
+        return null;
+    }
+
     /** 用於材料總表合併統計的唯一鍵值 */
     String summaryKey();
 
@@ -47,6 +61,10 @@ public interface BlockMatcher {
     }
 
     static BlockMatcher material(Material material, String displayName) {
+        return material(material, displayName, null);
+    }
+
+    static BlockMatcher material(Material material, String displayName, @Nullable BlockFace previewFacing) {
         Objects.requireNonNull(material, "material");
         String label = (displayName == null || displayName.isBlank()) ? formatMaterialName(material) : displayName;
         return new BlockMatcher() {
@@ -74,8 +92,72 @@ public interface BlockMatcher {
             }
 
             @Override
+            public Material previewBlockMaterial() {
+                return material;
+            }
+
+            @Override
+            public @Nullable BlockFace previewBlockFacing() {
+                return previewFacing;
+            }
+
+            @Override
             public String summaryKey() {
                 return "mc:" + material.name();
+            }
+        };
+    }
+
+    /**
+     * 延遲解析 Bukkit Tag 的方塊比對器：建構階段不觸發 Bukkit Registry（離線 JUnit 測試安全），
+     * 執行期動態比對整個 Tag，並以明確指定的方塊與圖示呈現於 3D 投影與選單中。
+     */
+    static BlockMatcher lazyTag(
+            String keyId,
+            Supplier<Tag<Material>> tagSupplier,
+            Material previewBlock,
+            Material iconItem,
+            String displayName
+    ) {
+        Objects.requireNonNull(tagSupplier, "tagSupplier");
+        Objects.requireNonNull(previewBlock, "previewBlock");
+        Objects.requireNonNull(iconItem, "iconItem");
+        String label = (displayName == null || displayName.isBlank()) ? formatMaterialName(previewBlock) : displayName;
+        return new BlockMatcher() {
+            @Override
+            public boolean matches(Block block) {
+                if (block == null) {
+                    return false;
+                }
+                Tag<Material> tag = tagSupplier.get();
+                if (tag == null || !tag.isTagged(block.getType())) {
+                    return false;
+                }
+                try {
+                    return BlockStorage.check(block) == null;
+                } catch (Throwable ignored) {
+                    return true;
+                }
+            }
+
+            @Override
+            public String displayName() {
+                return label;
+            }
+
+            @Override
+            public ItemStack representativeItem() {
+                return new ItemStack(iconItem);
+            }
+
+            @Override
+            public Material previewBlockMaterial() {
+                return previewBlock;
+            }
+
+            @Override
+            public String summaryKey() {
+                return "tag:" + keyId;
             }
         };
     }

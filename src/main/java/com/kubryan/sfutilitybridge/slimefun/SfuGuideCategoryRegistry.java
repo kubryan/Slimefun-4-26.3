@@ -40,8 +40,8 @@ public final class SfuGuideCategoryRegistry {
                 Material.ENDER_CHEST,
                 "&b&l物流與傳送",
                 List.of(
-                        "&7簡易儲物網路、區塊加載器",
-                        "&7與科技傳送門網路"
+                        "&7簡易儲物網路、區塊加載器、科技傳送門",
+                        "&7漏斗過濾升級與黏貼板、漏斗計數器、方塊打包箱"
                 )
         ),
         TOOLS(
@@ -50,8 +50,8 @@ public final class SfuGuideCategoryRegistry {
                 Material.DEBUG_STICK,
                 "&e&l建築工具",
                 List.of(
-                        "&7多方塊診斷／拆除板手",
-                        "&7與生存調試棒"
+                        "&7多方塊診斷板手、生存調試棒、",
+                        "&7生態域指南針與裝飾調整工具"
                 )
         ),
         FARMING(
@@ -78,10 +78,9 @@ public final class SfuGuideCategoryRegistry {
                 "sfu_sub_gear",
                 5,
                 Material.NETHERITE_CHESTPLATE,
-                "&d&l裝備與飾品",
+                "&d&l特色裝備與物品",
                 List.of(
-                        "&7詞綴重鑄／鑲嵌台、寶石、",
-                        "&7飾品與探索寶物、特殊附魔卷軸"
+                        "&7伺服器專屬便利道具與特色裝備"
                 )
         );
 

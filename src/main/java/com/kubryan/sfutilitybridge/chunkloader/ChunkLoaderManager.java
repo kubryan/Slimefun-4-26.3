@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.chunkloader;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.land.Claim;
 import com.kubryan.sfutilitybridge.land.ClaimManager;
@@ -11,6 +12,7 @@ import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
+import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
@@ -56,6 +58,8 @@ public class ChunkLoaderManager implements Listener {
     /** 目前實際持有中的 plugin chunk tickets：worldName -> Set<chunkKey(x,z)> */
     private final Map<String, Set<Long>> activeTickets = new HashMap<>();
     private final Map<Material, Integer> configuredFuels = new EnumMap<>(Material.class);
+    /** 每座加載器的低燃料預警防洗頻狀態機 */
+    private final Map<String, FuelAlertState> fuelAlertStates = new HashMap<>();
 
     private BukkitTask tickTask;
     private boolean dirty = false;
@@ -69,6 +73,21 @@ public class ChunkLoaderManager implements Listener {
     private double burnMultiplierRadius1;
     private double burnMultiplierRadius2;
     private int defaultFoodFuelSeconds;
+    private boolean lowFuelAlertEnabled;
+    private double lowFuelThresholdSeconds;
+    private boolean lowFuelDiscordDmEnabled;
+
+    public enum FuelAlertState {
+        NORMAL,
+        LOW_WARNED,
+        DEPLETED_WARNED
+    }
+
+    public enum AlertTransition {
+        NONE,
+        LOW_FUEL,
+        DEPLETED
+    }
 
     public enum RuntimeState {
         ACTIVE("&a● 運作載入中"),
@@ -96,8 +115,12 @@ public class ChunkLoaderManager implements Listener {
 
     public void start() {
         loaders.clear();
+        fuelAlertStates.clear();
         for (ChunkLoaderRecord record : repository.loadAllSync()) {
             loaders.put(record.getBlockKey(), record);
+            // 開服時依現況初始化預警狀態，避免每次重啟對原本已空槽的加載器重複洗頻
+            double effectiveReal = computeTotalEffectiveRealSeconds(record);
+            fuelAlertStates.put(record.getBlockKey(), initialAlertState(effectiveReal, lowFuelThresholdSeconds));
         }
         reconcileTickets();
 
@@ -116,6 +139,9 @@ public class ChunkLoaderManager implements Listener {
         this.burnMultiplierRadius1 = Math.max(0.1, plugin.getConfig().getDouble("chunk-loader.burn-multiplier.radius-1", 3.0));
         this.burnMultiplierRadius2 = Math.max(0.1, plugin.getConfig().getDouble("chunk-loader.burn-multiplier.radius-2", 6.0));
         this.defaultFoodFuelSeconds = Math.max(0, plugin.getConfig().getInt("chunk-loader.default-food-fuel-seconds", 60));
+        this.lowFuelAlertEnabled = plugin.getConfig().getBoolean("chunk-loader.low-fuel-alert.enabled", true);
+        this.lowFuelThresholdSeconds = Math.max(60.0, plugin.getConfig().getDouble("chunk-loader.low-fuel-alert.threshold-seconds", 1800.0));
+        this.lowFuelDiscordDmEnabled = plugin.getConfig().getBoolean("chunk-loader.low-fuel-alert.discord-dm", true);
 
         loadFuelTable();
         reconcileTickets();
@@ -259,6 +285,7 @@ public class ChunkLoaderManager implements Listener {
                     tryAutoConsumeOne(record);
                 }
             }
+            checkAndDispatchFuelAlert(record);
             dirty = true;
         }
 
@@ -387,6 +414,7 @@ public class ChunkLoaderManager implements Listener {
         }
         String key = ChunkLoaderRecord.makeBlockKey(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
         ChunkLoaderRecord removed = loaders.remove(key);
+        fuelAlertStates.remove(key);
         if (removed != null) {
             dropFuelBuffer(removed, block.getLocation());
             reconcileTickets();
@@ -592,6 +620,7 @@ public class ChunkLoaderManager implements Listener {
                 && (record.isKeepLoadedOffline() || isOwnerOnline(record.getOwnerUuid()))) {
             tryAutoConsumeOne(record);
         }
+        refreshAlertStateSilently(record);
         reconcileTickets();
         saveNowAsync();
     }
@@ -628,9 +657,154 @@ public class ChunkLoaderManager implements Listener {
         }
         double added = Math.min(secondsToAdd, maxFuelSeconds - current);
         record.setFuelSeconds(current + added);
+        refreshAlertStateSilently(record);
         reconcileTickets();
         saveNowAsync();
         return added;
+    }
+
+    // =========================================================================
+    // 低燃料／耗盡自動預警（遊戲內通知＋可選 Discord 私訊）
+    // =========================================================================
+
+    public double computeTotalEffectiveRealSeconds(ChunkLoaderRecord record) {
+        if (record == null) {
+            return 0.0;
+        }
+        double totalFuelSec = Math.max(0.0, record.getFuelSeconds());
+        ItemStack[] buffer = record.getFuelBuffer();
+        for (ItemStack item : buffer) {
+            if (item == null || item.getType().isAir() || item.getAmount() <= 0) {
+                continue;
+            }
+            int per = getFuelSecondsPerItem(item);
+            if (per > 0) {
+                totalFuelSec += (double) per * item.getAmount();
+            }
+        }
+        double burn = Math.max(0.1, getBurnMultiplier(record.getRadius()));
+        return totalFuelSec / burn;
+    }
+
+    private void refreshAlertStateSilently(ChunkLoaderRecord record) {
+        if (record == null) {
+            return;
+        }
+        double effectiveReal = computeTotalEffectiveRealSeconds(record);
+        FuelAlertState prev = fuelAlertStates.getOrDefault(record.getBlockKey(), FuelAlertState.NORMAL);
+        fuelAlertStates.put(record.getBlockKey(), nextAlertState(prev, effectiveReal, lowFuelThresholdSeconds));
+    }
+
+    private void checkAndDispatchFuelAlert(ChunkLoaderRecord record) {
+        if (!lowFuelAlertEnabled || record == null) {
+            return;
+        }
+        double effectiveReal = computeTotalEffectiveRealSeconds(record);
+        FuelAlertState prev = fuelAlertStates.getOrDefault(record.getBlockKey(), FuelAlertState.NORMAL);
+        AlertTransition transition = evaluateFuelAlertTransition(prev, effectiveReal, lowFuelThresholdSeconds);
+        FuelAlertState nextState = nextAlertState(prev, effectiveReal, lowFuelThresholdSeconds);
+        fuelAlertStates.put(record.getBlockKey(), nextState);
+
+        if (transition == AlertTransition.NONE) {
+            return;
+        }
+
+        String worldDisplay = BaseMenu.formatWorldDisplay(plugin, record.getWorldName(), false);
+        String typeLabel = record.isAdvanced() ? "進階區塊加載器" : "區塊加載器";
+        String coords = worldDisplay + " (" + record.getX() + ", " + record.getY() + ", " + record.getZ() + ")";
+        String remainStr = formatDuration(effectiveReal);
+
+        Player owner = Bukkit.getPlayer(record.getOwnerUuid());
+        if (transition == AlertTransition.LOW_FUEL) {
+            if (owner != null && owner.isOnline()) {
+                owner.playSound(owner.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 1.1f);
+                owner.sendMessage(BaseMenu.colorizeItemText(
+                        "&6[區塊加載器預警] &e你的" + typeLabel + " &f" + coords
+                                + " &e剩餘運轉時間僅剩約 &c" + remainStr + " &e，請記得補充燃料！"));
+                owner.sendActionBar(BaseMenu.colorizeItemText(
+                        "&6⚠ " + typeLabel + "低燃料提醒：剩餘約 &e" + remainStr));
+            }
+            if (lowFuelDiscordDmEnabled) {
+                DiscordBridgeManager dc = plugin.getDiscordBridgeManager();
+                if (dc != null) {
+                    dc.sendDirectMessageToLinkedPlayer(
+                            record.getOwnerUuid(),
+                            "⚠ 區塊加載器低燃料警告",
+                            "你的 **" + typeLabel + "** 位於 `" + coords + "`（範圍 " + record.getRangeLabel()
+                                    + "），總計剩餘運轉時間僅約 **" + remainStr + "**，請記得上線補充燃料。",
+                            new java.awt.Color(0xF39C12)
+                    );
+                }
+            }
+        } else if (transition == AlertTransition.DEPLETED) {
+            if (owner != null && owner.isOnline()) {
+                owner.playSound(owner.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.45f, 1.25f);
+                owner.sendMessage(BaseMenu.colorizeItemText(
+                        "&c[區塊加載器停機] &f你的" + typeLabel + " &e" + coords
+                                + " &c燃料已完全耗盡並停止載入區塊！"));
+                owner.sendActionBar(BaseMenu.colorizeItemText(
+                        "&c⛔ " + typeLabel + "燃料已耗盡並停機！"));
+            }
+            if (lowFuelDiscordDmEnabled) {
+                DiscordBridgeManager dc = plugin.getDiscordBridgeManager();
+                if (dc != null) {
+                    dc.sendDirectMessageToLinkedPlayer(
+                            record.getOwnerUuid(),
+                            "⛔ 區塊加載器已因燃料耗盡停機",
+                            "你的 **" + typeLabel + "** 位於 `" + coords + "`（範圍 " + record.getRangeLabel()
+                                    + "）燃料已完全耗盡，目前**已停止載入區塊**。",
+                            new java.awt.Color(0xE74C3C)
+                    );
+                }
+            }
+        }
+    }
+
+    public static FuelAlertState initialAlertState(double remainingRealSeconds, double thresholdSeconds) {
+        if (remainingRealSeconds <= 0.0) {
+            return FuelAlertState.DEPLETED_WARNED;
+        }
+        if (thresholdSeconds > 0.0 && remainingRealSeconds <= thresholdSeconds) {
+            return FuelAlertState.LOW_WARNED;
+        }
+        return FuelAlertState.NORMAL;
+    }
+
+    public static AlertTransition evaluateFuelAlertTransition(
+            FuelAlertState currentState,
+            double remainingRealSeconds,
+            double thresholdSeconds
+    ) {
+        FuelAlertState state = (currentState != null) ? currentState : FuelAlertState.NORMAL;
+        if (remainingRealSeconds <= 0.0) {
+            return (state == FuelAlertState.DEPLETED_WARNED) ? AlertTransition.NONE : AlertTransition.DEPLETED;
+        }
+        if (thresholdSeconds > 0.0 && remainingRealSeconds <= thresholdSeconds) {
+            return (state == FuelAlertState.NORMAL) ? AlertTransition.LOW_FUEL : AlertTransition.NONE;
+        }
+        return AlertTransition.NONE;
+    }
+
+    public static FuelAlertState nextAlertState(
+            FuelAlertState currentState,
+            double remainingRealSeconds,
+            double thresholdSeconds
+    ) {
+        FuelAlertState state = (currentState != null) ? currentState : FuelAlertState.NORMAL;
+        if (remainingRealSeconds <= 0.0) {
+            return FuelAlertState.DEPLETED_WARNED;
+        }
+        if (thresholdSeconds > 0.0 && remainingRealSeconds <= thresholdSeconds) {
+            return FuelAlertState.LOW_WARNED;
+        }
+        // 遲滯門檻（1.25×）：補料達門檻 125% 或由耗盡恢復至門檻以上時重新武裝
+        if (state == FuelAlertState.DEPLETED_WARNED) {
+            return FuelAlertState.NORMAL;
+        }
+        if (state == FuelAlertState.LOW_WARNED && remainingRealSeconds >= thresholdSeconds * 1.25) {
+            return FuelAlertState.NORMAL;
+        }
+        return state;
     }
 
     public void markModifiedAndReconcile() {
@@ -724,6 +898,7 @@ public class ChunkLoaderManager implements Listener {
         for (Block block : blocks) {
             String key = ChunkLoaderRecord.makeBlockKey(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
             ChunkLoaderRecord rec = loaders.remove(key);
+            fuelAlertStates.remove(key);
             if (rec != null) {
                 dropFuelBuffer(rec, block.getLocation());
                 removed = true;
@@ -747,6 +922,7 @@ public class ChunkLoaderManager implements Listener {
             }
         }
         activeTickets.clear();
+        fuelAlertStates.clear();
         repository.replaceAllSync(loaders.values());
     }
 

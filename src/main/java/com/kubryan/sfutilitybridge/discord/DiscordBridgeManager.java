@@ -25,6 +25,7 @@ public final class DiscordBridgeManager {
     private final DiscordLinkManager linkManager;
     private final DiscordChatListener chatListener;
     private final DiscordEventNotifier eventNotifier;
+    private final DiscordHealthMonitor healthMonitor;
     private final AtomicBoolean startNoticeSent = new AtomicBoolean(false);
     private final AtomicLong connectGeneration = new AtomicLong(0L);
 
@@ -38,6 +39,7 @@ public final class DiscordBridgeManager {
         this.linkManager = new DiscordLinkManager(plugin, plugin.getDatabaseManager());
         this.chatListener = new DiscordChatListener(plugin, this);
         this.eventNotifier = new DiscordEventNotifier(plugin, this);
+        this.healthMonitor = new DiscordHealthMonitor(plugin, this);
         this.config = DiscordConfig.load(plugin);
     }
 
@@ -52,6 +54,7 @@ public final class DiscordBridgeManager {
     private synchronized void reload(boolean initialStartup) {
         connectGeneration.incrementAndGet();
         stopActivityTask();
+        healthMonitor.stop();
         shutdownJdaClient();
 
         DiscordConfig loaded = DiscordConfig.load(plugin);
@@ -122,6 +125,7 @@ public final class DiscordBridgeManager {
         }
         Bukkit.getScheduler().runTask(plugin, () -> {
             startActivityTask();
+            healthMonitor.start();
             if (initialStartup && startNoticeSent.compareAndSet(false, true)) {
                 eventNotifier.notifyServerStart();
             }
@@ -131,6 +135,7 @@ public final class DiscordBridgeManager {
     public synchronized void shutdown() {
         connectGeneration.incrementAndGet();
         stopActivityTask();
+        healthMonitor.stop();
         if (isConnected()) {
             eventNotifier.notifyServerStopBlocking();
         }
@@ -216,6 +221,10 @@ public final class DiscordBridgeManager {
         return eventNotifier;
     }
 
+    public DiscordHealthMonitor getHealthMonitor() {
+        return healthMonitor;
+    }
+
     void sendMinecraftChatToDiscord(UUID playerUuid, String playerName, String message) {
         DiscordConfig cfg = this.config;
         if (!cfg.hasChatChannel()) {
@@ -256,6 +265,25 @@ public final class DiscordBridgeManager {
      */
     public void sendSystemNotice(String title, String description, Color color) {
         sendEventEmbed(title, description, color, null);
+    }
+
+    /**
+     * 若指定 Minecraft 玩家已綁定 Discord 帳號，非同步發送私訊 Embed 提醒（例如區塊加載器低燃料預警）。
+     */
+    public boolean sendDirectMessageToLinkedPlayer(UUID mcUuid, String title, String description, Color color) {
+        if (mcUuid == null || !isConnected()) {
+            return false;
+        }
+        var linked = linkManager.getCachedByMcUuid(mcUuid);
+        if (linked.isEmpty()) {
+            return false;
+        }
+        Object ref = this.jdaClientRef;
+        if (!(ref instanceof DiscordJdaClient client) || !client.isReady()) {
+            return false;
+        }
+        client.sendDirectMessageEmbed(linked.get().discordId(), title, description, color);
+        return true;
     }
 
     void sendEventEmbed(String title, String description, Color color, String thumbnailUrl) {

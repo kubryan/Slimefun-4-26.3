@@ -2,6 +2,7 @@ package com.kubryan.sfutilitybridge.preferences;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import com.kubryan.sfutilitybridge.gui.GuiTheme;
 import com.kubryan.sfutilitybridge.gui.MainMenu;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
@@ -15,8 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 個人功能總控面板（54 格單頁整合介面）：
- * 集中管理全部 16 項個人生存／HUD／便利開關，點擊即時切換並同步寫入資料庫。
+ * 個人功能總控面板（54 格雙色鑲框整合介面）：
+ * 集中管理全部個人生存／HUD／便利開關（含雙扇木門、工具防誤改、界伏盒免放置開啟），點擊即時切換並同步寫入資料庫。
  */
 public final class PlayerPreferencesMenu extends BaseMenu {
 
@@ -35,13 +36,20 @@ public final class PlayerPreferencesMenu extends BaseMenu {
 
     @Override
     protected void setupItems() {
-        ItemStack bezel = plainPane(Material.BLACK_STAINED_GLASS_PANE);
-        ItemStack canvas = plainPane(Material.GRAY_STAINED_GLASS_PANE);
+        GuiTheme theme = GuiTheme.readFor(plugin, viewer);
+        ItemStack topDiv = theme.createTopDividerPane(Material.CYAN_STAINED_GLASS_PANE);
+        ItemStack bezel = theme.createBezelPane();
+        ItemStack canvas = theme.createCanvasItem();
         for (int i = 0; i < 54; i++) {
             int row = i / 9;
             int col = i % 9;
-            boolean isBorder = (row == 0 || row == 5 || col == 0 || col == 8 || row == 4);
-            inventory.setItem(i, isBorder ? bezel : canvas);
+            if (row == 0) {
+                inventory.setItem(i, topDiv);
+            } else if (row == 5 || row == 4 || col == 0 || col == 8) {
+                inventory.setItem(i, bezel);
+            } else {
+                inventory.setItem(i, canvas);
+            }
         }
 
         List<PreferenceKey> keys = prefs.getAvailableKeys();
@@ -52,16 +60,18 @@ public final class PlayerPreferencesMenu extends BaseMenu {
             }
         }
 
-        // Slot 4: 頂部總覽徽章
+        // Slot 4: 頂部總覽徽章（含視覺化進度條與光澤）
         ItemStack header = new ItemStack(Material.COMPARATOR);
         ItemMeta hm = header.getItemMeta();
         if (hm != null) {
             hm.displayName(colorizeItemText("&b&l⚙ 個人功能總控面板"));
             hm.lore(List.of(
                     colorizeItemText("&7已開啟：&a" + enabledCount + " &7/ &f" + keys.size() + " &7項個人開關"),
-                    colorizeItemText("&7所有變更皆會自動同步寫入資料庫")
+                    colorizeItemText(buildProgressBar(enabledCount, keys.size())),
+                    colorizeItemText("&8所有變更皆會自動同步寫入資料庫")
             ));
-            hm.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            hm.setEnchantmentGlintOverride(true);
+            hm.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS);
             header.setItemMeta(hm);
         }
         inventory.setItem(4, header);
@@ -84,7 +94,7 @@ public final class PlayerPreferencesMenu extends BaseMenu {
             }
         }
 
-        // 返回「個人設定」分頁
+        // 返回「個人設定」分頁 + 關閉按鈕
         ItemStack back = new ItemStack(Material.ARROW);
         ItemMeta bm = back.getItemMeta();
         if (bm != null) {
@@ -93,6 +103,29 @@ public final class PlayerPreferencesMenu extends BaseMenu {
         }
         inventory.setItem(49, back);
         slotActions.put(49, "back");
+
+        ItemStack close = new ItemStack(Material.BARRIER);
+        ItemMeta cm = close.getItemMeta();
+        if (cm != null) {
+            cm.displayName(colorizeItemText("&c&l關閉選單"));
+            close.setItemMeta(cm);
+        }
+        inventory.setItem(53, close);
+        slotActions.put(53, "close");
+    }
+
+    private static String buildProgressBar(int enabledCount, int total) {
+        int bars = 12;
+        int filled = (total <= 0) ? 0 : Math.round((enabledCount * bars) / (float) total);
+        StringBuilder sb = new StringBuilder("&8[&a");
+        for (int i = 0; i < bars; i++) {
+            if (i == filled) {
+                sb.append("&7");
+            }
+            sb.append('■');
+        }
+        sb.append("&8]");
+        return sb.toString();
     }
 
     private void placePreferenceCard(int slot, PreferenceKey key) {
@@ -134,6 +167,11 @@ public final class PlayerPreferencesMenu extends BaseMenu {
         if ("back".equals(action)) {
             playClickSound(viewer);
             new MainMenu(plugin, viewer, MainMenu.Category.SETTINGS).open();
+            return;
+        }
+        if ("close".equals(action)) {
+            playClickSound(viewer);
+            viewer.closeInventory();
             return;
         }
         if (action.startsWith("toggle:")) {

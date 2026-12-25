@@ -188,6 +188,28 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
                 coord.refreshPlayer(player, true);
                 player.sendMessage(BaseMenu.colorizeItemText("&a[音樂] 循環模式已切換為：&e" + mode.displayName()));
             }
+            case "check" -> {
+                var pb = coord.getActivePlayback(player.getUniqueId());
+                var ctx = coord.inspectContextMatch(player);
+                player.sendMessage(BaseMenu.colorizeItemText("&d&l[音樂診斷] &7目前播放層級：&e" + pb.layer().name()));
+                if (pb.isPlaying() && pb.effectiveTrack() != null) {
+                    player.sendMessage(BaseMenu.colorizeItemText(" &7目前曲目：&f" + pb.effectiveTrack().title()
+                            + " &8(" + pb.effectiveTrack().id() + (pb.fallbackUsed() ? "｜已自動降級" : "") + ")"));
+                } else {
+                    player.sendMessage(BaseMenu.colorizeItemText(" &7目前曲目：&8無播放中曲目"));
+                }
+                if (ctx != null) {
+                    player.sendMessage(BaseMenu.colorizeItemText(" &7最高命中情境：&b" + ctx.providerId()
+                            + " &8→ &f" + ctx.contextKey() + " &8(&e" + ctx.trackId() + "&8)"));
+                } else {
+                    player.sendMessage(BaseMenu.colorizeItemText(" &7最高命中情境：&8無（未配置或不在區域內）"));
+                }
+                player.sendMessage(BaseMenu.colorizeItemText(" &7已掛載提供者：&f"
+                        + String.join(" > ", coord.getRegisteredProviderLabels())));
+                player.sendMessage(BaseMenu.colorizeItemText(" &7個人設定：音量 &e" + settings.volumePercent()
+                        + "% &8| &7靜音 " + (settings.muted() ? "&c開" : "&a關")
+                        + " &8| &7區域情境 " + (settings.contextEnabled() ? "&a開" : "&c關")));
+            }
             default -> module.openMenu(player);
         }
     }
@@ -205,7 +227,7 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         List<String> out = new ArrayList<>();
         String prefix = args.length > 0 ? args[args.length - 1].toLowerCase(Locale.ROOT) : "";
         if (args.length == 1) {
-            List<String> base = new ArrayList<>(List.of("play", "stop", "next", "prev", "mute", "volume", "context", "repeat", "list"));
+            List<String> base = new ArrayList<>(List.of("play", "stop", "next", "prev", "mute", "volume", "context", "repeat", "check", "list"));
             if (sender.hasPermission(PERM_ADMIN)) {
                 base.addAll(List.of("broadcast", "playfor", "reload"));
             }

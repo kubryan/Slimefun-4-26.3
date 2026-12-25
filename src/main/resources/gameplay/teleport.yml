@@ -29,6 +29,8 @@ tpa-notify:
 rtp:
   free-uses: 3
   diamond-cost: 5
+  # 玩家可預先消耗原版鑽石儲存的隨機傳送次數上限（0 表示無上限）
+  max-stored-uses: 50
   min-radius: 500
   max-radius: 5000
   max-attempts: 15

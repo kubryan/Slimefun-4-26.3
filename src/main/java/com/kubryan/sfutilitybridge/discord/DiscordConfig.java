@@ -48,8 +48,17 @@ public record DiscordConfig(
         boolean slashStatusEnabled,
         boolean slashPlayerEnabled,
         boolean slashLinkEnabled,
+        boolean slashRankEnabled,
         boolean accountLinkEnabled,
-        int linkCodeExpireSeconds
+        int linkCodeExpireSeconds,
+        boolean healthAlertsEnabled,
+        double healthTpsThreshold,
+        int healthMemoryPercentThreshold,
+        int healthCheckIntervalSeconds,
+        int healthAlertCooldownMinutes,
+        boolean dailySummaryEnabled,
+        String dailySummaryTime,
+        String dailySummaryTimezone
 ) {
 
     public static final String FILE_NAME = "system/discord.yml";
@@ -108,8 +117,17 @@ public record DiscordConfig(
                 cfg.getBoolean("slash-commands.status", true),
                 cfg.getBoolean("slash-commands.player", true),
                 cfg.getBoolean("slash-commands.link", true),
+                cfg.getBoolean("slash-commands.rank", true),
                 cfg.getBoolean("account-link.enabled", true),
-                Math.clamp(cfg.getInt("account-link.code-expire-seconds", 180), 30, 900)
+                Math.clamp(cfg.getInt("account-link.code-expire-seconds", 180), 30, 900),
+                cfg.getBoolean("health-alerts.enabled", true),
+                Math.clamp(cfg.getDouble("health-alerts.tps-threshold", 16.0), 5.0, 19.5),
+                Math.clamp(cfg.getInt("health-alerts.memory-percent-threshold", 88), 60, 99),
+                Math.clamp(cfg.getInt("health-alerts.check-interval-seconds", 60), 15, 600),
+                Math.clamp(cfg.getInt("health-alerts.cooldown-minutes", 15), 1, 180),
+                cfg.getBoolean("daily-summary.enabled", true),
+                readTrimmed(cfg, "daily-summary.time", "23:55"),
+                readTrimmed(cfg, "daily-summary.timezone", "Asia/Taipei")
         );
     }
 

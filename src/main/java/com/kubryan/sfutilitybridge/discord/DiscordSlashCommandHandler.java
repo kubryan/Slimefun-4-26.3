@@ -54,6 +54,7 @@ final class DiscordSlashCommandHandler {
             case "player" -> handlePlayer(event, cfg);
             case "link" -> handleLink(event, cfg);
             case "unlink" -> handleUnlink(event, cfg);
+            case "rank" -> handleRank(event, cfg);
             default -> event.reply("不支援的指令。").setEphemeral(true).queue();
         }
     }
@@ -232,6 +233,60 @@ final class DiscordSlashCommandHandler {
                     }
                     event.getHook().editOriginal(outcome.message()).queue();
                 });
+    }
+
+    private void handleRank(SlashCommandInteractionEvent event, DiscordConfig cfg) {
+        if (!cfg.slashRankEnabled()) {
+            event.reply("榮譽排行榜斜線指令目前已停用。").setEphemeral(true).queue();
+            return;
+        }
+        OptionMapping catOpt = event.getOption("category");
+        String rawCat = (catOpt != null) ? catOpt.getAsString() : null;
+        event.deferReply().queue();
+
+        var linked = manager.getLinkManager().getCachedByDiscordId(event.getUser().getId());
+        java.util.UUID viewerUuid = linked.map(DiscordLinkRepository.DiscordLinkRecord::mcUuid).orElse(null);
+        String viewerName = linked.map(DiscordLinkRepository.DiscordLinkRecord::mcName).orElse(null);
+
+        supplyOnMainThread(() -> {
+            boolean mcmmoOn = plugin.getMcMmoBridgeManager() != null && plugin.getMcMmoBridgeManager().isAvailable();
+            var category = com.kubryan.sfutilitybridge.ranking.HonorLeaderboardService.parseCategory(rawCat, mcmmoOn);
+            return com.kubryan.sfutilitybridge.ranking.HonorLeaderboardService.query(plugin, category, 10, viewerUuid, viewerName);
+        }).whenComplete((snap, err) -> {
+            if (err != null || snap == null) {
+                event.getHook().editOriginal("取得榮譽排行榜時發生錯誤。").queue();
+                return;
+            }
+            EmbedBuilder eb = new EmbedBuilder()
+                    .setTitle("🏆 榮譽排行榜｜" + snap.category().displayName())
+                    .setColor(new Color(0xF1C40F))
+                    .setTimestamp(Instant.now());
+
+            if (!snap.available()) {
+                eb.setDescription(snap.unavailableReason());
+                event.getHook().editOriginalEmbeds(eb.build()).queue();
+                return;
+            }
+            if (snap.topEntries().isEmpty()) {
+                eb.setDescription("目前尚無任何玩家上榜紀錄。");
+                event.getHook().editOriginalEmbeds(eb.build()).queue();
+                return;
+            }
+
+            StringBuilder sb = new StringBuilder();
+            for (var entry : snap.topEntries()) {
+                String medal = com.kubryan.sfutilitybridge.ranking.HonorLeaderboardService.medalPrefix(entry.rank());
+                sb.append(medal).append(" **").append(entry.playerName()).append("** — `")
+                        .append(entry.formattedScore()).append("`\n");
+            }
+            if (snap.viewerEntry() != null) {
+                sb.append("\n📌 你的名次：**第 ").append(snap.viewerEntry().rank()).append(" 名**（`")
+                        .append(snap.viewerEntry().formattedScore()).append("`）");
+            }
+            eb.setDescription(sb.toString());
+            eb.setFooter("共 " + snap.totalParticipants() + " 位玩家上榜 • 純榮譽非經濟排行");
+            event.getHook().editOriginalEmbeds(eb.build()).queue();
+        });
     }
 
     private <T> CompletableFuture<T> supplyOnMainThread(Supplier<T> supplier) {

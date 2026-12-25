@@ -218,7 +218,7 @@ phantom-control:
   enabled: true
   default-spawn-enabled: true
 
-# 鐵砧懲罰查詢（/rct）與解除原版 40 級「太貴了！」上限
+# 鐵砧懲罰查詢（/rct）、解除 40 級「太貴了！」上限、純改名免懲罰與彩色文字（鐵砧＋告示牌）
 anvil-penalty:
   enabled: true
   remove-too-expensive-cap: true
@@ -226,6 +226,13 @@ anvil-penalty:
   max-repair-cost: 999
   # 若設為 39 則會將超過 39 級的花費封頂在 39 級（Java／基岩版都不會出現紅字「太貴了！」）；0 代表照真實等級扣除
   cap-actual-cost: 0
+  # 純改名（右側格位為空）固定只收 rename-cost 級經驗且絕不疊加鐵砧懲罰值（RepairCost）
+  rename-no-penalty: true
+  rename-cost: 1
+  # 鐵砧改名支援安全彩色與樣式碼（&0~&f, &l, &m, &n, &o, &r；自動阻擋 &k 亂碼）
+  anvil-color-codes: true
+  # 告示牌／懸掛告示牌支援安全彩色與樣式碼（尊重領地 BUILD 權限）
+  sign-color-codes: true
 
 # 聊天室物品／背包展示（[item] / [inv] + Discord 屬性摘要同步）
 chat-showcase:

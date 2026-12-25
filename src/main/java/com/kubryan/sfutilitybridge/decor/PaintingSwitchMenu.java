@@ -4,6 +4,7 @@ import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.FitFailure;
 import com.kubryan.sfutilitybridge.decor.PaintingSwitchSupport.SizeFilter;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import com.kubryan.sfutilitybridge.gui.GuiTheme;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Art;
 import org.bukkit.Material;
@@ -100,11 +101,16 @@ public final class PaintingSwitchMenu extends BaseMenu {
     }
 
     private void drawTwoToneFrame() {
-        ItemStack bezel = buildStaticPane(Material.BLACK_STAINED_GLASS_PANE, " ");
-        ItemStack canvas = buildStaticPane(Material.GRAY_STAINED_GLASS_PANE, " ");
+        GuiTheme theme = GuiTheme.readFor(plugin, viewer);
+        ItemStack bezel = theme.createBezelPane();
+        ItemStack topDiv = theme.createTopDividerPane(Material.YELLOW_STAINED_GLASS_PANE);
+        ItemStack canvas = theme.createCanvasItem();
 
         for (int i = 0; i < 54; i++) {
             inventory.setItem(i, bezel);
+        }
+        for (int i = 9; i <= 17; i++) {
+            inventory.setItem(i, topDiv);
         }
         for (int rowStart : INNER_ROW_STARTS) {
             for (int col = 0; col < INNER_COLS; col++) {
@@ -139,7 +145,8 @@ public final class PaintingSwitchMenu extends BaseMenu {
             slotActions.put(filter.tabSlot(), "tab:" + filter.name());
 
             if (selected) {
-                ItemStack indicator = buildStaticPane(Material.LIME_STAINED_GLASS_PANE, "&a▲ 目前篩選：" + filter.displayName());
+                GuiTheme theme = GuiTheme.readFor(plugin, viewer);
+                ItemStack indicator = theme.createIndicatorPane("&f▲ 目前篩選：" + filter.displayName());
                 inventory.setItem(filter.tabSlot() + 9, indicator);
             }
         }

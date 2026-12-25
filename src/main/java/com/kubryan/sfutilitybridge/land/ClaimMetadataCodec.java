@@ -4,7 +4,9 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -53,6 +55,24 @@ final class ClaimMetadataCodec {
         } else {
             yaml.set(p + "banned-uuids", null);
         }
+
+        yaml.set(p + "guestbook-enabled", claim.isGuestbookEnabled() ? null : false);
+        List<Claim.GuestbookEntry> gb = claim.getGuestbookView();
+        if (!gb.isEmpty()) {
+            List<Map<String, Object>> encoded = new ArrayList<>(gb.size());
+            for (Claim.GuestbookEntry e : gb) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("id", e.id().toString());
+                row.put("author-uuid", e.authorUuid().toString());
+                row.put("author-name", e.authorName());
+                row.put("message", e.message());
+                row.put("created-at", e.createdAt());
+                encoded.add(row);
+            }
+            yaml.set(p + "guestbook", encoded);
+        } else {
+            yaml.set(p + "guestbook", null);
+        }
     }
 
     static void readFrom(Claim claim, ConfigurationSection section) {
@@ -92,6 +112,35 @@ final class ClaimMetadataCodec {
                 claim.loadBannedRaw(UUID.fromString(rawUuid.trim()));
             } catch (IllegalArgumentException ignored) {
             }
+        }
+
+        claim.loadGuestbookEnabledRaw(section.getBoolean("guestbook-enabled", true));
+        List<Map<?, ?>> rawGb = section.getMapList("guestbook");
+        if (!rawGb.isEmpty()) {
+            List<Claim.GuestbookEntry> parsed = new ArrayList<>(rawGb.size());
+            for (Map<?, ?> row : rawGb) {
+                try {
+                    Object idObj = row.get("id");
+                    Object authorUuidObj = row.get("author-uuid");
+                    Object authorNameObj = row.get("author-name");
+                    Object msgObj = row.get("message");
+                    Object timeObj = row.get("created-at");
+                    if (idObj == null || authorUuidObj == null || msgObj == null) {
+                        continue;
+                    }
+                    UUID id = UUID.fromString(String.valueOf(idObj).trim());
+                    UUID authorUuid = UUID.fromString(String.valueOf(authorUuidObj).trim());
+                    String authorName = (authorNameObj != null) ? String.valueOf(authorNameObj).trim() : "訪客";
+                    String msg = Claim.sanitizeGuestbookMessage(String.valueOf(msgObj));
+                    if (msg == null) {
+                        continue;
+                    }
+                    long ts = (timeObj instanceof Number num) ? num.longValue() : System.currentTimeMillis();
+                    parsed.add(new Claim.GuestbookEntry(id, authorUuid, authorName, msg, ts));
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+            claim.loadGuestbookRaw(parsed);
         }
     }
 }

@@ -144,6 +144,17 @@ public class QuestManager implements Listener {
         return featureEnabled;
     }
 
+    public Map<UUID, Integer> getAllClaimedQuestCounts() {
+        Map<UUID, Integer> out = new LinkedHashMap<>(progressByPlayer.size());
+        for (Map.Entry<UUID, PlayerQuestProgress> entry : progressByPlayer.entrySet()) {
+            int count = entry.getValue().claimedQuests.size();
+            if (count > 0) {
+                out.put(entry.getKey(), count);
+            }
+        }
+        return out;
+    }
+
     // =========================================================================
     // 任務觸發偵測監聽（多方塊、機器放置／互動、物品取得、研究與進出服）
     // =========================================================================

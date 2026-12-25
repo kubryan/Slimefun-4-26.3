@@ -11,6 +11,8 @@ import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Directional;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
@@ -242,13 +244,111 @@ public final class MultiblockHologramManager implements Listener {
         if (player == null || entry == null) return;
         clearProjection(player);
         BlockFace facing = player.getFacing();
-        Block anchor = player.getLocation().getBlock().getRelative(facing, 3);
         MultiblockRotation rot = MultiblockRotation.fromBlockFace(facing.getOppositeFace());
-        PonderSession session = new PonderSession(player.getUniqueId(), entry, anchor.getLocation().toBlockLocation(), rot);
+        Location anchorLoc = resolvePonderAnchorLocation(player, entry.structure(), facing, rot);
+        PonderSession session = new PonderSession(player.getUniqueId(), entry, anchorLoc, rot);
         activePonders.put(player.getUniqueId(), session);
         renderPonderSession(player, session);
         player.playSound(player.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.7f, 1.35f);
         sendPonderChatControls(player, session.entry.displayName());
+    }
+
+    /**
+     * 計算 Ponder 投影的安全基準點：
+     * 1. 補償結構觸發層高度差（minRelY = -triggerY），確保最底層永遠落在地面之上而非埋進土裡；
+     * 2. 自動貼合前方 3 格的地形高低差（上坡上抬、微下坡貼地、懸空維持與腳同高）；
+     * 3. 若多方塊最底層覆蓋到斜坡方塊，額外上抬避免半邊陷進地形。
+     */
+    private static Location resolvePonderAnchorLocation(
+            Player player,
+            MultiblockStructure structure,
+            BlockFace facing,
+            MultiblockRotation rotation
+    ) {
+        World world = player.getWorld();
+        Block frontBlock = player.getLocation().getBlock().getRelative(facing, 3);
+        int tx = frontBlock.getX();
+        int tz = frontBlock.getZ();
+        int startY = frontBlock.getY();
+
+        int minRelY = computeMinRelY(structure);
+        int baseY = resolveSurfaceBaseY(world, tx, startY, tz);
+
+        // 若最底層有方塊仍落在實心地形內（例如 3×3 結構邊緣撞上 1 格斜坡），最多再上抬 3 格
+        for (int lift = 0; lift < 3; lift++) {
+            int candidateAnchorY = computePonderAnchorY(baseY, minRelY);
+            Block candidateAnchor = world.getBlockAt(tx, candidateAnchorY, tz);
+            if (!hasBottomLayerInSolidTerrain(structure, rotation, candidateAnchor, minRelY)) {
+                break;
+            }
+            baseY++;
+        }
+
+        int finalAnchorY = Math.min(world.getMaxHeight() - 1, computePonderAnchorY(baseY, minRelY));
+        return new Location(world, tx, finalAnchorY, tz);
+    }
+
+    private static int resolveSurfaceBaseY(World world, int x, int startY, int z) {
+        int minY = world.getMinHeight();
+        int maxY = world.getMaxHeight() - 1;
+        int y = Math.max(minY, Math.min(maxY, startY));
+
+        // 1. 若目標格在實心方塊（例如土／草方塊）內，向上搜尋至多 6 格找第一個非實心空位
+        if (isSolidGround(world.getBlockAt(x, y, z))) {
+            for (int up = 1; up <= 6 && (y + up) <= maxY; up++) {
+                if (!isSolidGround(world.getBlockAt(x, y + up, z))) {
+                    return y + up;
+                }
+            }
+            return y + 1;
+        }
+
+        // 2. 若目標格為空氣且下方也為空氣（微下坡），向下搜尋至多 3 格貼齊地面；懸崖／空橋則保持與腳同高
+        for (int down = 0; down <= 3 && (y - down - 1) >= minY; down++) {
+            if (isSolidGround(world.getBlockAt(x, y - down - 1, z))) {
+                return y - down;
+            }
+        }
+        return y;
+    }
+
+    private static boolean hasBottomLayerInSolidTerrain(
+            MultiblockStructure structure,
+            MultiblockRotation rotation,
+            Block candidateAnchor,
+            int minRelY
+    ) {
+        for (MultiblockStructure.Cell cell : structure.getCells()) {
+            if (cell.relY() != minRelY) {
+                continue;
+            }
+            Block target = rotation.resolveWorldBlock(candidateAnchor, cell.relX(), cell.relY(), cell.relZ());
+            if (isSolidGround(target) && !cell.matcher().matches(target)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isSolidGround(Block block) {
+        return block != null && !block.isPassable() && block.getType().isSolid();
+    }
+
+    public static int computeMinRelY(MultiblockStructure structure) {
+        if (structure == null || structure.getCells().isEmpty()) {
+            return 0;
+        }
+        int min = Integer.MAX_VALUE;
+        for (MultiblockStructure.Cell cell : structure.getCells()) {
+            if (cell.relY() < min) {
+                min = cell.relY();
+            }
+        }
+        return min == Integer.MAX_VALUE ? 0 : min;
+    }
+
+    public static int computePonderAnchorY(int baseAirY, int minRelY) {
+        return baseAirY + Math.max(0, -minRelY);
     }
 
     public void ponderPlayPause(Player player) {
@@ -442,18 +542,14 @@ public final class MultiblockHologramManager implements Listener {
             boolean isCurrent = (i == safeIdx);
             boolean wrongPlaced = !worldBlock.getType().isAir();
             Color glow = wrongPlaced ? Color.RED : (isCurrent ? Color.YELLOW : Color.AQUA);
-            org.bukkit.inventory.ItemStack rep = cell.matcher().representativeItem();
-            Material mat = (rep != null && rep.getType().isBlock() && !rep.getType().isAir())
-                    ? rep.getType()
-                    : Material.YELLOW_STAINED_GLASS;
+            BlockData previewData = resolvePreviewBlockData(cell.matcher(), Material.YELLOW_STAINED_GLASS);
 
             BlockDisplay display = ps.displays.get(i);
             if (display == null || !display.isValid()) {
-                final Material matFinal = mat;
                 display = world.spawn(worldBlock.getLocation(), BlockDisplay.class, d -> {
                     d.setPersistent(false);
                     d.setVisibleByDefault(false);
-                    d.setBlock(matFinal.createBlockData());
+                    d.setBlock(previewData);
                     d.setTransformation(GHOST_TRANSFORM);
                     d.setBrightness(new Display.Brightness(15, 15));
                     d.setGlowing(true);
@@ -505,20 +601,15 @@ public final class MultiblockHologramManager implements Listener {
 
             mismatchCount++;
             boolean wrongBlockPlaced = !worldBlock.getType().isAir();
-            org.bukkit.inventory.ItemStack rep = cell.matcher().representativeItem();
-            Material previewMat = (rep != null) ? rep.getType() : null;
-            if (previewMat == null || !previewMat.isBlock() || previewMat.isAir()) {
-                previewMat = Material.RED_STAINED_GLASS;
-            }
+            BlockData previewData = resolvePreviewBlockData(cell.matcher(), Material.RED_STAINED_GLASS);
 
             BlockDisplay display = session.cellDisplays.get(i);
             if (display == null || !display.isValid()) {
                 Location spawnLoc = worldBlock.getLocation();
-                final Material matFinal = previewMat;
                 display = world.spawn(spawnLoc, BlockDisplay.class, d -> {
                     d.setPersistent(false);
                     d.setVisibleByDefault(false);
-                    d.setBlock(matFinal.createBlockData());
+                    d.setBlock(previewData);
                     d.setTransformation(GHOST_TRANSFORM);
                     d.setBrightness(new Display.Brightness(15, 15));
                     d.setGlowing(true);
@@ -536,5 +627,18 @@ public final class MultiblockHologramManager implements Listener {
         }
 
         return mismatchCount;
+    }
+
+    private static BlockData resolvePreviewBlockData(BlockMatcher matcher, Material fallback) {
+        Material mat = (matcher != null) ? matcher.previewBlockMaterial() : null;
+        if (mat == null || !mat.isBlock() || mat.isAir()) {
+            mat = fallback;
+        }
+        BlockData data = mat.createBlockData();
+        BlockFace desiredFacing = (matcher != null) ? matcher.previewBlockFacing() : null;
+        if (desiredFacing != null && data instanceof Directional dir && dir.getFaces().contains(desiredFacing)) {
+            dir.setFacing(desiredFacing);
+        }
+        return data;
     }
 }

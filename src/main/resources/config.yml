@@ -158,3 +158,38 @@ shulker-open-in-hand:
 # 畫作切換器（空手蹲下右鍵畫作開啟選圖 GUI／基岩表單，支援尺寸分組、牆面空間檢測與領地 BUILD 權限）
 painting-switch:
   enabled: true
+
+# 裝飾調整工具（Slimefun TOOLS 批量工具：切換展示框鎖定／隱形，共用原版 setFixed/setVisible；關閉不影響裝飾編輯 GUI）
+decor-tool:
+  enabled: true
+  # 手持工具靠近空的隱形展示框時，粒子提示偵測半徑（格）
+  hint-radius: 8.0
+  # 空隱形展示框粒子提示掃描間隔（tick，預設 20 = 每秒 1 次）
+  hint-interval-ticks: 20
+
+# 熔爐／煙燻爐／高爐原料格守衛（攔截上方漏斗／投擲器推入不可燒雜物，側面燃料與下方抽成品不受影響）
+furnace-ingredient-guard:
+  enabled: true
+  # 擋下上游第 0 格雜物後，自動掃描上游剩餘格位將第一個可燒物品送入原料格（維持原版 8 tick 速度，防止爐子餓死）
+  smart-skip-ahead: true
+
+# 漏斗／發射器／投擲器過濾系統（TileState PDC 儲存、9/18/27 格升級、黏貼板、智慧跳格防卡格）
+hopper-filter:
+  enabled: true
+  # 擋下不符合物品後，自動掃描來源容器剩餘格位並以原版 8 tick 速度搬運第一個符合物品
+  smart-skip-ahead: true
+
+# 漏斗計數器（Slimefun LOGISTICS 道具：統計總數／分種類／每小時產量，於 MONITOR 層確保僅累計實際進入物品）
+hopper-counter:
+  enabled: true
+
+# 載具體驗優化（破壞船隻／空礦車直接回背包防沉海掉岩漿；銅塊 1.5×／金塊 2.0× 高速鐵軌含過彎自動預判降速）
+vehicle-qol:
+  enabled: true
+  pickup-to-inventory: true
+  high-speed-rails:
+    enabled: true
+    # 僅玩家乘坐時提速，不干擾無人紅石卸貨礦車
+    require-player-passenger: true
+    copper-multiplier: 1.5
+    gold-multiplier: 2.0

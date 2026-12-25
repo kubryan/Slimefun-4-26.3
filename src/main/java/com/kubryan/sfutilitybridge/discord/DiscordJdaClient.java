@@ -18,6 +18,7 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.CommandData;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
+import net.dv8tion.jda.api.interactions.commands.build.OptionData;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.utils.cache.CacheFlag;
 import org.jetbrains.annotations.NotNull;
@@ -159,6 +160,38 @@ final class DiscordJdaClient {
     }
 
     /**
+     * 向指定 Discord 使用者發送私訊 Embed（用於區塊加載器低燃料警告等個人提醒）。
+     * 若對方關閉陌生私訊或使用者 ID 無效，靜默忽略且不阻塞主執行緒。
+     */
+    void sendDirectMessageEmbed(String discordUserId, String title, String description, Color color) {
+        JDA current = this.jda;
+        if (current == null || !ready || discordUserId == null || discordUserId.isBlank()) {
+            return;
+        }
+        long userId;
+        try {
+            userId = Long.parseLong(discordUserId.trim());
+        } catch (NumberFormatException ignored) {
+            return;
+        }
+        EmbedBuilder embed;
+        try {
+            embed = buildEmbed(title, description, color, null);
+        } catch (IllegalArgumentException ignored) {
+            return;
+        }
+        current.retrieveUserById(userId).queue(
+                user -> user.openPrivateChannel().queue(
+                        dm -> dm.sendMessageEmbeds(embed.build())
+                                .setAllowedMentions(Collections.emptyList())
+                                .queue(null, err -> plugin.getLogger().log(Level.FINE, "發送 Discord 私訊失敗: " + err.getMessage())),
+                        err -> plugin.getLogger().log(Level.FINE, "開啟 Discord 私訊頻道失敗: " + err.getMessage())
+                ),
+                err -> plugin.getLogger().log(Level.FINE, "查詢 Discord 使用者失敗: " + err.getMessage())
+        );
+    }
+
+    /**
      * 關服通知專用：於限定秒數內同步等待送出，避免卡住關服流程。
      */
     void sendEmbedBlocking(String channelId, String title, String description, Color color, long timeoutMillis) {
@@ -260,6 +293,16 @@ final class DiscordJdaClient {
             commands.add(Commands.slash("link", "使用遊戲內產生的 6 位數配對碼綁定 Minecraft 帳號")
                     .addOption(OptionType.STRING, "code", "6 位數配對碼（於遊戲內執行 /sfbridge discord link 取得）", true));
             commands.add(Commands.slash("unlink", "解除目前 Discord 與 Minecraft 帳號的綁定"));
+        }
+        if (config.slashRankEnabled()) {
+            OptionData catOpt = new OptionData(OptionType.STRING, "category", "選擇排行榜項目", false)
+                    .addChoice("mcMMO 總戰力", "mcmmo")
+                    .addChoice("有效遊玩時數", "playtime")
+                    .addChoice("生態釣魚圖鑑", "fishing")
+                    .addChoice("美食料理圖鑑", "gourmet")
+                    .addChoice("開荒任務進度", "quests");
+            commands.add(Commands.slash("rank", "查詢伺服器榮譽排行榜 Top 10（含 mcMMO 戰力、遊玩時數與雙圖鑑）")
+                    .addOptions(catOpt));
         }
 
         if (commands.isEmpty()) {

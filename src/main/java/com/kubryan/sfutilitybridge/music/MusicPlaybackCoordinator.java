@@ -204,6 +204,18 @@ public final class MusicPlaybackCoordinator {
         return activeResolved.getOrDefault(playerUuid, MusicModels.ResolvedPlayback.EMPTY);
     }
 
+    public @Nullable MusicModels.MusicContextMatch inspectContextMatch(Player player) {
+        return (player == null) ? null : findHighestContextMatch(player);
+    }
+
+    public List<String> getRegisteredProviderLabels() {
+        List<String> labels = new ArrayList<>(providers.size());
+        for (MusicContextProvider p : providers) {
+            labels.add(p.id() + "(" + p.priority() + ")");
+        }
+        return labels;
+    }
+
     public boolean playPersonal(Player player, String trackId, @Nullable String categoryFilter) {
         if (!config.enabled() || player == null) return false;
         MusicModels.MusicTrack track = library.get(trackId);

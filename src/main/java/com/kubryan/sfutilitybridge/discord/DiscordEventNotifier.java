@@ -72,6 +72,7 @@ public final class DiscordEventNotifier implements Listener {
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         manager.getLinkManager().syncPlayerNameOnJoin(player);
+        manager.getHealthMonitor().recordPlayerJoin(player.getUniqueId(), org.bukkit.Bukkit.getOnlinePlayers().size());
 
         DiscordConfig cfg = manager.getConfig();
         if (!manager.isConnected() || !cfg.eventPlayerJoin() || !cfg.hasEventChannel()) {
@@ -102,6 +103,7 @@ public final class DiscordEventNotifier implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerDeath(PlayerDeathEvent event) {
+        manager.getHealthMonitor().recordDeath();
         DiscordConfig cfg = manager.getConfig();
         if (!manager.isConnected() || !cfg.eventPlayerDeath() || !cfg.hasEventChannel()) {
             return;
@@ -135,6 +137,7 @@ public final class DiscordEventNotifier implements Listener {
         if (title == null || title.isBlank()) {
             return;
         }
+        manager.getHealthMonitor().recordAdvancement();
         Player player = event.getPlayer();
         manager.sendEventEmbed(
                 player.getName() + " 達成了進度【" + title + "】",
@@ -150,6 +153,7 @@ public final class DiscordEventNotifier implements Listener {
     public final class SlimefunResearchListener implements Listener {
         @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
         public void onResearchUnlock(ResearchUnlockEvent event) {
+            manager.getHealthMonitor().recordResearchUnlock();
             DiscordConfig cfg = manager.getConfig();
             if (!manager.isConnected() || !cfg.eventSlimefunResearch() || !cfg.hasEventChannel()) {
                 return;

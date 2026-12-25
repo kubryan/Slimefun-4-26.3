@@ -253,7 +253,8 @@ public class LandDetailMenu extends BaseMenu {
                         "&7進入：" + (claim.enterMessage() != null ? "&f" + claim.enterMessage() : "&8（未設定）"),
                         "&7離開：" + (claim.leaveMessage() != null ? "&f" + claim.leaveMessage() : "&8（未設定）"),
                         "&e▸ 左鍵：切換顯示頻道",
-                        "&b▸ 右鍵：輸入進入歡迎訊息（/land setmsg）"
+                        "&b▸ 右鍵：輸入進入歡迎訊息",
+                        "&7▸ Shift+右鍵：輸入離開訊息（/land setmsg）"
                 ),
                 claim.enterMessage() != null || claim.leaveMessage() != null
         );
@@ -304,6 +305,20 @@ public class LandDetailMenu extends BaseMenu {
                 currentClaimIcon = custom;
             }
         }
+        placeIcon(
+                46,
+                "open-guestbook",
+                Material.WRITABLE_BOOK,
+                "&b&l訪客留言板 &7(" + claim.getGuestbookView().size() + ")",
+                List.of(
+                        "&7狀態：" + (claim.isGuestbookEnabled() ? "&a開放留言中" : "&c已關閉"),
+                        "&7訪客可透過 &f/land guestbook &7或選單簽名祝福",
+                        "",
+                        "&e▸ 單擊開啟檢視與管理留言"
+                ),
+                !claim.getGuestbookView().isEmpty()
+        );
+
         placeIcon(
                 47,
                 "change-icon",
@@ -733,6 +748,11 @@ public class LandDetailMenu extends BaseMenu {
                         () -> new LandDetailMenu(plugin, player, claimId, ViewMode.OVERVIEW, null, null).open()
                 ).open();
             }
+            case "open-guestbook" -> {
+                playClickSound(player);
+                new LandGuestbookMenu(plugin, player, claimId,
+                        () -> new LandDetailMenu(plugin, player, claimId, ViewMode.OVERVIEW, null, null).open()).open();
+            }
             case "change-icon" -> {
                 playClickSound(player);
                 new GenericIconPickerMenu(
@@ -814,14 +834,19 @@ public class LandDetailMenu extends BaseMenu {
             case "msg-config" -> {
                 if (event.isRightClick()) {
                     playClickSound(player);
+                    boolean isEnter = !event.isShiftClick();
+                    String promptKey = isEnter ? "messages.land-input-enter-msg" : "messages.land-input-leave-msg";
+                    String promptText = isEnter
+                            ? "&a[領地] &f請輸入進入歡迎訊息（支援色碼與 %player%/%claim%/%owner%，輸入 clear 清除）："
+                            : "&a[領地] &f請輸入離開提示訊息（支援色碼與 %player%/%claim%/%owner%，輸入 clear 清除）：";
                     plugin.getChatInputManager().requestInput(
                             player,
-                            "messages.land-input-enter-msg",
-                            "&a[領地] &f請輸入進入歡迎訊息（支援色碼與 %player%/%claim%/%owner%，輸入 clear 清除）：",
+                            promptKey,
+                            promptText,
                             input -> {
                                 Claim latest = cm.getClaimById(claimId);
                                 if (latest != null) {
-                                    sendResult(plugin, player, cm.setClaimMessage(player, latest, true, input));
+                                    sendResult(plugin, player, cm.setClaimMessage(player, latest, isEnter, input));
                                     playSuccessSound(player);
                                 }
                                 new LandDetailMenu(plugin, player, claimId, ViewMode.OVERVIEW, null, null).open();

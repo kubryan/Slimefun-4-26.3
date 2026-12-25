@@ -4,6 +4,7 @@ import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.bedrock.BedrockFormManager;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.module.BridgeModule;
+import com.kubryan.sfutilitybridge.music.provider.EnvironmentMusicProvider;
 import com.kubryan.sfutilitybridge.music.provider.WorldMusicProvider;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -44,6 +45,7 @@ public final class MusicModule implements BridgeModule, Listener {
         this.nbsEngine = new NbsPlaybackEngine(plugin);
         this.coordinator = new MusicPlaybackCoordinator(plugin, library, repository, soundEngine, nbsEngine, config);
         this.coordinator.registerProvider(new WorldMusicProvider(() -> this.config));
+        this.coordinator.registerProvider(new EnvironmentMusicProvider(() -> this.config));
         ensureMusicFolder();
     }
 

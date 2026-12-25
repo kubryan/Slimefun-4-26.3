@@ -326,6 +326,9 @@ public final class SquadMenu extends BaseMenu {
             return;
         }
         List<SquadMember> members = manager.getMembers(squad.squadId());
+        UUID trackedMember = (plugin.getWaypointManager() != null)
+                ? plugin.getWaypointManager().getTrackedSquadMember(viewer.getUniqueId())
+                : null;
         int[] slots = {
                 10, 11, 12, 13, 14, 15, 16,
                 19, 20, 21, 22, 23, 24, 25,
@@ -338,6 +341,7 @@ public final class SquadMenu extends BaseMenu {
             String status = (online != null) ? "&a在線" : "&8離線";
             String dim = (online != null && manager.getConfig().isShowMemberDimension())
                     ? formatWorldDim(online.getWorld()) : "—";
+            boolean isTracked = m.playerUuid().equals(trackedMember);
 
             List<String> lore = new ArrayList<>();
             lore.add("&7職位：" + m.role().coloredDisplayName());
@@ -345,9 +349,12 @@ public final class SquadMenu extends BaseMenu {
             if (online != null && manager.getConfig().isShowMemberDimension()) {
                 lore.add("&7維度：&f" + dim);
             }
+            if (isTracked) {
+                lore.add("&b🧭 目前正以羅盤即時追蹤中");
+            }
             if (!m.playerUuid().equals(viewer.getUniqueId())) {
                 lore.add("");
-                lore.add("&e▸ 單擊開啟成員操作");
+                lore.add("&e▸ 單擊開啟成員操作／即時羅盤追蹤");
             }
             ItemStack skull = new ItemStack(Material.PLAYER_HEAD);
             ItemMeta meta = skull.getItemMeta();
@@ -414,6 +421,33 @@ public final class SquadMenu extends BaseMenu {
             placeButton(24, Material.RED_CONCRETE, "&c&l踢出小隊",
                     List.of("&7立即解除其個人綁定資源的授權", "", "&e▸ 單擊前往確認"), false,
                     () -> new SquadMenu(plugin, viewer, ConfirmAction.KICK, targetUuid, name).open());
+        }
+
+        // 隊友即時羅盤追蹤（全體隊員皆可使用，不限幹部／隊長）
+        if (plugin.getWaypointManager() != null && plugin.getWaypointManager().isFeatureEnabled()) {
+            Player onlineTarget = Bukkit.getPlayer(targetUuid);
+            boolean trackingThis = targetUuid.equals(plugin.getWaypointManager().getTrackedSquadMember(viewer.getUniqueId()));
+            if (onlineTarget != null && onlineTarget.isOnline()) {
+                placeButton(31, Material.COMPASS,
+                        trackingThis ? "&b&l🧭 停止追蹤此隊友" : "&b&l🧭 即時羅盤追蹤隊友",
+                        trackingThis
+                                ? List.of("&a目前正於 ActionBar 即時顯示方向與距離", "", "&e▸ 單擊停止追蹤")
+                                : List.of("&7於 ActionBar 即時顯示 &f" + name + " &7的方向、距離與高低差",
+                                "&8（跨世界時會提示對方所在維度）", "", "&e▸ 單擊開啟即時羅盤"),
+                        trackingThis,
+                        () -> {
+                            boolean started = plugin.getWaypointManager().toggleTrackingSquadMember(viewer, targetUuid);
+                            playToggleSound(viewer, started);
+                            if (started) {
+                                viewer.closeInventory();
+                            } else {
+                                new SquadMenu(plugin, viewer, Tab.MEMBER_ACTION, null, targetUuid, name, 0).open();
+                            }
+                        });
+            } else {
+                placeButton(31, Material.CLOCK, "&7🧭 即時羅盤追蹤 &8(隊友離線)",
+                        List.of("&7隊友目前不在線上，上線後即可開啟即時追蹤。"), false, null);
+            }
         }
 
         placeButton(49, Material.ARROW, "&7返回成員列表", List.of("&e▸ 單擊返回"), false,

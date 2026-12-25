@@ -50,6 +50,17 @@ public final class FishingCodexRepository {
         this.plugin = plugin;
     }
 
+    public Map<UUID, Integer> getAllUniqueUnlockedCounts() {
+        Map<UUID, Integer> counts = new HashMap<>(codexCache.size());
+        for (Map.Entry<UUID, Map<FishSpecies, CodexEntry>> entry : codexCache.entrySet()) {
+            int unique = entry.getValue().size();
+            if (unique > 0) {
+                counts.put(entry.getKey(), unique);
+            }
+        }
+        return counts;
+    }
+
     public void initialize() {
         DatabaseManager db = plugin.getDatabaseManager();
         if (db == null || !db.isAvailable()) {

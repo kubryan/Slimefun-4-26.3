@@ -249,6 +249,10 @@ final class BedrockSquadForms {
             return;
         }
         List<SquadMember> members = manager.getMembers(squad.squadId());
+        SFUtilityBridge plugin = support.getPlugin();
+        UUID trackedMember = (plugin.getWaypointManager() != null)
+                ? plugin.getWaypointManager().getTrackedSquadMember(player.getUniqueId())
+                : null;
         List<String> buttons = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
 
@@ -256,6 +260,9 @@ final class BedrockSquadForms {
             String name = module.resolvePlayerName(m.playerUuid());
             Player online = Bukkit.getPlayer(m.playerUuid());
             String status = (online != null) ? "§a在線" : "§8離線";
+            if (m.playerUuid().equals(trackedMember)) {
+                status += " §8｜ §b🧭 追蹤中";
+            }
             buttons.add("§f" + name + " §8[" + m.role().displayName() + "§8]\n" + status);
             actions.add(() -> {
                 if (m.playerUuid().equals(player.getUniqueId())) {
@@ -271,7 +278,7 @@ final class BedrockSquadForms {
         support.sendSimpleForm(
                 player,
                 "§b§l小隊成員管理",
-                "§7點擊成員進行職位管理或踢出：",
+                "§7點擊成員進行即時羅盤追蹤、職位管理或踢出：",
                 buttons,
                 idx -> {
                     if (idx >= 0 && idx < actions.size()) {
@@ -293,6 +300,22 @@ final class BedrockSquadForms {
         }
         List<String> buttons = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
+
+        SFUtilityBridge plugin = support.getPlugin();
+        if (plugin.getWaypointManager() != null && plugin.getWaypointManager().isFeatureEnabled()) {
+            Player onlineTarget = Bukkit.getPlayer(targetUuid);
+            if (onlineTarget != null && onlineTarget.isOnline()) {
+                boolean trackingThis = targetUuid.equals(plugin.getWaypointManager().getTrackedSquadMember(player.getUniqueId()));
+                buttons.add(trackingThis ? "§b§l🧭 停止羅盤追蹤此隊友" : "§b§l🧭 即時羅盤追蹤此隊友");
+                actions.add(() -> {
+                    boolean started = plugin.getWaypointManager().toggleTrackingSquadMember(player, targetUuid);
+                    support.playToggleSound(player, started);
+                    if (!started) {
+                        openMemberAction(player, module, squad, targetUuid, name);
+                    }
+                });
+            }
+        }
 
         if (actor.role().canManageRoles()) {
             if (target.role() == SquadRole.MEMBER) {

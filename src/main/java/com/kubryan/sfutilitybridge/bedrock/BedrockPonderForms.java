@@ -56,33 +56,49 @@ final class BedrockPonderForms {
                             case 3 -> { holo.ponderRotate(player); openPonderForm(player); }
                             case 4 -> { holo.ponderCycleMode(player); openPonderForm(player); }
                             case 5 -> holo.clearProjection(player);
-                            case 6 -> openCatalogForm(player, holo);
+                            case 6 -> openCatalogForm(player, holo, 0);
                         }
                     },
                     null
             );
         }
-        return openCatalogForm(player, holo);
+        return openCatalogForm(player, holo, 0);
     }
 
-    private boolean openCatalogForm(Player player, MultiblockHologramManager holo) {
+    private boolean openCatalogForm(Player player, MultiblockHologramManager holo, int page) {
         List<PonderStep.PonderEntry> all = PonderCatalog.collectAll(support.getPlugin());
-        List<String> buttons = new ArrayList<>(all.size() + 1);
-        for (PonderStep.PonderEntry e : all) {
-            String tag = e.builtinSlimefun() ? " [SF]" : " [SFU]";
-            buttons.add(e.displayName() + tag);
+        int perPage = 15;
+        int totalPages = Math.max(1, (all.size() + perPage - 1) / perPage);
+        int safePage = Math.clamp(page, 0, totalPages - 1);
+        int start = safePage * perPage;
+        int end = Math.min(all.size(), start + perPage);
+
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        for (int i = start; i < end; i++) {
+            PonderStep.PonderEntry e = all.get(i);
+            buttons.add(e.displayName() + " §8" + e.bedrockBadge());
+            actions.add(() -> holo.beginPonderInFront(player, e));
         }
-        buttons.add("關閉");
+        if (safePage > 0) {
+            buttons.add("§e◀ 上一頁 (" + safePage + "/" + totalPages + ")");
+            actions.add(() -> openCatalogForm(player, holo, safePage - 1));
+        }
+        if (safePage + 1 < totalPages) {
+            buttons.add("§e下一頁 ▶ (" + (safePage + 2) + "/" + totalPages + ")");
+            actions.add(() -> openCatalogForm(player, holo, safePage + 1));
+        }
+        buttons.add("§7關閉");
 
         return support.sendSimpleForm(
                 player,
-                "🧱 Ponder 多方塊教學",
-                "點選任一多方塊，將在你面前 3 格投影逐格動畫：",
+                "🧱 Ponder 多方塊教學 (" + (safePage + 1) + "/" + totalPages + ")",
+                "共收錄 " + all.size() + " 座多方塊（含核心與擴充），點選即可在面前 3 格投影逐格動畫：",
                 buttons,
                 idx -> {
-                    if (idx == null || idx >= all.size()) return;
+                    if (idx == null || idx < 0 || idx >= actions.size()) return;
                     support.playClickSound(player);
-                    holo.beginPonderInFront(player, all.get(idx));
+                    actions.get(idx).run();
                 },
                 null
         );

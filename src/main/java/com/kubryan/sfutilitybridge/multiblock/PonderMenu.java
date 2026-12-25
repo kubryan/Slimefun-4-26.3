@@ -2,6 +2,7 @@ package com.kubryan.sfutilitybridge.multiblock;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import com.kubryan.sfutilitybridge.gui.GuiTheme;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -32,9 +33,15 @@ public final class PonderMenu extends BaseMenu {
     };
 
     private final Map<Integer, Runnable> actions = new HashMap<>();
+    private int page = 0;
 
     public PonderMenu(SFUtilityBridge plugin, Player viewer) {
+        this(plugin, viewer, 0);
+    }
+
+    public PonderMenu(SFUtilityBridge plugin, Player viewer, int initialPage) {
         super(plugin, viewer, "gui.ponder-menu", "&b&l🧱 Ponder 多方塊組裝教學", SIZE);
+        this.page = Math.max(0, initialPage);
     }
 
     @Override
@@ -96,11 +103,15 @@ public final class PonderMenu extends BaseMenu {
         }
 
         List<PonderStep.PonderEntry> all = PonderCatalog.collectAll(plugin);
-        for (int i = 0; i < all.size() && i < LIST_SLOTS.length; i++) {
-            PonderStep.PonderEntry entry = all.get(i);
+        int perPage = LIST_SLOTS.length;
+        int totalPages = Math.max(1, (all.size() + perPage - 1) / perPage);
+        this.page = Math.clamp(this.page, 0, totalPages - 1);
+        int start = this.page * perPage;
+
+        for (int i = 0; i < perPage && (start + i) < all.size(); i++) {
+            PonderStep.PonderEntry entry = all.get(start + i);
             int stepCount = PonderStep.buildOrderedSteps(entry.structure()).size();
-            String badge = entry.builtinSlimefun() ? "&7[Slimefun 核心]" : "&b[SFU 自訂]";
-            placeItem(LIST_SLOTS[i], entry.icon(), "&f&l" + entry.displayName() + " " + badge, List.of(
+            placeItem(LIST_SLOTS[i], entry.icon(), "&f&l" + entry.displayName() + " " + entry.javaBadge(), List.of(
                     "&7" + entry.description(),
                     "&7尺寸：&f" + entry.structure().getWidth() + "×" + entry.structure().getHeight() + "×" + entry.structure().getDepth()
                             + " &8| &7共 &e" + stepCount + " &7格",
@@ -114,21 +125,43 @@ public final class PonderMenu extends BaseMenu {
             });
         }
 
+        if (this.page > 0) {
+            placeItem(45, Material.ARROW, "&e◀ 上一頁", List.of("&7前往第 " + this.page + " / " + totalPages + " 頁"), false, () -> {
+                this.page--;
+                render();
+            });
+        }
+
+        placeItem(47, Material.BOOK, "&b&l目錄資訊", List.of(
+                "&7目前頁次：&e" + (this.page + 1) + " &7/ &f" + totalPages,
+                "&7已收錄多方塊：&a" + all.size() + " 座",
+                "&8（含 SFU 自訂、Slimefun 核心與全部擴充多方塊）"
+        ), false, null);
+
         placeItem(49, Material.BARRIER, "&c關閉選單", List.of(), false, viewer::closeInventory);
+
+        if (this.page + 1 < totalPages) {
+            placeItem(53, Material.ARROW, "&e下一頁 ▶", List.of("&7前往第 " + (this.page + 2) + " / " + totalPages + " 頁"), false, () -> {
+                this.page++;
+                render();
+            });
+        }
     }
 
     private void fillBorder() {
-        ItemStack pane = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
-        ItemMeta meta = pane.getItemMeta();
-        if (meta != null) {
-            meta.displayName(Component.empty());
-            pane.setItemMeta(meta);
-        }
+        GuiTheme theme = GuiTheme.readFor(plugin, viewer);
+        ItemStack topDiv = theme.createTopDividerPane(Material.LIGHT_BLUE_STAINED_GLASS_PANE);
+        ItemStack bezel = theme.createBezelPane();
+        ItemStack canvas = theme.createCanvasItem();
         for (int i = 0; i < SIZE; i++) {
             int r = i / 9;
             int c = i % 9;
-            if (r == 0 || r == 5 || c == 0 || c == 8) {
-                inventory.setItem(i, pane);
+            if (r == 0 || r == 1) {
+                inventory.setItem(i, r == 1 ? topDiv : bezel);
+            } else if (r == 5 || c == 0 || c == 8) {
+                inventory.setItem(i, bezel);
+            } else {
+                inventory.setItem(i, canvas);
             }
         }
     }

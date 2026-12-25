@@ -101,6 +101,11 @@ commands:
     usage: /shulker
     aliases: [ sb, shulkerbox ]
     permission: sfutilitybridge.use
+  rank:
+    description: 開啟跨端榮譽排行榜（mcMMO 戰力、遊玩時數、雙圖鑑與任務進度）
+    usage: /rank [mcmmo|playtime|fishing|gourmet|quests]
+    aliases: [ toprank, leaderboard ]
+    permission: sfutilitybridge.use
 
 permissions:
   sfutilitybridge.use:

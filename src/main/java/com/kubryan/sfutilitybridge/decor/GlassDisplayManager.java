@@ -233,6 +233,14 @@ public final class GlassDisplayManager implements BridgeModule, Listener, Comman
         return block != null && records.containsKey(BlockKey.of(block));
     }
 
+    public @Nullable ItemStack getEncasedItem(Block block) {
+        if (!enabled || block == null) {
+            return null;
+        }
+        DisplayRecord rec = records.get(BlockKey.of(block));
+        return rec != null ? rec.item().clone() : null;
+    }
+
     public boolean tryEncase(Player player, Block glassBlock, ItemStack heldItem, @Nullable EquipmentSlot deductHand) {
         if (!enabled || player == null || glassBlock == null || heldItem == null || heldItem.getType().isAir()) {
             return false;

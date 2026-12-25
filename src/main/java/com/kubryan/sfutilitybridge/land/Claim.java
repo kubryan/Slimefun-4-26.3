@@ -85,6 +85,22 @@ public final class Claim {
     private @Nullable String musicTrackId;
     private final java.util.Set<UUID> bannedUuids = new java.util.LinkedHashSet<>();
 
+    // ===== 領地訪客留言板（最多保留最新 27 則，免改資料庫結構） =====
+    public static final int MAX_GUESTBOOK_ENTRIES = 27;
+    public static final int MAX_GUESTBOOK_MESSAGE_LENGTH = 60;
+
+    public record GuestbookEntry(
+            UUID id,
+            UUID authorUuid,
+            String authorName,
+            String message,
+            long createdAt
+    ) {
+    }
+
+    private boolean guestbookEnabled = true;
+    private final java.util.List<GuestbookEntry> guestbookEntries = new java.util.ArrayList<>();
+
     public Claim(
             UUID id,
             UUID owner,
@@ -502,7 +518,116 @@ public final class Claim {
         copy.iconMaterial = this.iconMaterial;
         copy.musicTrackId = this.musicTrackId;
         copy.bannedUuids.addAll(this.bannedUuids);
+        copy.guestbookEnabled = this.guestbookEnabled;
+        copy.guestbookEntries.addAll(this.guestbookEntries);
         return copy;
+    }
+
+    public boolean isGuestbookEnabled() {
+        return guestbookEnabled;
+    }
+
+    public void setGuestbookEnabled(boolean enabled) {
+        this.guestbookEnabled = enabled;
+        touch();
+    }
+
+    void loadGuestbookEnabledRaw(boolean enabled) {
+        this.guestbookEnabled = enabled;
+    }
+
+    public java.util.List<GuestbookEntry> getGuestbookView() {
+        return Collections.unmodifiableList(guestbookEntries);
+    }
+
+    public int countGuestbookByAuthor(UUID authorUuid) {
+        if (authorUuid == null) {
+            return 0;
+        }
+        int count = 0;
+        for (GuestbookEntry e : guestbookEntries) {
+            if (authorUuid.equals(e.authorUuid())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public @Nullable GuestbookEntry findGuestbookEntry(UUID entryId) {
+        if (entryId == null) {
+            return null;
+        }
+        for (GuestbookEntry e : guestbookEntries) {
+            if (entryId.equals(e.id())) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    public @Nullable GuestbookEntry addGuestbookEntry(
+            UUID authorUuid,
+            String authorName,
+            String rawMessage,
+            long createdAtMs
+    ) {
+        String clean = sanitizeGuestbookMessage(rawMessage);
+        if (authorUuid == null || clean == null) {
+            return null;
+        }
+        String safeAuthor = (authorName == null || authorName.isBlank()) ? "訪客" : authorName.trim();
+        GuestbookEntry entry = new GuestbookEntry(UUID.randomUUID(), authorUuid, safeAuthor, clean, createdAtMs);
+        guestbookEntries.add(0, entry);
+        while (guestbookEntries.size() > MAX_GUESTBOOK_ENTRIES) {
+            guestbookEntries.remove(guestbookEntries.size() - 1);
+        }
+        touch();
+        return entry;
+    }
+
+    public boolean removeGuestbookEntry(UUID entryId) {
+        if (entryId == null) {
+            return false;
+        }
+        boolean removed = guestbookEntries.removeIf(e -> entryId.equals(e.id()));
+        if (removed) {
+            touch();
+        }
+        return removed;
+    }
+
+    public void clearGuestbook() {
+        if (!guestbookEntries.isEmpty()) {
+            guestbookEntries.clear();
+            touch();
+        }
+    }
+
+    void loadGuestbookRaw(java.util.List<GuestbookEntry> loaded) {
+        guestbookEntries.clear();
+        if (loaded == null) {
+            return;
+        }
+        for (GuestbookEntry e : loaded) {
+            if (e != null && guestbookEntries.size() < MAX_GUESTBOOK_ENTRIES) {
+                guestbookEntries.add(e);
+            }
+        }
+    }
+
+    public static @Nullable String sanitizeGuestbookMessage(@Nullable String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String cleaned = raw.replace('\r', ' ').replace('\n', ' ')
+                .replaceAll("[&§][kK]", "")
+                .trim();
+        if (cleaned.isEmpty()) {
+            return null;
+        }
+        return cleaned.length() > MAX_GUESTBOOK_MESSAGE_LENGTH
+                ? cleaned.substring(0, MAX_GUESTBOOK_MESSAGE_LENGTH)
+                : cleaned;
     }
 
     public @Nullable String musicTrackId() {

@@ -81,7 +81,7 @@ public class MainMenu extends BaseMenu {
                         Material.CYAN_STAINED_GLASS_PANE
                 },
                 "&a&l生存與領地",
-                "領地管理、統一小隊、靈魂出竅、一鍵整理與鐵砧查詢"
+                "領地、小隊、靈魂出竅、一鍵整理、經驗銀行與鐵砧"
         ),
         SLIMEFUN(
                 3, Material.SLIME_BALL, Material.MAGENTA_STAINED_GLASS_PANE,
@@ -92,7 +92,7 @@ public class MainMenu extends BaseMenu {
                         Material.PURPLE_STAINED_GLASS_PANE
                 },
                 "&d&l黏液科技",
-                "研究助手、新手教學、Ponder 全息投影、經驗銀行、背包與規劃"
+                "研究助手、新手教學、Ponder 全息投影、黏液背包與材料規劃"
         ),
         COLLECTION(
                 4, Material.FILLED_MAP, Material.YELLOW_STAINED_GLASS_PANE,
@@ -114,7 +114,7 @@ public class MainMenu extends BaseMenu {
                         Material.GRAY_STAINED_GLASS_PANE
                 },
                 "&3&l個人設定",
-                "個人總控、自動整理、雜物過濾、收割、記分板、HUD 與動畫"
+                "個人總控、自動整理、雜物過濾、記分板、傳送動畫與捷徑"
         ),
         ACCOUNT(
                 6, Material.ENDER_EYE, Material.PURPLE_STAINED_GLASS_PANE,
@@ -125,7 +125,7 @@ public class MainMenu extends BaseMenu {
                         Material.BLACK_STAINED_GLASS_PANE
                 },
                 "&5&l帳號與系統",
-                "研究同步、跨帳號背包、Discord 綁定、材質包與掛機保護"
+                "研究同步、跨帳號背包、Discord 綁定、附加材質包與掛機"
         );
 
         private final int tabSlot;
@@ -209,8 +209,8 @@ public class MainMenu extends BaseMenu {
         setupCategoryTabs();
         setupSeparatorRows();
 
-        // 2. 左排 4 格漸層資訊展示條（9, 18, 27, 36）
-        categoryRenderer.setupLeftInfoColumn(currentCategory);
+        // 2. 左排 3 顆實體資訊圖示（18 個人狀態、27 伺服器狀態、36 待處理提醒；Slot 9 併入第 2 排黑框貫通）
+        categoryRenderer.setupLeftInfoColumn();
 
         // 3. 依目前頁籤顯示對應功能按鈕（第 3～4 排：19-25、28-34）
         switch (currentCategory) {
@@ -222,10 +222,8 @@ public class MainMenu extends BaseMenu {
             case ACCOUNT -> categoryRenderer.setupAccountTab();
         }
 
-        // 4. 底部列（45 捷徑設定｜46-51 6 格自訂捷徑｜52 分隔｜53 固定紅色關閉）
+        // 4. 底部列（45 邊框｜46-51 6 格自訂捷徑｜52 分隔｜53 固定紅色關閉）
         categoryRenderer.setupBottomShortcuts(currentCategory);
-
-        fillBackground();
     }
 
     private void setupCategoryTabs() {
@@ -266,14 +264,22 @@ public class MainMenu extends BaseMenu {
                 false
         );
 
-        // Slot 8: 常駐世界便利功能指南入口
+        // Slot 8: 常駐世界便利功能指南入口（5 分類完整手冊）
         placeCustomIcon(
                 8,
                 "convenience-guide",
-                Material.COMPASS,
-                "&b&l世界便利功能指南",
-                List.of("&7隨時查看本服所有特色功能與操作教學", "", "&e▸ 點擊開啟指南"),
-                false
+                Material.ENCHANTED_BOOK,
+                "&b&l✦ 世界便利功能指南",
+                List.of(
+                        "&75 大分類完整收錄本服 34 項特色系統：",
+                        "&8▪ 世界互動 &7（雙扇木門／工具防誤改／方塊直染）",
+                        "&8▪ 裝飾展示 &7（畫作切換／裝飾工具／展示玻璃）",
+                        "&8▪ 物流自動 &7（熔爐守衛／漏斗過濾／計數器）",
+                        "&8▪ 隨身探索 &7（界伏盒免放／指南針／雙圖鑑／JEI）",
+                        "",
+                        "&e▸ 點擊開啟分類指南手冊"
+                ),
+                true
         );
 
         for (Category cat : Category.values()) {
@@ -302,29 +308,32 @@ public class MainMenu extends BaseMenu {
     }
 
     private void setupSeparatorRows() {
-        ItemStack bezelPane = createPlainPane(Material.BLACK_STAINED_GLASS_PANE, " ");
-        ItemStack canvasPane = createPlainPane(Material.GRAY_STAINED_GLASS_PANE, " ");
-        ItemStack activeIndicator = createPlainPane(currentCategory.accentPane(), "&f▲ " + currentCategory.title());
+        GuiTheme theme = GuiTheme.readFor(plugin, viewer);
+        ItemStack bezelPane = theme.createBezelPane();
+        ItemStack topDivPane = theme.createTopDividerPane(currentCategory.accentPane());
+        ItemStack canvasItem = theme.createCanvasItem();
+        ItemStack activeIndicator = theme.createIndicatorPane("&f▲ " + currentCategory.title());
 
-        // 第 2 排（10–17）：薄型指示分隔線（選中頁籤下方亮起主題色 ▲，其餘黑色外框）
+        // 第 2 排（9–17）：依個人主題繪製高對比分隔線（選中頁籤下方亮起發光指示格 ▲）
         int indicatorSlot = currentCategory.tabSlot() + 9;
-        for (int slot = 10; slot <= 17; slot++) {
-            getInventory().setItem(slot, slot == indicatorSlot ? activeIndicator : bezelPane);
+        for (int slot = 9; slot <= 17; slot++) {
+            getInventory().setItem(slot, slot == indicatorSlot ? activeIndicator : topDivPane);
         }
 
-        // 右側外框與第 5 排底部邊框（26, 35, 37–44）
+        // 右側外框（26, 35, 44）
         getInventory().setItem(26, bezelPane);
         getInventory().setItem(35, bezelPane);
-        for (int slot = 37; slot <= 44; slot++) {
-            getInventory().setItem(slot, bezelPane);
-        }
+        getInventory().setItem(44, bezelPane);
 
-        // 第 3–4 排功能畫布區（19–25、28–34）採柔和深灰玻璃片，與黑色外框形成雙層質感卡片
+        // 第 3–5 排完整 7×3 內畫布（19–25 上排、28–34 中排呼吸留白、37–43 下排）
         for (int slot = 19; slot <= 25; slot++) {
-            getInventory().setItem(slot, canvasPane);
+            getInventory().setItem(slot, canvasItem);
         }
         for (int slot = 28; slot <= 34; slot++) {
-            getInventory().setItem(slot, canvasPane);
+            getInventory().setItem(slot, canvasItem);
+        }
+        for (int slot = 37; slot <= 43; slot++) {
+            getInventory().setItem(slot, canvasItem);
         }
 
         // 第 6 排防誤觸分隔（保護 Slot 53 紅色關閉鈕）

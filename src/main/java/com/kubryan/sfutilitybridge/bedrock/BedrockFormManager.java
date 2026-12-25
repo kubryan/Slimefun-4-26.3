@@ -86,6 +86,13 @@ public class BedrockFormManager {
         return mainForms.openMainForm(player);
     }
 
+    public boolean openHonorLeaderboardForm(
+            Player player,
+            com.kubryan.sfutilitybridge.ranking.HonorLeaderboardService.RankCategory category
+    ) {
+        return mainForms.openHonorLeaderboardForm(player, category);
+    }
+
     public boolean openCategoryForm(Player player, MainMenu.Category category) {
         return mainForms.openCategoryForm(player, category);
     }
@@ -152,10 +159,18 @@ public class BedrockFormManager {
         return teleportForms.openTeleportAnimationForm(player);
     }
 
+    public boolean openRtpForm(Player player) {
+        return teleportForms.openRtpForm(player);
+    }
+
     // ==================== 領地管理 ====================
 
     public boolean openLandForm(Player player) {
         return landForms.openLandForm(player);
+    }
+
+    public boolean openLandGuestbookForm(Player player, java.util.UUID claimId) {
+        return landForms.openLandGuestbookForm(player, claimId, null);
     }
 
     // ==================== Slimefun 經驗銀行、聯動倉儲、研究同步與 Discord ====================

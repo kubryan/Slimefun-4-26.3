@@ -107,6 +107,8 @@ final class BedrockLandForms {
         long remainArea = cm.getRemainingArea(uuid);
         long totalMin = profile.activePlaytimeSeconds() / 60L;
         List<Claim> claims = cm.getPlayerClaims(uuid);
+        List<Claim> sharedClaims = cm.getSharedClaimsFor(player);
+        List<Claim> publicClaims = cm.getPublicClaimsFor(player);
         SelectionManager.SelectionPoint first = sm.getFirstPoint(uuid);
         Claim standingClaim = cm.getClaimAt(player.getLocation());
 
@@ -184,6 +186,18 @@ final class BedrockLandForms {
             BaseMenu.sendResult(plugin, player, res);
         });
 
+        buttons.add("§d§l[好友領地] 好友／小隊共享領地 §7(" + sharedClaims.size() + " 塊)§r\n§8查看受信任與小隊共居領地並一鍵傳送");
+        actions.add(() -> {
+            support.playClickSound(player);
+            openSharedLandsForm(player);
+        });
+
+        buttons.add("§e§l[公開領地] 全服公開領地 §7(" + publicClaims.size() + " 塊)§r\n§8瀏覽公開展示與商店領地並一鍵傳送");
+        actions.add(() -> {
+            support.playClickSound(player);
+            openPublicLandsForm(player);
+        });
+
         for (Claim claim : claims) {
             String worldDisplay = BedrockFormSupport.toBedrockSafeText(BaseMenu.formatWorldDisplay(plugin, claim.worldName(), Bukkit.getWorld(claim.worldName()) != null));
             boolean isHere = standingClaim != null && standingClaim.id().equals(claim.id());
@@ -197,7 +211,7 @@ final class BedrockLandForms {
             });
         }
 
-        buttons.add("§7返回生存與背包分類");
+        buttons.add("§7返回生存與領地分類");
         actions.add(() -> {
             support.playClickSound(player);
             manager.openCategoryForm(player, MainMenu.Category.SURVIVAL);
@@ -207,9 +221,9 @@ final class BedrockLandForms {
                 ? "§7腳下位置：§a" + BedrockFormSupport.toBedrockSafeText(standingClaim.name())
                 : "§7腳下位置：§f荒野（無主地）";
         String content = "§7可領總面積：§e" + maxArea + " §7格 §8| §7已用：§6" + usedArea + " §7格 §8| §7剩餘：§a" + remainArea + " §7格"
-                + "\n§7領地數量：§b" + claims.size() + " §7/ §e" + cm.settings().maxClaimsPerPlayer()
-                + " §8| §7有效遊玩：§f" + (totalMin / 60L) + "h " + (totalMin % 60L) + "m"
-                + "\n" + standingLine;
+                + "\n§7我的領地：§b" + claims.size() + " §7/ §e" + cm.settings().maxClaimsPerPlayer()
+                + " §8| §7好友共享：§d" + sharedClaims.size() + " 塊 §8| §7公開：§e" + publicClaims.size() + " 塊"
+                + "\n§7有效遊玩：§f" + (totalMin / 60L) + "h " + (totalMin % 60L) + "m §8| " + standingLine;
 
         return support.sendSimpleForm(
                 player,
@@ -274,6 +288,9 @@ final class BedrockLandForms {
             String musicLabel = (curTrack != null) ? BedrockFormSupport.toBedrockSafeText(curTrack.title()) : "關閉";
             buttons.add("§d§l[音樂] 領地背景音樂：" + musicLabel + "§r\n§8進出此領地時自動切換 BGM");
         }
+        int guestbookBtnIdx = buttons.size();
+        buttons.add("§b§l[留言板] 訪客留言板 §7(" + claim.getGuestbookView().size() + " 則)§r\n§8"
+                + (claim.isGuestbookEnabled() ? "開放留言中 · 點擊檢視與管理" : "目前已關閉 · 點擊檢視或重開"));
         buttons.add("§7返回領地清單");
 
         support.sendSimpleForm(
@@ -422,6 +439,9 @@ final class BedrockLandForms {
                             if (canSetMusic && idx == musicBtnIdx) {
                                 support.playClickSound(player);
                                 openLandMusicForm(player, claimId);
+                            } else if (idx == guestbookBtnIdx) {
+                                support.playClickSound(player);
+                                openLandGuestbookForm(player, claimId, () -> openLandDetailForm(player, claimId));
                             } else {
                                 support.playClickSound(player);
                                 openLandForm(player);
@@ -953,6 +973,267 @@ final class BedrockLandForms {
                         openLandPlayerSelectForm(player, claimId);
                     }
                 }
+        );
+    }
+
+    private void openSharedLandsForm(Player player) {
+        ClaimManager cm = plugin.getClaimManager();
+        if (cm == null) {
+            return;
+        }
+        List<Claim> shared = cm.getSharedClaimsFor(player);
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        for (Claim claim : shared) {
+            String ownerName = Optional.ofNullable(Bukkit.getOfflinePlayer(claim.owner()).getName()).orElse("玩家");
+            String worldDisplay = BedrockFormSupport.toBedrockSafeText(
+                    BaseMenu.formatWorldDisplay(plugin, claim.worldName(), Bukkit.getWorld(claim.worldName()) != null));
+            boolean canTp = cm.canTeleportToClaim(player, claim);
+            boolean canManage = cm.flagResolver().canManageClaim(player, claim);
+            String role = cm.flagResolver().hasSquadGrant(claim, player.getUniqueId())
+                    ? "小隊共居"
+                    : (canManage ? "領地管理員" : "受信任好友");
+            String tpLabel = canTp ? "點擊直接傳送" : "未開放傳送";
+
+            buttons.add("§d§l" + BedrockFormSupport.toBedrockSafeText(claim.name())
+                    + " §7(" + BedrockFormSupport.toBedrockSafeText(ownerName) + ")§r\n§8"
+                    + worldDisplay + " · " + role + " · " + tpLabel);
+            actions.add(() -> {
+                if (canManage) {
+                    openSharedClaimActionForm(player, claim);
+                    return;
+                }
+                ServiceResult res = cm.teleportPlayerToClaim(player, claim);
+                if (res.status() == ServiceResult.Status.SUCCESS) {
+                    support.playSuccessSound(player);
+                } else {
+                    support.playErrorSound(player);
+                }
+                BaseMenu.sendResult(plugin, player, res);
+            });
+        }
+
+        buttons.add("§e◀ 返回領地總覽");
+        actions.add(() -> {
+            support.playClickSound(player);
+            openLandForm(player);
+        });
+
+        String header = shared.isEmpty()
+                ? "§7目前沒有好友或小隊共享領地。\n§8當好友把你加入信任清單或同在統一小隊共居時就會顯示於此！"
+                : "§7共 §d" + shared.size() + " §7塊受信任／小隊共享領地，點擊即可直接傳送：";
+
+        support.sendSimpleForm(
+                player,
+                "§8§l領地管理 §7| §d好友共享領地",
+                header,
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                () -> openLandForm(player)
+        );
+    }
+
+    private void openSharedClaimActionForm(Player player, Claim claim) {
+        ClaimManager cm = plugin.getClaimManager();
+        if (cm == null) {
+            return;
+        }
+        String ownerName = Optional.ofNullable(Bukkit.getOfflinePlayer(claim.owner()).getName()).orElse("玩家");
+        support.sendSimpleForm(
+                player,
+                "§8§l好友領地 §7| §d" + BedrockFormSupport.toBedrockSafeText(claim.name()),
+                "§7擁有者：§f" + BedrockFormSupport.toBedrockSafeText(ownerName) + "\n§7你擁有此領地的管理權限，請選擇操作：",
+                List.of(
+                        "§d§l[傳送] 立即傳送至此領地",
+                        "§b§l[留言板] 檢視／簽寫訪客留言 (" + claim.getGuestbookView().size() + ")",
+                        "§a§l[管理] 進入領地詳細管理",
+                        "§e◀ 返回好友領地清單"
+                ),
+                idx -> {
+                    if (idx == 0) {
+                        ServiceResult res = cm.teleportPlayerToClaim(player, claim);
+                        if (res.status() == ServiceResult.Status.SUCCESS) support.playSuccessSound(player);
+                        else support.playErrorSound(player);
+                        BaseMenu.sendResult(plugin, player, res);
+                    } else if (idx == 1) {
+                        support.playClickSound(player);
+                        openLandGuestbookForm(player, claim.id(), () -> openSharedClaimActionForm(player, claim));
+                    } else if (idx == 2) {
+                        support.playClickSound(player);
+                        openLandDetailForm(player, claim.id());
+                    } else {
+                        support.playClickSound(player);
+                        openSharedLandsForm(player);
+                    }
+                },
+                () -> openSharedLandsForm(player)
+        );
+    }
+
+    boolean openLandGuestbookForm(Player player, UUID claimId, @org.jetbrains.annotations.Nullable Runnable onBack) {
+        ClaimManager cm = plugin.getClaimManager();
+        Claim claim = (cm != null) ? cm.getClaimById(claimId) : null;
+        if (cm == null || claim == null || !support.isAvailableFor(player)) {
+            return false;
+        }
+        boolean isManager = cm.flagResolver().canManageClaim(player, claim);
+        List<Claim.GuestbookEntry> entries = claim.getGuestbookView();
+        String ownerName = Optional.ofNullable(Bukkit.getOfflinePlayer(claim.owner()).getName()).orElse("領地主人");
+
+        StringBuilder content = new StringBuilder();
+        content.append("§7擁有者：§f").append(BedrockFormSupport.toBedrockSafeText(ownerName))
+                .append(" §8| §7留言：§e").append(entries.size()).append("/").append(Claim.MAX_GUESTBOOK_ENTRIES);
+        if (claim.enterMessage() != null && !claim.enterMessage().isBlank()) {
+            content.append("\n§7歡迎語：§f").append(BedrockFormSupport.toBedrockSafeText(claim.enterMessage()));
+        }
+        if (entries.isEmpty()) {
+            content.append("\n\n§8目前尚無訪客留言，歡迎成為第一位簽名的訪客！");
+        } else {
+            content.append("\n\n§b── 最新留言 ──");
+            int preview = Math.min(entries.size(), 8);
+            for (int i = 0; i < preview; i++) {
+                Claim.GuestbookEntry e = entries.get(i);
+                content.append("\n§e").append(BedrockFormSupport.toBedrockSafeText(e.authorName()))
+                        .append("§7：§f").append(BedrockFormSupport.toBedrockSafeText(e.message()));
+            }
+            if (entries.size() > preview) {
+                content.append("\n§8…還有 ").append(entries.size() - preview).append(" 則較早留言");
+            }
+        }
+
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        if (claim.isGuestbookEnabled() || isManager) {
+            buttons.add("§a§l✍ 寫下訪客留言");
+            actions.add(() -> support.sendCustomInputForm(
+                    player,
+                    "§b寫下訪客留言",
+                    "§f請輸入要留在「" + BedrockFormSupport.toBedrockSafeText(claim.name()) + "」的留言（最多 60 字）",
+                    "例如：蓋得超漂亮！",
+                    "",
+                    input -> {
+                        Claim latest = cm.getClaimById(claimId);
+                        if (latest != null && input != null && !input.isBlank()) {
+                            ServiceResult res = cm.addGuestbookMessage(player, latest, input);
+                            if (res.status() == ServiceResult.Status.SUCCESS) support.playSuccessSound(player);
+                            else support.playErrorSound(player);
+                            BaseMenu.sendResult(plugin, player, res);
+                        }
+                        openLandGuestbookForm(player, claimId, onBack);
+                    },
+                    () -> openLandGuestbookForm(player, claimId, onBack)
+            ));
+        }
+
+        if (isManager) {
+            buttons.add(claim.isGuestbookEnabled() ? "§e關閉訪客留言板" : "§a開放訪客留言板");
+            actions.add(() -> {
+                Claim latest = cm.getClaimById(claimId);
+                if (latest != null) {
+                    ServiceResult res = cm.toggleGuestbook(player, latest);
+                    support.playToggleSound(player, latest.isGuestbookEnabled());
+                    BaseMenu.sendResult(plugin, player, res);
+                }
+                openLandGuestbookForm(player, claimId, onBack);
+            });
+        }
+
+        // 列出自己或可管理的留言供單擊刪除
+        for (Claim.GuestbookEntry e : entries) {
+            if (isManager || e.authorUuid().equals(player.getUniqueId())) {
+                String snippet = e.message().length() > 16 ? e.message().substring(0, 16) + "…" : e.message();
+                buttons.add("§c[刪除] §f" + BedrockFormSupport.toBedrockSafeText(e.authorName())
+                        + "§7：" + BedrockFormSupport.toBedrockSafeText(snippet));
+                actions.add(() -> {
+                    Claim latest = cm.getClaimById(claimId);
+                    if (latest != null) {
+                        ServiceResult res = cm.deleteGuestbookMessage(player, latest, e.id());
+                        support.playClickSound(player);
+                        BaseMenu.sendResult(plugin, player, res);
+                    }
+                    openLandGuestbookForm(player, claimId, onBack);
+                });
+            }
+        }
+
+        buttons.add("§e◀ 返回");
+        actions.add(() -> {
+            support.playClickSound(player);
+            if (onBack != null) onBack.run();
+            else openLandForm(player);
+        });
+
+        return support.sendSimpleForm(
+                player,
+                "§b§l訪客留言板 §7| §a" + BedrockFormSupport.toBedrockSafeText(claim.name()),
+                content.toString(),
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                onBack
+        );
+    }
+
+    private void openPublicLandsForm(Player player) {
+        ClaimManager cm = plugin.getClaimManager();
+        if (cm == null) {
+            return;
+        }
+        List<Claim> pub = cm.getPublicClaimsFor(player);
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        for (Claim claim : pub) {
+            String ownerName = Optional.ofNullable(Bukkit.getOfflinePlayer(claim.owner()).getName()).orElse("玩家");
+            String worldDisplay = BedrockFormSupport.toBedrockSafeText(
+                    BaseMenu.formatWorldDisplay(plugin, claim.worldName(), Bukkit.getWorld(claim.worldName()) != null));
+            String desc = (claim.description() != null && !claim.description().isBlank())
+                    ? " · " + BedrockFormSupport.toBedrockSafeText(claim.description())
+                    : "";
+            buttons.add("§e§l" + BedrockFormSupport.toBedrockSafeText(claim.name())
+                    + " §7(" + BedrockFormSupport.toBedrockSafeText(ownerName) + ")§r\n§8"
+                    + worldDisplay + desc);
+            actions.add(() -> {
+                ServiceResult res = cm.teleportPlayerToClaim(player, claim);
+                if (res.status() == ServiceResult.Status.SUCCESS) {
+                    support.playSuccessSound(player);
+                } else {
+                    support.playErrorSound(player);
+                }
+                BaseMenu.sendResult(plugin, player, res);
+            });
+        }
+
+        buttons.add("§e◀ 返回領地總覽");
+        actions.add(() -> {
+            support.playClickSound(player);
+            openLandForm(player);
+        });
+
+        String header = pub.isEmpty()
+                ? "§7目前全服尚未有公開展示領地。\n§8領地擁有者可輸入 /land public on [簡介] 開放大家參觀傳送。"
+                : "§7共 §e" + pub.size() + " §7塊公開領地，點擊即可直接傳送前往：";
+
+        support.sendSimpleForm(
+                player,
+                "§8§l領地管理 §7| §e全服公開領地",
+                header,
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                () -> openLandForm(player)
         );
     }
 }

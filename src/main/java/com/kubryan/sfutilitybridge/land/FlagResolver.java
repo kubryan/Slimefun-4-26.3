@@ -133,6 +133,25 @@ public final class FlagResolver {
         return player != null && (player.isOp() || player.hasPermission(ADMIN_BYPASS_PERMISSION));
     }
 
+    /**
+     * 檢查指定玩家是否透過統一小隊對此領地擁有共居／信任授權。
+     */
+    public boolean hasSquadGrant(@Nullable Claim claim, @Nullable UUID playerUuid) {
+        if (claim == null || playerUuid == null) {
+            return false;
+        }
+        Claim cursor = claim;
+        int guard = 0;
+        while (cursor != null && guard++ < 8) {
+            String rawLevel = squadGrantLookup.apply(cursor.id(), playerUuid);
+            if (com.kubryan.sfutilitybridge.squad.SquadLandGrantLevel.fromString(rawLevel) != null) {
+                return true;
+            }
+            cursor = (cursor.parentClaimId() != null) ? claimLookup.apply(cursor.parentClaimId()) : null;
+        }
+        return false;
+    }
+
     private boolean resolveForPlayerUuid(UUID playerUuid, Claim claim, LandFlag flag) {
         // 1. 先沿領地繼承鏈檢查指定玩家 Flag
         Claim cursor = claim;

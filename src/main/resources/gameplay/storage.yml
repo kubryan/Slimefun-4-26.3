@@ -35,6 +35,13 @@ chunk-loader:
     radius-2: 6.0   # 5×5（25 區塊）
   # 未單獨列出的原版可食用食物預設提供的燃料秒數（設 0 停用通用食物燃料）
   default-food-fuel-seconds: 60
+  # 低燃料與耗盡自動預警（計入燃料緩存區儲量，避免誤報）
+  low-fuel-alert:
+    enabled: true
+    # 剩餘真實運轉時間低於此秒數時發出提醒（預設 1800 = 30 分鐘）
+    threshold-seconds: 1800
+    # 玩家若有綁定 Discord 帳號，同步發送 Discord 私訊提醒
+    discord-dm: true
   # 可自訂覆寫特定原版物品提供的燃料秒數（設 0 代表停用該物品）
   fuels:
     COAL: 180

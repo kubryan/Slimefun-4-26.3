@@ -38,14 +38,71 @@ public final class PonderStep {
         }
     }
 
+    public enum SourceKind {
+        SFU_CUSTOM("&b[SFU 自訂]", "[SFU]"),
+        SLIMEFUN_CORE("&7[Slimefun 核心]", "[SF]"),
+        SLIMEFUN_ADDON("&d[擴充多方塊]", "[擴充]");
+
+        private final String javaBadge;
+        private final String bedrockBadge;
+
+        SourceKind(String javaBadge, String bedrockBadge) {
+            this.javaBadge = javaBadge;
+            this.bedrockBadge = bedrockBadge;
+        }
+
+        public String javaBadge() {
+            return javaBadge;
+        }
+
+        public String bedrockBadge() {
+            return bedrockBadge;
+        }
+    }
+
     public record PonderEntry(
             String id,
             String displayName,
             String description,
             Material icon,
             MultiblockStructure structure,
-            boolean builtinSlimefun
+            boolean builtinSlimefun,
+            SourceKind sourceKind,
+            @Nullable String addonName
     ) {
+        public PonderEntry(
+                String id,
+                String displayName,
+                String description,
+                Material icon,
+                MultiblockStructure structure,
+                boolean builtinSlimefun
+        ) {
+            this(
+                    id,
+                    displayName,
+                    description,
+                    icon,
+                    structure,
+                    builtinSlimefun,
+                    builtinSlimefun ? SourceKind.SLIMEFUN_CORE : SourceKind.SFU_CUSTOM,
+                    null
+            );
+        }
+
+        public String javaBadge() {
+            if (sourceKind == SourceKind.SLIMEFUN_ADDON && addonName != null && !addonName.isBlank()) {
+                return "&d[" + addonName + "]";
+            }
+            return sourceKind != null ? sourceKind.javaBadge() : (builtinSlimefun ? "&7[Slimefun 核心]" : "&b[SFU 自訂]");
+        }
+
+        public String bedrockBadge() {
+            if (sourceKind == SourceKind.SLIMEFUN_ADDON && addonName != null && !addonName.isBlank()) {
+                return "[" + addonName + "]";
+            }
+            return sourceKind != null ? sourceKind.bedrockBadge() : (builtinSlimefun ? "[SF]" : "[SFU]");
+        }
     }
 
     public record StatusSnapshot(

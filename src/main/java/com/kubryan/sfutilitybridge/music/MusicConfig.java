@@ -22,6 +22,8 @@ public record MusicConfig(
         int nbsMaxFileSizeMb,
         boolean bedrockPackAssumedLoaded,
         Map<String, String> worldTrackMap,
+        boolean environmentContextEnabled,
+        Map<String, String> environmentTrackMap,
         Map<String, MusicModels.MusicTrack> tracks
 ) {
 
@@ -37,6 +39,21 @@ public record MusicConfig(
                 String val = ws.getString(key, "");
                 if (val != null && !val.isBlank()) {
                     worlds.put(key.trim(), val.trim().toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+
+        boolean envEnabled = cfg.getBoolean(p + "contexts.environment.enabled", true);
+        Map<String, String> envTracks = new LinkedHashMap<>();
+        ConfigurationSection es = cfg.getConfigurationSection(p + "contexts.environment");
+        if (es != null) {
+            for (String key : es.getKeys(false)) {
+                if ("enabled".equalsIgnoreCase(key)) {
+                    continue;
+                }
+                String val = es.getString(key, "");
+                if (val != null && !val.isBlank()) {
+                    envTracks.put(key.trim().toLowerCase(Locale.ROOT), val.trim().toLowerCase(Locale.ROOT));
                 }
             }
         }
@@ -89,6 +106,8 @@ public record MusicConfig(
                 Math.clamp(cfg.getInt(p + "nbs-max-file-size-mb", 4), 1, 16),
                 cfg.getBoolean(p + "resource-pack.bedrock-pack-assumed-loaded", false),
                 Map.copyOf(worlds),
+                envEnabled,
+                Map.copyOf(envTracks),
                 Map.copyOf(trackMap)
         );
     }

@@ -63,14 +63,117 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
                 || player.hasPermission("essentials.tpr"));
     }
 
+    /**
+     * 單次隨機傳送之扣款／扣次來源（優先順序：免費次數 → 預存次數 → 背包原版鑽石）。
+     */
+    public enum ChargeSource {
+        FREE,
+        STORED,
+        DIRECT_DIAMOND,
+        INSUFFICIENT
+    }
+
+    /**
+     * 預存隨機傳送次數規劃結果狀態。
+     */
+    public enum DepositStatus {
+        SUCCESS,
+        FREE_RTP_NO_DEPOSIT,
+        CAP_REACHED,
+        NOT_ENOUGH_DIAMONDS
+    }
+
+    /**
+     * 鑽石預存試算結果（純資料，便於 UI 預覽與離線測試）。
+     */
+    public record DepositPlan(
+            DepositStatus status,
+            int usesToAdd,
+            int totalDiamondCost,
+            int resultingStoredUses
+    ) {
+        public boolean isSuccess() {
+            return status == DepositStatus.SUCCESS && usesToAdd > 0;
+        }
+    }
+
     private final NamespacedKey freeRtpUsedKey;
+    private final NamespacedKey storedRtpUsesKey;
     private final ItemStack vanillaDiamond;
     private final Set<UUID> searchingPlayers = ConcurrentHashMap.newKeySet();
 
     public EssentialsRtpService(SFUtilityBridge plugin, Plugin essPlugin) {
         super(plugin, essPlugin);
         this.freeRtpUsedKey = new NamespacedKey(plugin, "rtp_free_used");
+        this.storedRtpUsesKey = new NamespacedKey(plugin, "rtp_stored_uses");
         this.vanillaDiamond = new ItemStack(Material.DIAMOND);
+    }
+
+    /**
+     * 純邏輯計算本次隨機傳送應使用的扣款來源。
+     */
+    public static ChargeSource resolveChargeSource(
+            int remainingFree,
+            int storedUses,
+            int ownedDiamonds,
+            int diamondCost
+    ) {
+        if (remainingFree > 0) {
+            return ChargeSource.FREE;
+        }
+        if (storedUses > 0) {
+            return ChargeSource.STORED;
+        }
+        if (diamondCost <= 0 || ownedDiamonds >= diamondCost) {
+            return ChargeSource.DIRECT_DIAMOND;
+        }
+        return ChargeSource.INSUFFICIENT;
+    }
+
+    /**
+     * 純邏輯試算以原版鑽石預存傳送次數的結果。
+     *
+     * @param requestedUses 欲預存次數；傳入 {@code <= 0} 表示「盡可能全部預存（Max）」。
+     * @param currentStored 目前已預存次數
+     * @param maxStored     預存上限（{@code <= 0} 表示無上限）
+     * @param ownedDiamonds 背包原版鑽石總數
+     * @param diamondCost   單次所需原版鑽石
+     */
+    public static DepositPlan planDeposit(
+            int requestedUses,
+            int currentStored,
+            int maxStored,
+            int ownedDiamonds,
+            int diamondCost
+    ) {
+        int safeCurrent = Math.max(0, currentStored);
+        int safeDiamonds = Math.max(0, ownedDiamonds);
+        if (diamondCost <= 0) {
+            return new DepositPlan(DepositStatus.FREE_RTP_NO_DEPOSIT, 0, 0, safeCurrent);
+        }
+        int remainingRoom = (maxStored > 0) ? Math.max(0, maxStored - safeCurrent) : Integer.MAX_VALUE;
+        if (remainingRoom == 0) {
+            return new DepositPlan(DepositStatus.CAP_REACHED, 0, 0, safeCurrent);
+        }
+
+        int maxAffordable = safeDiamonds / diamondCost;
+        if (requestedUses <= 0) {
+            if (maxAffordable <= 0) {
+                return new DepositPlan(DepositStatus.NOT_ENOUGH_DIAMONDS, 0, diamondCost, safeCurrent);
+            }
+            int actualUses = Math.min(maxAffordable, remainingRoom);
+            int totalCost = actualUses * diamondCost;
+            return new DepositPlan(DepositStatus.SUCCESS, actualUses, totalCost, safeCurrent + actualUses);
+        }
+
+        int targetUses = Math.min(requestedUses, remainingRoom);
+        long neededLong = (long) targetUses * diamondCost;
+        if (neededLong > safeDiamonds || neededLong > Integer.MAX_VALUE) {
+            int displayNeeded = (neededLong > Integer.MAX_VALUE) ? Integer.MAX_VALUE : (int) neededLong;
+            return new DepositPlan(DepositStatus.NOT_ENOUGH_DIAMONDS, 0, displayNeeded, safeCurrent);
+        }
+        int totalCost = (int) neededLong;
+        return new DepositPlan(DepositStatus.SUCCESS, targetUses, totalCost, safeCurrent + targetUses);
     }
 
     @Override
@@ -123,22 +226,21 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
 
             int maxFreeUses = getMaxFreeUses();
             int diamondCost = getDiamondCost();
-            int usedFree = getUsedFreeCount(player);
+            int remainingFree = Math.max(0, maxFreeUses - getUsedFreeCount(player));
+            int storedUses = getStoredUses(player);
+            int ownedDiamonds = countVanillaDiamonds(player);
 
-            // 載入區塊前先預檢鑽石是否足夠，避免白載區塊
-            if (usedFree >= maxFreeUses) {
-                int ownedDiamonds = countVanillaDiamonds(player);
-                if (ownedDiamonds < diamondCost) {
-                    resultFuture.complete(ServiceResult.fail(
-                            "messages.rtp-not-enough-diamonds",
-                            "&c免費隨機傳送已用完，需要 &b%cost% 顆原版鑽石&c（目前背包只有 &e%owned% &c顆，不含黏液科技或特殊物品）。",
-                            Map.of(
-                                    "%cost%", String.valueOf(diamondCost),
-                                    "%owned%", String.valueOf(ownedDiamonds)
-                            )
-                    ));
-                    return;
-                }
+            // 載入區塊前先預檢次數／鑽石是否足夠，避免白載區塊
+            if (resolveChargeSource(remainingFree, storedUses, ownedDiamonds, diamondCost) == ChargeSource.INSUFFICIENT) {
+                resultFuture.complete(ServiceResult.fail(
+                        "messages.rtp-not-enough-diamonds",
+                        "&c免費與預存隨機傳送次數皆已用完，需要 &b%cost% 顆原版鑽石&c（目前背包只有 &e%owned% &c顆）；也可在隨機傳送面板預先用鑽石存入次數。",
+                        Map.of(
+                                "%cost%", String.valueOf(diamondCost),
+                                "%owned%", String.valueOf(ownedDiamonds)
+                        )
+                ));
+                return;
             }
 
             int minRadius = Math.max(0, plugin.getConfig().getInt("rtp.min-radius", 500));
@@ -263,27 +365,40 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
         }
 
         int usedFree = getUsedFreeCount(player);
-        boolean useFree = usedFree < maxFreeUses;
+        int remainingFree = Math.max(0, maxFreeUses - usedFree);
+        int storedUses = getStoredUses(player);
+        int ownedDiamonds = countVanillaDiamonds(player);
+        ChargeSource chargeSource = resolveChargeSource(remainingFree, storedUses, ownedDiamonds, diamondCost);
 
-        if (useFree) {
-            player.getPersistentDataContainer().set(freeRtpUsedKey, PersistentDataType.INTEGER, usedFree + 1);
-        } else {
-            int ownedDiamonds = countVanillaDiamonds(player);
-            if (ownedDiamonds < diamondCost) {
-                resultFuture.complete(ServiceResult.fail(
-                        "messages.rtp-not-enough-diamonds",
-                        "&c免費隨機傳送已用完，需要 &b%cost% 顆原版鑽石&c（目前背包只有 &e%owned% &c顆，不含黏液科技或特殊物品）。",
-                        Map.of(
-                                "%cost%", String.valueOf(diamondCost),
-                                "%owned%", String.valueOf(ownedDiamonds)
-                        )
-                ));
+        if (chargeSource == ChargeSource.INSUFFICIENT) {
+            resultFuture.complete(ServiceResult.fail(
+                    "messages.rtp-not-enough-diamonds",
+                    "&c免費與預存隨機傳送次數皆已用完，需要 &b%cost% 顆原版鑽石&c（目前背包只有 &e%owned% &c顆）；也可在隨機傳送面板預先用鑽石存入次數。",
+                    Map.of(
+                            "%cost%", String.valueOf(diamondCost),
+                            "%owned%", String.valueOf(ownedDiamonds)
+                    )
+            ));
+            return;
+        }
+
+        int storedAfter = storedUses;
+        switch (chargeSource) {
+            case FREE -> player.getPersistentDataContainer().set(freeRtpUsedKey, PersistentDataType.INTEGER, usedFree + 1);
+            case STORED -> {
+                storedAfter = Math.max(0, storedUses - 1);
+                setStoredUses(player, storedAfter);
+            }
+            case DIRECT_DIAMOND -> {
+                if (diamondCost > 0) {
+                    deductVanillaDiamonds(player, diamondCost);
+                }
+            }
+            case INSUFFICIENT -> {
                 return;
             }
-            if (diamondCost > 0) {
-                deductVanillaDiamonds(player, diamondCost);
-            }
         }
+        final int finalStoredAfter = storedAfter;
 
         String xStr = String.valueOf(targetLocation.getBlockX());
         String yStr = String.valueOf(targetLocation.getBlockY());
@@ -306,18 +421,14 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
             ).whenComplete((animResult, ex) -> {
                 Runnable handleCompletion = () -> {
                     if (ex != null || animResult == null || animResult.status() != ServiceResult.Status.SUCCESS) {
-                        // 等待期間取消或斷線／動畫中止時，於主執行緒立即退還免費次數或原版鑽石（確保斷線前即落盤）
-                        if (useFree) {
-                            player.getPersistentDataContainer().set(freeRtpUsedKey, PersistentDataType.INTEGER, usedFree);
-                        } else if (diamondCost > 0) {
-                            refundVanillaDiamonds(player, diamondCost);
-                        }
+                        // 等待期間取消或斷線／動畫中止時，於主執行緒立即退還對應費用或次數
+                        refundCharge(player, chargeSource, diamondCost);
                         resultFuture.complete((animResult != null)
                                 ? animResult
                                 : ServiceResult.fail("messages.rtp-failed", "&c隨機傳送失敗或被取消，已退還費用與次數。"));
                         return;
                     }
-                    completeRtpSuccess(resultFuture, useFree, maxFreeUses, usedFree, diamondCost, xStr, yStr, zStr);
+                    completeRtpSuccess(resultFuture, chargeSource, maxFreeUses, usedFree, finalStoredAfter, diamondCost, xStr, yStr, zStr);
                 };
                 if (Bukkit.isPrimaryThread()) {
                     handleCompletion.run();
@@ -331,12 +442,8 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
         player.teleportAsync(targetLocation, PlayerTeleportEvent.TeleportCause.COMMAND).whenComplete((success, ex) ->
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     if (ex != null || !Boolean.TRUE.equals(success)) {
-                        // 傳送失敗或被其他插件取消時，完整退還免費次數或原版鑽石
-                        if (useFree) {
-                            player.getPersistentDataContainer().set(freeRtpUsedKey, PersistentDataType.INTEGER, usedFree);
-                        } else if (diamondCost > 0) {
-                            refundVanillaDiamonds(player, diamondCost);
-                        }
+                        // 傳送失敗或被其他插件取消時，完整退還對應費用或次數
+                        refundCharge(player, chargeSource, diamondCost);
                         resultFuture.complete(ServiceResult.fail(
                                 "messages.rtp-failed",
                                 "&c隨機傳送失敗或被取消，已退還費用與次數。"
@@ -351,36 +458,66 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
                     ));
                     player.playSound(player.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 0.6f, 1.15f);
 
-                    completeRtpSuccess(resultFuture, useFree, maxFreeUses, usedFree, diamondCost, xStr, yStr, zStr);
+                    completeRtpSuccess(resultFuture, chargeSource, maxFreeUses, usedFree, finalStoredAfter, diamondCost, xStr, yStr, zStr);
                 })
         );
     }
 
+    private void refundCharge(Player player, ChargeSource chargeSource, int diamondCost) {
+        switch (chargeSource) {
+            case FREE -> {
+                int currentUsed = getUsedFreeCount(player);
+                player.getPersistentDataContainer().set(freeRtpUsedKey, PersistentDataType.INTEGER, Math.max(0, currentUsed - 1));
+            }
+            case STORED -> setStoredUses(player, getStoredUses(player) + 1);
+            case DIRECT_DIAMOND -> {
+                if (diamondCost > 0) {
+                    refundVanillaDiamonds(player, diamondCost);
+                }
+            }
+            case INSUFFICIENT -> {
+                // no-op
+            }
+        }
+    }
+
     private void completeRtpSuccess(
             CompletableFuture<ServiceResult> resultFuture,
-            boolean useFree,
+            ChargeSource chargeSource,
             int maxFreeUses,
             int usedFreeBefore,
+            int storedRemainingAfter,
             int diamondCost,
             String xStr,
             String yStr,
             String zStr
     ) {
-        if (useFree) {
-            int remainingFree = Math.max(0, maxFreeUses - (usedFreeBefore + 1));
-            resultFuture.complete(ServiceResult.ok(
-                    "messages.rtp-requested-free",
-                    "&a已隨機傳送至 &f(%x%, %y%, %z%) &7（免費次數剩餘 &e%remaining%&7/&e%max% &7次）",
+        switch (chargeSource) {
+            case FREE -> {
+                int remainingFree = Math.max(0, maxFreeUses - (usedFreeBefore + 1));
+                resultFuture.complete(ServiceResult.ok(
+                        "messages.rtp-requested-free",
+                        "&a已隨機傳送至 &f(%x%, %y%, %z%) &7（免費次數剩餘 &e%remaining%&7/&e%max% &7次）",
+                        Map.of(
+                                "%x%", xStr,
+                                "%y%", yStr,
+                                "%z%", zStr,
+                                "%remaining%", String.valueOf(remainingFree),
+                                "%max%", String.valueOf(maxFreeUses)
+                        )
+                ));
+            }
+            case STORED -> resultFuture.complete(ServiceResult.ok(
+                    "messages.rtp-requested-stored",
+                    "&a已消耗 &e1 次預存次數&a，隨機傳送至 &f(%x%, %y%, %z%) &7（預存剩餘 &b%stored% &7次）",
                     Map.of(
                             "%x%", xStr,
                             "%y%", yStr,
                             "%z%", zStr,
-                            "%remaining%", String.valueOf(remainingFree),
-                            "%max%", String.valueOf(maxFreeUses)
+                            "%stored%", String.valueOf(storedRemainingAfter)
                     )
             ));
-        } else {
-            resultFuture.complete(ServiceResult.ok(
+            case DIRECT_DIAMOND, INSUFFICIENT -> resultFuture.complete(ServiceResult.ok(
                     "messages.rtp-requested-paid",
                     "&a已消耗 &b%cost% 顆原版鑽石&a，隨機傳送至 &f(%x%, %y%, %z%)",
                     Map.of(
@@ -455,6 +592,10 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
         return Math.max(0, pdc.getOrDefault(freeRtpUsedKey, PersistentDataType.INTEGER, 0));
     }
 
+    private void setStoredUses(Player player, int value) {
+        player.getPersistentDataContainer().set(storedRtpUsesKey, PersistentDataType.INTEGER, Math.max(0, value));
+    }
+
     private boolean isPureVanillaDiamond(ItemStack item) {
         if (item == null || item.getType() != Material.DIAMOND || item.getAmount() <= 0) {
             return false;
@@ -527,5 +668,98 @@ public class EssentialsRtpService extends EssentialsServiceSupport implements Rt
     @Override
     public int getDiamondCost() {
         return Math.max(0, plugin.getConfig().getInt("rtp.diamond-cost", 5));
+    }
+
+    @Override
+    public int getStoredUses(Player player) {
+        if (player == null) {
+            return 0;
+        }
+        return Math.max(0, player.getPersistentDataContainer().getOrDefault(storedRtpUsesKey, PersistentDataType.INTEGER, 0));
+    }
+
+    @Override
+    public int getMaxStoredUses() {
+        return Math.max(0, plugin.getConfig().getInt("rtp.max-stored-uses", 50));
+    }
+
+    @Override
+    public int countAvailableDiamonds(Player player) {
+        if (player == null) {
+            return 0;
+        }
+        return countVanillaDiamonds(player);
+    }
+
+    @Override
+    public ServiceResult depositUses(Player player, int usesToBuy) {
+        if (!canUseRtp(player)) {
+            return ServiceResult.noPermission();
+        }
+        if (!player.isOnline()) {
+            return ServiceResult.fail("messages.internal-error", "&c玩家已離線，操作中止。");
+        }
+        if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+            return ServiceResult.fail("messages.soul-action-blocked", "&e靈魂出竅期間無法操作背包或預存次數，請先回魂！");
+        }
+
+        int requested = Math.max(1, usesToBuy);
+        return executeDeposit(player, requested);
+    }
+
+    @Override
+    public ServiceResult depositMaxUses(Player player) {
+        if (!canUseRtp(player)) {
+            return ServiceResult.noPermission();
+        }
+        if (!player.isOnline()) {
+            return ServiceResult.fail("messages.internal-error", "&c玩家已離線，操作中止。");
+        }
+        if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+            return ServiceResult.fail("messages.soul-action-blocked", "&e靈魂出竅期間無法操作背包或預存次數，請先回魂！");
+        }
+
+        return executeDeposit(player, 0);
+    }
+
+    private ServiceResult executeDeposit(Player player, int requestedUses) {
+        int currentStored = getStoredUses(player);
+        int maxStored = getMaxStoredUses();
+        int ownedDiamonds = countVanillaDiamonds(player);
+        int diamondCost = getDiamondCost();
+
+        DepositPlan plan = planDeposit(requestedUses, currentStored, maxStored, ownedDiamonds, diamondCost);
+        return switch (plan.status()) {
+            case FREE_RTP_NO_DEPOSIT -> ServiceResult.fail(
+                    "messages.rtp-deposit-not-needed",
+                    "&e目前隨機傳送不需消耗鑽石，無須額外預存次數。"
+            );
+            case CAP_REACHED -> ServiceResult.fail(
+                    "messages.rtp-deposit-cap-reached",
+                    "&e你的預存隨機傳送次數已達上限（&b%max% &e次），請先使用後再預存。",
+                    Map.of("%max%", String.valueOf(maxStored))
+            );
+            case NOT_ENOUGH_DIAMONDS -> ServiceResult.fail(
+                    "messages.rtp-deposit-not-enough-diamonds",
+                    "&c背包原版鑽石不足！預存需要 &b%cost% 顆原版鑽石&c（目前僅 &e%owned% &c顆，不含黏液科技或特殊物品）。",
+                    Map.of(
+                            "%cost%", String.valueOf(plan.totalDiamondCost()),
+                            "%owned%", String.valueOf(ownedDiamonds)
+                    )
+            );
+            case SUCCESS -> {
+                deductVanillaDiamonds(player, plan.totalDiamondCost());
+                setStoredUses(player, plan.resultingStoredUses());
+                yield ServiceResult.ok(
+                        "messages.rtp-deposit-success",
+                        "&a已消耗 &b%cost% 顆原版鑽石&a，成功預存 &e+%added% 次&a隨機傳送額度！（目前預存：&b%stored% &7次）",
+                        Map.of(
+                                "%cost%", String.valueOf(plan.totalDiamondCost()),
+                                "%added%", String.valueOf(plan.usesToAdd()),
+                                "%stored%", String.valueOf(plan.resultingStoredUses())
+                        )
+                );
+            }
+        };
     }
 }

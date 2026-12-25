@@ -113,11 +113,11 @@ final class MainMenuCategoryRenderer {
 
     private final java.util.Map<Integer, String> slotActions;
 
-    void setupLeftInfoColumn(MainMenu.Category category) {
-        Material[] gradient = category.leftGradient();
+    void setupLeftInfoColumn() {
         UUID uuid = viewer.getUniqueId();
+        slotActions.remove(9);
 
-        // Slot 9: 個人狀態（遊玩時間、領地數量／上限、mcMMO 總等級）
+        // Slot 18: 個人狀態（名牌：遊玩時間、領地數量／上限、mcMMO 總等級）
         long playTicks = viewer.getStatistic(org.bukkit.Statistic.PLAY_ONE_MINUTE);
         double playHours = playTicks / 72000.0;
         String claimLine;
@@ -134,19 +134,22 @@ final class MainMenuCategoryRenderer {
         String mcmmoLine = (mcmmoMgr != null && mcmmoMgr.isAvailable())
                 ? "&7mcMMO 總等級：&e" + Math.max(0, mcmmoMgr.getPowerLevel(viewer))
                 : "&7mcMMO 總等級：&8未啟用";
-        getInventory().setItem(9, createPaneWithLore(
-                gradient[0],
-                "&f&l✦ 個人狀態",
+        placeCustomIcon(
+                18,
+                "player-info",
+                Material.NAME_TAG,
+                "&e&l✦ 個人狀態",
                 List.of(
                         "&7遊玩時間：&f" + String.format(java.util.Locale.ROOT, "%.1f", playHours) + " &7小時",
                         claimLine,
-                        mcmmoLine
+                        mcmmoLine,
+                        "",
+                        "&e▸ 點擊查看完整個人資訊"
                 ),
                 false
-        ));
-        slotActions.remove(9);
+        );
 
-        // Slot 18: 伺服器狀態（在線人數、掃地倒數、重啟倒數）
+        // Slot 27: 伺服器狀態（烽火台：在線人數、掃地倒數、重啟倒數）
         int online = Bukkit.getOnlinePlayers().size();
         int maxPlayers = Bukkit.getMaxPlayers();
         var cleanup = plugin.getItemCleanupManager();
@@ -166,8 +169,8 @@ final class MainMenuCategoryRenderer {
         } else {
             restartLine = "&7重啟倒數：&8未啟用";
         }
-        getInventory().setItem(18, createPaneWithLore(
-                gradient[1],
+        getInventory().setItem(27, createPaneWithLore(
+                Material.BEACON,
                 "&b&l✦ 伺服器狀態",
                 List.of(
                         "&7在線人數：&f" + online + " &7/ &8" + maxPlayers,
@@ -176,9 +179,9 @@ final class MainMenuCategoryRenderer {
                 ),
                 false
         ));
-        slotActions.remove(18);
+        slotActions.remove(27);
 
-        // Slot 27: 待處理提醒（智慧點擊跳轉：TPA → 可領獎任務 → Discord 未綁定）
+        // Slot 36: 待處理提醒（鈴鐺：有待辦時發光＋智慧點擊跳轉；無待辦時靜默提示）
         TpaRequestManager tpaMgr = plugin.getTpaRequestManager();
         int pendingTpa = (tpaMgr != null && tpaMgr.isFeatureEnabled())
                 ? tpaMgr.getPendingRequests(uuid).size() : 0;
@@ -204,22 +207,13 @@ final class MainMenuCategoryRenderer {
             String targetName = pendingTpa > 0 ? "TPA 請求"
                     : (readyQuests > 0 ? "開荒任務書" : "Discord 綁定");
             alertLore.add("&e▸ 點擊前往：" + targetName);
-            placeCustomIcon(27, "smart-alert", gradient[2], "&6&l✦ 待處理提醒", alertLore, true);
+            placeCustomIcon(36, "smart-alert", Material.BELL, "&6&l✦ 待處理提醒", alertLore, true);
         } else {
             alertLore.add("");
             alertLore.add("&a✔ 目前沒有待處理項目");
-            getInventory().setItem(27, createPaneWithLore(gradient[2], "&a&l✦ 待處理提醒", alertLore, false));
-            slotActions.remove(27);
+            getInventory().setItem(36, createPaneWithLore(Material.BELL, "&a&l✦ 待處理提醒", alertLore, false));
+            slotActions.remove(36);
         }
-
-        // Slot 36: 當前分類說明
-        getInventory().setItem(36, createPaneWithLore(
-                gradient[3],
-                category.title(),
-                List.of("&7" + category.description()),
-                false
-        ));
-        slotActions.remove(36);
     }
 
     private static ItemStack createPaneWithLore(Material mat, String name, List<String> loreLines, boolean glint) {
@@ -242,65 +236,147 @@ final class MainMenuCategoryRenderer {
     }
 
     void setupTeleportTab(ServiceManager services) {
-        // 第 3 排（以中軸 22 對稱置中：左 3 傳送群組 + 空 23 + 返回）
-        registerHomeButton(20, services);
+        // 上排（核心傳送，4 顆透氣間隔：19 / 21 / 23 / 25）
+        registerHomeButton(19, services);
         registerTeleportButton(21, services);
-        registerWarpButton(22, services);
-        registerBackButton(24, services);
+        registerWarpButton(23, services);
+        registerBackButton(25, services);
 
-        // 第 4 排（3 顆探索導航工具居中於 30–32）
-        registerRtpButton(30);
-        registerWaypointsButton(31);
-        registerBiomeCompassButton(32);
+        // 下排（探索導航，3 顆透氣置中：38 / 40 / 42；中排 28–34 呼吸留白）
+        registerRtpButton(38);
+        registerWaypointsButton(40);
+        registerBiomeCompassButton(42);
     }
 
     void setupSurvivalTab() {
-        // 第 3 排（3 顆領地與協作居中於 21–23）
-        registerLandButton(21);
+        // 上排（領地與共居，3 顆透氣置中：20 / 22 / 24）
+        registerLandButton(20);
         registerSquadButton(22);
-        registerSoulProjectionButton(23, false);
+        registerSoulProjectionButton(24, false);
 
-        // 第 4 排（2 顆行動工具對稱於 30、32）
-        registerQuickSortButton(30);
-        registerAnvilPenaltyButton(32);
+        // 下排（隨身實用工具，3 顆透氣置中：38 / 40 / 42，與上排呈 3＋3 完美對稱）
+        registerQuickSortButton(38);
+        registerXpBankButton(40);
+        registerAnvilPenaltyButton(42);
     }
 
     void setupSlimefunTab() {
-        // 指南書已常駐頂排 Slot 7，此頁不重複擺放
-        // 第 3 排（3 顆研究與教學居中於 21–23）
-        registerResearchButton(21);
+        // 指南書已常駐頂排 Slot 7；多方塊批次已收進「個人功能總控面板」
+        // 上排（學習與指引，3 顆透氣置中：20 / 22 / 24）
+        registerResearchButton(20);
         registerTutorialButton(22);
-        registerPonderButton(23);
+        registerPonderButton(24);
 
-        // 第 4 排（2+2 對稱分組：經驗／背包 ｜ 空 31 ｜ 規劃／批次）
-        registerXpBankButton(29);
-        registerQuickBackpackButton(30);
-        registerMaterialPlannerButton(32);
-        registerMultiblockBatchButton(33);
+        // 下排（製作與收納，2 顆內縮錯位對稱：39 / 41）
+        registerQuickBackpackButton(39);
+        registerMaterialPlannerButton(41);
     }
 
     void setupCollectionTab() {
-        // 第 3 排（3 顆任務與雙圖鑑居中於 21–23）
-        registerQuestsButton(21);
+        // 上排（任務與雙圖鑑，3 顆透氣置中：20 / 22 / 24）
+        registerQuestsButton(20);
         registerFishingCodexButton(22);
-        registerGourmetCodexButton(23);
+        registerGourmetCodexButton(24);
 
-        // 第 4 排（2 顆技能與休閒對稱於 30、32）
-        registerMcMmoButton(30);
-        registerMusicButton(32);
+        // 下排（技能、榮譽排行與休閒，3 顆透氣置中：38 / 40 / 42，與上排呈 3＋3 完美對稱）
+        registerMcMmoButton(38);
+        registerHonorLeaderboardButton(40);
+        registerMusicButton(42);
+    }
+
+    private void registerHonorLeaderboardButton(int slot) {
+        boolean mcmmoOn = plugin.getMcMmoBridgeManager() != null && plugin.getMcMmoBridgeManager().isAvailable();
+        placeCustomIcon(
+                slot,
+                "honor-leaderboard",
+                Material.GOLD_INGOT,
+                "&6&l🏆 榮譽排行榜 &7(/rank)",
+                List.of(
+                        "&7純榮譽全服 Top 10 排行（無經濟依賴）：",
+                        mcmmoOn ? "&8• &c⚔ mcMMO 總戰力 &8| &b⏱ 有效遊玩時數" : "&8• &b⏱ 有效遊玩時數",
+                        "&8• &3🐟 生態釣魚圖鑑 &8| &6🍽 美食料理圖鑑 &8| &a📖 開荒任務",
+                        "&8支援於 Discord 輸入 /rank 同步查詢",
+                        "",
+                        "&e▸ 點擊開啟榮譽排行榜"
+                ),
+                true
+        );
     }
 
     void setupSettingsTab() {
-        // 第 3 排（2+2 對稱分組：總控／整理 ｜ 空 22 ｜ 過濾／收割）
+        // 單純開關（準心 HUD／右鍵收割／多方塊批次等）已統一收進「個人功能總控面板」
+        // 上排（總控與物品規則，3 顆透氣置中：20 / 22 / 24）
         registerPreferencesHubButton(20);
-        registerAutoSortButton(21);
-        registerTrashFilterButton(23);
-        registerRightClickHarvestButton(24);
+        registerAutoSortButton(22);
+        registerTrashFilterButton(24);
 
-        // 第 4 排（3 顆 HUD 與動畫居中於 30–32）
-        registerSidebarInfoButton(30);
-        registerHudToggleButton(31);
-        registerHomeTpAnimButton(32);
+        // 下排（介面與個人化，4 顆透氣間隔：37 / 39 / 41 / 43）
+        registerSidebarInfoButton(37);
+        registerHomeTpAnimButton(39);
+        registerGuiThemeButton(41);
+        registerShortcutEditorButton(43);
+    }
+
+    private void registerGuiThemeButton(int slot) {
+        GuiTheme current = GuiTheme.readFor(plugin, viewer);
+        placeCustomIcon(
+                slot,
+                "gui-theme",
+                current.icon(),
+                "&d&l✦ 選單外觀主題 &7[" + current.displayName() + "&7]",
+                List.of(
+                        "&7" + current.description(),
+                        "&8全站套用：主選單、便利指南、個人總控、畫作切換、漏斗過濾／計數",
+                        "",
+                        "&e▸ 左鍵：立即切換下一套主題（當場預覽）",
+                        "&e▸ 右鍵：開啟 5 套主題預覽選擇器"
+                ),
+                true
+        );
+    }
+
+    private void registerShortcutEditorButton(int slot) {
+        if (plugin.getTerminalShortcutStore() == null) {
+            return;
+        }
+        registerButton(
+                null,
+                "shortcut-editor",
+                slot,
+                Material.NAME_TAG,
+                "&6&l✦ 自訂終端底部捷徑",
+                List.of(
+                        "&7自由更換底部 6 格常用快捷按鈕（與基岩版同步）",
+                        "&8平時也可直接右鍵底部任一捷徑格快速更換",
+                        "",
+                        "&e▸ 點擊開啟捷徑編輯器"
+                )
+        );
+    }
+
+    private void registerShulkerOpenButton(int slot) {
+        var mgr = plugin.getShulkerOpenInHandManager();
+        if (mgr == null || !mgr.isFeatureEnabled()) {
+            return;
+        }
+        boolean personalOn = mgr.isEnabledFor(viewer);
+        ItemStack held = viewer.getInventory().getItemInMainHand();
+        boolean holdingShulker = com.kubryan.sfutilitybridge.shulker.ShulkerOpenInHandManager.isShulkerBox(held);
+        registerButton(
+                null,
+                "shulker-open",
+                slot,
+                Material.SHULKER_BOX,
+                "&d&l隨身開啟界伏盒 &7[/shulker]",
+                List.of(
+                        "&7免放置直接存取主手手持的單顆界伏盒",
+                        "&7平時也可主手拿界伏盒&f右鍵空氣&7（或蹲下右鍵空氣）開啟",
+                        "&8內建鎖格防複製、防套娃與死亡優先寫回",
+                        "",
+                        "&7個人開關：" + (personalOn ? "&a✔ 已開啟" : "&c✘ 已關閉（請至個人總控開啟）"),
+                        holdingShulker ? "&e▸ 偵測到主手持有界伏盒，點擊立即開啟" : "&7提示：主手拿著單顆界伏盒點擊即可開啟"
+                )
+        );
     }
 
     private void registerQuickSortButton(int slot) {
@@ -377,7 +453,7 @@ final class MainMenuCategoryRenderer {
                 "&b&l⚙ 個人功能總控面板",
                 List.of(
                         "&7在單一頁面集中管理本服全部 &e" + total + " &7項個人開關",
-                        "&7（砍樹、挖礦、補貨、最佳工具、防爆、收割、夜魅、HUD 等）",
+                        "&7（雙扇木門、工具防誤改、隨身界伏盒、砍樹、挖礦、補貨、HUD 等）",
                         "&a所有設定自動同步儲存至資料庫！",
                         "",
                         "&e▸ 點擊開啟個人功能總控面板"
@@ -619,12 +695,14 @@ final class MainMenuCategoryRenderer {
     }
 
     void setupAccountTab() {
-        // 掃地／重啟倒數已常駐左排 Slot 18，此頁維持對稱 2+2 與下方置中 1 顆
+        // 上排（跨帳號與綁定，3 顆透氣置中：20 / 22 / 24）
         registerResearchSyncButton(20);
-        registerLinkedInventoryButton(21);
-        registerDiscordLinkButton(23);
-        registerResourcePackButton(24);
-        registerAfkStatusButton(31);
+        registerLinkedInventoryButton(22);
+        registerDiscordLinkButton(24);
+
+        // 下排（客戶端與掛機，2 顆內縮錯位對稱：39 / 41；JEI 說明收錄於世界便利指南）
+        registerResourcePackButton(39);
+        registerAfkStatusButton(41);
     }
 
     private void registerBiomeCompassButton(int slot) {
@@ -730,8 +808,9 @@ final class MainMenuCategoryRenderer {
     }
 
     void setupBottomShortcuts(MainMenu.Category currentCategory) {
-        // Slot 45: 純裝飾深色玻璃（與 Slot 52 對稱包夾 46～51 捷徑區；右鍵任一捷徑格或 /sfbridge shortcuts 即可編輯）
-        getInventory().setItem(45, MainMenu.createPlainPane(Material.BLACK_STAINED_GLASS_PANE, " "));
+        GuiTheme theme = GuiTheme.readFor(plugin, viewer);
+        // Slot 45: 純裝飾邊框玻璃（與 Slot 52 對稱包夾 46～51 捷徑區；右鍵任一捷徑格或 /sfbridge shortcuts 即可編輯）
+        getInventory().setItem(45, theme.createBezelPane());
         slotActions.remove(45);
 
         var store = plugin.getTerminalShortcutStore();
@@ -967,24 +1046,36 @@ final class MainMenuCategoryRenderer {
 
         int remainingFree = rtpService.getRemainingFreeUses(viewer);
         int maxFree = rtpService.getMaxFreeUses();
+        int storedUses = rtpService.getStoredUses(viewer);
+        int maxStored = rtpService.getMaxStoredUses();
         int diamondCost = rtpService.getDiamondCost();
-        int ownedDiamonds = countPlainVanillaDiamonds(viewer);
+        int ownedDiamonds = rtpService.countAvailableDiamonds(viewer);
+
+        boolean canTeleport = remainingFree > 0 || storedUses > 0 || diamondCost <= 0 || ownedDiamonds >= diamondCost;
 
         List<String> lore = new ArrayList<>();
         lore.add("&7以自身位置為中心隨機傳送至安全地點");
         lore.add("");
         if (remainingFree > 0) {
-            lore.add("&a免費次數剩餘：&e" + remainingFree + "&7/&e" + maxFree + " &7次");
-            lore.add("&7用完後每次消耗 &b" + diamondCost + " 顆原版鑽石");
-            lore.add("&7背包可用原版鑽石：&b" + ownedDiamonds + " &7顆");
+            lore.add("&a新手免費剩餘：&e" + remainingFree + "&7/&e" + maxFree + " &7次");
         } else {
             lore.add("&7新手免費次數已用完");
-            lore.add("&b本次費用：" + diamondCost + " 顆原版鑽石");
-            lore.add(ownedDiamonds >= diamondCost
-                    ? "&a✔ 背包原版鑽石充足 &8(目前 " + ownedDiamonds + " 顆)"
-                    : "&c✘ 背包原版鑽石不足 &8(目前僅 " + ownedDiamonds + " 顆)");
         }
-        lore.add("&e▸ 點擊開始隨機傳送");
+        lore.add("&b預存傳送次數：" + (storedUses > 0 ? "&e" + storedUses : "&70")
+                + (maxStored > 0 ? "&7/&f" + maxStored + " &7次" : " &7次"));
+        lore.add("&7單次鑽石費用：&b" + diamondCost + " 顆原版鑽石 &8(背包 " + ownedDiamonds + " 顆)");
+        lore.add("");
+        if (remainingFree > 0) {
+            lore.add("&a✔ 本次優先消耗免費次數");
+        } else if (storedUses > 0) {
+            lore.add("&a✔ 本次優先消耗預存次數");
+        } else if (diamondCost <= 0 || ownedDiamonds >= diamondCost) {
+            lore.add("&a✔ 背包原版鑽石充足，可直接傳送");
+        } else {
+            lore.add("&c✘ 次數與原版鑽石不足 &7（點擊開啟鑽石預存面板）");
+        }
+        lore.add(canTeleport ? "&e▸ 左鍵：立即隨機傳送" : "&e▸ 左鍵：開啟鑽石預存次數面板");
+        lore.add("&b▸ 右鍵：開啟鑽石預存次數面板");
 
         registerButton(null, "rtp", slot, Material.FIREWORK_ROCKET, "&6&l隨機傳送", lore);
     }

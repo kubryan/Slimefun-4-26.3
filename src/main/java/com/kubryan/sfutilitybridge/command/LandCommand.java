@@ -72,7 +72,10 @@ public final class LandCommand implements CommandExecutor, TabCompleter {
             case "setmsg", "訊息" -> handleSetMsg(player, cm, args);
             case "setspawn", "設傳送點" -> handleSetSpawn(player, cm);
             case "tp", "傳送" -> handleTp(player, cm, args);
+            case "list", "列表", "all" -> handleList(player, cm);
             case "public", "公開" -> handlePublic(player, cm, args);
+            case "guestbook", "gb", "留言板" -> handleGuestbook(player, cm);
+            case "sign", "留言" -> handleSign(player, cm, args);
             case "kick", "踢出" -> handleKick(player, cm, args);
             case "ban", "黑名單" -> handleBan(player, cm, args);
             case "unban", "解除黑名單" -> handleUnban(player, cm, args);
@@ -142,10 +145,46 @@ public final class LandCommand implements CommandExecutor, TabCompleter {
         }
         Claim target = cm.findClaimByNameForPlayer(player, args[1]);
         if (target == null) {
-            player.sendMessage(BaseMenu.colorizeItemText("&c找不到名稱為「&f" + args[1] + "&c」的可傳送領地。"));
+            player.sendMessage(BaseMenu.colorizeItemText("&c找不到名稱為「&f" + args[1] + "&c」的可傳送領地（可用 &f/land list &c查看所有可傳送領地）。"));
             return;
         }
         BaseMenu.sendResult(plugin, player, cm.teleportPlayerToClaim(player, target));
+    }
+
+    private void handleList(Player player, ClaimManager cm) {
+        List<Claim> owned = cm.getPlayerClaims(player.getUniqueId());
+        List<Claim> shared = cm.getSharedClaimsFor(player);
+        List<Claim> pub = cm.getPublicClaimsFor(player);
+
+        player.sendMessage(BaseMenu.colorizeItemText("&6&l[領地清單] &7輸入 &f/land tp <名稱> &7或 &f/land &7選單即可傳送："));
+        if (owned.isEmpty()) {
+            player.sendMessage(BaseMenu.colorizeItemText("  &a我的領地 (0)：&8無"));
+        } else {
+            List<String> names = owned.stream().map(Claim::name).toList();
+            player.sendMessage(BaseMenu.colorizeItemText("  &a我的領地 (" + owned.size() + ")：&f" + String.join("&7, &f", names)));
+        }
+        if (shared.isEmpty()) {
+            player.sendMessage(BaseMenu.colorizeItemText("  &d好友／小隊共享 (0)：&8無"));
+        } else {
+            List<String> names = new ArrayList<>(shared.size());
+            for (Claim c : shared) {
+                String ownerName = org.bukkit.Bukkit.getOfflinePlayer(c.owner()).getName();
+                if (ownerName == null || ownerName.isBlank()) ownerName = c.owner().toString().substring(0, 8);
+                names.add(c.name() + "&8(" + ownerName + ")");
+            }
+            player.sendMessage(BaseMenu.colorizeItemText("  &d好友／小隊共享 (" + shared.size() + ")：&f" + String.join("&7, &f", names)));
+        }
+        if (pub.isEmpty()) {
+            player.sendMessage(BaseMenu.colorizeItemText("  &e公開領地 (0)：&8無"));
+        } else {
+            List<String> names = new ArrayList<>(pub.size());
+            for (Claim c : pub) {
+                String ownerName = org.bukkit.Bukkit.getOfflinePlayer(c.owner()).getName();
+                if (ownerName == null || ownerName.isBlank()) ownerName = c.owner().toString().substring(0, 8);
+                names.add(c.name() + "&8(" + ownerName + ")");
+            }
+            player.sendMessage(BaseMenu.colorizeItemText("  &e公開領地 (" + pub.size() + ")：&f" + String.join("&7, &f", names)));
+        }
     }
 
     private void handlePublic(Player player, ClaimManager cm, String[] args) {
@@ -275,6 +314,37 @@ public final class LandCommand implements CommandExecutor, TabCompleter {
         BaseMenu.sendResult(plugin, player, result);
     }
 
+    private void handleGuestbook(Player player, ClaimManager cm) {
+        Claim standing = cm.getClaimAt(player.getLocation());
+        if (standing == null) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c請先站在領地內再開啟訪客留言板。"));
+            return;
+        }
+        if (plugin.getBedrockFormManager() != null
+                && plugin.getBedrockFormManager().openLandGuestbookForm(player, standing.id())) {
+            return;
+        }
+        new com.kubryan.sfutilitybridge.gui.LandGuestbookMenu(plugin, player, standing.id(), null).open();
+    }
+
+    private void handleSign(Player player, ClaimManager cm, String[] args) {
+        Claim standing = cm.getClaimAt(player.getLocation());
+        if (standing == null) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c請先站在領地內再留下訪客留言。"));
+            return;
+        }
+        if (args.length < 2) {
+            player.sendMessage(BaseMenu.colorizeItemText("&e用法：&f/land sign <留言內容> &7（或輸入 &f/land guestbook &7開啟留言板）"));
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 1; i < args.length; i++) {
+            if (i > 1) sb.append(' ');
+            sb.append(args[i]);
+        }
+        BaseMenu.sendResult(plugin, player, cm.addGuestbookMessage(player, standing, sb.toString()));
+    }
+
     private void handleInfo(Player player, ClaimManager cm) {
         Claim standing = cm.getClaimAt(player.getLocation());
         if (standing == null) {
@@ -298,8 +368,10 @@ public final class LandCommand implements CommandExecutor, TabCompleter {
         player.sendMessage(BaseMenu.colorizeItemText("  &f/land info &7— 顯示腳下領地資訊與粒子邊界"));
         player.sendMessage(BaseMenu.colorizeItemText("  &f/land preset <home|shop|coop|afk> &7— 一鍵套用權限範本"));
         player.sendMessage(BaseMenu.colorizeItemText("  &f/land setmsg <enter|leave|channel> <內容> &7— 設定進出提示"));
-        player.sendMessage(BaseMenu.colorizeItemText("  &f/land setspawn &7／ &f/land tp <領地名稱> &7— 領地傳送點"));
+        player.sendMessage(BaseMenu.colorizeItemText("  &f/land setspawn &7／ &f/land tp <領地名稱> &7— 領地傳送點（支援自己／好友／公開領地）"));
+        player.sendMessage(BaseMenu.colorizeItemText("  &f/land list &7— 列出我的領地、好友共享領地與公開領地"));
         player.sendMessage(BaseMenu.colorizeItemText("  &f/land public <on|off> [簡介] &7— 設定公開展示"));
+        player.sendMessage(BaseMenu.colorizeItemText("  &f/land guestbook &7／ &f/land sign <訊息> &7— 開啟或簽寫腳下領地訪客留言板"));
         player.sendMessage(BaseMenu.colorizeItemText("  &f/land kick|ban|unban|banlist &7— 驅離與黑名單管理"));
     }
 
@@ -321,12 +393,25 @@ public final class LandCommand implements CommandExecutor, TabCompleter {
         if (args.length == 1) {
             String prefix = args[0].toLowerCase(Locale.ROOT);
             List<String> out = new ArrayList<>();
-            for (String s : List.of("expand", "contract", "info", "preset", "setmsg", "setspawn", "tp", "public", "kick", "ban", "unban", "banlist")) {
+            for (String s : List.of("expand", "contract", "info", "list", "preset", "setmsg", "setspawn", "tp", "public", "guestbook", "sign", "kick", "ban", "unban", "banlist")) {
                 if (s.startsWith(prefix)) {
                     out.add(s);
                 }
             }
             return out;
+        }
+        if (args.length == 2 && (args[0].equalsIgnoreCase("tp") || args[0].equals("傳送"))) {
+            if (sender instanceof Player player && plugin.getClaimManager() != null) {
+                String prefix = args[1].toLowerCase(Locale.ROOT);
+                List<String> out = new ArrayList<>();
+                for (String suggestion : plugin.getClaimManager().getTeleportableClaimSuggestions(player)) {
+                    if (suggestion.toLowerCase(Locale.ROOT).startsWith(prefix)) {
+                        out.add(suggestion);
+                    }
+                }
+                return out;
+            }
+            return Collections.emptyList();
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("preset")) {
             return List.of("home", "shop", "coop", "afk");

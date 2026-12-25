@@ -58,7 +58,26 @@ slash-commands:
   status: true
   player: true
   link: true
+  rank: true
 
 account-link:
   enabled: true
   code-expire-seconds: 180
+
+# 伺服器健康告警（發送至 event-channel-id；需連續兩次超標才告警，恢復後自動發送恢復通知）
+health-alerts:
+  enabled: true
+  # 1 分鐘 TPS 低於此門檻時告警
+  tps-threshold: 16.0
+  # JVM 記憶體使用率達到此百分比時告警
+  memory-percent-threshold: 88
+  # 檢查間隔（秒）
+  check-interval-seconds: 60
+  # 相同類型告警冷卻時間（分鐘）
+  cooldown-minutes: 15
+
+# 每日伺服器運行摘要（於指定時間自動發送至 event-channel-id）
+daily-summary:
+  enabled: true
+  time: "23:55"
+  timezone: "Asia/Taipei"

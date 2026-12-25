@@ -1016,6 +1016,111 @@ final class BedrockTeleportForms {
         );
     }
 
+    boolean openRtpForm(Player player) {
+        if (!support.isAvailableFor(player)) {
+            return false;
+        }
+        RtpService rtp = plugin.getServiceManager().getRtpService();
+        if (rtp == null || !rtp.isEnabled()) {
+            support.playErrorSound(player);
+            BaseMenu.sendResult(plugin, player, ServiceResult.notEnabled());
+            return true;
+        }
+
+        int freeLeft = rtp.getRemainingFreeUses(player);
+        int maxFree = rtp.getMaxFreeUses();
+        int stored = rtp.getStoredUses(player);
+        int maxStored = rtp.getMaxStoredUses();
+        int diamondCost = rtp.getDiamondCost();
+        int ownedDiamonds = rtp.countAvailableDiamonds(player);
+
+        var chargeSource = com.kubryan.sfutilitybridge.provider.essentials.EssentialsRtpService.resolveChargeSource(
+                freeLeft, stored, ownedDiamonds, diamondCost
+        );
+        var plan1 = com.kubryan.sfutilitybridge.provider.essentials.EssentialsRtpService.planDeposit(
+                1, stored, maxStored, ownedDiamonds, diamondCost
+        );
+        var plan5 = com.kubryan.sfutilitybridge.provider.essentials.EssentialsRtpService.planDeposit(
+                5, stored, maxStored, ownedDiamonds, diamondCost
+        );
+        var planMax = com.kubryan.sfutilitybridge.provider.essentials.EssentialsRtpService.planDeposit(
+                0, stored, maxStored, ownedDiamonds, diamondCost
+        );
+
+        String storedCapStr = maxStored > 0 ? (stored + " / " + maxStored + " 次") : (stored + " 次");
+        String content = "§7新手免費剩餘：§e" + freeLeft + " / " + maxFree + " 次"
+                + "\n§7鑽石預存次數：§b" + storedCapStr
+                + "\n§7背包原版鑽石：§b" + ownedDiamonds + " 顆 §8（單次需 " + diamondCost + " 顆）"
+                + "\n§8扣次優先順序：免費 → 預存 → 背包原版鑽石";
+
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        String launchSub = switch (chargeSource) {
+            case FREE -> "§2✔ 優先消耗 1 次免費額度";
+            case STORED -> "§2✔ 優先消耗 1 次預存額度";
+            case DIRECT_DIAMOND -> diamondCost > 0 ? "§6✔ 直接消耗 " + diamondCost + " 顆原版鑽石" : "§2✔ 免費傳送";
+            case INSUFFICIENT -> "§c✘ 次數與原版鑽石不足，請先預存";
+        };
+        buttons.add("§6§l▶ 立即隨機傳送§r\n" + launchSub);
+        actions.add(() -> support.executeServiceAction(player, "rtp", () -> rtp.randomTeleport(player)));
+
+        if (diamondCost > 0) {
+            buttons.add("§b§l[預存 +1 次]§r\n" + formatBedrockDepositSub(plan1, diamondCost));
+            actions.add(() -> handleBedrockRtpDeposit(player, rtp.depositUses(player, 1)));
+
+            buttons.add("§b§l[預存 +5 次]§r\n" + formatBedrockDepositSub(plan5, diamondCost * 5));
+            actions.add(() -> handleBedrockRtpDeposit(player, rtp.depositUses(player, 5)));
+
+            String maxSub = planMax.isSuccess()
+                    ? "§2可存 +" + planMax.usesToAdd() + " 次（消耗 " + planMax.totalDiamondCost() + " 顆原版鑽石）"
+                    : formatBedrockDepositSub(planMax, diamondCost);
+            buttons.add("§3§l[全部原版鑽石預存]§r\n" + maxSub);
+            actions.add(() -> handleBedrockRtpDeposit(player, rtp.depositMaxUses(player)));
+        }
+
+        buttons.add("§7« 返回傳送分類");
+        actions.add(() -> {
+            support.playClickSound(player);
+            manager.openCategoryForm(player, MainMenu.Category.TELEPORT);
+        });
+
+        return support.sendSimpleForm(
+                player,
+                "§8§l「§6隨機傳送與預存§8§l」",
+                content,
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                null
+        );
+    }
+
+    private void handleBedrockRtpDeposit(Player player, ServiceResult result) {
+        if (result.status() == ServiceResult.Status.SUCCESS) {
+            player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.25f);
+        } else {
+            support.playErrorSound(player);
+        }
+        BaseMenu.sendResult(plugin, player, result);
+        openRtpForm(player);
+    }
+
+    private static String formatBedrockDepositSub(
+            com.kubryan.sfutilitybridge.provider.essentials.EssentialsRtpService.DepositPlan plan,
+            int fallbackCost
+    ) {
+        return switch (plan.status()) {
+            case FREE_RTP_NO_DEPOSIT -> "§8目前免費無須預存";
+            case CAP_REACHED -> "§6已達預存上限";
+            case NOT_ENOUGH_DIAMONDS -> "§c鑽石不足（需 " + Math.max(fallbackCost, plan.totalDiamondCost()) + " 顆原版鑽石）";
+            case SUCCESS -> "§2消耗 " + plan.totalDiamondCost() + " 顆原版鑽石（存入 +" + plan.usesToAdd() + " 次）";
+        };
+    }
+
     boolean openTeleportAnimationForm(Player player) {
         HomeTeleportAnimationManager mgr = plugin.getHomeTeleportAnimationManager();
         if (mgr == null || !mgr.isFeatureEnabled() || !support.isAvailableFor(player)) {

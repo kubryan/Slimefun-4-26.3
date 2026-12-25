@@ -50,6 +50,25 @@ public final class GourmetCodexRepository {
         this.plugin = plugin;
     }
 
+    public Map<UUID, Integer> getAllUnlockedCountsInCatalog(Map<String, GourmetEntry> catalog) {
+        Map<UUID, Integer> counts = new java.util.HashMap<>(entryCache.size());
+        if (catalog == null || catalog.isEmpty()) {
+            return counts;
+        }
+        for (Map.Entry<UUID, Map<String, DishRecord>> entry : entryCache.entrySet()) {
+            int c = 0;
+            for (String key : entry.getValue().keySet()) {
+                if (catalog.containsKey(key)) {
+                    c++;
+                }
+            }
+            if (c > 0) {
+                counts.put(entry.getKey(), c);
+            }
+        }
+        return counts;
+    }
+
     public void initialize() {
         DatabaseManager db = plugin.getDatabaseManager();
         if (db == null || !db.isAvailable()) {

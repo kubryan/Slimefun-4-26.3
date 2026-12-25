@@ -31,5 +31,16 @@ class MainMenuLayoutTest {
         for (int slot : TerminalShortcut.SHORTCUT_GUI_SLOTS) {
             assertFalse(fixed.contains(slot), "Shortcut slot collides with fixed slot: " + slot);
         }
+        assertEquals(TerminalShortcut.SHULKER_OPEN, TerminalShortcut.fromId("shulker_open"));
+    }
+
+    @Test
+    void convenienceGuideSymmetricalSlotsAreBalancedInside7x3Canvas() {
+        assertArrayEquals(new int[]{31}, ConvenienceGuideMenu.computeSymmetricalSlots(1));
+        assertArrayEquals(new int[]{29, 30, 32, 33}, ConvenienceGuideMenu.computeSymmetricalSlots(4));
+        assertArrayEquals(new int[]{29, 30, 31, 32, 33}, ConvenienceGuideMenu.computeSymmetricalSlots(5));
+        assertArrayEquals(new int[]{21, 22, 23, 30, 31, 32}, ConvenienceGuideMenu.computeSymmetricalSlots(6));
+        assertArrayEquals(new int[]{20, 21, 22, 23, 24, 29, 30, 31, 32, 33}, ConvenienceGuideMenu.computeSymmetricalSlots(10));
+        assertEquals(5, ConvenienceGuideMenu.GuideTab.values().length);
     }
 }

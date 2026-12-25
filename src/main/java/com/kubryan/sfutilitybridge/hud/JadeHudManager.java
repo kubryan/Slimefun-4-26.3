@@ -734,6 +734,35 @@ public class JadeHudManager implements Listener {
                     title = title.append(BaseMenu.colorizeItemText(" &8| &c紅石鎖定"));
                     color = BossBar.Color.RED;
                 }
+                if (plugin.getConfig().getBoolean("hud.show-sfu-module-details", true)) {
+                    var filterMgr = plugin.getHopperFilterManager();
+                    if (filterMgr != null && filterMgr.isFeatureEnabled()) {
+                        var filterData = filterMgr.getCachedFilter(block.getLocation());
+                        if (filterData != null) {
+                            title = title.append(BaseMenu.colorizeItemText(formatHopperFilterHudSuffix(
+                                    filterData.mode(),
+                                    filterData.matchMode(),
+                                    filterData.sampleCount(),
+                                    filterData.unlockedSlots(),
+                                    filterData.blockPush()
+                            )));
+                        }
+                    }
+                    if (type == Material.HOPPER) {
+                        var counterMgr = plugin.getHopperCounterManager();
+                        if (counterMgr != null && counterMgr.isFeatureEnabled()) {
+                            var counterData = counterMgr.getCachedCounter(block.getLocation());
+                            if (counterData != null && counterData.isEverStarted()) {
+                                long nowMs = System.currentTimeMillis();
+                                title = title.append(BaseMenu.colorizeItemText(formatHopperCounterHudSuffix(
+                                        counterData.isActive(),
+                                        counterData.totalCount(),
+                                        counterData.ratePerHour(nowMs)
+                                )));
+                            }
+                        }
+                    }
+                }
             } else if (state instanceof BrewingStand stand) {
                 title = title.append(BaseMenu.colorizeItemText(
                         " &8| &7燃料: &e" + stand.getFuelLevel()
@@ -745,6 +774,17 @@ public class JadeHudManager implements Listener {
                         .append(BaseMenu.colorizeItemText(" &8| &7生成: &e"))
                         .append(Component.translatable(spawner.getSpawnedType().translationKey()).color(NamedTextColor.YELLOW));
                 color = BossBar.Color.PURPLE;
+            } else if (plugin.getConfig().getBoolean("hud.show-sfu-module-details", true)
+                    && com.kubryan.sfutilitybridge.decor.GlassDisplayManager.isEncasableGlass(type)
+                    && plugin.getGlassDisplayManager() != null) {
+                ItemStack encased = plugin.getGlassDisplayManager().getEncasedItem(block);
+                if (encased != null && !encased.getType().isAir()) {
+                    Component itemComp = resolveItemDisplayComponent(encased);
+                    title = title
+                            .append(BaseMenu.colorizeItemText(" &8| &d封裝: "))
+                            .append(itemComp);
+                    color = BossBar.Color.PURPLE;
+                }
             }
         }
 
@@ -832,6 +872,31 @@ public class JadeHudManager implements Listener {
                     title = title.append(Component.text(" §8| " + (rec.isEnabled() ? "§a運作中" : "§7暫停")
                             + " §8| §e經驗: §f" + rec.getStoredExp()));
                     barColor = rec.isEnabled() ? BossBar.Color.GREEN : BossBar.Color.WHITE;
+                    customInfoAdded = true;
+                }
+            } else if ((com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager.BASIC_LOADER_ID.equals(sfItem.getId())
+                    || com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager.ADVANCED_LOADER_ID.equals(sfItem.getId()))
+                    && plugin.getConfig().getBoolean("hud.show-sfu-module-details", true)
+                    && plugin.getChunkLoaderManager() != null) {
+                var clm = plugin.getChunkLoaderManager();
+                var rec = clm.getLoaderAt(block);
+                if (rec != null) {
+                    var runtimeState = clm.getRuntimeState(rec);
+                    double remainReal = clm.computeTotalEffectiveRealSeconds(rec);
+                    int side = rec.getRadius() * 2 + 1;
+                    String rangeShort = side + "×" + side;
+                    title = title.append(BaseMenu.colorizeItemText(
+                            formatChunkLoaderHudSuffix(runtimeState, rangeShort, remainReal)
+                    ));
+                    double burn = Math.max(0.1, clm.getBurnMultiplier(rec.getRadius()));
+                    double maxReal = Math.max(1.0, clm.getMaxFuelSeconds() / burn);
+                    barProgress = (float) Math.max(0.0, Math.min(1.0, remainReal / maxReal));
+                    barColor = switch (runtimeState) {
+                        case ACTIVE -> (remainReal <= 1800.0 ? BossBar.Color.YELLOW : BossBar.Color.GREEN);
+                        case OUT_OF_FUEL -> BossBar.Color.RED;
+                        case OWNER_OFFLINE -> BossBar.Color.YELLOW;
+                        case PAUSED -> BossBar.Color.WHITE;
+                    };
                     customInfoAdded = true;
                 }
             } else if (plugin.getAgroMachineService() != null) {
@@ -1077,6 +1142,65 @@ public class JadeHudManager implements Listener {
             return String.format("%.1fK", energy / 1_000.0);
         }
         return String.format("%,d", energy);
+    }
+
+    private Component resolveItemDisplayComponent(ItemStack stack) {
+        try {
+            SlimefunItem sf = SlimefunItem.getByItem(stack);
+            if (sf != null) {
+                return SECTION_SERIALIZER.deserialize(sf.getItemName());
+            }
+        } catch (Throwable ignored) {
+        }
+        if (stack.hasItemMeta() && stack.getItemMeta() != null && stack.getItemMeta().hasDisplayName()
+                && stack.getItemMeta().displayName() != null) {
+            return stack.getItemMeta().displayName();
+        }
+        return Component.translatable(stack.translationKey()).color(NamedTextColor.AQUA);
+    }
+
+    // ==================== SFU 模組深度串接純邏輯格式化（供離線測試驗證） ====================
+
+    public static String formatHopperFilterHudSuffix(
+            com.kubryan.sfutilitybridge.logistics.HopperFilterData.FilterMode mode,
+            com.kubryan.sfutilitybridge.logistics.HopperFilterData.MatchMode matchMode,
+            int sampleCount,
+            int unlockedSlots,
+            boolean blockPush
+    ) {
+        String modeTag = (mode == com.kubryan.sfutilitybridge.logistics.HopperFilterData.FilterMode.BLACKLIST)
+                ? "&c黑名單"
+                : "&a白名單";
+        String matchTag = (matchMode == com.kubryan.sfutilitybridge.logistics.HopperFilterData.MatchMode.MATERIAL_ONLY)
+                ? "&7·&d模糊"
+                : "";
+        String pushTag = blockPush ? "" : " &8(放推入)";
+        return " &8| &b過濾: " + modeTag + matchTag + " &f" + sampleCount + "&7/" + unlockedSlots + pushTag;
+    }
+
+    public static String formatHopperCounterHudSuffix(boolean active, long totalCount, double ratePerHour) {
+        String stateIcon = active ? "&a▶" : "&e⏸";
+        String totalStr = String.format(Locale.ROOT, "%,d", Math.max(0L, totalCount));
+        long rateRounded = Math.max(0L, Math.round(ratePerHour));
+        String rateStr = String.format(Locale.ROOT, "%,d", rateRounded);
+        return " &8| &6計數: " + stateIcon + " &f" + totalStr + " &7(" + rateStr + "/hr)";
+    }
+
+    public static String formatChunkLoaderHudSuffix(
+            com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager.RuntimeState state,
+            String rangeShort,
+            double remainRealSeconds
+    ) {
+        String stateText = switch (state) {
+            case ACTIVE -> "&a運作中";
+            case PAUSED -> "&7暫停";
+            case OWNER_OFFLINE -> "&e離線休眠";
+            case OUT_OF_FUEL -> "&c無燃料";
+        };
+        String remainStr = (remainRealSeconds <= 0.0)
+                ? "&c0秒"
+                : "&f" + com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager.formatDuration(remainRealSeconds);
+        return " &8| " + stateText + " &8| &b" + rangeShort + " &8| &7餘 " + remainStr;
     }
 
     private String resolveHarvestSuffix(ItemStack tool, Block block) {

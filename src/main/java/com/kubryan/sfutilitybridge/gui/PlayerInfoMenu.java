@@ -147,15 +147,23 @@ public class PlayerInfoMenu extends BaseMenu {
                 : "&8未啟用";
 
         RtpService rtp = plugin.getServiceManager().getRtpService();
-        String rtpStr = (rtp != null && rtp.isEnabled())
-                ? ("&6" + rtp.getRemainingFreeUses(viewer) + " &7/ &f" + rtp.getMaxFreeUses() + " 次")
-                : "&8未啟用";
+        String rtpStr;
+        if (rtp != null && rtp.isEnabled()) {
+            int freeLeft = rtp.getRemainingFreeUses(viewer);
+            int maxFree = rtp.getMaxFreeUses();
+            int stored = rtp.getStoredUses(viewer);
+            rtpStr = stored > 0
+                    ? ("&6免費 " + freeLeft + "&7/&f" + maxFree + " &8｜ &b預存 " + stored + " 次")
+                    : ("&6" + freeLeft + " &7/ &f" + maxFree + " 次");
+        } else {
+            rtpStr = "&8未啟用";
+        }
 
         List<String> sfLore = new ArrayList<>();
         sfLore.add("&7黏液科技研究：" + researchStr);
         sfLore.add("&7開荒任務進度：" + questStr);
         sfLore.add("&7個人路徑點：" + wpStr);
-        sfLore.add("&7RTP 免費次數：" + rtpStr);
+        sfLore.add("&7RTP 可用次數：" + rtpStr);
         sfLore.add("");
         sfLore.add("&e▸ 點擊前往開荒任務書");
         placeCard(23, "open-quests", Material.SLIME_BALL, "&d&l黏液科技與探索進度", sfLore);

@@ -852,6 +852,13 @@ public class SidebarInfoManager implements Listener {
         }
         int remaining = rtp.getRemainingFreeUses(player);
         int max = rtp.getMaxFreeUses();
+        int stored = rtp.getStoredUses(player);
+        if (remaining > 0 && stored > 0) {
+            return "&a" + remaining + "免費 &8+ &b" + stored + "預存";
+        }
+        if (stored > 0) {
+            return "&b" + stored + " &7次預存";
+        }
         String color = remaining > 0 ? "&a" : "&e";
         return color + remaining + " &8/ &7" + max + " 次免費";
     }

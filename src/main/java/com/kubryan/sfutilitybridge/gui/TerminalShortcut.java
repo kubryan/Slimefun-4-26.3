@@ -19,6 +19,7 @@ public enum TerminalShortcut {
     SOUL_PROJECTION("soul", "soul-projection", Material.SOUL_LANTERN, "&b&l靈魂出竅", "切換靈魂出竅或立即回魂"),
     SF_GUIDE("sf_guide", "sf-guide", Material.KNOWLEDGE_BOOK, "&a&l黏液指南書", "免攜帶實體書，一鍵開啟指南書"),
     QUICK_SORT("quick_sort", "quick-sort-now", Material.HOPPER, "&e&l一鍵整理背包", "立即整理主背包（9～35 格）"),
+    SHULKER_OPEN("shulker_open", "shulker-open", Material.SHULKER_BOX, "&d&l隨身界伏盒", "免放置開啟主手界伏盒 (/shulker)"),
 
     TELEPORT("teleport", "teleport", Material.ENDER_PEARL, "&b&l玩家傳送 TPA", "開啟玩家傳送請求與管理介面"),
     WARP("warp", "warp", Material.LODESTONE, "&3&l公開地標", "開啟伺服器公開地標傳送選單"),

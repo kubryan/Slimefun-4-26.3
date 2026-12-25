@@ -367,7 +367,7 @@ public abstract class BaseMenu implements InventoryHolder {
                 meta.lore(loreComponents);
             }
 
-            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
             itemStack.setItemMeta(meta);
         }
 

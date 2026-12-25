@@ -18,6 +18,10 @@ import com.kubryan.sfutilitybridge.copper.CopperOxidationManager;
 import com.kubryan.sfutilitybridge.database.DatabaseManager;
 import com.kubryan.sfutilitybridge.debugstick.DebugStickManager;
 import com.kubryan.sfutilitybridge.decor.DecorEditorManager;
+import com.kubryan.sfutilitybridge.decor.DecorToolManager;
+import com.kubryan.sfutilitybridge.logistics.FurnaceIngredientGuardManager;
+import com.kubryan.sfutilitybridge.logistics.HopperCounterManager;
+import com.kubryan.sfutilitybridge.logistics.HopperFilterManager;
 import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
 import com.kubryan.sfutilitybridge.durability.DurabilityGuardManager;
 import com.kubryan.sfutilitybridge.durability.HeadEquipGuardManager;
@@ -76,6 +80,7 @@ import com.kubryan.sfutilitybridge.door.DoubleDoorSyncManager;
 import com.kubryan.sfutilitybridge.jei.JeiBridgeModule;
 import com.kubryan.sfutilitybridge.shulker.ShulkerOpenInHandManager;
 import com.kubryan.sfutilitybridge.tool.ToolTransformGuardManager;
+import com.kubryan.sfutilitybridge.vehicle.VehicleQoLManager;
 import com.kubryan.sfutilitybridge.music.MusicModule;
 import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
 import com.kubryan.sfutilitybridge.wool.WoolDyeInPlaceManager;
@@ -177,6 +182,11 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     DoubleDoorSyncManager doubleDoorSyncManager;
     ToolTransformGuardManager toolTransformGuardManager;
     ShulkerOpenInHandManager shulkerOpenInHandManager;
+    DecorToolManager decorToolManager;
+    FurnaceIngredientGuardManager furnaceIngredientGuardManager;
+    HopperFilterManager hopperFilterManager;
+    HopperCounterManager hopperCounterManager;
+    VehicleQoLManager vehicleQoLManager;
 
     @Override
     public void onEnable() {
@@ -299,6 +309,11 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public DoubleDoorSyncManager getDoubleDoorSyncManager() { return doubleDoorSyncManager; }
     public ToolTransformGuardManager getToolTransformGuardManager() { return toolTransformGuardManager; }
     public ShulkerOpenInHandManager getShulkerOpenInHandManager() { return shulkerOpenInHandManager; }
+    public DecorToolManager getDecorToolManager() { return decorToolManager; }
+    public FurnaceIngredientGuardManager getFurnaceIngredientGuardManager() { return furnaceIngredientGuardManager; }
+    public HopperFilterManager getHopperFilterManager() { return hopperFilterManager; }
+    public HopperCounterManager getHopperCounterManager() { return hopperCounterManager; }
+    public VehicleQoLManager getVehicleQoLManager() { return vehicleQoLManager; }
 
     @Override
     public @NotNull JavaPlugin getJavaPlugin() { return this; }

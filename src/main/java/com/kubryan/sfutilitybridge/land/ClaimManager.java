@@ -18,6 +18,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -262,6 +264,153 @@ public final class ClaimManager {
         }
         list.sort(Comparator.comparingLong(Claim::createdAt));
         return list;
+    }
+
+    /**
+     * 判定玩家是否可傳送進入指定領地（比照 Residence：管理員／擁有者／未被封鎖且允許 TP 與 MOVE）。
+     */
+    public boolean canTeleportToClaim(@Nullable Player player, @Nullable Claim claim) {
+        if (player == null || claim == null) {
+            return false;
+        }
+        if (flagResolver.isAdminBypass(player) || claim.owner().equals(player.getUniqueId())) {
+            return true;
+        }
+        if (claim.isBanned(player.getUniqueId())) {
+            return false;
+        }
+        return flagResolver.isAllowed(player, claim, LandFlag.TP)
+                && flagResolver.isAllowed(player, claim, LandFlag.MOVE);
+    }
+
+    /**
+     * 判定玩家是否屬於該領地的「好友／受信任／小隊共居」成員（不含領地擁有者本人）。
+     */
+    public boolean isSharedMemberOf(@Nullable Player player, @Nullable Claim claim) {
+        if (player == null || claim == null) {
+            return false;
+        }
+        UUID uuid = player.getUniqueId();
+        if (claim.owner().equals(uuid) || claim.isBanned(uuid)) {
+            return false;
+        }
+        if (flagResolver.hasSquadGrant(claim, uuid)) {
+            return true;
+        }
+        Map<LandFlag, FlagState> playerFlags = claim.getPlayerFlagsView().get(uuid);
+        if (playerFlags != null && !playerFlags.isEmpty()) {
+            for (FlagState state : playerFlags.values()) {
+                if (state == FlagState.ALLOW) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 取得所有「好友信任或統一小隊共居授權」給此玩家的他人領地（比照 Residence 好友領地清單）。
+     */
+    public List<Claim> getSharedClaimsFor(@Nullable Player player) {
+        if (player == null) {
+            return List.of();
+        }
+        List<Claim> list = new ArrayList<>();
+        for (Claim claim : claimsById.values()) {
+            if (isSharedMemberOf(player, claim)) {
+                list.add(claim);
+            }
+        }
+        list.sort(Comparator.comparing(Claim::name, String.CASE_INSENSITIVE_ORDER)
+                .thenComparingLong(Claim::createdAt));
+        return list;
+    }
+
+    /**
+     * 取得所有設為公開且此玩家有權傳送進入的領地（比照 Residence 公開傳送列表）。
+     */
+    public List<Claim> getPublicClaimsFor(@Nullable Player player) {
+        if (player == null) {
+            return List.of();
+        }
+        List<Claim> list = new ArrayList<>();
+        for (Claim claim : claimsById.values()) {
+            if (claim.isPublic() && canTeleportToClaim(player, claim)) {
+                list.add(claim);
+            }
+        }
+        list.sort(Comparator.comparing(Claim::name, String.CASE_INSENSITIVE_ORDER)
+                .thenComparingLong(Claim::createdAt));
+        return list;
+    }
+
+    /**
+     * 產生 /land tp 與 /res tp 的自動補全清單（含自己領地、好友／小隊共享領地與公開領地；重名時自動補上「擁有者:領地名」）。
+     */
+    public List<String> getTeleportableClaimSuggestions(@Nullable Player player) {
+        if (player == null) {
+            return List.of();
+        }
+        Map<UUID, Claim> visible = new LinkedHashMap<>();
+        for (Claim c : getPlayerClaims(player.getUniqueId())) {
+            visible.put(c.id(), c);
+        }
+        for (Claim c : getSharedClaimsFor(player)) {
+            if (canTeleportToClaim(player, c)) {
+                visible.putIfAbsent(c.id(), c);
+            }
+        }
+        for (Claim c : getPublicClaimsFor(player)) {
+            visible.putIfAbsent(c.id(), c);
+        }
+        if (flagResolver.isAdminBypass(player)) {
+            for (Claim c : claimsById.values()) {
+                visible.putIfAbsent(c.id(), c);
+            }
+        }
+
+        List<ClaimNameEntry> entries = new ArrayList<>(visible.size());
+        for (Claim c : visible.values()) {
+            String ownerName = Bukkit.getOfflinePlayer(c.owner()).getName();
+            if (ownerName == null || ownerName.isBlank()) {
+                ownerName = c.owner().toString().substring(0, 8);
+            }
+            entries.add(new ClaimNameEntry(c.name(), ownerName, c.owner().equals(player.getUniqueId())));
+        }
+        return formatTeleportableSuggestions(entries);
+    }
+
+    public record ClaimNameEntry(String claimName, String ownerName, boolean ownedByViewer) {
+    }
+
+    public static List<String> formatTeleportableSuggestions(List<ClaimNameEntry> entries) {
+        if (entries == null || entries.isEmpty()) {
+            return List.of();
+        }
+        Map<String, Integer> nameCounts = new HashMap<>();
+        for (ClaimNameEntry e : entries) {
+            String key = e.claimName().toLowerCase(Locale.ROOT);
+            nameCounts.merge(key, 1, Integer::sum);
+        }
+        List<String> out = new ArrayList<>(entries.size());
+        Set<String> seen = new LinkedHashSet<>();
+        for (ClaimNameEntry e : entries) {
+            String key = e.claimName().toLowerCase(Locale.ROOT);
+            boolean duplicate = nameCounts.getOrDefault(key, 0) > 1;
+            String token = (duplicate && !e.ownedByViewer())
+                    ? (e.ownerName() + ":" + e.claimName())
+                    : e.claimName();
+            if (seen.add(token.toLowerCase(Locale.ROOT))) {
+                out.add(token);
+            }
+            if (duplicate && e.ownedByViewer()) {
+                String qualified = e.ownerName() + ":" + e.claimName();
+                if (seen.add(qualified.toLowerCase(Locale.ROOT))) {
+                    out.add(qualified);
+                }
+            }
+        }
+        return out;
     }
 
     public boolean hasOverlap(String worldName, int minX, int maxX, int minZ, int maxZ) {
@@ -822,6 +971,10 @@ public final class ClaimManager {
         }
     }
 
+    public List<PlayerLandProfile> getAllProfilesSnapshot() {
+        return snapshotProfiles();
+    }
+
     private List<PlayerLandProfile> snapshotProfiles() {
         List<PlayerLandProfile> list = new ArrayList<>(profiles.size());
         for (PlayerLandProfile profile : profiles.values()) {
@@ -951,10 +1104,20 @@ public final class ClaimManager {
                 }
             }
         }
-        // 最後於全服公開或有權進入的領地中比對名稱
+        // 優先於「好友信任／小隊共居領地」中比對同名領地（比照 Residence 好友可直接 /res tp <名稱>）
+        if (player != null) {
+            for (Claim c : claimsById.values()) {
+                if (c.name().equalsIgnoreCase(query)
+                        && isSharedMemberOf(player, c)
+                        && canTeleportToClaim(player, c)) {
+                    return c;
+                }
+            }
+        }
+        // 最後於全服公開或允許該玩家傳送的領地中比對名稱
         for (Claim c : claimsById.values()) {
             if (c.name().equalsIgnoreCase(query)
-                    && (c.isPublic() || (player != null && c.owner().equals(player.getUniqueId())))) {
+                    && (c.isPublic() || canTeleportToClaim(player, c))) {
                 return c;
             }
         }
@@ -972,6 +1135,93 @@ public final class ClaimManager {
         markDirty();
         return ServiceResult.ok("messages.land-preset-applied",
                 "&a已為領地 &f" + claim.name() + " &a套用範本「&e" + preset.displayName() + "&a」（個別好友名單已保留）。");
+    }
+
+    private final Map<UUID, Long> lastGuestbookSignMs = new ConcurrentHashMap<>();
+    private static final int MAX_GUESTBOOK_PER_VISITOR = 3;
+    private static final long GUESTBOOK_SIGN_COOLDOWN_MS = 30_000L;
+
+    public ServiceResult addGuestbookMessage(Player author, Claim claim, String rawMessage) {
+        if (author == null || claim == null) {
+            return ServiceResult.fail("messages.land-not-found", "&c找不到目標領地。");
+        }
+        boolean isManager = flagResolver.canManageClaim(author, claim);
+        if (!claim.isGuestbookEnabled() && !isManager) {
+            return ServiceResult.fail("messages.land-guestbook-disabled", "&e此領地目前已關閉訪客留言板。");
+        }
+        if (claim.isBanned(author.getUniqueId()) && !isManager) {
+            return ServiceResult.fail("messages.land-banned", "&c你位於此領地黑名單內，無法留言。");
+        }
+        String clean = Claim.sanitizeGuestbookMessage(rawMessage);
+        if (clean == null) {
+            return ServiceResult.fail("messages.land-guestbook-empty", "&e留言內容不可為空（最多 60 字）。");
+        }
+        long now = System.currentTimeMillis();
+        if (!isManager) {
+            if (claim.countGuestbookByAuthor(author.getUniqueId()) >= MAX_GUESTBOOK_PER_VISITOR) {
+                return ServiceResult.fail("messages.land-guestbook-limit",
+                        "&e你在單一領地最多保留 " + MAX_GUESTBOOK_PER_VISITOR + " 則留言，請先刪除舊留言再重留。");
+            }
+            Long last = lastGuestbookSignMs.get(author.getUniqueId());
+            if (last != null && (now - last) < GUESTBOOK_SIGN_COOLDOWN_MS) {
+                long waitSec = Math.max(1L, ((GUESTBOOK_SIGN_COOLDOWN_MS - (now - last)) + 999L) / 1000L);
+                return ServiceResult.fail("messages.land-guestbook-cooldown",
+                        "&e留言過於頻繁，請於 " + waitSec + " 秒後再試。");
+            }
+        }
+
+        Claim.GuestbookEntry created = claim.addGuestbookEntry(author.getUniqueId(), author.getName(), clean, now);
+        if (created == null) {
+            return ServiceResult.fail("messages.land-guestbook-empty", "&e留言內容無效。");
+        }
+        lastGuestbookSignMs.put(author.getUniqueId(), now);
+        markDirty();
+        saveAsync();
+
+        if (!claim.owner().equals(author.getUniqueId())) {
+            Player owner = Bukkit.getPlayer(claim.owner());
+            if (owner != null && owner.isOnline()) {
+                owner.sendMessage(com.kubryan.sfutilitybridge.gui.BaseMenu.colorizeItemText(
+                        "&b[領地留言板] &f" + author.getName() + " &7在你的領地「&a" + claim.name() + "&7」留下新留言：&f" + created.message()));
+            }
+        }
+        return ServiceResult.ok("messages.land-guestbook-signed",
+                "&a✔ 已於領地「&f" + claim.name() + "&a」留下訪客留言！");
+    }
+
+    public ServiceResult deleteGuestbookMessage(Player actor, Claim claim, UUID entryId) {
+        if (actor == null || claim == null || entryId == null) {
+            return ServiceResult.fail("messages.land-not-found", "&c找不到目標留言。");
+        }
+        Claim.GuestbookEntry entry = claim.findGuestbookEntry(entryId);
+        if (entry == null) {
+            return ServiceResult.fail("messages.land-guestbook-not-found", "&c該則留言已不存在。");
+        }
+        boolean canDelete = flagResolver.canManageClaim(actor, claim)
+                || entry.authorUuid().equals(actor.getUniqueId());
+        if (!canDelete) {
+            return ServiceResult.noPermission();
+        }
+        claim.removeGuestbookEntry(entryId);
+        markDirty();
+        saveAsync();
+        return ServiceResult.ok("messages.land-guestbook-deleted", "&7已刪除該則訪客留言。");
+    }
+
+    public ServiceResult toggleGuestbook(Player actor, Claim claim) {
+        if (actor == null || claim == null) {
+            return ServiceResult.fail("messages.land-not-found", "&c找不到目標領地。");
+        }
+        if (!flagResolver.canManageClaim(actor, claim)) {
+            return ServiceResult.noPermission();
+        }
+        boolean next = !claim.isGuestbookEnabled();
+        claim.setGuestbookEnabled(next);
+        markDirty();
+        saveAsync();
+        return ServiceResult.ok("messages.land-guestbook-toggled",
+                next ? "&a已開啟領地「&f" + claim.name() + "&a」訪客留言板。"
+                        : "&e已關閉領地「&f" + claim.name() + "&e」訪客留言板。");
     }
 
     public ServiceResult setClaimMessage(Player actor, Claim claim, boolean isEnter, @Nullable String rawMsg) {

@@ -344,8 +344,67 @@ public class WaypointManager implements Listener {
     }
 
     public static final String SQUAD_TRACK_PREFIX = "sq:";
+    public static final String SQUAD_MEMBER_TRACK_PREFIX = "sqmem:";
     public static final String BIOME_TEMP_PREFIX = "biome:";
     public static final String STRUCT_TEMP_PREFIX = "struct:";
+
+    public static String squadMemberTrackId(UUID memberUuid) {
+        return SQUAD_MEMBER_TRACK_PREFIX + memberUuid;
+    }
+
+    public static @org.jetbrains.annotations.Nullable UUID parseSquadMemberTrackId(@org.jetbrains.annotations.Nullable String trackId) {
+        if (trackId == null || !trackId.startsWith(SQUAD_MEMBER_TRACK_PREFIX)) {
+            return null;
+        }
+        try {
+            return UUID.fromString(trackId.substring(SQUAD_MEMBER_TRACK_PREFIX.length()));
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    public @org.jetbrains.annotations.Nullable UUID getTrackedSquadMember(UUID viewerUuid) {
+        return parseSquadMemberTrackId(activeTrackingId.get(viewerUuid));
+    }
+
+    /**
+     * 切換即時羅盤追蹤指定小隊隊友（與一般路徑點共用 ActionBar 羅盤，不自動抵達取消）。
+     * 回傳 true 代表已啟動追蹤，false 代表已停止追蹤或無法追蹤。
+     */
+    public boolean toggleTrackingSquadMember(Player viewer, UUID targetUuid) {
+        if (!featureEnabled || viewer == null || targetUuid == null || viewer.getUniqueId().equals(targetUuid)) {
+            return false;
+        }
+        String trackId = squadMemberTrackId(targetUuid);
+        if (trackId.equals(activeTrackingId.get(viewer.getUniqueId()))) {
+            activeTrackingId.remove(viewer.getUniqueId());
+            viewer.sendActionBar(Component.text("🧭 已停止追蹤小隊隊友", NamedTextColor.GRAY));
+            return false;
+        }
+        if (!areSameSquad(viewer.getUniqueId(), targetUuid)) {
+            viewer.sendMessage(BaseMenu.colorizeItemText("&c你與目標玩家不在同一個小隊，無法開啟隊友羅盤。"));
+            return false;
+        }
+        Player target = Bukkit.getPlayer(targetUuid);
+        if (target == null || !target.isOnline()) {
+            viewer.sendMessage(BaseMenu.colorizeItemText("&e目標隊友目前離線，無法即時追蹤。"));
+            return false;
+        }
+        temporaryTargets.remove(viewer.getUniqueId());
+        activeTrackingId.put(viewer.getUniqueId(), trackId);
+        evaluateNavigationForPlayer(viewer, true);
+        return true;
+    }
+
+    private boolean areSameSquad(UUID a, UUID b) {
+        var sqModule = plugin.getSquadModule();
+        if (sqModule == null || !sqModule.getManager().isEnabled()) {
+            return false;
+        }
+        var sa = sqModule.getManager().getPlayerSquad(a);
+        var sb = sqModule.getManager().getPlayerSquad(b);
+        return sa.isPresent() && sb.isPresent() && sa.get().squadId().equals(sb.get().squadId());
+    }
 
     private final Map<UUID, Waypoint> temporaryTargets = new ConcurrentHashMap<>();
 
@@ -793,6 +852,11 @@ public class WaypointManager implements Listener {
             return;
         }
 
+        if (targetId.startsWith(SQUAD_MEMBER_TRACK_PREFIX)) {
+            evaluateSquadMemberTracking(player, targetId, sendWorldHintChat);
+            return;
+        }
+
         Waypoint target = findWaypoint(uuid, targetId);
         if (target == null) {
             activeTrackingId.remove(uuid);
@@ -847,6 +911,71 @@ public class WaypointManager implements Listener {
                 .append(Component.text((int) Math.round(horizontalDist) + "m", NamedTextColor.GREEN))
                 .append(Component.text(" (" + heightText + ")", NamedTextColor.GRAY));
         player.sendActionBar(bar);
+    }
+
+    private void evaluateSquadMemberTracking(Player viewer, String targetId, boolean sendWorldHintChat) {
+        UUID viewerUuid = viewer.getUniqueId();
+        UUID targetUuid = parseSquadMemberTrackId(targetId);
+        if (targetUuid == null || !areSameSquad(viewerUuid, targetUuid)) {
+            activeTrackingId.remove(viewerUuid);
+            return;
+        }
+        Player target = Bukkit.getPlayer(targetUuid);
+        if (target == null || !target.isOnline()) {
+            activeTrackingId.remove(viewerUuid);
+            viewer.sendActionBar(Component.text("🧭 追蹤目標隊友已離線，羅盤已自動關閉", NamedTextColor.GRAY));
+            return;
+        }
+        Location viewerLoc = viewer.getLocation();
+        Location targetLoc = target.getLocation();
+        if (viewerLoc.getWorld() == null || targetLoc.getWorld() == null) {
+            return;
+        }
+        if (!viewerLoc.getWorld().equals(targetLoc.getWorld())) {
+            String worldDisplay = plugin.getConfig().getString("world-aliases." + targetLoc.getWorld().getName(),
+                    targetLoc.getWorld().getName());
+            viewer.sendActionBar(
+                    Component.text("🧭 隊友「" + target.getName() + "」位於：", NamedTextColor.GRAY)
+                            .append(Component.text(worldDisplay, NamedTextColor.YELLOW, TextDecoration.BOLD))
+            );
+            if (sendWorldHintChat) {
+                viewer.sendMessage(BaseMenu.colorizeItemText(
+                        "&e[隊友羅盤] &f" + target.getName() + " &e目前位於 &b" + worldDisplay + "&e，進入相同世界後將即時指引方向。"));
+            }
+            return;
+        }
+
+        double dx = targetLoc.getX() - viewerLoc.getX();
+        double dy = targetLoc.getY() - viewerLoc.getY();
+        double dz = targetLoc.getZ() - viewerLoc.getZ();
+        double horizontalDist = Math.hypot(dx, dz);
+        int yDiff = (int) Math.round(dy);
+
+        if (horizontalDist <= 4.0) {
+            viewer.sendActionBar(
+                    Component.text("🧭 隊友 ", NamedTextColor.AQUA)
+                            .append(Component.text(target.getName(), NamedTextColor.WHITE, TextDecoration.BOLD))
+                            .append(Component.text("  ● 就在身旁 ", NamedTextColor.GREEN, TextDecoration.BOLD))
+                            .append(Component.text("(" + (int) Math.round(horizontalDist) + "m)", NamedTextColor.GRAY))
+            );
+            return;
+        }
+
+        String arrow = computeRelativeArrow(viewerLoc.getYaw(), dx, dz);
+        String heightText = formatHeightDelta(yDiff);
+        Component bar = Component.text("🧭 隊友 ", NamedTextColor.AQUA)
+                .append(Component.text(target.getName(), NamedTextColor.WHITE, TextDecoration.BOLD))
+                .append(Component.text("  " + arrow + "  ", NamedTextColor.YELLOW, TextDecoration.BOLD))
+                .append(Component.text((int) Math.round(horizontalDist) + "m", NamedTextColor.GREEN))
+                .append(Component.text(" (" + heightText + ")", NamedTextColor.GRAY));
+        viewer.sendActionBar(bar);
+    }
+
+    public static String formatHeightDelta(int yDiff) {
+        if (yDiff == 0) {
+            return "同高度";
+        }
+        return yDiff > 0 ? "▲ +" + yDiff + "m" : "▼ " + yDiff + "m";
     }
 
     private Waypoint findWaypoint(UUID uuid, String id) {

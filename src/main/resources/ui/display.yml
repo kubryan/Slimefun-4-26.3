@@ -16,6 +16,7 @@ hud:
   show-machine-progress: true
   show-animal-breeding: true
   show-mining-progress: true
+  show-sfu-module-details: true
 
 sidebar:
   enabled: true

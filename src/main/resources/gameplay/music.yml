@@ -31,12 +31,22 @@ music:
     bedrock-pack-assumed-loaded: false
 
   # 區域／情境 BGM 設定（留空代表預設不強制播放）
+  # 優先權重：領地自訂 BGM (200) > 情境自動 BGM (100) > 世界預設 BGM (10)
   contexts:
     worlds:
       world: ""
       world_nether: ""
       world_the_end: ""
       default: ""
+    # Phase 2 情境自動 BGM（內部優先序：fishing > thunder > rain > night > day）
+    # 填入下方曲庫 ID（例如 disc_cat、disc_stal）即可啟用，留空則不強制切換
+    environment:
+      enabled: true
+      fishing: ""
+      thunder: ""
+      rain: ""
+      night: ""
+      day: ""
 
   # 內建原版唱片範例曲庫（開箱即用）
   tracks:

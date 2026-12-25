@@ -332,4 +332,81 @@ public final class McMmoBridgeManager implements Listener {
         }
         new McMmoMenu(plugin, player).open();
     }
+
+    /**
+     * 透過反射讀取 mcMMO 資料庫全服戰力排行榜（相容在線＋離線玩家）；
+     * 若 mcMMO 資料庫介面版本不同，自動降級為讀取目前在線玩家戰力，確保永不報錯。
+     */
+    public Map<String, Long> readPowerLeaderboard(int limit) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        if (!isAvailable() || limit <= 0) {
+            return result;
+        }
+        try {
+            Class<?> mcmmoCls = Class.forName("com.gmail.nossr50.mcMMO");
+            Object dbMgr = mcmmoCls.getMethod("getDatabaseManager").invoke(null);
+            if (dbMgr != null) {
+                Method readLb = null;
+                for (Method m : dbMgr.getClass().getMethods()) {
+                    if ("readLeaderboard".equals(m.getName()) && m.getParameterCount() == 3) {
+                        readLb = m;
+                        break;
+                    }
+                }
+                if (readLb != null) {
+                    Object rawList = readLb.invoke(dbMgr, null, 1, Math.max(10, limit));
+                    if (rawList instanceof java.util.List<?> stats) {
+                        for (Object stat : stats) {
+                            if (stat == null) continue;
+                            String name = extractFieldOrGetterString(stat, "name", "getName");
+                            long val = extractFieldOrGetterLong(stat, "statVal", "getStatVal");
+                            if (name != null && !name.isBlank() && val > 0L) {
+                                result.put(name, val);
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+
+        // 補上／覆蓋最新在線玩家戰力，確保即時性與降級備援
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            int pw = getPowerLevel(p);
+            if (pw > 0) {
+                result.put(p.getName(), (long) pw);
+            }
+        }
+        return result;
+    }
+
+    private static String extractFieldOrGetterString(Object obj, String fieldName, String getterName) {
+        try {
+            var f = obj.getClass().getField(fieldName);
+            Object v = f.get(obj);
+            return v != null ? v.toString() : null;
+        } catch (Throwable ignored) {
+        }
+        try {
+            Object v = obj.getClass().getMethod(getterName).invoke(obj);
+            return v != null ? v.toString() : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static long extractFieldOrGetterLong(Object obj, String fieldName, String getterName) {
+        try {
+            var f = obj.getClass().getField(fieldName);
+            Object v = f.get(obj);
+            if (v instanceof Number n) return n.longValue();
+        } catch (Throwable ignored) {
+        }
+        try {
+            Object v = obj.getClass().getMethod(getterName).invoke(obj);
+            if (v instanceof Number n) return n.longValue();
+        } catch (Throwable ignored) {
+        }
+        return 0L;
+    }
 }

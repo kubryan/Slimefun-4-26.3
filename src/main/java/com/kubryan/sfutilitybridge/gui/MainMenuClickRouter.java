@@ -89,10 +89,31 @@ final class MainMenuClickRouter {
                 openSubMenu(player, () -> new WarpMenu(plugin, player).open());
             }
             case "back" -> executeServiceAction(player, "back", () -> services.getBackService().teleportBack(player), true);
-            case "rtp" -> executeServiceAction(player, "rtp", () -> services.getRtpService().randomTeleport(player), true);
+            case "rtp" -> {
+                RtpService rtpService = services.getRtpService();
+                if (!rtpService.isEnabled()) {
+                    playErrorSound(player);
+                    BaseMenu.sendResult(plugin, player, ServiceResult.notEnabled());
+                    return;
+                }
+                boolean canTeleport = rtpService.getRemainingFreeUses(player) > 0
+                        || rtpService.getStoredUses(player) > 0
+                        || rtpService.getDiamondCost() <= 0
+                        || rtpService.countAvailableDiamonds(player) >= rtpService.getDiamondCost();
+                if (event.isRightClick() || !canTeleport) {
+                    playClickSound(player);
+                    openSubMenu(player, () -> new RtpMenu(plugin, player).open());
+                } else {
+                    executeServiceAction(player, "rtp", () -> rtpService.randomTeleport(player), true);
+                }
+            }
             case "player-info" -> {
                 playClickSound(player);
                 openSubMenu(player, () -> new PlayerInfoMenu(plugin, player).open());
+            }
+            case "honor-leaderboard" -> {
+                playClickSound(player);
+                openSubMenu(player, () -> new com.kubryan.sfutilitybridge.ranking.HonorLeaderboardMenu(plugin, player).open());
             }
             case "quick-sort-now" -> {
                 if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
@@ -101,6 +122,28 @@ final class MainMenuClickRouter {
                     return;
                 }
                 handleQuickSortNow(player);
+            }
+            case "shulker-open" -> {
+                var mgr = plugin.getShulkerOpenInHandManager();
+                if (mgr == null || !mgr.isFeatureEnabled()) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e界伏盒免放置開啟目前尚未啟用。");
+                    return;
+                }
+                playClickSound(player);
+                player.closeInventory();
+                mgr.tryOpenMainHandShulker(player, true);
+            }
+            case "jei-status" -> {
+                var jei = plugin.getJeiBridgeModule();
+                playClickSound(player);
+                if (jei != null && jei.isEnabled()) {
+                    player.sendMessage(colorizeItemText(
+                            "&a[JEI 協議橋接] &7狀態：&a已啟用 &8｜ &7支援 Fabric／NeoForge JEI 26.x 與 1.21.x 原版容器「+」號一鍵擺料（免裝伴侶模組，作弊模式："
+                                    + (jei.isAllowCheatMode() ? "&e限 OP" : "&7關閉") + "&8）"));
+                } else {
+                    player.sendMessage(colorizeItemText("&e[JEI 協議橋接] 目前尚未啟用。"));
+                }
             }
             case "soul-projection" -> {
                 SoulProjectionManager soulManager = plugin.getSoulProjectionManager();
@@ -315,6 +358,18 @@ final class MainMenuClickRouter {
                 }
                 playClickSound(player);
                 openSubMenu(player, () -> new TerminalShortcutEditorMenu(plugin, player, -1).open());
+            }
+            case "gui-theme" -> {
+                if (event.isRightClick()) {
+                    playClickSound(player);
+                    openSubMenu(player, () -> new GuiThemeMenu(plugin, player).open());
+                } else {
+                    GuiTheme next = GuiTheme.cycleFor(plugin, player);
+                    playToggleSound(player, true);
+                    player.sendActionBar(colorizeItemText(
+                            "&d[選單主題] &7已切換為 " + next.displayName() + " &8（右鍵可開啟 5 套預覽選單）"));
+                    reopenCurrentTab(player);
+                }
             }
             case "smart-alert" -> {
                 UUID uuid = player.getUniqueId();
