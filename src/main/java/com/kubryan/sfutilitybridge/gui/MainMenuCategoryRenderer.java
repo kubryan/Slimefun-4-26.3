@@ -267,9 +267,36 @@ final class MainMenuCategoryRenderer {
         registerTutorialButton(22);
         registerPonderButton(24);
 
-        // 下排（製作與收納，2 顆內縮錯位對稱：39 / 41）
-        registerQuickBackpackButton(39);
-        registerMaterialPlannerButton(41);
+        // 下排（製作、收納與通量電力，3 顆透氣置中：38 / 40 / 42，與上排呈 3＋3 完美對稱）
+        registerQuickBackpackButton(38);
+        registerMaterialPlannerButton(40);
+        registerFluxEnergyButton(42);
+    }
+
+    private void registerFluxEnergyButton(int slot) {
+        var flux = plugin.getFluxEnergyManager();
+        if (flux == null || !flux.isFeatureEnabled()) {
+            registerButton(null, "flux-energy", slot, Material.GRAY_DYE, "&c&l通量無線電力 &7(/flux)",
+                    List.of("&c（伺服器管理員已停用此功能）"));
+            return;
+        }
+        int accessible = flux.getAccessibleNetworks(viewer).size();
+        placeCustomIcon(
+                slot,
+                "flux-energy",
+                flux.getControllerMaterial(),
+                "&c&l通量無線電力 &7(/flux)",
+                List.of(
+                        "&7跨世界 0% 損耗 Slimefun 無線電力網路（仿 Flux）",
+                        "&7遠端監控即時流量、在線節點、緊急開關與解綁",
+                        "",
+                        "&7可檢視網路數：&e" + accessible + " &7條",
+                        "&8三件套可於黏液指南「物流與傳送」合成",
+                        "",
+                        "&e▸ 點擊開啟無線電力遠端監控面板"
+                ),
+                accessible > 0
+        );
     }
 
     void setupCollectionTab() {

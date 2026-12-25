@@ -10,6 +10,9 @@ import com.kubryan.sfutilitybridge.music.MusicCommand;
 import com.kubryan.sfutilitybridge.music.MusicModule;
 import com.kubryan.sfutilitybridge.alchemy.SoulFireAlchemyManager;
 import com.kubryan.sfutilitybridge.portal.PortalModule;
+import com.kubryan.sfutilitybridge.flux.FluxCommand;
+import com.kubryan.sfutilitybridge.flux.FluxEnergyManager;
+import com.kubryan.sfutilitybridge.inscription.SoulInscriptionManager;
 import com.kubryan.sfutilitybridge.anvil.AnvilPenaltyManager;
 import com.kubryan.sfutilitybridge.anvil.RepairCostCommand;
 import com.kubryan.sfutilitybridge.bedrock.BedrockFormManager;
@@ -148,6 +151,12 @@ final class PluginLifecycleCoordinator {
         if (plugin.portalModule != null) {
             plugin.portalModule.registerSlimefunItems();
         }
+        if (plugin.fluxEnergyManager != null) {
+            plugin.fluxEnergyManager.registerSlimefunItems();
+        }
+        if (plugin.soulInscriptionManager != null) {
+            plugin.soulInscriptionManager.registerSlimefunItems();
+        }
         startScheduledModules();
         // 所有 SFU Slimefun 物品註冊完成後，統一掛載 Slimefun 經驗研究解鎖
         SfuResearchRegistry.registerAll(plugin);
@@ -245,6 +254,10 @@ final class PluginLifecycleCoordinator {
         plugin.terminalShortcutStore = new com.kubryan.sfutilitybridge.gui.TerminalShortcutStore(plugin);
         plugin.portalModule = new PortalModule(plugin);
         plugin.portalModule.initializeDatabase();
+        plugin.fluxEnergyManager = new FluxEnergyManager(plugin);
+        plugin.fluxEnergyManager.initializeDatabase();
+        plugin.soulInscriptionManager = new SoulInscriptionManager(plugin);
+        plugin.soulInscriptionManager.initializeDatabase();
         plugin.squadModule = new com.kubryan.sfutilitybridge.squad.SquadModule(plugin);
         plugin.squadModule.initializeDatabase();
         plugin.moduleRegistry.register(plugin.squadModule);
@@ -322,6 +335,9 @@ final class PluginLifecycleCoordinator {
         pm.registerEvents(plugin.researchSyncManager, plugin);
         pm.registerEvents(plugin.linkedInventoryManager, plugin);
         pm.registerEvents(plugin.chunkLoaderManager, plugin);
+        pm.registerEvents(plugin.fluxEnergyManager, plugin);
+        pm.registerEvents(plugin.soulInscriptionManager, plugin);
+        pm.registerEvents(plugin.soulInscriptionManager.getEffectListener(), plugin);
         pm.registerEvents(plugin.tutorialManager, plugin);
         pm.registerEvents(plugin.leashEnhancementManager, plugin);
         pm.registerEvents(plugin.farmManagerService, plugin);
@@ -551,6 +567,12 @@ final class PluginLifecycleCoordinator {
             rankCommand.setExecutor(rc);
             rankCommand.setTabCompleter(rc);
         }
+        PluginCommand fluxCommand = plugin.getCommand("flux");
+        if (fluxCommand != null) {
+            var fc = new FluxCommand(plugin);
+            fluxCommand.setExecutor(fc);
+            fluxCommand.setTabCompleter(fc);
+        }
     }
 
     private void startScheduledModules() {
@@ -572,6 +594,12 @@ final class PluginLifecycleCoordinator {
         plugin.fishingManager.start();
         plugin.soulFireAlchemyManager.start();
         plugin.portalModule.start();
+        if (plugin.fluxEnergyManager != null) {
+            plugin.fluxEnergyManager.start();
+        }
+        if (plugin.soulInscriptionManager != null) {
+            plugin.soulInscriptionManager.start();
+        }
         if (plugin.itemCleanupManager != null) {
             plugin.itemCleanupManager.start();
         }
@@ -610,6 +638,8 @@ final class PluginLifecycleCoordinator {
             if (plugin.fishingManager != null) plugin.fishingManager.reload();
         });
         plugin.moduleRegistry.register(plugin.portalModule);
+        plugin.moduleRegistry.register(plugin.fluxEnergyManager);
+        plugin.moduleRegistry.register(plugin.soulInscriptionManager);
         plugin.moduleRegistry.registerSimple("chat", "聊天物品展示", () -> {
             if (plugin.chatItemShowcaseManager != null) plugin.chatItemShowcaseManager.reload();
         });
@@ -736,6 +766,8 @@ final class PluginLifecycleCoordinator {
         if (plugin.soulFireAlchemyManager != null) plugin.soulFireAlchemyManager.reload();
         if (plugin.xpOrbManager != null) plugin.xpOrbManager.reload();
         if (plugin.portalModule != null) plugin.portalModule.reload();
+        if (plugin.fluxEnergyManager != null) plugin.fluxEnergyManager.reload();
+        if (plugin.soulInscriptionManager != null) plugin.soulInscriptionManager.reload();
         if (plugin.squadModule != null) plugin.squadModule.reload();
         if (plugin.itemCleanupManager != null) plugin.itemCleanupManager.reload();
         if (plugin.woolDyeInPlaceManager != null) plugin.woolDyeInPlaceManager.reload();
@@ -880,6 +912,12 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.portalModule != null) {
             runShutdownSafely("PortalModule", plugin.portalModule::shutdown);
+        }
+        if (plugin.fluxEnergyManager != null) {
+            runShutdownSafely("FluxEnergyManager", plugin.fluxEnergyManager::shutdown);
+        }
+        if (plugin.soulInscriptionManager != null) {
+            runShutdownSafely("SoulInscriptionManager", plugin.soulInscriptionManager::shutdown);
         }
         if (plugin.squadModule != null) {
             runShutdownSafely("SquadModule", plugin.squadModule::shutdown);

@@ -41,6 +41,9 @@ research:
       fishing_modules: 25
       chunk_loader_basic: 25
       chunk_loader_advanced: 35
+      portal_network: 25
+      flux_wireless_energy: 35
+      soul_inscription_forge: 30
 
 xp-bank:
   enabled: true

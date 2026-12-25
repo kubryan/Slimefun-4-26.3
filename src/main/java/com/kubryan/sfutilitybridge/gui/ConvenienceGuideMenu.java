@@ -362,6 +362,8 @@ public final class ConvenienceGuideMenu extends BaseMenu {
         boolean portalOn = plugin.getPortalModule() != null && plugin.getPortalModule().isEnabled();
         boolean boxOn = plugin.getCardboardBoxModule() != null && plugin.getCardboardBoxModule().isEnabled();
         boolean agroOn = plugin.getAgroMachineService() != null && plugin.getAgroMachineService().isFeatureEnabled();
+        boolean fluxOn = plugin.getFluxEnergyManager() != null && plugin.getFluxEnergyManager().isFeatureEnabled();
+        boolean forgeOn = plugin.getSoulInscriptionManager() != null && plugin.getSoulInscriptionManager().isFeatureEnabled();
 
         return List.of(
                 new GuideCard(Material.BLAST_FURNACE, "&6&l熔爐原料格守衛", furnaceOn, List.of(
@@ -409,7 +411,20 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                         "&f▪ 農場管理器 &7（圍欄繁殖＋超量擊殺＋經驗儲槽）",
                         "&f▪ 農田管理器 &7＋ &b溫室灑水器 &7（9×9 疊放自動收割催熟）",
                         "&f▪ 牧場採集機 &7| &f林業管理器 &7| &3自動漁網"
-                ), null, false)
+                ), null, false),
+                new GuideCard(Material.SCULK_CATALYST, "&c&l通量無線電力網路", fluxOn, List.of(
+                        "&7於黏液指南「&b物流與傳送&7」合成三件套（強制總控制台）：",
+                        "&f▪ &7跨世界 &a0% 損耗 &7無線傳電，支援能源網與 &f單機 6 面直充",
+                        "&f▪ &7內建優先級公平分電、防同網迴路與私人／小隊／密碼共享",
+                        "",
+                        "&e▸ 點擊開啟 /flux 遠端監控面板"
+                ), "open:flux", true),
+                new GuideCard(Material.SCULK_SHRIEKER, "&3&l鑄魂銘刻台 (3×3×2)", forgeOn, List.of(
+                        "&7於黏液指南「&b物流與傳送&7」查看 3×3×2 祭壇與供電核心：",
+                        "&f▪ &7消耗同部位 Slimefun 盔甲，將效果銘刻至原版盔甲（數值不變）",
+                        "&f▪ &7支援藥水甲、防化／養蜂 4 件混穿與本體特殊機能甲（不含飛行／太空）",
+                        "&8支援 Ponder 3D 教學、斷電暫停不吃料、砂輪保留銘刻"
+                ), "open:ponder", false)
         );
     }
 
@@ -679,6 +694,15 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                                     + " &8（作弊模式：" + (jei.isAllowCheatMode() ? "&e限 OP" : "&7關閉") + "&8）"));
                 } else {
                     viewer.sendMessage(colorizeItemText("&e[JEI 協議橋接] 目前尚未啟用。"));
+                }
+            }
+            case "open:flux" -> {
+                var flux = plugin.getFluxEnergyManager();
+                if (flux != null && flux.isFeatureEnabled()) {
+                    playClickSound(viewer);
+                    flux.openRemoteOverview(viewer);
+                } else {
+                    playErrorSound(viewer);
                 }
             }
             default -> {

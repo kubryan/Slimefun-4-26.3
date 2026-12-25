@@ -1,8 +1,16 @@
-# SFUtilityBridge 通量無線電力網路（Flux Wireless Energy）設計規格書
+# SFUtilityBridge 通量無線電力網路（Flux Wireless Energy）設計規格書（✅ 已實作）
 
-> 狀態：📝 設計定案（待實作）
+> 狀態：✅ 已實作（完成日期：2026-12-25，驗證：`.\gradlew.bat build --no-daemon` → `BUILD SUCCESSFUL in 27s`，零新增編譯警告，`FluxEnergyTest` 與全數 JUnit 5 離線測試通過）
 > 適用版本：Paper / Purpur `26.3`、Java `25`、Slimefun4 `RC-37`、Floodgate / Geyser 雙端相容
 > 歸屬分類：Slimefun 指南 `SFUtilityBridge 擴充總覽 → 物流與傳送（SfuSubCategory.LOGISTICS）`
+
+### 訪談定案修訂紀錄（2026-12-25）
+- **外觀載體**：三件套改用原版完整方塊（`SCULK_CATALYST` 總控制台、`WAXED_OXIDIZED_COPPER_BULB` 輸入點、`WAXED_COPPER_BULB` 輸出點，且銅燈運作時自動亮燈、停機熄燈；可於 `gameplay/storage.yml` 自訂覆寫），兼顧基岩版最佳 FPS 與零撞塊、零爆炸風險。
+- **緩衝電量池**：單網路預設緩衝池由 `200,000 J` 調高至 **`500,000 J`**（維持精簡三件套，不增設第四種儲電方塊）。
+- **防同網回流迴路**：Point 計算 `EnergyNet` 需求時強制排除所有 `SFU_FLUX_PLUG`；同能源網偵測到同網路 Plug＋Point 時立即暫停回流並於 GUI／Jade HUD 顯示迴路警告。
+- **拆裝與小隊退隊**：拆下 Plug／Point 還原為乾淨可堆疊物品；刪除網路須二次確認並清空殘餘緩衝電量；`SQUAD` 隊友退隊後即刻撤銷編輯權，既有節點維持供電且擁有者可遠端一鍵解綁。
+- **遠端監控 `/flux` 與主選單整合**：新增 `/flux`（別名 `/fluxnet`、`/fe`）與主選單「黏液科技」下排對稱入口，支援遠端檢視流量／在線節點數、遠端緊急切換總開關與遠端解綁節點。
+- **領地權限對齊**：放置檢查 `PLACE`、破壞檢查 `DESTROY` + `SF_MACHINE_BREAK`、操作介面檢查 `USE` + `SF_MACHINE_USE`；研究項目 `flux_wireless_energy` 編號 `850017`（預設 35 級）。
 
 ---
 

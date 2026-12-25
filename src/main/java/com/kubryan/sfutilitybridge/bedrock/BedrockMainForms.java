@@ -472,6 +472,16 @@ final class BedrockMainForms {
                         manager.openPlannerHomeForm(player);
                     });
                 }
+
+                var fluxMgr = plugin.getFluxEnergyManager();
+                if (fluxMgr != null && fluxMgr.isFeatureEnabled()) {
+                    int fluxCount = fluxMgr.getAccessibleNetworks(player).size();
+                    buttons.add("§c§l[電力] 通量無線電力 (/flux)§r\n§8可檢視 " + fluxCount + " 條網路 · 遠端流量監控、緊急開關與解綁");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        fluxMgr.openRemoteOverview(player);
+                    });
+                }
             }
             case COLLECTION -> {
                 QuestManager questManager = plugin.getQuestManager();
@@ -1396,7 +1406,9 @@ final class BedrockMainForms {
                         "§3§l5. 區塊加載器（燃料緩存＆預警）§r\n§7黏液「物流與傳送」合成，維持領地內機器運作；27 格燃料緩存區自動續航，低燃料或耗盡時自動於遊戲內＋已綁定 Discord 私訊提醒。",
                         "§5§l6. 科技傳送門網路§r\n§7黏液「物流與傳送」合成傳送門節點，支援跨點傳送與小隊授權共用。",
                         "§e§l7. 領地搬家「方塊打包箱」§r\n§7黏液「物流與傳送」合成：右鍵領地內白名單容器包成地上紙箱方塊，挖下搬到新位置自動還原（嚴禁界伏盒／背包套娃）。",
-                        "§a§l8. 自動化農牧系統§r\n§7黏液「自動化農牧」可合成：農場管理器、農田管理器、溫室灑水器、牧場採集機、林業管理器與自動漁網。"
+                        "§a§l8. 自動化農牧系統§r\n§7黏液「自動化農牧」可合成：農場管理器、農田管理器、溫室灑水器、牧場採集機、林業管理器與自動漁網。",
+                        "§c§l9. 通量無線電力網路 (/flux)§r\n§7黏液「物流與傳送」合成總控制台、輸入點、輸出點：跨世界 0% 損耗傳電、支援 Slimefun 能源網與單機 6 面直充、防同網迴路與私人／小隊／密碼共享。",
+                        "§3§l10. 鑄魂銘刻台 (3×3×2 多方塊)§r\n§7黏液「物流與傳送」合成供電核心並依指南／Ponder 擺出祭壇：消耗同部位 Slimefun 盔甲將效果銘刻至原版盔甲（保留原版外觀、數值、附魔與改名；不含飛行／太空裝）。"
                 );
             }
             case 3 -> {

@@ -1,7 +1,15 @@
-# SFUtilityBridge 鑄魂銘刻台設計
+# SFUtilityBridge 鑄魂銘刻台設計（✅ 已實作）
 
+> 狀態：✅ 已實作（完成日期：2026-12-25，驗證：`.\gradlew.bat build --no-daemon` → `BUILD SUCCESSFUL in 26s`，零新增編譯警告，`SoulInscriptionTest` 與全數 JUnit 5 離線測試通過）
 > 定案日期：2026-12-25，同伴逐項拍板。名稱「鑄魂銘刻台」為同伴選定。
-> 定位：多方塊結構機器。以原版裝備為基底，消耗一件同部位 Slimefun 裝備，把該 Slimefun 裝備的「效果」銘刻到原版裝備上；合成後不增加數值，只增加 Slimefun 裝備的效果。
+> 定位：3×3×2 多方塊結構祭壇（`SFU_SOUL_INSCRIPTION_FORGE`）＋中央供電核心（`SFU_SOUL_FORGE_CORE`，外觀 `SCULK_SHRIEKER` 鎖定 `can_summon=false`）。以原版四部位盔甲為基底，消耗一件同部位 Slimefun 盔甲，把該 Slimefun 盔甲的效果銘刻到原版裝備上；合成後不增加數值，只增加效果。
+
+### 訪談定案修訂紀錄（2026-12-25）
+- **多方塊＋供電核心架構**：3×3×2 精巧鑄魂祭壇（底層四角哭泣黑曜石／四邊拋光黑石磚／中央靈魂土；上層四角靈魂燈籠／中央 `SFU_SOUL_FORGE_CORE`），相容 Slimefun 能源網與通量輸出點直充，自動接通板手診斷與 Ponder 3D 動畫。
+- **加工與研究**：預設 `enabled: true`（關閉時銘刻台停用且既有銘刻效果暫停、保留 PDC）；單次 20 秒、512 J/sf-tick（總計 20,480 J）；研究項目 `soul_inscription_forge`（`#850018`，預設 30 級）。
+- **可銘刻效果清單與混穿**：自動支援全插件 `SlimefunArmorPiece` 通用藥水效果＋本體特殊機能甲（防化輻射 4 件套裝、養蜂 4 件套裝、農夫鞋、踐踏靴、終界靴、長墜靴、太陽能頭盔、鞘翅頭盔）；支援「實裝＋銘刻裝」混穿滿 4 件觸發套裝防護；內建黑名單排除噴射背包、噴射靴、降落傘、太空衣、彩虹裝。
+- **移除過時依賴**：移除已刪除之詞綴／地牢／保險鎖定假設，於 `LoreSectionCoordinator` 新增獨立 `Section.SOUL_INSCRIPTION` 區段。
+- **雙端操作**：統一 27 格 `GuiTheme` 單擊介面（下方背包單擊直接放料），搭配世界核心上方漂浮 `ItemDisplay`＋`TextDisplay` 全息進度條＋靈魂粒子（基岩自動降密）。
 
 ## 1. 定案規則
 

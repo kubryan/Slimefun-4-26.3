@@ -41,6 +41,7 @@ public class BedrockFormManager {
     private final BedrockBiomeCompassForms biomeCompassForms;
     private final BedrockMusicForms musicForms;
     private final BedrockPonderForms ponderForms;
+    private final BedrockFluxForms fluxForms;
 
     public BedrockFormManager(SFUtilityBridge plugin) {
         this.support = new BedrockFormSupport(plugin);
@@ -59,6 +60,7 @@ public class BedrockFormManager {
         this.biomeCompassForms = new BedrockBiomeCompassForms(support);
         this.musicForms = new BedrockMusicForms(support);
         this.ponderForms = new BedrockPonderForms(support);
+        this.fluxForms = new BedrockFluxForms(support, this);
     }
 
     // ==================== 生命週期與可用性 ====================
@@ -161,6 +163,20 @@ public class BedrockFormManager {
 
     public boolean openRtpForm(Player player) {
         return teleportForms.openRtpForm(player);
+    }
+
+    // ==================== 通量無線電力網路 ====================
+
+    public boolean openFluxControllerForm(Player player, String controllerBlockKey) {
+        return fluxForms.openFluxControllerForm(player, controllerBlockKey);
+    }
+
+    public boolean openFluxNodeForm(Player player, String nodeBlockKey) {
+        return fluxForms.openFluxNodeForm(player, nodeBlockKey);
+    }
+
+    public boolean openFluxRemoteOverviewForm(Player player) {
+        return fluxForms.openFluxRemoteOverviewForm(player);
     }
 
     // ==================== 領地管理 ====================

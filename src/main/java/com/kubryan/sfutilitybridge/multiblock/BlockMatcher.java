@@ -201,6 +201,10 @@ public interface BlockMatcher {
     }
 
     static BlockMatcher slimefun(String slimefunId, String fallbackDisplayName) {
+        return slimefun(slimefunId, fallbackDisplayName, null);
+    }
+
+    static BlockMatcher slimefun(String slimefunId, String fallbackDisplayName, @Nullable Material previewBlockMaterial) {
         String id = Objects.requireNonNull(slimefunId, "slimefunId").trim().toUpperCase(Locale.ROOT);
         return new BlockMatcher() {
             @Override
@@ -237,7 +241,19 @@ public interface BlockMatcher {
                     }
                 } catch (Throwable ignored) {
                 }
-                return new ItemStack(Material.BARRIER);
+                Material fallback = (previewBlockMaterial != null && previewBlockMaterial.isItem())
+                        ? previewBlockMaterial
+                        : Material.BARRIER;
+                return new ItemStack(fallback);
+            }
+
+            @Override
+            public Material previewBlockMaterial() {
+                if (previewBlockMaterial != null) {
+                    return previewBlockMaterial;
+                }
+                ItemStack rep = representativeItem();
+                return (rep != null) ? rep.getType() : Material.STONE;
             }
 
             @Override

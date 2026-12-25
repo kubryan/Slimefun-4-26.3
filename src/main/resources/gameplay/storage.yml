@@ -66,3 +66,34 @@ chunk-loader:
     GOLDEN_CARROT: 300
     GOLDEN_APPLE: 1200
     ENCHANTED_GOLDEN_APPLE: 7200
+
+# 通量無線電力網路（仿 Flux Networks，跨世界 0% 損耗、強制總控制台、支援能源網＋單機 6 面直充）
+flux-energy:
+  enabled: true
+  # 每位玩家最多可建立幾條無線電力網路
+  max-networks-per-player: 5
+  # 單一網路最多可綁定的輸入點（Plug）與輸出點（Point）總數
+  max-nodes-per-network: 64
+  # 單網路內建緩衝電量池上限（J，預設 500,000 J 原版平衡）
+  network-buffer-capacity: 500000
+  # 單節點每 Slimefun tick（約 0.5 秒）最高傳輸上限（J，預設 16,384 ≈ 32.7K J/s）
+  max-transfer-per-tick: 16384
+  # 是否強制總控制台所在區塊必須保持載入才運作（false = 只要總控制台存在且開啟即運作）
+  require-controller-chunk-loaded: false
+  # 是否允許 Point 在周圍沒有能源調節器時自動 6 面鄰接直充單台機器
+  allow-adjacent-direct-charge: true
+  # 原版完整方塊外觀材質（零爆炸風險、與儲物／傳送門／區塊加載器零撞塊，可自訂覆寫）
+  materials:
+    controller: SCULK_CATALYST
+    plug: WAXED_OXIDIZED_COPPER_BULB
+    point: WAXED_COPPER_BULB
+
+# 鑄魂銘刻台（3×3×2 多方塊祭壇：將同部位 Slimefun 盔甲效果銘刻至原版盔甲，數值不變）
+soul-inscription:
+  enabled: true
+  # 單次鑄魂耗時（秒，預設 20 秒 = 40 sf-ticks）
+  process-seconds: 20
+  # 每 Slimefun tick（約 0.5 秒）耗電（J，預設 512 J → 總計 20,480 J）
+  energy-per-sf-tick: 512
+  # 額外禁止銘刻的 Slimefun 盔甲 ID 黑名單（內建已排除所有噴射背包／噴射靴／降落傘／太空衣／彩虹裝）
+  blacklist-ids: []

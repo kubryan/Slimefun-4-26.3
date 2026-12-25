@@ -115,6 +115,16 @@ final class MainMenuClickRouter {
                 playClickSound(player);
                 openSubMenu(player, () -> new com.kubryan.sfutilitybridge.ranking.HonorLeaderboardMenu(plugin, player).open());
             }
+            case "flux-energy" -> {
+                var flux = plugin.getFluxEnergyManager();
+                if (flux == null || !flux.isFeatureEnabled()) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e通量無線電力網路目前已停用。");
+                    return;
+                }
+                playClickSound(player);
+                openSubMenu(player, () -> flux.openRemoteOverview(player));
+            }
             case "quick-sort-now" -> {
                 if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
                     playErrorSound(player);

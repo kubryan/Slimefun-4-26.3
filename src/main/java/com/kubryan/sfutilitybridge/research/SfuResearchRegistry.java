@@ -7,6 +7,8 @@ import com.kubryan.sfutilitybridge.farm.AgroMachineType;
 import com.kubryan.sfutilitybridge.farm.FarmManagerService;
 import com.kubryan.sfutilitybridge.fishing.FishingRodModule;
 import com.kubryan.sfutilitybridge.fishing.FishingSlimefunRegistry;
+import com.kubryan.sfutilitybridge.flux.FluxModels;
+import com.kubryan.sfutilitybridge.inscription.SoulInscriptionModels;
 import com.kubryan.sfutilitybridge.multiblock.MultiblockWrenchItem;
 import com.kubryan.sfutilitybridge.portal.PortalFrameValidator;
 import com.kubryan.sfutilitybridge.storage.StorageNodeType;
@@ -160,6 +162,27 @@ public final class SfuResearchRegistry {
                         List.of(
                                 PortalFrameValidator.FRAME_ITEM_ID,
                                 PortalFrameValidator.CORE_ITEM_ID
+                        )
+                ),
+                new ResearchSpec(
+                        "flux_wireless_energy",
+                        850017,
+                        "通量無線電力網路",
+                        35,
+                        List.of(
+                                FluxModels.CONTROLLER_ID,
+                                FluxModels.PLUG_ID,
+                                FluxModels.POINT_ID
+                        )
+                ),
+                new ResearchSpec(
+                        "soul_inscription_forge",
+                        850018,
+                        "鑄魂銘刻台",
+                        30,
+                        List.of(
+                                SoulInscriptionModels.FORGE_CORE_ID,
+                                SoulInscriptionModels.FORGE_MULTIBLOCK_ID
                         )
                 )
         );

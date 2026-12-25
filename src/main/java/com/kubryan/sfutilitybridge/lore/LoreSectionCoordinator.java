@@ -25,11 +25,13 @@ public final class LoreSectionCoordinator {
     public enum Section {
         SPECIAL_ENCHANT,
         AFFIX,
+        SOUL_INSCRIPTION,
         FOOD_TOOLTIP
     }
 
     /** 新版區段隱形標記（使用 Adventure Component insertion 中繼欄位，渲染寬度絕對為 0、絕不出現 Unifont [ZWSP] 方框） */
     public static final String AFFIX_INSERTION = "sfu_sec:affix";
+    public static final String SOUL_INSCRIPTION_INSERTION = "sfu_sec:soul_inscription";
     public static final String FOOD_INSERTION = "sfu_sec:food";
     public static final String SPECIAL_ENCHANT_INSERTION = "sfu_sec:special_enchant";
 
@@ -91,6 +93,7 @@ public final class LoreSectionCoordinator {
         List<Component> specialLines = new ArrayList<>();
         List<Component> baseLines = new ArrayList<>();
         List<Component> affixLines = new ArrayList<>();
+        List<Component> soulInscriptionLines = new ArrayList<>();
         List<Component> foodLines = new ArrayList<>();
 
         if (existingLore != null) {
@@ -103,6 +106,8 @@ public final class LoreSectionCoordinator {
                     specialLines.add(line);
                 } else if (detected == Section.AFFIX) {
                     affixLines.add(line);
+                } else if (detected == Section.SOUL_INSCRIPTION) {
+                    soulInscriptionLines.add(line);
                 } else if (detected == Section.FOOD_TOOLTIP) {
                     foodLines.add(line);
                 } else {
@@ -115,15 +120,17 @@ public final class LoreSectionCoordinator {
         switch (targetSection) {
             case SPECIAL_ENCHANT -> specialLines = markedReplacement;
             case AFFIX -> affixLines = markedReplacement;
+            case SOUL_INSCRIPTION -> soulInscriptionLines = markedReplacement;
             case FOOD_TOOLTIP -> foodLines = markedReplacement;
         }
 
         List<Component> merged = new ArrayList<>(
-                specialLines.size() + baseLines.size() + affixLines.size() + foodLines.size()
+                specialLines.size() + baseLines.size() + affixLines.size() + soulInscriptionLines.size() + foodLines.size()
         );
         merged.addAll(specialLines);
         merged.addAll(baseLines);
         merged.addAll(affixLines);
+        merged.addAll(soulInscriptionLines);
         merged.addAll(foodLines);
         return merged;
     }
@@ -139,6 +146,7 @@ public final class LoreSectionCoordinator {
         String tag = switch (section) {
             case SPECIAL_ENCHANT -> SPECIAL_ENCHANT_INSERTION;
             case AFFIX -> AFFIX_INSERTION;
+            case SOUL_INSCRIPTION -> SOUL_INSCRIPTION_INSERTION;
             case FOOD_TOOLTIP -> FOOD_INSERTION;
         };
         for (Component line : lines) {
@@ -157,6 +165,9 @@ public final class LoreSectionCoordinator {
         String ins = line.insertion();
         if (AFFIX_INSERTION.equals(ins)) {
             return Section.AFFIX;
+        }
+        if (SOUL_INSCRIPTION_INSERTION.equals(ins)) {
+            return Section.SOUL_INSCRIPTION;
         }
         if (FOOD_INSERTION.equals(ins)) {
             return Section.FOOD_TOOLTIP;

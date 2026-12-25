@@ -3,6 +3,8 @@ package com.kubryan.sfutilitybridge;
 import com.kubryan.sfutilitybridge.alchemy.SoulFireAlchemyManager;
 import com.kubryan.sfutilitybridge.xp.XpOrbManager;
 import com.kubryan.sfutilitybridge.portal.PortalModule;
+import com.kubryan.sfutilitybridge.flux.FluxEnergyManager;
+import com.kubryan.sfutilitybridge.inscription.SoulInscriptionManager;
 import com.kubryan.sfutilitybridge.cleanup.ItemCleanupManager;
 import com.kubryan.sfutilitybridge.cleanup.LegacyItemRollbackService;
 import com.kubryan.sfutilitybridge.squad.SquadModule;
@@ -168,6 +170,8 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     XpOrbManager xpOrbManager;
     com.kubryan.sfutilitybridge.gui.TerminalShortcutStore terminalShortcutStore;
     PortalModule portalModule;
+    FluxEnergyManager fluxEnergyManager;
+    SoulInscriptionManager soulInscriptionManager;
     SquadModule squadModule;
     ItemCleanupManager itemCleanupManager;
     LegacyItemRollbackService legacyItemRollbackService;
@@ -295,6 +299,8 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public XpOrbManager getXpOrbManager() { return xpOrbManager; }
     public com.kubryan.sfutilitybridge.gui.TerminalShortcutStore getTerminalShortcutStore() { return terminalShortcutStore; }
     public PortalModule getPortalModule() { return portalModule; }
+    public FluxEnergyManager getFluxEnergyManager() { return fluxEnergyManager; }
+    public SoulInscriptionManager getSoulInscriptionManager() { return soulInscriptionManager; }
     public SquadModule getSquadModule() { return squadModule; }
     public ItemCleanupManager getItemCleanupManager() { return itemCleanupManager; }
     public LegacyItemRollbackService getLegacyItemRollbackService() { return legacyItemRollbackService; }

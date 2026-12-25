@@ -899,6 +899,68 @@ public class JadeHudManager implements Listener {
                     };
                     customInfoAdded = true;
                 }
+            } else if ((com.kubryan.sfutilitybridge.flux.FluxModels.CONTROLLER_ID.equals(sfItem.getId())
+                    || com.kubryan.sfutilitybridge.flux.FluxModels.PLUG_ID.equals(sfItem.getId())
+                    || com.kubryan.sfutilitybridge.flux.FluxModels.POINT_ID.equals(sfItem.getId()))
+                    && plugin.getConfig().getBoolean("hud.show-sfu-module-details", true)
+                    && plugin.getFluxEnergyManager() != null) {
+                var flux = plugin.getFluxEnergyManager();
+                var node = flux.getNodeAt(block.getLocation());
+                if (node != null) {
+                    var net = (node.getNetworkId() != null) ? flux.getNetwork(node.getNetworkId()) : null;
+                    var state = (net != null) ? flux.evaluateRuntimeState(net) : null;
+                    title = title.append(BaseMenu.colorizeItemText(
+                            formatFluxHudSuffix(node, net, state, flux.getNetworkBufferCapacity())
+                    ));
+                    if (net != null && flux.getNetworkBufferCapacity() > 0L) {
+                        barProgress = (float) Math.max(0.0, Math.min(1.0,
+                                (double) net.getBufferEnergy() / flux.getNetworkBufferCapacity()));
+                    }
+                    if (node.isLoopWarning()) {
+                        barColor = BossBar.Color.RED;
+                    } else if (net == null || state == null || !state.isOperational()) {
+                        barColor = BossBar.Color.RED;
+                    } else if (!node.isEnabled()) {
+                        barColor = BossBar.Color.WHITE;
+                    } else {
+                        barColor = switch (node.getNodeType()) {
+                            case CONTROLLER -> BossBar.Color.PURPLE;
+                            case PLUG -> BossBar.Color.GREEN;
+                            case POINT -> BossBar.Color.BLUE;
+                        };
+                    }
+                    customInfoAdded = true;
+                }
+            } else if (com.kubryan.sfutilitybridge.inscription.SoulInscriptionModels.FORGE_CORE_ID.equals(sfItem.getId())
+                    && plugin.getConfig().getBoolean("hud.show-sfu-module-details", true)
+                    && plugin.getSoulInscriptionManager() != null) {
+                var sim = plugin.getSoulInscriptionManager();
+                var session = sim.getSession(com.kubryan.sfutilitybridge.inscription.SoulInscriptionModels.makeBlockKey(block.getLocation()));
+                int charge = (session != null) ? sim.getCoreStoredEnergy(session) : 0;
+                int cap = sim.getCoreCapacity();
+                if (session != null && session.getOutputItem() != null) {
+                    title = title.append(BaseMenu.colorizeItemText(" &8| &a✔ 鑄魂完成，點擊領取"));
+                    barProgress = 1.0f;
+                    barColor = BossBar.Color.GREEN;
+                } else if (session != null && session.isRunning()) {
+                    int pct = (int) Math.round(session.progressRatio() * 100.0);
+                    title = title.append(BaseMenu.colorizeItemText(
+                            session.isPausedNoPower()
+                                    ? (" &8| &c⚡ 電力不足暫停 &f" + pct + "%")
+                                    : (" &8| &3✦ 鑄魂中 &b" + pct + "% &8| &b" + charge + " J")
+                    ));
+                    barProgress = (float) session.progressRatio();
+                    barColor = session.isPausedNoPower() ? BossBar.Color.RED : BossBar.Color.BLUE;
+                } else {
+                    boolean intact = sim.isStructureComplete(block);
+                    title = title.append(BaseMenu.colorizeItemText(
+                            intact ? (" &8| &a結構就緒 &8| &b" + charge + "&8/&f" + cap + " J")
+                                   : " &8| &e祭壇結構未完成（3×3×2）"
+                    ));
+                    barProgress = cap > 0 ? Math.min(1.0f, (float) charge / cap) : 0.0f;
+                    barColor = intact ? BossBar.Color.BLUE : BossBar.Color.YELLOW;
+                }
+                customInfoAdded = true;
             } else if (plugin.getAgroMachineService() != null) {
                 var rec = plugin.getAgroMachineService().getMachineAt(block);
                 if (rec != null) {
@@ -1201,6 +1263,52 @@ public class JadeHudManager implements Listener {
                 ? "&c0秒"
                 : "&f" + com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager.formatDuration(remainRealSeconds);
         return " &8| " + stateText + " &8| &b" + rangeShort + " &8| &7餘 " + remainStr;
+    }
+
+    /**
+     * 純邏輯格式化通量無線電力方塊之 Jade HUD 狀態後綴（便於離線測試）。
+     */
+    public static String formatFluxHudSuffix(
+            com.kubryan.sfutilitybridge.flux.FluxModels.FluxNode node,
+            com.kubryan.sfutilitybridge.flux.FluxModels.FluxNetwork net,
+            com.kubryan.sfutilitybridge.flux.FluxModels.NetworkRuntimeState state,
+            long bufferCapacity
+    ) {
+        if (node == null) {
+            return "";
+        }
+        if (net == null) {
+            return " &8| &c尚未綁定網路";
+        }
+        if (node.isLoopWarning()) {
+            return " &8| &7網:" + net.getColoredName() + " &8| &c⚠ 同網迴路暫停";
+        }
+        String netTag = " &8| &7網:" + net.getColoredName();
+        if (node.getNodeType() == com.kubryan.sfutilitybridge.flux.FluxModels.FluxNodeType.CONTROLLER) {
+            String stateStr = (state != null) ? state.badge() : "&c未知";
+            return netTag
+                    + " &8| " + stateStr
+                    + " &8| &b" + com.kubryan.sfutilitybridge.flux.FluxModels.formatEnergy(net.getBufferEnergy())
+                    + "&8/&f" + com.kubryan.sfutilitybridge.flux.FluxModels.formatEnergy(bufferCapacity)
+                    + " &8| &a+" + com.kubryan.sfutilitybridge.flux.FluxModels.formatRate(net.getInputJPerSec())
+                    + " &c-" + com.kubryan.sfutilitybridge.flux.FluxModels.formatRate(net.getOutputJPerSec());
+        }
+        if (state != null && !state.isOperational()) {
+            return netTag + " &8| " + state.badge();
+        }
+        if (!node.isEnabled()) {
+            return netTag + " &8| &7節點已停用";
+        }
+        if (node.getNodeType() == com.kubryan.sfutilitybridge.flux.FluxModels.FluxNodeType.PLUG) {
+            return netTag
+                    + " &8| &a輸入 +" + com.kubryan.sfutilitybridge.flux.FluxModels.formatRate(node.getTransferJPerSec())
+                    + " &8| &7優先 &e" + node.getPriority();
+        }
+        String modeTag = node.isDirectChargeMode() ? " &8(&b直充&8)" : "";
+        return netTag
+                + " &8| &b輸出 -" + com.kubryan.sfutilitybridge.flux.FluxModels.formatRate(node.getTransferJPerSec())
+                + modeTag
+                + " &8| &7優先 &e" + node.getPriority();
     }
 
     private String resolveHarvestSuffix(ItemStack tool, Block block) {
