@@ -3,6 +3,8 @@ package com.kubryan.sfutilitybridge.hud;
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.service.RtpService;
+import io.github.thebusybiscuit.slimefun4.api.geo.GEOResource;
+import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -54,6 +56,7 @@ public class SidebarInfoManager implements Listener {
     };
 
     private static final Map<String, String> BIOME_NAMES = createBiomeNameMap();
+    private final Map<String, String> dynamicGeoSummaryCache = new ConcurrentHashMap<>();
 
     private final SFUtilityBridge plugin;
     private final NamespacedKey toggleKey;
@@ -132,6 +135,7 @@ public class SidebarInfoManager implements Listener {
     public void reload() {
         loadConfig();
         prefsCache.clear();
+        dynamicGeoSummaryCache.clear();
         if (!featureEnabled) {
             shutdown();
             return;
@@ -153,6 +157,7 @@ public class SidebarInfoManager implements Listener {
         }
         boards.clear();
         prefsCache.clear();
+        dynamicGeoSummaryCache.clear();
     }
 
     private void stopTask() {
@@ -508,10 +513,11 @@ public class SidebarInfoManager implements Listener {
                     yield "&7生態：&e" + translateBiome(cachedBiomeId);
                 }
                 case GEO_RESOURCE -> {
+                    Biome biome = loc.getBlock().getBiome();
                     if (cachedBiomeId == null) {
-                        cachedBiomeId = resolveBiomeId(loc);
+                        cachedBiomeId = biome.getKey().getKey().toLowerCase(Locale.ROOT);
                     }
-                    yield "&7資源：&6" + resolveSlimefunGeoHint(cachedBiomeId);
+                    yield "&7資源：&6" + resolveDynamicSlimefunGeoHint(player, world, biome, cachedBiomeId);
                 }
                 case TIME_WEATHER -> "&7時間：&f" + formatTimeWeather(player, world, loc);
                 case LIGHT_LEVEL -> "&7光照：" + formatLightLevel(loc);
@@ -914,6 +920,61 @@ public class SidebarInfoManager implements Listener {
             }
         }
         return sb.toString().trim();
+    }
+
+    /**
+     * 動態查詢 Slimefun4 核心與全部已安裝擴充插件（SlimefunWarfare、TranscEndence、Galactifun、
+     * Wildernether、DynaTech 等）向 {@code Slimefun.getRegistry().getGEOResources()} 註冊之地理資源，
+     * 並依 {@code (世界維度, 生態域, Registry 註冊數)} 做記憶體快取，徹底消除終界／擴充資源盲區。
+     */
+    private String resolveDynamicSlimefunGeoHint(Player player, World world, Biome biome, String biomeId) {
+        if (world == null || biome == null || !Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+            return resolveSlimefunGeoHint(biomeId);
+        }
+        try {
+            var geoMap = Slimefun.getRegistry().getGEOResources();
+            if (geoMap == null || geoMap.isEmpty()) {
+                return resolveSlimefunGeoHint(biomeId);
+            }
+            World.Environment env = world.getEnvironment();
+            String cacheKey = env.name() + "|" + biomeId + "|" + geoMap.size();
+            String cached = dynamicGeoSummaryCache.get(cacheKey);
+            if (cached != null) {
+                return cached;
+            }
+
+            List<SlimefunHudBridgeHelper.GeoResourceEntry> entries = new ArrayList<>();
+            for (GEOResource resource : geoMap.values()) {
+                if (resource == null) {
+                    continue;
+                }
+                try {
+                    int supply = resource.getDefaultSupply(env, biome);
+                    if (supply > 0) {
+                        String rawName = null;
+                        try {
+                            rawName = resource.getName(player);
+                        } catch (Throwable ignored) {
+                        }
+                        if (rawName == null || rawName.isBlank()) {
+                            rawName = resource.getName();
+                        }
+                        String keyPath = resource.getKey() != null ? resource.getKey().getKey() : "";
+                        entries.add(new SlimefunHudBridgeHelper.GeoResourceEntry(keyPath, rawName, supply));
+                    }
+                } catch (Throwable ignored) {
+                    // 保護：個別擴充若尚未適配 1.21+/26.3 新生態域而不慎拋出例外，單獨跳過不影響其他資源
+                }
+            }
+            String formatted = SlimefunHudBridgeHelper.formatSidebarGeoSummary(entries, 2);
+            if (dynamicGeoSummaryCache.size() > 512) {
+                dynamicGeoSummaryCache.clear();
+            }
+            dynamicGeoSummaryCache.put(cacheKey, formatted);
+            return formatted;
+        } catch (Throwable ignored) {
+            return resolveSlimefunGeoHint(biomeId);
+        }
     }
 
     private static String resolveSlimefunGeoHint(String biomeId) {

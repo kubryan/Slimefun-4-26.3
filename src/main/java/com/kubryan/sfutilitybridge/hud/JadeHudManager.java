@@ -38,13 +38,8 @@ import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
 import io.github.thebusybiscuit.slimefun4.core.attributes.MachineProcessHolder;
 import io.github.thebusybiscuit.slimefun4.core.machines.MachineOperation;
 import io.github.thebusybiscuit.slimefun4.core.machines.MachineProcessor;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
-import org.bukkit.attribute.Attribute;
-import org.bukkit.attribute.AttributeInstance;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Animals;
-import org.bukkit.entity.Tameable;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
@@ -64,18 +59,19 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.RayTraceResult;
-import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
+
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.Objects;
 
 public class JadeHudManager implements Listener {
 
@@ -347,6 +343,26 @@ public class JadeHudManager implements Listener {
         if (hitBlock != null && !hitBlock.getType().isAir() && plugin.getConfig().getBoolean("hud.show-blocks", true)) {
             SlimefunItem sfBlock = resolveSlimefunItem(hitBlock.getLocation());
             if (sfBlock != null || isSlimefunBlock(hitBlock.getLocation())) {
+                // 1. SFU 自家高階機器（通量／鑄魂／區塊加載／粉碎磨坊／動能工坊／區塊破壞器／農牧機）
+                //    SlimeHUD 無法呈現其專屬狀態，故始終由 SFU 優先顯示 BossBar 進階 HUD
+                if (sfBlock != null && plugin.getConfig().getBoolean("hud.show-sfu-module-details", true)) {
+                    HudSnapshot sfuSnap = tryBuildSfuModuleSnapshot(hitBlock, sfBlock);
+                    if (sfuSnap != null) {
+                        return sfuSnap;
+                    }
+                }
+
+                // 2. 黏液擴充儲物（蓬鬆桶／無盡儲存／網路量子儲存／黏液多格箱）與電動刷怪籠進階 HUD
+                boolean showAddonDetails = plugin.getConfig().getBoolean("hud.show-addon-storage-details", true);
+                boolean addonOverrideSlimeHud = plugin.getConfig().getBoolean("hud.addon-details-override-slimehud", true);
+                if (sfBlock != null && showAddonDetails && (!yieldToSlimeHud || addonOverrideSlimeHud)) {
+                    HudSnapshot addonSnap = tryBuildSlimefunAddonSnapshot(hitBlock, sfBlock);
+                    if (addonSnap != null) {
+                        return addonSnap;
+                    }
+                }
+
+                // 3. 一般第三方黏液方塊：依設定禮讓 SlimeHUD，避免雙重重複顯示
                 if (yieldToSlimeHud) {
                     miningSessions.remove(player.getUniqueId());
                     return null;
@@ -818,6 +834,21 @@ public class JadeHudManager implements Listener {
     }
 
     private HudSnapshot buildSlimefunBlockSnapshot(Player player, Block block, SlimefunItem sfItem) {
+        // 優先分派 SFU 自家高階機器（修復 FluxPlug / FluxPoint / SoulForgeCore 等因實作 EnergyNetComponent
+        // 而被舊版 else-if 吞掉的死碼 Bug）
+        if (plugin.getConfig().getBoolean("hud.show-sfu-module-details", true)) {
+            HudSnapshot sfuSnap = tryBuildSfuModuleSnapshot(block, sfItem);
+            if (sfuSnap != null) {
+                return sfuSnap;
+            }
+        }
+        if (plugin.getConfig().getBoolean("hud.show-addon-storage-details", true)) {
+            HudSnapshot addonSnap = tryBuildSlimefunAddonSnapshot(block, sfItem);
+            if (addonSnap != null) {
+                return addonSnap;
+            }
+        }
+
         Component title = LegacyComponentSerializer.legacySection().deserialize(sfItem.getItemName());
         float barProgress = 1.0f;
         BossBar.Color barColor = BossBar.Color.PURPLE;
@@ -864,118 +895,290 @@ public class JadeHudManager implements Listener {
                 }
             }
         } else if (!isProcessing && !(sfItem instanceof MachineProcessHolder<?>)) {
-            boolean customInfoAdded = false;
-            if (com.kubryan.sfutilitybridge.farm.FarmManagerService.FARM_MANAGER_ID.equals(sfItem.getId())
-                    && plugin.getFarmManagerService() != null) {
-                var rec = plugin.getFarmManagerService().getFarmAt(block);
-                if (rec != null) {
-                    title = title.append(Component.text(" §8| " + (rec.isEnabled() ? "§a運作中" : "§7暫停")
-                            + " §8| §e經驗: §f" + rec.getStoredExp()));
-                    barColor = rec.isEnabled() ? BossBar.Color.GREEN : BossBar.Color.WHITE;
-                    customInfoAdded = true;
-                }
-            } else if ((com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager.BASIC_LOADER_ID.equals(sfItem.getId())
-                    || com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager.ADVANCED_LOADER_ID.equals(sfItem.getId()))
-                    && plugin.getConfig().getBoolean("hud.show-sfu-module-details", true)
-                    && plugin.getChunkLoaderManager() != null) {
-                var clm = plugin.getChunkLoaderManager();
-                var rec = clm.getLoaderAt(block);
-                if (rec != null) {
-                    var runtimeState = clm.getRuntimeState(rec);
-                    double remainReal = clm.computeTotalEffectiveRealSeconds(rec);
-                    int side = rec.getRadius() * 2 + 1;
-                    String rangeShort = side + "×" + side;
-                    title = title.append(BaseMenu.colorizeItemText(
-                            formatChunkLoaderHudSuffix(runtimeState, rangeShort, remainReal)
-                    ));
-                    double burn = Math.max(0.1, clm.getBurnMultiplier(rec.getRadius()));
-                    double maxReal = Math.max(1.0, clm.getMaxFuelSeconds() / burn);
-                    barProgress = (float) Math.max(0.0, Math.min(1.0, remainReal / maxReal));
-                    barColor = switch (runtimeState) {
-                        case ACTIVE -> (remainReal <= 1800.0 ? BossBar.Color.YELLOW : BossBar.Color.GREEN);
-                        case OUT_OF_FUEL -> BossBar.Color.RED;
-                        case OWNER_OFFLINE -> BossBar.Color.YELLOW;
-                        case PAUSED -> BossBar.Color.WHITE;
-                    };
-                    customInfoAdded = true;
-                }
-            } else if ((com.kubryan.sfutilitybridge.flux.FluxModels.CONTROLLER_ID.equals(sfItem.getId())
-                    || com.kubryan.sfutilitybridge.flux.FluxModels.PLUG_ID.equals(sfItem.getId())
-                    || com.kubryan.sfutilitybridge.flux.FluxModels.POINT_ID.equals(sfItem.getId()))
-                    && plugin.getConfig().getBoolean("hud.show-sfu-module-details", true)
-                    && plugin.getFluxEnergyManager() != null) {
-                var flux = plugin.getFluxEnergyManager();
-                var node = flux.getNodeAt(block.getLocation());
-                if (node != null) {
-                    var net = (node.getNetworkId() != null) ? flux.getNetwork(node.getNetworkId()) : null;
-                    var state = (net != null) ? flux.evaluateRuntimeState(net) : null;
-                    title = title.append(BaseMenu.colorizeItemText(
-                            formatFluxHudSuffix(node, net, state, flux.getNetworkBufferCapacity())
-                    ));
-                    if (net != null && flux.getNetworkBufferCapacity() > 0L) {
-                        barProgress = (float) Math.max(0.0, Math.min(1.0,
-                                (double) net.getBufferEnergy() / flux.getNetworkBufferCapacity()));
-                    }
-                    if (node.isLoopWarning()) {
-                        barColor = BossBar.Color.RED;
-                    } else if (net == null || state == null || !state.isOperational()) {
-                        barColor = BossBar.Color.RED;
-                    } else if (!node.isEnabled()) {
-                        barColor = BossBar.Color.WHITE;
-                    } else {
-                        barColor = switch (node.getNodeType()) {
-                            case CONTROLLER -> BossBar.Color.PURPLE;
-                            case PLUG -> BossBar.Color.GREEN;
-                            case POINT -> BossBar.Color.BLUE;
-                        };
-                    }
-                    customInfoAdded = true;
-                }
-            } else if (com.kubryan.sfutilitybridge.inscription.SoulInscriptionModels.FORGE_CORE_ID.equals(sfItem.getId())
-                    && plugin.getConfig().getBoolean("hud.show-sfu-module-details", true)
-                    && plugin.getSoulInscriptionManager() != null) {
-                var sim = plugin.getSoulInscriptionManager();
-                var session = sim.getSession(com.kubryan.sfutilitybridge.inscription.SoulInscriptionModels.makeBlockKey(block.getLocation()));
-                int charge = (session != null) ? sim.getCoreStoredEnergy(session) : 0;
-                int cap = sim.getCoreCapacity();
-                if (session != null && session.getOutputItem() != null) {
-                    title = title.append(BaseMenu.colorizeItemText(" &8| &a✔ 鑄魂完成，點擊領取"));
-                    barProgress = 1.0f;
-                    barColor = BossBar.Color.GREEN;
-                } else if (session != null && session.isRunning()) {
-                    int pct = (int) Math.round(session.progressRatio() * 100.0);
-                    title = title.append(BaseMenu.colorizeItemText(
-                            session.isPausedNoPower()
-                                    ? (" &8| &c⚡ 電力不足暫停 &f" + pct + "%")
-                                    : (" &8| &3✦ 鑄魂中 &b" + pct + "% &8| &b" + charge + " J")
-                    ));
-                    barProgress = (float) session.progressRatio();
-                    barColor = session.isPausedNoPower() ? BossBar.Color.RED : BossBar.Color.BLUE;
-                } else {
-                    boolean intact = sim.isStructureComplete(block);
-                    title = title.append(BaseMenu.colorizeItemText(
-                            intact ? (" &8| &a結構就緒 &8| &b" + charge + "&8/&f" + cap + " J")
-                                   : " &8| &e祭壇結構未完成（3×3×2）"
-                    ));
-                    barProgress = cap > 0 ? Math.min(1.0f, (float) charge / cap) : 0.0f;
-                    barColor = intact ? BossBar.Color.BLUE : BossBar.Color.YELLOW;
-                }
-                customInfoAdded = true;
-            } else if (plugin.getAgroMachineService() != null) {
-                var rec = plugin.getAgroMachineService().getMachineAt(block);
-                if (rec != null) {
-                    String extra = rec.getType().hasExpTank() ? (" §8| §e經驗: §f" + rec.getStoredExp()) : "";
-                    title = title.append(Component.text(" §8| " + (rec.isEnabled() ? "§a運作中" : "§7暫停") + extra));
-                    barColor = rec.isEnabled() ? BossBar.Color.GREEN : BossBar.Color.WHITE;
-                    customInfoAdded = true;
-                }
-            }
-            if (!customInfoAdded) {
-                title = title.append(Component.text(" §8[Slimefun]", NamedTextColor.LIGHT_PURPLE));
-            }
+            title = title.append(Component.text(" §8[Slimefun]", NamedTextColor.LIGHT_PURPLE));
         }
 
         return new HudSnapshot(title, barProgress, barColor);
+    }
+
+    /**
+     * 優先建構 SFU 自家核心機器專屬進階 HUD（不受 {@code EnergyNetComponent} 或 {@code yield-to-slimehud} 吞吃）。
+     */
+    private HudSnapshot tryBuildSfuModuleSnapshot(Block block, SlimefunItem sfItem) {
+        String id = sfItem.getId();
+        Component title = LegacyComponentSerializer.legacySection().deserialize(sfItem.getItemName());
+
+        // 1. 通量無線電力（控制器／插頭／接收點）
+        if ((com.kubryan.sfutilitybridge.flux.FluxModels.CONTROLLER_ID.equals(id)
+                || com.kubryan.sfutilitybridge.flux.FluxModels.PLUG_ID.equals(id)
+                || com.kubryan.sfutilitybridge.flux.FluxModels.POINT_ID.equals(id))
+                && plugin.getFluxEnergyManager() != null) {
+            var flux = plugin.getFluxEnergyManager();
+            var node = flux.getNodeAt(block.getLocation());
+            if (node != null) {
+                var net = (node.getNetworkId() != null) ? flux.getNetwork(node.getNetworkId()) : null;
+                var state = (net != null) ? flux.evaluateRuntimeState(net) : null;
+                title = title.append(BaseMenu.colorizeItemText(
+                        formatFluxHudSuffix(node, net, state, flux.getNetworkBufferCapacity())
+                ));
+                float barProgress = 1.0f;
+                if (net != null && flux.getNetworkBufferCapacity() > 0L) {
+                    barProgress = (float) Math.max(0.0, Math.min(1.0,
+                            (double) net.getBufferEnergy() / flux.getNetworkBufferCapacity()));
+                }
+                BossBar.Color barColor;
+                if (node.isLoopWarning() || net == null || state == null || !state.isOperational()) {
+                    barColor = BossBar.Color.RED;
+                } else if (!node.isEnabled()) {
+                    barColor = BossBar.Color.WHITE;
+                } else {
+                    barColor = switch (node.getNodeType()) {
+                        case CONTROLLER -> BossBar.Color.PURPLE;
+                        case PLUG -> BossBar.Color.GREEN;
+                        case POINT -> BossBar.Color.BLUE;
+                    };
+                }
+                return new HudSnapshot(title, barProgress, barColor);
+            }
+        }
+
+        // 2. 鑄魂銘刻台核心
+        if (com.kubryan.sfutilitybridge.inscription.SoulInscriptionModels.FORGE_CORE_ID.equals(id)
+                && plugin.getSoulInscriptionManager() != null) {
+            var sim = plugin.getSoulInscriptionManager();
+            var session = sim.getSession(com.kubryan.sfutilitybridge.inscription.SoulInscriptionModels.makeBlockKey(block.getLocation()));
+            int charge = (session != null) ? sim.getCoreStoredEnergy(session) : 0;
+            int cap = sim.getCoreCapacity();
+            float barProgress;
+            BossBar.Color barColor;
+            if (session != null && session.getOutputItem() != null) {
+                title = title.append(BaseMenu.colorizeItemText(" &8| &a✔ 鑄魂完成，點擊領取"));
+                barProgress = 1.0f;
+                barColor = BossBar.Color.GREEN;
+            } else if (session != null && session.isRunning()) {
+                int pct = (int) Math.round(session.progressRatio() * 100.0);
+                title = title.append(BaseMenu.colorizeItemText(
+                        session.isPausedNoPower()
+                                ? (" &8| &c⚡ 電力不足暫停 &f" + pct + "%")
+                                : (" &8| &3✦ 鑄魂中 &b" + pct + "% &8| &b" + formatEnergy(charge) + " J")
+                ));
+                barProgress = (float) session.progressRatio();
+                barColor = session.isPausedNoPower() ? BossBar.Color.RED : BossBar.Color.BLUE;
+            } else {
+                boolean intact = sim.isStructureComplete(block);
+                title = title.append(BaseMenu.colorizeItemText(
+                        intact ? (" &8| &a結構就緒 &8| &b" + formatEnergy(charge) + "&8/&f" + formatEnergy(cap) + " J")
+                               : " &8| &e祭壇結構未完成（3×3×2）"
+                ));
+                barProgress = cap > 0 ? Math.min(1.0f, (float) charge / cap) : 0.0f;
+                barColor = intact ? BossBar.Color.BLUE : BossBar.Color.YELLOW;
+            }
+            return new HudSnapshot(title, barProgress, barColor);
+        }
+
+        // 3. 區塊加載器
+        if ((com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager.BASIC_LOADER_ID.equals(id)
+                || com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager.ADVANCED_LOADER_ID.equals(id))
+                && plugin.getChunkLoaderManager() != null) {
+            var clm = plugin.getChunkLoaderManager();
+            var rec = clm.getLoaderAt(block);
+            if (rec != null) {
+                var runtimeState = clm.getRuntimeState(rec);
+                double remainReal = clm.computeTotalEffectiveRealSeconds(rec);
+                int side = rec.getRadius() * 2 + 1;
+                String rangeShort = side + "×" + side;
+                title = title.append(BaseMenu.colorizeItemText(
+                        formatChunkLoaderHudSuffix(runtimeState, rangeShort, remainReal)
+                ));
+                double burn = Math.max(0.1, clm.getBurnMultiplier(rec.getRadius()));
+                double maxReal = Math.max(1.0, clm.getMaxFuelSeconds() / burn);
+                float barProgress = (float) Math.max(0.0, Math.min(1.0, remainReal / maxReal));
+                BossBar.Color barColor = switch (runtimeState) {
+                    case ACTIVE -> (remainReal <= 1800.0 ? BossBar.Color.YELLOW : BossBar.Color.GREEN);
+                    case OUT_OF_FUEL -> BossBar.Color.RED;
+                    case OWNER_OFFLINE -> BossBar.Color.YELLOW;
+                    case PAUSED -> BossBar.Color.WHITE;
+                };
+                return new HudSnapshot(title, barProgress, barColor);
+            }
+        }
+
+        // 4. 巨型雙齒輪粉碎磨坊
+        if (plugin.getCrushingMillManager() != null) {
+            var mill = plugin.getCrushingMillManager().getMillAt(block);
+            if (mill != null) {
+                String queuePart = mill.pendingCobbleQueue() > 0
+                        ? (" &8| &6佇列: &f" + SlimefunHudBridgeHelper.formatCompactCount(mill.pendingCobbleQueue()))
+                        : "";
+                String energyPart = "";
+                float barProgress = 1.0f;
+                if (sfItem instanceof EnergyNetComponent energyComp && energyComp.getCapacity() > 0) {
+                    int charge = Math.max(0, energyComp.getCharge(block.getLocation()));
+                    int cap = energyComp.getCapacity();
+                    energyPart = " &8| &e⚡ " + formatEnergy(charge) + "&7/&e" + formatEnergy(cap) + " J";
+                    barProgress = Math.max(0.0f, Math.min(1.0f, (float) charge / cap));
+                }
+                title = title.append(BaseMenu.colorizeItemText(
+                        " &8| " + mill.status().badge()
+                                + " &8| &b" + mill.mode().displayName()
+                                + queuePart
+                                + energyPart
+                ));
+                BossBar.Color barColor = switch (mill.status()) {
+                    case CRUSHING -> BossBar.Color.GREEN;
+                    case IDLE -> BossBar.Color.BLUE;
+                    case OUTPUT_FULL -> BossBar.Color.YELLOW;
+                    case NO_POWER, INVALID_RIG -> BossBar.Color.RED;
+                    case DISABLED -> BossBar.Color.WHITE;
+                };
+                return new HudSnapshot(title, barProgress, barColor);
+            }
+        }
+
+        // 5. 動能綠能工坊（大型風車／水車發電廠）
+        if (plugin.getKineticEnergyManager() != null) {
+            var gen = plugin.getKineticEnergyManager().getGeneratorAt(block);
+            if (gen != null) {
+                title = title.append(BaseMenu.colorizeItemText(
+                        " &8| " + gen.status().badge()
+                                + " &8| &a+" + formatEnergy(gen.currentOutputPerSec()) + " J/s"
+                                + " &8| &7葉片 &f" + gen.rotorCount() + "/3"
+                ));
+                float barProgress = Math.max(0.0f, Math.min(1.0f, gen.rotorCount() / 3.0f));
+                BossBar.Color barColor = switch (gen.status()) {
+                    case RUNNING -> BossBar.Color.GREEN;
+                    case NO_ROTOR -> BossBar.Color.YELLOW;
+                    case PAUSED -> BossBar.Color.WHITE;
+                    case INVALID_RIG, BLOCKED, NO_WATER -> BossBar.Color.RED;
+                };
+                return new HudSnapshot(title, barProgress, barColor);
+            }
+        }
+
+        // 6. 區塊破壞器
+        if (plugin.getChunkDestroyerManager() != null) {
+            var dm = plugin.getChunkDestroyerManager().getMachineAt(block);
+            if (dm != null) {
+                double pct = Math.max(0.0, Math.min(100.0, dm.progressPercent()));
+                title = title.append(BaseMenu.colorizeItemText(
+                        " &8| " + dm.status().badge()
+                                + " &8| &e" + String.format(Locale.ROOT, "%.1f%%", pct)
+                                + " &8| &7Y=&f" + dm.cursor().y()
+                                + " &8| &7已挖 &f" + SlimefunHudBridgeHelper.formatCompactCount(dm.totalMined())
+                ));
+                float barProgress = (float) (pct / 100.0);
+                BossBar.Color barColor = switch (dm.status()) {
+                    case RUNNING -> BossBar.Color.GREEN;
+                    case COMPLETED -> BossBar.Color.BLUE;
+                    case PAUSED_OUTPUT_FULL, PAUSED_LIMIT -> BossBar.Color.YELLOW;
+                    case PAUSED_LOW_POWER, PAUSED_INVALID_RIG -> BossBar.Color.RED;
+                    case IDLE -> BossBar.Color.WHITE;
+                };
+                return new HudSnapshot(title, barProgress, barColor);
+            }
+        }
+
+        // 7. 農場管理器
+        if (com.kubryan.sfutilitybridge.farm.FarmManagerService.FARM_MANAGER_ID.equals(id)
+                && plugin.getFarmManagerService() != null) {
+            var rec = plugin.getFarmManagerService().getFarmAt(block);
+            if (rec != null) {
+                title = title.append(Component.text(" §8| " + (rec.isEnabled() ? "§a運作中" : "§7暫停")
+                        + " §8| §e經驗: §f" + rec.getStoredExp()));
+                return new HudSnapshot(title, 1.0f, rec.isEnabled() ? BossBar.Color.GREEN : BossBar.Color.WHITE);
+            }
+        }
+
+        // 8. 農牧機（林業／農田／畜牧／育種）
+        if (plugin.getAgroMachineService() != null) {
+            var rec = plugin.getAgroMachineService().getMachineAt(block);
+            if (rec != null) {
+                String extra = rec.getType().hasExpTank() ? (" §8| §e經驗: §f" + rec.getStoredExp()) : "";
+                title = title.append(Component.text(" §8| " + (rec.isEnabled() ? "§a運作中" : "§7暫停") + extra));
+                return new HudSnapshot(title, 1.0f, rec.isEnabled() ? BossBar.Color.GREEN : BossBar.Color.WHITE);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * 建構黏液擴充儲物方塊（蓬鬆木桶／無盡儲存單元／Networks 量子儲存／黏液多格箱）與電動刷怪籠（ElectricSpawners）之進階 HUD。
+     */
+    private HudSnapshot tryBuildSlimefunAddonSnapshot(Block block, SlimefunItem sfItem) {
+        Component title = LegacyComponentSerializer.legacySection().deserialize(sfItem.getItemName());
+
+        // 1. 黏液擴充儲物（直接複用 StorageNetworkManager 的 SlimefunAddonStorageAdapter，零重複邏輯）
+        var storageMgr = plugin.getStorageNetworkManager();
+        if (storageMgr != null && storageMgr.getSlimefunAddonAdapter() != null) {
+            var adapter = storageMgr.getSlimefunAddonAdapter();
+            if (adapter.supports(block)) {
+                var endpoints = adapter.getEndpoints(block);
+                if (!endpoints.isEmpty()) {
+                    var ep = endpoints.get(0);
+                    Map<ItemStack, Long> totals = new LinkedHashMap<>();
+                    ep.collectItems(totals);
+                    if (ep.kind() == com.kubryan.sfutilitybridge.storage.StorageEndpoint.EndpointKind.BULK_BARREL) {
+                        long stored = 0L;
+                        String itemPlain = null;
+                        for (Map.Entry<ItemStack, Long> entry : totals.entrySet()) {
+                            if (entry.getValue() != null && entry.getValue() > 0L) {
+                                stored = entry.getValue();
+                                itemPlain = PlainTextComponentSerializer.plainText()
+                                        .serialize(resolveItemDisplayComponent(entry.getKey()));
+                                break;
+                            }
+                        }
+                        long cap = ep.bulkCapacity();
+                        String suffix = SlimefunHudBridgeHelper.formatBulkStorageHudSuffix(
+                                ep.displaySource(), itemPlain, stored, cap);
+                        float ratio = (cap > 0L)
+                                ? (float) Math.max(0.0, Math.min(1.0, (double) stored / (double) cap))
+                                : (stored > 0L ? 1.0f : 0.0f);
+                        BossBar.Color color = stored <= 0L
+                                ? BossBar.Color.WHITE
+                                : (ratio >= 0.9f ? BossBar.Color.RED : (ratio >= 0.65f ? BossBar.Color.YELLOW : BossBar.Color.GREEN));
+                        return new HudSnapshot(title.append(BaseMenu.colorizeItemText(suffix)), ratio, color);
+                    }
+                    if (ep.kind() == com.kubryan.sfutilitybridge.storage.StorageEndpoint.EndpointKind.SLIMEFUN_CHEST) {
+                        long totalItems = 0L;
+                        for (Long cnt : totals.values()) {
+                            if (cnt != null && cnt > 0L) {
+                                totalItems += cnt;
+                            }
+                        }
+                        int used = ep.usedSlots();
+                        int total = Math.max(1, ep.totalSlots());
+                        String suffix = SlimefunHudBridgeHelper.formatMultiChestHudSuffix(
+                                ep.displaySource(), used, total, totalItems);
+                        float ratio = Math.max(0.0f, Math.min(1.0f, (float) used / (float) total));
+                        BossBar.Color color = ratio >= 0.9f ? BossBar.Color.RED : (ratio >= 0.65f ? BossBar.Color.YELLOW : BossBar.Color.BLUE);
+                        return new HudSnapshot(title.append(BaseMenu.colorizeItemText(suffix)), ratio, color);
+                    }
+                }
+            }
+        }
+
+        // 2. ElectricSpawners（電動刷怪籠）
+        if (SlimefunHudBridgeHelper.isElectricSpawnerItem(sfItem.getId(), sfItem.getClass().getName())) {
+            String mobLabel = SlimefunHudBridgeHelper.extractElectricSpawnerMobLabel(sfItem.getId());
+            StringBuilder suffix = new StringBuilder();
+            if (mobLabel != null && !mobLabel.isBlank()) {
+                suffix.append(" &8| &d刷怪: &f").append(mobLabel);
+            }
+            float barProgress = 1.0f;
+            BossBar.Color barColor = BossBar.Color.PURPLE;
+            if (sfItem instanceof EnergyNetComponent energyComp && energyComp.getCapacity() > 0) {
+                int charge = Math.max(0, energyComp.getCharge(block.getLocation()));
+                int cap = energyComp.getCapacity();
+                barProgress = Math.max(0.0f, Math.min(1.0f, (float) charge / cap));
+                suffix.append(" &8| &e⚡ ").append(formatEnergy(charge)).append("&7/&e").append(formatEnergy(cap)).append(" J");
+                barColor = barProgress > 0.5f ? BossBar.Color.GREEN : (barProgress > 0.15f ? BossBar.Color.YELLOW : BossBar.Color.RED);
+            }
+            return new HudSnapshot(title.append(BaseMenu.colorizeItemText(suffix.toString())), barProgress, barColor);
+        }
+
+        return null;
     }
 
     private HudSnapshot buildMultiBlockSnapshot(Player player, Block block, SlimefunItem sfItem) {

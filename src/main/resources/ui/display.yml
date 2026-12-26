@@ -17,6 +17,8 @@ hud:
   show-animal-breeding: true
   show-mining-progress: true
   show-sfu-module-details: true
+  show-addon-storage-details: true
+  addon-details-override-slimehud: true
   show-horse-stats: true
   show-villager-trades: true
 

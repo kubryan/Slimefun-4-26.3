@@ -233,6 +233,10 @@ public class StorageNetworkManager {
         return List.copyOf(adapters);
     }
 
+    public SlimefunAddonStorageAdapter getSlimefunAddonAdapter() {
+        return slimefunAddonAdapter;
+    }
+
     public SortMode getSortMode(Player player) {
         return playerSortModes.getOrDefault(player.getUniqueId(), SortMode.COUNT_DESC);
     }
