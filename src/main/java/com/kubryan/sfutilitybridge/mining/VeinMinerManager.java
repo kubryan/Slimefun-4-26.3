@@ -5,6 +5,7 @@ import com.kubryan.sfutilitybridge.durability.DurabilityGuardManager;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.core.attributes.Rechargeable;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import io.github.thebusybiscuit.slimefun4.implementation.items.tools.ExplosiveTool;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.protection.Interaction;
 import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import net.kyori.adventure.text.Component;
@@ -131,13 +132,12 @@ public class VeinMinerManager implements Listener {
             return;
         }
 
-        // 排除 Slimefun 原生特殊鎬（礦脈鎬／爆炸鎬／熔煉鎬），避免與 Slimefun 內建破壞邏輯衝突
+        // 排除 Slimefun 原生特殊鎬與擴充神鎬（FluffyMachines 升級爆炸鎬／Paxel、ExtraTools 槌、InfinityExpansion、SlimeTinker）
         SlimefunItem heldSf = SlimefunItem.getByItem(pickaxe);
         if (heldSf != null) {
-            String sfId = heldSf.getId().toUpperCase(java.util.Locale.ROOT);
-            if (sfId.equals("PICKAXE_OF_VEIN_MINING")
-                    || sfId.equals("EXPLOSIVE_PICKAXE")
-                    || sfId.equals("SMELTERS_PICKAXE")) {
+            String addonName = heldSf.getAddon() != null ? heldSf.getAddon().getName() : null;
+            if (SlimefunToolCompatPolicy.shouldExcludePickaxeFromVeinMiner(
+                    heldSf.getId(), addonName, heldSf.getClass().getName(), heldSf instanceof ExplosiveTool)) {
                 return;
             }
         }
@@ -166,6 +166,14 @@ public class VeinMinerManager implements Listener {
                     continue;
                 }
 
+                // 觸發真實 BlockBreakEvent（受 activeMiners 防重入保護），讓 SlimefunOreChunks 礦塊掉落、
+                // 領地保護與防爆監聽皆能於每一格連鎖礦石上原生運作
+                BlockBreakEvent synthetic = new BlockBreakEvent(target, player);
+                org.bukkit.Bukkit.getPluginManager().callEvent(synthetic);
+                if (synthetic.isCancelled()) {
+                    continue;
+                }
+
                 durabilityDebt++;
                 if (durabilityDebt >= oresPerDurability) {
                     if (!com.kubryan.sfutilitybridge.land.LandProtectionListener.isItemDurabilityDisabledAt(plugin.getClaimManager(), target.getLocation())
@@ -176,7 +184,11 @@ public class VeinMinerManager implements Listener {
                     durabilityDebt = 0;
                 }
 
-                target.breakNaturally(pickaxe);
+                if (synthetic.isDropItems()) {
+                    target.breakNaturally(pickaxe);
+                } else {
+                    target.setType(Material.AIR);
+                }
                 minedExtra++;
             }
         } finally {

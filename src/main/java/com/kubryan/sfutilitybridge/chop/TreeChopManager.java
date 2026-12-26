@@ -2,9 +2,11 @@ package com.kubryan.sfutilitybridge.chop;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.durability.DurabilityGuardManager;
+import com.kubryan.sfutilitybridge.mining.SlimefunToolCompatPolicy;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.core.attributes.Rechargeable;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import io.github.thebusybiscuit.slimefun4.implementation.items.tools.ExplosiveTool;
 import io.github.thebusybiscuit.slimefun4.libraries.dough.protection.Interaction;
 import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import net.kyori.adventure.text.Component;
@@ -160,13 +162,17 @@ public class TreeChopManager implements Listener {
             return;
         }
 
-        // 排除 Slimefun 原生伐木專用工具（如伐木斧），避免與 Slimefun 內建 BlockBreakHandler 雙重觸發
+        // 排除 Slimefun 原生伐木斧與擴充特殊斧（FluffyMachines 升級伐木斧／Paxel、InfinityExpansion、SlimeTinker）
         SlimefunItem heldSf = SlimefunItem.getByItem(axe);
-        if (heldSf != null && "LUMBER_AXE".equalsIgnoreCase(heldSf.getId())) {
-            if (fastLeafDecay && plugin.getFastLeafDecayManager() != null) {
-                plugin.getFastLeafDecayManager().onManualLogBroken(startBlock);
+        if (heldSf != null) {
+            String addonName = heldSf.getAddon() != null ? heldSf.getAddon().getName() : null;
+            if (SlimefunToolCompatPolicy.shouldExcludeAxeFromTreeChop(
+                    heldSf.getId(), addonName, heldSf.getClass().getName(), heldSf instanceof ExplosiveTool)) {
+                if (fastLeafDecay && plugin.getFastLeafDecayManager() != null) {
+                    plugin.getFastLeafDecayManager().onManualLogBroken(startBlock);
+                }
+                return;
             }
-            return;
         }
 
         TreeScanResult scan = scanTree(player, startBlock);
@@ -175,6 +181,12 @@ public class TreeChopManager implements Listener {
             if (fastLeafDecay && plugin.getFastLeafDecayManager() != null) {
                 plugin.getFastLeafDecayManager().onManualLogBroken(startBlock);
             }
+            return;
+        }
+
+        // 保護 SlimyTreeTaps 樹液龍頭：若樹幹上附有樹液採集裝置，立即中止連鎖砍樹，避免連根破壞玩家裝置
+        if (hasAdjacentTreeTap(scan.logs())) {
+            player.sendActionBar(Component.text("⚠ 偵測到樹幹附有樹液龍頭（SlimyTreeTaps），已取消連鎖砍樹以防破壞裝置", NamedTextColor.YELLOW));
             return;
         }
 
@@ -295,6 +307,36 @@ public class TreeChopManager implements Listener {
         if (fastLeafDecay && plugin.getFastLeafDecayManager() != null) {
             plugin.getFastLeafDecayManager().onTreeFelled(rootBrokenBlock.getWorld(), felledLogs);
         }
+    }
+
+    /**
+     * 檢查整棵樹的任一原木四個水平側面是否附掛了 {@code SlimyTreeTaps} 樹液龍頭（同時供林業管理器共用）。
+     */
+    public static boolean hasAdjacentTreeTap(java.util.Collection<Block> logs) {
+        if (logs == null || logs.isEmpty() || !org.bukkit.Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+            return false;
+        }
+        org.bukkit.block.BlockFace[] horizontal = {
+                org.bukkit.block.BlockFace.NORTH,
+                org.bukkit.block.BlockFace.SOUTH,
+                org.bukkit.block.BlockFace.EAST,
+                org.bukkit.block.BlockFace.WEST
+        };
+        for (Block log : logs) {
+            if (log == null) continue;
+            for (org.bukkit.block.BlockFace face : horizontal) {
+                Block side = log.getRelative(face);
+                if (side.getType().isAir()) continue;
+                SlimefunItem sf = BlockStorage.check(side);
+                if (sf != null) {
+                    String addonName = sf.getAddon() != null ? sf.getAddon().getName() : null;
+                    if (SlimefunToolCompatPolicy.isTreeTapBlock(sf.getId(), addonName, sf.getClass().getName())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private TreeScanResult scanTree(Player player, Block startBlock) {

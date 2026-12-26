@@ -1062,6 +1062,11 @@ public final class AgroMachineService implements Listener {
             logs.add(world.getBlockAt(pos.x(), pos.y(), pos.z()));
         }
 
+        // 保護 SlimyTreeTaps 樹液龍頭：自動化林業管理器絕不砍伐掛有樹液採集裝置的樹木
+        if (com.kubryan.sfutilitybridge.chop.TreeChopManager.hasAdjacentTreeTap(logs)) {
+            return false;
+        }
+
         ForestryTreeFeller.BlockCoordPredicate isAnyLoadedLog = (x, y, z) -> {
             if (y < worldMinY || y > worldMaxY || !world.isChunkLoaded(x >> 4, z >> 4)) {
                 return false;
