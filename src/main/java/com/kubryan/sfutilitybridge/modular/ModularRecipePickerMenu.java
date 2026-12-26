@@ -125,6 +125,13 @@ public final class ModularRecipePickerMenu extends BaseMenu {
                     }
                     lore.add(" &8• &f" + req.displayName() + " &7×" + req.amount());
                 }
+                if (r.outputs().size() > 1) {
+                    lore.add("&7額外產物：");
+                    for (int oi = 1; oi < r.outputs().size(); oi++) {
+                        ItemStack extra = r.outputs().get(oi);
+                        lore.add(" &8• &a" + ModularRecipeBridge.friendlyItemName(extra) + " &7×" + extra.getAmount());
+                    }
+                }
                 lore.add("");
                 lore.add(unlocked ? "&a▸ 點擊綁定至記憶槽 #" + (targetSlotIndex + 1) : "&c尚未解鎖 Slimefun 研究，無法自動化");
                 meta.lore(lore.stream().map(BaseMenu::colorizeItemText).toList());

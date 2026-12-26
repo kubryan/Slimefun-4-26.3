@@ -214,6 +214,13 @@ public final class ModularControllerMenu extends BaseMenu {
                     }
                     lore.add(" &8• &f" + req.displayName() + " &7×" + req.amount());
                 }
+                if (recipe.outputs().size() > 1) {
+                    lore.add("&7額外產物：");
+                    for (int oi = 1; oi < recipe.outputs().size(); oi++) {
+                        ItemStack extra = recipe.outputs().get(oi);
+                        lore.add(" &8• &a" + ModularRecipeBridge.friendlyItemName(extra) + " &7×" + extra.getAmount());
+                    }
+                }
             }
             lore.add("");
             lore.add("&e▸ 左鍵：更換此格配方");

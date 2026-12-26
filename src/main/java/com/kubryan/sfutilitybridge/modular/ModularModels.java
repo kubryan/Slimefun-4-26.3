@@ -351,7 +351,8 @@ public final class ModularModels {
         ARMOR_FORGE("裝甲鍛造台核心", "ARMOR_FORGE"),
         PRESSURE_CHAMBER("壓力室核心", "PRESSURE_CHAMBER"),
         ANCIENT_ALTAR("古代祭壇核心", "ANCIENT_ALTAR"),
-        ADDON_SINGLE_BLOCK("擴充專屬工作台核心", "ADDON_SINGLE_BLOCK");
+        ADDON_SINGLE_BLOCK("擴充專屬工作台核心", "ADDON_SINGLE_BLOCK"),
+        ELECTRIC_MACHINE("黏液電動機器核心", "ELECTRIC");
 
         private final String displayName;
         private final @Nullable String recipeScopeKey;
@@ -500,6 +501,53 @@ public final class ModularModels {
         int oc = hasOverclockUpgrade ? 3 : 1;
         int par = Math.max(1, parallelHatchMultiplier);
         return Math.min(MAX_CRUSHER_COMBINED_MULTIPLIER, oc * par);
+    }
+
+    /**
+     * 將 Slimefun4 {@code AContainer} 內部 {@code MachineRecipe.getTicks()}（已除以該機階級 {@code getSpeed()} 之 Slimefun tick，1 SF tick = 0.5 秒）
+     * 換算為模塊化控制器真實工時秒數（至少 1 秒；高階 III 型 10× 速自然縮短至 1 秒）。
+     */
+    public static int computeElectricContainerDurationSeconds(int machineRecipeSfTicks) {
+        int safeTicks = Math.max(0, machineRecipeSfTicks);
+        return Math.max(1, (int) Math.ceil((safeTicks + 1) * 0.5));
+    }
+
+    /**
+     * 將 Slimefun4 {@code AContainer.getEnergyConsumption()}（每 0.5 秒 SF tick 耗電）換算為 1× 模塊化每秒耗電（J/s），
+     * 完整繼承原機電費曲線並加上模塊化自動物流溢價（預設 ×1.25）。
+     */
+    public static int computeElectricContainerEnergyPerSec(int energyPerSfTick, double overheadMultiplier) {
+        int rawPerSec = Math.max(1, energyPerSfTick) * 2;
+        double mult = Math.clamp(overheadMultiplier, 1.0, 4.0);
+        return Math.max(64, (int) Math.round(rawPerSec * mult));
+    }
+
+    /**
+     * 判斷指定 Slimefun 電動機器（{@code AContainer}）是否為可安全納入自動組裝線之確定性加工核心，
+     * 嚴格排除附魔／去魔／鐵砧／自動合成／發電機／核電／刷怪籠／儲物／隨機抽獎型機器。
+     */
+    public static boolean isSafeElectricCoreCandidate(@Nullable String slimefunId, @Nullable String className) {
+        if (slimefunId == null || slimefunId.isBlank()) return false;
+        String id = slimefunId.trim().toUpperCase(Locale.ROOT);
+        String cls = className == null ? "" : className.trim().toUpperCase(Locale.ROOT);
+
+        String[] blockedKeywords = {
+                "ENCHANTER", "DISENCHANTER", "AUTO_ANVIL", "AUTO_BREWER",
+                "AUTO_CRAFTER", "VANILLA_AUTO_CRAFTER", "ENHANCED_AUTO_CRAFTER",
+                "ARMOR_AUTO_CRAFTER", "MAGIC_AUTO_CRAFTER",
+                "SPAWNER", "GENERATOR", "REACTOR", "SOLAR", "TURBINE",
+                "CHARGING", "CAPACITOR", "CARGO", "TRASH", "STORAGE",
+                "BARREL", "NETWORK", "ANDROID", "QUARRY", "MINER",
+                "GEO_MINER", "OIL_PUMP", "DUST_WASHER", "GOLD_PAN",
+                "LUCKY", "HOLOGRAM", "EXP_COLLECTOR", "BOOK_BINDER",
+                "FLUID_PUMP", "TELEPORTER", "ELEVATOR"
+        };
+        for (String kw : blockedKeywords) {
+            if (id.contains(kw) || cls.contains(kw)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // ===== 運行期機台主紀錄 =====

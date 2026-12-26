@@ -11,6 +11,8 @@ import io.github.thebusybiscuit.slimefun4.api.player.PlayerProfile;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.api.researches.Research;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.AContainer;
+import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.MachineRecipe;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -62,7 +64,7 @@ public final class ModularRecipeBridge {
             String categoryLabel,
             String displayName,
             String outputToken,
-            ItemStack outputTemplate,
+            List<ItemStack> outputs,
             List<IngredientReq> ingredients,
             FluidType requiredFluid,
             int requiredFluidMb,
@@ -73,6 +75,33 @@ public final class ModularRecipeBridge {
             @Nullable String slimefunResearchItemId,
             String sourceAddon
     ) {
+        public ModularRecipe(
+                String recipeId,
+                MachineType machineType,
+                String scopeKey,
+                String categoryLabel,
+                String displayName,
+                String outputToken,
+                ItemStack singleOutput,
+                List<IngredientReq> ingredients,
+                FluidType requiredFluid,
+                int requiredFluidMb,
+                @Nullable Set<Material> requiredCatalystMaterials,
+                int durationSeconds,
+                int energyPerSec,
+                int liquidColorRgb,
+                @Nullable String slimefunResearchItemId,
+                String sourceAddon
+        ) {
+            this(recipeId, machineType, scopeKey, categoryLabel, displayName, outputToken,
+                    List.of(singleOutput), ingredients, requiredFluid, requiredFluidMb,
+                    requiredCatalystMaterials, durationSeconds, energyPerSec, liquidColorRgb,
+                    slimefunResearchItemId, sourceAddon);
+        }
+
+        public ItemStack outputTemplate() {
+            return outputs.get(0);
+        }
     }
 
     private static final Set<String> EXCLUDED_ADDON_CORE_RT_KEYS = Set.of(
@@ -87,6 +116,7 @@ public final class ModularRecipeBridge {
     private volatile Map<String, ModularRecipe> recipeById = Map.of();
     private volatile Map<String, List<ModularRecipe>> assemblyByScope = Map.of();
     private volatile Map<String, String> addonCoreDisplayNames = Map.of();
+    private volatile Map<String, String> electricCoreDisplayNames = Map.of();
     private volatile List<ModularRecipe> alchemyRecipes = List.of();
     private volatile Set<String> integratedAddons = Set.of();
 
@@ -104,15 +134,24 @@ public final class ModularRecipeBridge {
         return addonCoreDisplayNames.get(slimefunBlockId.trim().toUpperCase(Locale.ROOT));
     }
 
+    public @Nullable String recognizeElectricCoreName(@Nullable String slimefunBlockId) {
+        if (slimefunBlockId == null || slimefunBlockId.isBlank()) return null;
+        return electricCoreDisplayNames.get(slimefunBlockId.trim().toUpperCase(Locale.ROOT));
+    }
+
+    public int electricCoreCount() { return electricCoreDisplayNames.size(); }
+
     public Set<String> integratedAddons() { return integratedAddons; }
 
     public int totalRecipeCount() { return recipeById.size(); }
 
     public List<ModularRecipe> getRecipesForAssemblyCore(AssemblyCoreKind coreKind, @Nullable String addonCoreId) {
         if (coreKind == null || coreKind == AssemblyCoreKind.NONE) return List.of();
-        String scope = (coreKind == AssemblyCoreKind.ADDON_SINGLE_BLOCK)
-                ? ("ADDON:" + (addonCoreId == null ? "" : addonCoreId.toUpperCase(Locale.ROOT)))
-                : coreKind.recipeScopeKey();
+        String scope = switch (coreKind) {
+            case ADDON_SINGLE_BLOCK -> "ADDON:" + (addonCoreId == null ? "" : addonCoreId.toUpperCase(Locale.ROOT));
+            case ELECTRIC_MACHINE -> "ELECTRIC:" + (addonCoreId == null ? "" : addonCoreId.toUpperCase(Locale.ROOT));
+            default -> coreKind.recipeScopeKey();
+        };
         if (scope == null) return List.of();
         return assemblyByScope.getOrDefault(scope, List.of());
     }
@@ -325,6 +364,8 @@ public final class ModularRecipeBridge {
         int assemblyBaseSeconds = Math.clamp(cfg.getInt("modular-machinery.assembly.base-craft-seconds", 4), 1, 60);
         boolean allowVanilla = cfg.getBoolean("modular-machinery.assembly.allow-vanilla-workbench", true);
         boolean allowAddonCore = cfg.getBoolean("modular-machinery.assembly.allow-addon-single-block-cores", true);
+        boolean allowElectricCore = cfg.getBoolean("modular-machinery.assembly.allow-electric-machine-cores", true);
+        double electricOverhead = Math.clamp(cfg.getDouble("modular-machinery.assembly.electric-core-energy-overhead", 1.25), 1.0, 4.0);
 
         int alchemyBaseEnergy = Math.clamp(cfg.getInt("modular-machinery.alchemy.base-energy-per-sec", 1600), 64, 50_000);
         int brewerySeconds = Math.clamp(cfg.getInt("modular-machinery.alchemy.brewery-ferment-seconds", 60), 10, 600);
@@ -337,12 +378,14 @@ public final class ModularRecipeBridge {
 
         Set<String> asmDisabledIds = toUpperSet(cfg.getStringList("modular-machinery.assembly.disabled-recipe-ids"));
         Set<String> asmDisabledAddons = toLowerSet(cfg.getStringList("modular-machinery.assembly.disabled-addons"));
+        Set<String> disabledElectricCores = toUpperSet(cfg.getStringList("modular-machinery.assembly.disabled-electric-core-ids"));
         Set<String> alcDisabledIds = toUpperSet(cfg.getStringList("modular-machinery.alchemy.disabled-recipe-ids"));
         Set<String> alcDisabledAddons = toLowerSet(cfg.getStringList("modular-machinery.alchemy.disabled-addons"));
 
         Map<String, ModularRecipe> allMap = new LinkedHashMap<>();
         Map<String, List<ModularRecipe>> asmMap = new HashMap<>();
         Map<String, String> addonCores = new HashMap<>();
+        Map<String, String> electricCores = new HashMap<>();
         List<ModularRecipe> alcList = new ArrayList<>();
         Set<String> addonsSeen = new LinkedHashSet<>();
 
@@ -433,6 +476,19 @@ public final class ModularRecipeBridge {
                         addonsSeen.add(addonName);
                     }
                 }
+
+                // 1C. 黏液科技原版／全擴充 AContainer 電動加工機核心（如電力碎礦機 I～III、碳壓機、電動冶煉爐、電動鑄錠機等）
+                if (allowElectricCore
+                        && item instanceof AContainer ac
+                        && !disabledElectricCores.contains(sfId)
+                        && !asmDisabledIds.contains(sfId)
+                        && !asmDisabledAddons.contains(addonLower)
+                        && ModularModels.isSafeElectricCoreCandidate(sfId, ac.getClass().getSimpleName())) {
+                    indexElectricContainerCore(
+                            ac, sfId, cleanName, addonName, electricOverhead,
+                            asmDisabledIds, allMap, asmMap, electricCores, addonsSeen
+                    );
+                }
             }
         }
 
@@ -504,12 +560,157 @@ public final class ModularRecipeBridge {
         this.recipeById = Map.copyOf(allMap);
         this.assemblyByScope = asmMap;
         this.addonCoreDisplayNames = Map.copyOf(addonCores);
+        this.electricCoreDisplayNames = Map.copyOf(electricCores);
         this.alchemyRecipes = List.copyOf(alcList);
         this.integratedAddons = Set.copyOf(addonsSeen);
 
         plugin.getLogger().info("[ModularMachinery] 動態配方橋接完成：共索引 " + allMap.size()
-                + " 條配方（煉金槽 " + alcList.size() + " 條、擴充工作台核心 " + addonCores.size() + " 種、已整合 "
+                + " 條配方（煉金槽 " + alcList.size() + " 條、電動機器核心 " + electricCores.size()
+                + " 種、擴充工作台核心 " + addonCores.size() + " 種、已整合 "
                 + addonsSeen.size() + " 個插件）。");
+    }
+
+    /**
+     * 深度解析 Slimefun4 原版與全擴充 {@link AContainer} 電動機器內部 {@link MachineRecipe}：
+     * 完整繼承該機階級之真實速度（{@code getSpeed()}）與耗電基準（{@code getEnergyConsumption()}），
+     * 支援多輸入／多產物輸出、同產物多來源消歧名稱與重啟穩定 ID。
+     */
+    private void indexElectricContainerCore(
+            AContainer container,
+            String machineSfId,
+            String cleanMachineName,
+            String addonName,
+            double energyOverhead,
+            Set<String> asmDisabledIds,
+            Map<String, ModularRecipe> allMap,
+            Map<String, List<ModularRecipe>> asmMap,
+            Map<String, String> electricCores,
+            Set<String> addonsSeen
+    ) {
+        List<MachineRecipe> rawRecipes;
+        try {
+            rawRecipes = container.getMachineRecipes();
+        } catch (Throwable ignored) {
+            return;
+        }
+        if (rawRecipes == null || rawRecipes.isEmpty()) return;
+
+        int speed = Math.max(1, container.getSpeed());
+        int rawJPerSec = Math.max(1, container.getEnergyConsumption()) * 2;
+        int modularEnergyPerSec = ModularModels.computeElectricContainerEnergyPerSec(
+                container.getEnergyConsumption(), energyOverhead);
+        String scope = "ELECTRIC:" + machineSfId;
+
+        record PendingElectricRecipe(
+                List<IngredientReq> reqs,
+                List<ItemStack> outputs,
+                String primaryOutToken,
+                String primaryOutName,
+                @Nullable String researchSfId,
+                int durationSeconds,
+                String inputSig
+        ) {}
+
+        List<PendingElectricRecipe> validList = new ArrayList<>();
+        Map<String, Integer> outputTokenFrequency = new HashMap<>();
+
+        for (MachineRecipe mr : rawRecipes) {
+            if (mr == null) continue;
+            ItemStack[] rawIn = mr.getInput();
+            ItemStack[] rawOut = mr.getOutput();
+            if (rawIn == null || rawIn.length == 0 || rawOut == null || rawOut.length == 0) continue;
+
+            List<IngredientReq> reqs = aggregateSlimefunIngredients(rawIn);
+            List<ItemStack> outputs = extractValidOutputs(rawOut);
+            if (reqs.isEmpty() || outputs.isEmpty()) continue;
+
+            if (containsPlaceholderItem(rawIn) || containsPlaceholderItem(rawOut)) continue;
+            String primaryOutToken = itemToken(outputs.get(0));
+            if (reqs.size() == 1 && outputs.size() == 1
+                    && reqs.get(0).token().equalsIgnoreCase(primaryOutToken)
+                    && reqs.get(0).amount() == outputs.get(0).getAmount()) {
+                continue;
+            }
+
+            SlimefunItem outSf = null;
+            try {
+                outSf = SlimefunItem.getByItem(outputs.get(0));
+            } catch (Throwable ignored) {
+            }
+            String outSfId = outSf != null ? outSf.getId().toUpperCase(Locale.ROOT) : null;
+            if (outSfId != null && asmDisabledIds.contains(outSfId)) continue;
+            if (outSfId == null && asmDisabledIds.contains(outputs.get(0).getType().name())) continue;
+
+            int durationSec = ModularModels.computeElectricContainerDurationSeconds(mr.getTicks());
+            String primaryOutName = friendlyItemName(outputs.get(0));
+            if (outputs.get(0).getAmount() > 1) {
+                primaryOutName = primaryOutName + " ×" + outputs.get(0).getAmount();
+            }
+            String inputSig = buildInputSignature(reqs);
+            validList.add(new PendingElectricRecipe(
+                    reqs, outputs, primaryOutToken, primaryOutName, outSfId, durationSec, inputSig
+            ));
+            outputTokenFrequency.merge(primaryOutToken, 1, Integer::sum);
+        }
+
+        if (validList.isEmpty()) return;
+
+        String coreLabel = cleanMachineName + " [速度 " + speed + "× · " + rawJPerSec + " J/s]";
+        electricCores.put(machineSfId, coreLabel);
+        List<ModularRecipe> scopeList = asmMap.computeIfAbsent(scope, k -> new ArrayList<>());
+
+        for (PendingElectricRecipe p : validList) {
+            String recId = "ASM:ELECTRIC:" + machineSfId + ":" + p.primaryOutToken() + ":" + p.inputSig();
+            if (allMap.containsKey(recId)) continue;
+
+            String display = p.primaryOutName();
+            if (outputTokenFrequency.getOrDefault(p.primaryOutToken(), 0) > 1 && !p.reqs().isEmpty()) {
+                display = display + " ← " + p.reqs().get(0).displayName();
+            }
+
+            ModularRecipe built = new ModularRecipe(
+                    recId, MachineType.ASSEMBLY_LINE, scope, cleanMachineName,
+                    display, p.primaryOutToken(), p.outputs(),
+                    p.reqs(), FluidType.EMPTY, 0, null,
+                    p.durationSeconds(), modularEnergyPerSec, 0x38BDF8,
+                    p.researchSfId(), addonName
+            );
+            allMap.put(recId, built);
+            scopeList.add(built);
+        }
+        addonsSeen.add(addonName);
+    }
+
+    private static List<ItemStack> extractValidOutputs(ItemStack[] rawOut) {
+        List<ItemStack> out = new ArrayList<>();
+        for (ItemStack s : rawOut) {
+            if (s != null && !s.getType().isAir() && s.getAmount() > 0) {
+                out.add(s.clone());
+            }
+        }
+        return out;
+    }
+
+    private static boolean containsPlaceholderItem(ItemStack[] arr) {
+        for (ItemStack s : arr) {
+            if (s == null || s.getType().isAir()) continue;
+            Material m = s.getType();
+            if (m == Material.BARRIER || m == Material.STRUCTURE_VOID) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String buildInputSignature(List<IngredientReq> reqs) {
+        StringBuilder sb = new StringBuilder();
+        for (IngredientReq r : reqs) {
+            if (!sb.isEmpty()) sb.append('+');
+            sb.append(r.token()).append('x').append(r.amount());
+        }
+        String raw = sb.toString();
+        if (raw.length() <= 36) return raw;
+        return Integer.toHexString(raw.hashCode());
     }
 
     private static @Nullable String mapCoreScope(String rtKey) {

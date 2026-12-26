@@ -105,8 +105,10 @@ public final class ModularStructureScanner {
             String controllerKey,
             Map<String, ModularHatchRecord> hatchLookup,
             @Nullable Function<String, @Nullable String> addonCoreRecognizer,
+            @Nullable Function<String, @Nullable String> electricCoreRecognizer,
             boolean allowVanillaTable,
-            boolean allowAddonSingleCore
+            boolean allowAddonSingleCore,
+            boolean allowElectricCores
     ) {
         if (controllerBlock == null) {
             return ScanResult.fail("找不到控制器方塊", null, false);
@@ -257,7 +259,8 @@ public final class ModularStructureScanner {
         if (machineType == MachineType.ASSEMBLY_LINE) {
             CoreDetectResult core = detectAssemblyCore(
                     controllerBlock, facing, isPressureChamberCore,
-                    addonCoreRecognizer, allowVanillaTable, allowAddonSingleCore
+                    addonCoreRecognizer, electricCoreRecognizer,
+                    allowVanillaTable, allowAddonSingleCore, allowElectricCores
             );
             if (!core.valid()) {
                 return ScanResult.fail(core.errorMessage(), core.errorPos(), false);
@@ -292,6 +295,10 @@ public final class ModularStructureScanner {
             return new CoreDetectResult(true, AssemblyCoreKind.ADDON_SINGLE_BLOCK, id, name, null, null);
         }
 
+        static CoreDetectResult okElectric(String id, String name) {
+            return new CoreDetectResult(true, AssemblyCoreKind.ELECTRIC_MACHINE, id, name, null, null);
+        }
+
         static CoreDetectResult fail(String msg, @Nullable BlockPos pos) {
             return new CoreDetectResult(false, AssemblyCoreKind.NONE, null, null, msg, pos);
         }
@@ -302,8 +309,10 @@ public final class ModularStructureScanner {
             MachineFacing facing,
             boolean isPressureChamber,
             @Nullable Function<String, @Nullable String> addonCoreRecognizer,
+            @Nullable Function<String, @Nullable String> electricCoreRecognizer,
             boolean allowVanillaTable,
-            boolean allowAddonSingleCore
+            boolean allowAddonSingleCore,
+            boolean allowElectricCores
     ) {
         Block centerLow = relativeBlock(controller, facing, 0, 0, 2);
         Block centerHigh = relativeBlock(controller, facing, 0, 1, 2);
@@ -362,7 +371,15 @@ public final class ModularStructureScanner {
             return CoreDetectResult.fail("伺服器已關閉原版工作台核心，請改放黏液科技多方塊核心", centerPos);
         }
 
-        // 6. 擴充單方塊工作台核心（如 Gastronomicon 廚藝台、InfinityExpansion 無盡工作台等）
+        // 6. 黏液科技原版／擴充 AContainer 電動加工機核心（如電力碎礦機 I～III、碳壓機、電動冶煉爐、電動鑄錠機等）
+        if (allowElectricCores && centerSfId != null && electricCoreRecognizer != null) {
+            String electricName = electricCoreRecognizer.apply(centerSfId);
+            if (electricName != null && !electricName.isBlank()) {
+                return CoreDetectResult.okElectric(centerSfId.toUpperCase(Locale.ROOT), electricName);
+            }
+        }
+
+        // 7. 擴充單方塊工作台核心（如 Gastronomicon 廚藝台、InfinityExpansion 無盡工作台等）
         if (allowAddonSingleCore && centerSfId != null && addonCoreRecognizer != null) {
             String addonName = addonCoreRecognizer.apply(centerSfId);
             if (addonName != null && !addonName.isBlank()) {
@@ -371,7 +388,7 @@ public final class ModularStructureScanner {
         }
 
         return CoreDetectResult.fail(
-                "中央 3×3×2 腔室缺少真實工作台核心（請放入原版工作台、增強型合成台、魔法工作台、裝甲鍛造台、高壓艙、古代祭壇或擴充工作台）",
+                "中央 3×3×2 腔室缺少真實工作台或黏液電動機器核心（請放入工作台／黏液多方塊／電力碎礦機／碳壓機／電動冶煉爐等）",
                 centerPos
         );
     }

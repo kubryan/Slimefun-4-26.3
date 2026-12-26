@@ -90,6 +90,7 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
     private volatile boolean assemblyEnforceResearch = true;
     private volatile boolean assemblyAllowVanilla = true;
     private volatile boolean assemblyAllowAddonCore = true;
+    private volatile boolean assemblyAllowElectricCore = true;
     private volatile boolean alchemyEnforceResearch = true;
 
     private BukkitTask mainTask;
@@ -164,6 +165,7 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
         this.assemblyEnforceResearch = cfg.getBoolean("modular-machinery.assembly.enforce-research", true);
         this.assemblyAllowVanilla = cfg.getBoolean("modular-machinery.assembly.allow-vanilla-workbench", true);
         this.assemblyAllowAddonCore = cfg.getBoolean("modular-machinery.assembly.allow-addon-single-block-cores", true);
+        this.assemblyAllowElectricCore = cfg.getBoolean("modular-machinery.assembly.allow-electric-machine-cores", true);
         this.alchemyEnforceResearch = cfg.getBoolean("modular-machinery.alchemy.enforce-research", true);
 
         if (plugin.isEnabled()) {
@@ -501,8 +503,10 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
                 rec.blockKey(),
                 hatches,
                 recipeBridge::recognizeAddonCoreName,
+                recipeBridge::recognizeElectricCoreName,
                 assemblyAllowVanilla,
-                assemblyAllowAddonCore
+                assemblyAllowAddonCore,
+                assemblyAllowElectricCore
         );
 
         // 先釋放先前綁定但本次已不在結構內的倉室
@@ -568,6 +572,9 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
     }
 
     public String formatCoreDisplay(ModularMachineRecord rec) {
+        if (rec.detectedCoreKind() == ModularModels.AssemblyCoreKind.ELECTRIC_MACHINE) {
+            return "⚡ " + (rec.detectedAddonCoreName() != null ? rec.detectedAddonCoreName() : "黏液電動機器核心");
+        }
         if (rec.detectedCoreKind() == ModularModels.AssemblyCoreKind.ADDON_SINGLE_BLOCK) {
             return rec.detectedAddonCoreName() != null ? rec.detectedAddonCoreName() : "擴充工作台";
         }
@@ -856,17 +863,8 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
 
             if (rec.progressSeconds() >= rec.targetSeconds()) {
                 int producedBatches = Math.max(1, rec.activeParallel());
-                int totalItems = active.outputTemplate().getAmount() * producedBatches;
-                int maxStack = Math.max(1, active.outputTemplate().getMaxStackSize());
-                int left = totalItems;
-                while (left > 0) {
-                    int stackSize = Math.min(maxStack, left);
-                    ItemStack out = active.outputTemplate().clone();
-                    out.setAmount(stackSize);
-                    rec.pendingOutputs().add(out);
-                    left -= stackSize;
-                }
-                rec.addTotalCrafted(totalItems);
+                long producedItems = enqueueRecipeOutputs(rec, active, producedBatches);
+                rec.addTotalCrafted(producedItems);
                 rec.clearActiveJob();
                 if (!flushPendingOutputs(rec, outputBuses)) {
                     rec.setStatus(MachineStatus.OUTPUT_FULL);
@@ -963,19 +961,10 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
             rec.advanceProgressSeconds(1);
             rec.setStatus(MachineStatus.RUNNING);
 
-            // 若工時僅 1 秒，當下直接完工入庫
+            // 若工時僅 1 秒，當下直接完工入庫（支援多產物輸出）
             if (rec.progressSeconds() >= rec.targetSeconds()) {
-                int totalItems = recipe.outputTemplate().getAmount() * effParallel;
-                int maxStack = Math.max(1, recipe.outputTemplate().getMaxStackSize());
-                int left = totalItems;
-                while (left > 0) {
-                    int stackSize = Math.min(maxStack, left);
-                    ItemStack out = recipe.outputTemplate().clone();
-                    out.setAmount(stackSize);
-                    rec.pendingOutputs().add(out);
-                    left -= stackSize;
-                }
-                rec.addTotalCrafted(totalItems);
+                long producedItems = enqueueRecipeOutputs(rec, recipe, effParallel);
+                rec.addTotalCrafted(producedItems);
                 rec.clearActiveJob();
                 if (!flushPendingOutputs(rec, outputBuses)) {
                     rec.setStatus(MachineStatus.OUTPUT_FULL);
@@ -993,12 +982,34 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
         }
     }
 
+    private static long enqueueRecipeOutputs(ModularMachineRecord rec, ModularRecipe recipe, int batches) {
+        long total = 0L;
+        int mult = Math.max(1, batches);
+        for (ItemStack tpl : recipe.outputs()) {
+            if (tpl == null || tpl.getType().isAir() || tpl.getAmount() <= 0) continue;
+            int totalAmt = tpl.getAmount() * mult;
+            int maxStack = Math.max(1, tpl.getMaxStackSize());
+            int left = totalAmt;
+            while (left > 0) {
+                int stackSize = Math.min(maxStack, left);
+                ItemStack out = tpl.clone();
+                out.setAmount(stackSize);
+                rec.pendingOutputs().add(out);
+                left -= stackSize;
+            }
+            total += totalAmt;
+        }
+        return total;
+    }
+
     public boolean isRecipeAllowedOnMachine(ModularMachineRecord rec, ModularRecipe recipe) {
         if (rec.machineType() != recipe.machineType()) return false;
         if (rec.machineType() == MachineType.ALCHEMY_VAT) return true;
-        String scope = (rec.detectedCoreKind() == ModularModels.AssemblyCoreKind.ADDON_SINGLE_BLOCK)
-                ? ("ADDON:" + (rec.detectedAddonCoreId() == null ? "" : rec.detectedAddonCoreId()))
-                : rec.detectedCoreKind().recipeScopeKey();
+        String scope = switch (rec.detectedCoreKind()) {
+            case ADDON_SINGLE_BLOCK -> "ADDON:" + (rec.detectedAddonCoreId() == null ? "" : rec.detectedAddonCoreId());
+            case ELECTRIC_MACHINE -> "ELECTRIC:" + (rec.detectedAddonCoreId() == null ? "" : rec.detectedAddonCoreId());
+            default -> rec.detectedCoreKind().recipeScopeKey();
+        };
         return scope != null && scope.equalsIgnoreCase(recipe.scopeKey());
     }
 

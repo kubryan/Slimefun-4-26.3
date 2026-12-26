@@ -152,4 +152,36 @@ final class ModularMachineryLogicTest {
         rec.setRecipeSlot(0, new ModularModels.RecipeMemorySlot("ASM:TEST", "測試配方", "VANILLA:IRON_BLOCK", true));
         assertEquals(1, rec.countConfiguredRecipes());
     }
+
+    @Test
+    void electricContainerSpeedDurationEnergyAndSafetyFilterWorkCorrectly() {
+        // 電力碎礦機 III（10× 速、原機 90 J/s = 45 J/SF-tick）：
+        // 4s 配方（8 SF-tick / 10 = 0 SF-tick）→ 1 秒完工；I 型（8 SF-tick）→ 5 秒完工
+        assertEquals(1, ModularModels.computeElectricContainerDurationSeconds(0));
+        assertEquals(2, ModularModels.computeElectricContainerDurationSeconds(2));
+        assertEquals(5, ModularModels.computeElectricContainerDurationSeconds(8));
+        assertEquals(16, ModularModels.computeElectricContainerDurationSeconds(30));
+
+        // 90 J/s（45 J/SF-tick）× 1.25 模塊化溢價 = 113 J/s；高階機 2,000 J/s → 2,500 J/s
+        assertEquals(113, ModularModels.computeElectricContainerEnergyPerSec(45, 1.25));
+        assertEquals(2500, ModularModels.computeElectricContainerEnergyPerSec(1000, 1.25));
+        // 極低耗電小機仍有 64 J/s 最低門檻
+        assertEquals(64, ModularModels.computeElectricContainerEnergyPerSec(4, 1.25));
+
+        // 合法確定性加工機放行
+        assertTrue(ModularModels.isSafeElectricCoreCandidate("ELECTRIC_ORE_GRINDER_3", "ElectricOreGrinder"));
+        assertTrue(ModularModels.isSafeElectricCoreCandidate("CARBON_PRESS_3", "CarbonPress"));
+        assertTrue(ModularModels.isSafeElectricCoreCandidate("ELECTRIC_SMELTERY_2", "ElectricSmeltery"));
+        assertTrue(ModularModels.isSafeElectricCoreCandidate("ELECTRIC_INGOT_FACTORY_3", "ElectricIngotFactory"));
+        assertTrue(ModularModels.isSafeElectricCoreCandidate("HEATED_PRESSURE_CHAMBER_2", "HeatedPressureChamber"));
+
+        // 高風險／隨機／發電／附魔／儲物機器強制攔截防刷物與破平衡
+        assertFalse(ModularModels.isSafeElectricCoreCandidate("AUTO_ENCHANTER_2", "AutoEnchanter"));
+        assertFalse(ModularModels.isSafeElectricCoreCandidate("AUTO_DISENCHANTER", "AutoDisenchanter"));
+        assertFalse(ModularModels.isSafeElectricCoreCandidate("AUTO_ANVIL_2", "AutoAnvil"));
+        assertFalse(ModularModels.isSafeElectricCoreCandidate("ELECTRIC_DUST_WASHER_3", "ElectricDustWasher"));
+        assertFalse(ModularModels.isSafeElectricCoreCandidate("ELECTRIC_GOLD_PAN_3", "ElectricGoldPan"));
+        assertFalse(ModularModels.isSafeElectricCoreCandidate("NUCLEAR_REACTOR", "NuclearReactor"));
+        assertFalse(ModularModels.isSafeElectricCoreCandidate("ELECTRIC_SPAWNER_ZOMBIE", "ElectricSpawner"));
+    }
 }

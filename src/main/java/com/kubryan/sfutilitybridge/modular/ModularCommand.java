@@ -51,7 +51,8 @@ public final class ModularCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(BaseMenu.colorizeItemText("&a&l[模塊化工廠 · 全服 51 插件動態配方橋接]"));
                 sender.sendMessage(BaseMenu.colorizeItemText("&7已橋接插件（" + bridge.integratedAddons().size() + "）：&f" + names));
                 sender.sendMessage(BaseMenu.colorizeItemText("&7總合法自動化配方：&e" + bridge.totalRecipeCount()
-                        + " &7條 &8｜ &d煉金發酵槽配方：&f" + bridge.getAlchemyRecipes().size() + " 條"));
+                        + " &7條 &8｜ &b電動機器核心：&f" + bridge.electricCoreCount()
+                        + " 種 &8｜ &d煉金發酵槽：&f" + bridge.getAlchemyRecipes().size() + " 條"));
                 return true;
             }
             case "cleanup" -> {
