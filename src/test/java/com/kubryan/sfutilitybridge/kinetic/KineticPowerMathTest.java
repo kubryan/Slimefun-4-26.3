@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.kinetic;
 
 import com.kubryan.sfutilitybridge.kinetic.KineticModels.KineticFacing;
+import com.kubryan.sfutilitybridge.database.SqlDialect;
 import com.kubryan.sfutilitybridge.kinetic.KineticModels.KineticGeneratorType;
 import com.kubryan.sfutilitybridge.kinetic.KineticModels.KineticTheme;
 import com.kubryan.sfutilitybridge.kinetic.KineticModels.KineticUpgradeType;
@@ -98,5 +99,10 @@ class KineticPowerMathTest {
         float geared = KineticPowerMath.computeAngularStepRadPer2Ticks(KineticGeneratorType.WINDMILL, 200, 384, KineticUpgradeType.GEARBOX);
         assertTrue(geared > normal);
         assertEquals(0.0f, KineticPowerMath.computeAngularStepRadPer2Ticks(KineticGeneratorType.WINDMILL, 0, 384, KineticUpgradeType.GEARBOX));
+    }
+
+    @Test
+    void repositoryModuleIdIsValidSqlIdentifier() {
+        assertDoesNotThrow(() -> SqlDialect.validateIdentifier(KineticRepository.MODULE_ID));
     }
 }

@@ -33,11 +33,13 @@ import java.util.logging.Level;
  */
 public final class KineticRepository extends AbstractRepository {
 
+    public static final String MODULE_ID = "kinetic_energy";
+
     private final SFUtilityBridge plugin;
     private final File fallbackFile;
 
     public KineticRepository(SFUtilityBridge plugin, DatabaseManager db) {
-        super(db, "kinetic-energy");
+        super(db, MODULE_ID);
         this.plugin = plugin;
         this.fallbackFile = new File(plugin.getDataFolder(), "kinetic-generators.yml");
     }
@@ -47,7 +49,7 @@ public final class KineticRepository extends AbstractRepository {
         return List.of(
                 new DatabaseMigration() {
                     @Override
-                    public String moduleId() { return "kinetic-energy"; }
+                    public String moduleId() { return MODULE_ID; }
 
                     @Override
                     public int version() { return 1; }
@@ -94,7 +96,7 @@ public final class KineticRepository extends AbstractRepository {
     public void saveAllAsync(Collection<KineticGeneratorRecord> records) {
         List<SnapshotRow> snapshot = snapshotOf(records);
         if (isDatabaseAvailable() && db.isAsyncAvailable()) {
-            db.serializedTransactionVoidAsync("kinetic-energy", conn -> replaceAllInDb(conn, snapshot));
+            db.serializedTransactionVoidAsync(MODULE_ID, conn -> replaceAllInDb(conn, snapshot));
             return;
         }
         if (isDatabaseAvailable()) {
