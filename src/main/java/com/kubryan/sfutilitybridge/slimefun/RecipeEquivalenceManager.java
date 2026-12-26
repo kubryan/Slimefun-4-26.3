@@ -58,10 +58,33 @@ public final class RecipeEquivalenceManager implements Listener {
             "copper_ingot", List.of("VANILLA:COPPER_INGOT", "SF:COPPER_INGOT")
     );
 
+    /**
+     * ExoticGarden ↔ Gastronomicon ↔ Slimefun 共通基礎食材預設等價群組（純同品類農作／基礎烘焙原料，零科技線跳級）。
+     */
+    private static final Map<String, List<String>> DEFAULT_CULINARY_GROUPS = Map.ofEntries(
+            Map.entry("culinary_salt", List.of("SF:SALT", "SF:GN_SALT")),
+            Map.entry("culinary_flour", List.of("SF:WHEAT_FLOUR", "SF:FLOUR", "SF:GN_FLOUR")),
+            Map.entry("culinary_cheese", List.of("SF:CHEESE", "SF:GN_CHEESE")),
+            Map.entry("culinary_butter", List.of("SF:BUTTER", "SF:GN_BUTTER")),
+            Map.entry("culinary_heavy_cream", List.of("SF:HEAVY_CREAM", "SF:GN_HEAVY_CREAM")),
+            Map.entry("culinary_tomato", List.of("SF:TOMATO", "SF:GN_TOMATO")),
+            Map.entry("culinary_onion", List.of("SF:ONION", "SF:GN_ONION")),
+            Map.entry("culinary_garlic", List.of("SF:GARLIC", "SF:GN_GARLIC")),
+            Map.entry("culinary_rice", List.of("SF:RICE", "SF:GN_RICE")),
+            Map.entry("culinary_corn", List.of("SF:CORN", "SF:GN_CORN")),
+            Map.entry("culinary_lettuce", List.of("SF:LETTUCE", "SF:GN_LETTUCE")),
+            Map.entry("culinary_cucumber", List.of("SF:CUCUMBER", "SF:GN_CUCUMBER")),
+            Map.entry("culinary_bell_pepper", List.of("SF:BELL_PEPPER", "SF:GN_BELL_PEPPER")),
+            Map.entry("culinary_chili_pepper", List.of("SF:CHILI_PEPPER", "SF:GN_CHILI_PEPPER")),
+            Map.entry("culinary_strawberry", List.of("SF:STRAWBERRY", "SF:GN_STRAWBERRY")),
+            Map.entry("culinary_grape", List.of("SF:GRAPE", "SF:GN_GRAPE"))
+    );
+
     private final SFUtilityBridge plugin;
     private final Set<UUID> activePlayers = ConcurrentHashMap.newKeySet();
 
     private volatile boolean enabled = true;
+    private volatile boolean includeCulinaryDefaults = true;
     /** 每個標準化 Token（例如 "VANILLA:COPPER_INGOT" 或 "SF:COPPER_INGOT"）對應其所屬等價群組 ID */
     private volatile Map<String, Set<String>> tokenToGroups = Map.of();
 
@@ -74,27 +97,40 @@ public final class RecipeEquivalenceManager implements Listener {
         ConfigurationSection sec = plugin.getConfig().getConfigurationSection("recipe-equivalence");
         if (sec == null) {
             this.enabled = true;
-            this.tokenToGroups = buildLookup(DEFAULT_GROUPS);
+            this.includeCulinaryDefaults = true;
+            this.tokenToGroups = buildLookup(defaultGroups(true));
             return;
         }
         this.enabled = sec.getBoolean("enabled", true);
+        this.includeCulinaryDefaults = sec.getBoolean("include-culinary-defaults", true);
+
+        Map<String, List<String>> merged = new LinkedHashMap<>();
+        if (includeCulinaryDefaults) {
+            merged.putAll(DEFAULT_CULINARY_GROUPS);
+        }
         ConfigurationSection groupsSec = sec.getConfigurationSection("groups");
         if (groupsSec == null || groupsSec.getKeys(false).isEmpty()) {
-            this.tokenToGroups = buildLookup(DEFAULT_GROUPS);
-            return;
-        }
-        Map<String, List<String>> parsed = new LinkedHashMap<>();
-        for (String groupName : groupsSec.getKeys(false)) {
-            List<String> entries = groupsSec.getStringList(groupName);
-            if (entries.size() >= 2) {
-                parsed.put(groupName, entries);
+            merged.putAll(DEFAULT_GROUPS);
+        } else {
+            for (String groupName : groupsSec.getKeys(false)) {
+                List<String> entries = groupsSec.getStringList(groupName);
+                if (entries.size() >= 2) {
+                    merged.put(groupName, entries);
+                }
+            }
+            if (merged.isEmpty()) {
+                merged.putAll(DEFAULT_GROUPS);
             }
         }
-        this.tokenToGroups = parsed.isEmpty() ? buildLookup(DEFAULT_GROUPS) : buildLookup(parsed);
+        this.tokenToGroups = buildLookup(merged);
     }
 
     public boolean isFeatureEnabled() {
         return enabled;
+    }
+
+    public boolean isIncludeCulinaryDefaults() {
+        return includeCulinaryDefaults;
     }
 
     /**
@@ -125,7 +161,16 @@ public final class RecipeEquivalenceManager implements Listener {
     }
 
     public static Map<String, List<String>> defaultGroups() {
-        return DEFAULT_GROUPS;
+        return defaultGroups(true);
+    }
+
+    public static Map<String, List<String>> defaultGroups(boolean includeCulinary) {
+        if (!includeCulinary) {
+            return DEFAULT_GROUPS;
+        }
+        Map<String, List<String>> all = new LinkedHashMap<>(DEFAULT_GROUPS);
+        all.putAll(DEFAULT_CULINARY_GROUPS);
+        return all;
     }
 
     /**
@@ -389,9 +434,42 @@ public final class RecipeEquivalenceManager implements Listener {
     }
 
     private static boolean isShapedMachine(MultiBlockMachine machine) {
-        return machine instanceof EnhancedCraftingTable
+        boolean isCoreShaped = machine instanceof EnhancedCraftingTable
                 || machine instanceof ArmorForge
                 || machine instanceof MagicWorkbench;
+        return isShapedMachineDescriptor(
+                machine != null ? machine.getId() : null,
+                machine != null ? machine.getClass().getName() : null,
+                isCoreShaped
+        );
+    }
+
+    /**
+     * 純離線可測：識別 Slimefun 核心與第三方擴充有形多方塊機器（含 ExoticGarden 廚房、Gastronomicon 料理工作台、
+     * InfinityExpansion 工作台與各類鍛造／組裝台），避免有形機器被誤當無形配方破壞格位順序。
+     */
+    public static boolean isShapedMachineDescriptor(
+            @Nullable String sfId,
+            @Nullable String className,
+            boolean isCoreShapedInstance
+    ) {
+        if (isCoreShapedInstance) {
+            return true;
+        }
+        String id = sfId != null ? sfId.trim().toUpperCase(Locale.ROOT) : "";
+        String cls = className != null ? className.toLowerCase(Locale.ROOT) : "";
+        return id.contains("KITCHEN")
+                || id.contains("WORKBENCH")
+                || id.contains("CRAFTING_TABLE")
+                || id.contains("ARMOR_FORGE")
+                || id.contains("FORGE")
+                || id.contains("ASSEMBLY")
+                || id.contains("CULINARY")
+                || cls.contains("kitchen")
+                || cls.contains("workbench")
+                || cls.contains("craftingtable")
+                || cls.contains("armorforge")
+                || cls.contains("culinary");
     }
 
     private static @Nullable Dispenser findDispenser(Block clickedBlock) {

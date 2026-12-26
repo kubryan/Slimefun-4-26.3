@@ -30,6 +30,31 @@ class RecipeEquivalenceTest {
         assertFalse(RecipeEquivalenceManager.areTokensEquivalent("VANILLA:COPPER_INGOT", "VANILLA:IRON_INGOT", lookup));
         assertFalse(RecipeEquivalenceManager.areTokensEquivalent("VANILLA:GOLD_INGOT", "SF:GOLD_24K", lookup));
         assertFalse(RecipeEquivalenceManager.areTokensEquivalent(null, "SF:COPPER_INGOT", lookup));
+
+        // ExoticGarden ↔ Gastronomicon ↔ Slimefun 共通基礎食材等價（可由 include-culinary-defaults 切換）
+        assertTrue(RecipeEquivalenceManager.areTokensEquivalent("SF:SALT", "SF:GN_SALT", lookup));
+        assertTrue(RecipeEquivalenceManager.areTokensEquivalent("SF:WHEAT_FLOUR", "SF:GN_FLOUR", lookup));
+        assertTrue(RecipeEquivalenceManager.areTokensEquivalent("SF:CHEESE", "SF:GN_CHEESE", lookup));
+        assertTrue(RecipeEquivalenceManager.areTokensEquivalent("SF:TOMATO", "SF:GN_TOMATO", lookup));
+        assertFalse(RecipeEquivalenceManager.areTokensEquivalent("SF:TOMATO", "SF:ONION", lookup));
+
+        // 關閉美食預設時僅剩銅錠等價
+        Map<String, Set<String>> minimal = RecipeEquivalenceManager.buildLookup(RecipeEquivalenceManager.defaultGroups(false));
+        assertTrue(RecipeEquivalenceManager.areTokensEquivalent("VANILLA:COPPER_INGOT", "SF:COPPER_INGOT", minimal));
+        assertFalse(RecipeEquivalenceManager.areTokensEquivalent("SF:TOMATO", "SF:GN_TOMATO", minimal));
+    }
+
+    @Test
+    void identifiesAddonShapedMultiblockMachinesAccurately() {
+        // 擴充有形多方塊機器（ExoticGarden 廚房、Gastronomicon 料理工作台、無盡工作台）
+        assertTrue(RecipeEquivalenceManager.isShapedMachineDescriptor("KITCHEN", "io.github.thebusybiscuit.exoticgarden.items.Kitchen", false));
+        assertTrue(RecipeEquivalenceManager.isShapedMachineDescriptor("GN_CULINARY_WORKBENCH", "io.github.schntgaispock.gastronomicon.CulinaryWorkbench", false));
+        assertTrue(RecipeEquivalenceManager.isShapedMachineDescriptor("INFINITY_FORGE", "io.github.mooy1.infinityexpansion.InfinityForge", false));
+
+        // 無形／單格多方塊（冶煉爐、壓縮機、研磨機、榨汁機）維持無形
+        assertFalse(RecipeEquivalenceManager.isShapedMachineDescriptor("SMELTERY", "io.github.thebusybiscuit.slimefun4.implementation.items.multiblocks.Smeltery", false));
+        assertFalse(RecipeEquivalenceManager.isShapedMachineDescriptor("COMPRESSOR", "io.github.thebusybiscuit.slimefun4.implementation.items.multiblocks.Compressor", false));
+        assertFalse(RecipeEquivalenceManager.isShapedMachineDescriptor("JUICER", "io.github.thebusybiscuit.slimefun4.implementation.items.multiblocks.Juicer", false));
     }
 
     @Test

@@ -21,6 +21,9 @@ jei-bridge:
 # 注意：僅將前置產線與定位完全等價的材料列入（例如原版銅錠 ↔ 黏液銅錠）；人造鑽石／人造綠寶石／人造界伏殼因前置科技線與 Lore 用途不同，預設不互通。
 recipe-equivalence:
   enabled: true
+  # 自動內建 ExoticGarden ↔ Gastronomicon ↔ Slimefun 共通基礎食材等價（鹽／麵粉／起司／奶油／鮮奶油／番茄／洋蔥／大蒜／稻米／玉米／生菜／黃瓜／甜椒／辣椒／草莓／葡萄）
+  # 僅包含同品類基礎食材，絕不涉及人造鑽石／人造綠寶石等科技線產物
+  include-culinary-defaults: true
   # 格式：VANILLA:<原版Material> 與 SF:<Slimefun物品ID>，同一群組內的物品在所有多方塊配方皆可雙向互換
   groups:
     copper_ingot:
