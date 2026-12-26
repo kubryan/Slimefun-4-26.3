@@ -1,7 +1,14 @@
 package com.kubryan.sfutilitybridge.multiblock;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.bedrock.BedrockFormManager;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
+import io.papermc.paper.connection.PlayerGameConnection;
+import io.papermc.paper.event.player.PlayerCustomClickEvent;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -61,6 +68,15 @@ public final class MultiblockHologramManager implements Listener {
     private static final Particle.DustOptions CYAN_DUST = new Particle.DustOptions(Color.fromRGB(70, 220, 255), 0.9f);
     private static final Particle.DustOptions GOLD_DUST = new Particle.DustOptions(Color.fromRGB(255, 215, 60), 1.2f);
     private static final long PONDER_AUTO_STEP_MS = 1200L;
+
+    static final String PONDER_CLICK_NAMESPACE = "sfutilitybridge";
+    static final Key KEY_PONDER_PREV = Key.key(PONDER_CLICK_NAMESPACE, "ponder_prev");
+    static final Key KEY_PONDER_TOGGLE = Key.key(PONDER_CLICK_NAMESPACE, "ponder_toggle");
+    static final Key KEY_PONDER_NEXT = Key.key(PONDER_CLICK_NAMESPACE, "ponder_next");
+    static final Key KEY_PONDER_ROTATE = Key.key(PONDER_CLICK_NAMESPACE, "ponder_rotate");
+    static final Key KEY_PONDER_MODE = Key.key(PONDER_CLICK_NAMESPACE, "ponder_mode");
+    static final Key KEY_PONDER_MENU = Key.key(PONDER_CLICK_NAMESPACE, "ponder_menu");
+    static final Key KEY_PONDER_STOP = Key.key(PONDER_CLICK_NAMESPACE, "ponder_stop");
 
     private final SFUtilityBridge plugin;
     /** playerUuid -> 正在準備錨定的藍圖（尚未點擊地面） */
@@ -397,23 +413,83 @@ public final class MultiblockHologramManager implements Listener {
         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.1f);
     }
 
+    /**
+     * 發送 Ponder 聊天欄按鈕列：
+     * 使用 Minecraft 1.21.6+ / Paper 26.x 原生 {@link ClickEvent#custom(Key)}（走 {@code ServerboundCustomClickActionPacket}），
+     * 不再透過 {@code runCommand("/ponder ...")} 傳送聊天指令封包，徹底根除連續快速點擊「下一步」觸發伺服器
+     * {@code disconnect.spam}（由於濫發消息而被踢出遊戲）的問題。
+     */
     public void sendPonderChatControls(Player player, String title) {
-        net.kyori.adventure.text.Component bar = BaseMenu.colorizeItemText("&b&l[Ponder] &f" + title + " &8｜ ")
-                .append(net.kyori.adventure.text.Component.text("[◀上一步] ", net.kyori.adventure.text.format.NamedTextColor.YELLOW)
-                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/ponder prev")))
-                .append(net.kyori.adventure.text.Component.text("[⏯播放/暫停] ", net.kyori.adventure.text.format.NamedTextColor.GREEN)
-                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/ponder toggle")))
-                .append(net.kyori.adventure.text.Component.text("[下一步▶] ", net.kyori.adventure.text.format.NamedTextColor.YELLOW)
-                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/ponder next")))
-                .append(net.kyori.adventure.text.Component.text("[↻旋轉] ", net.kyori.adventure.text.format.NamedTextColor.AQUA)
-                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/ponder rotate")))
-                .append(net.kyori.adventure.text.Component.text("[模式] ", net.kyori.adventure.text.format.NamedTextColor.LIGHT_PURPLE)
-                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/ponder mode")))
-                .append(net.kyori.adventure.text.Component.text("[控制盤] ", net.kyori.adventure.text.format.NamedTextColor.WHITE)
-                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/ponder")))
-                .append(net.kyori.adventure.text.Component.text("[✖關閉]", net.kyori.adventure.text.format.NamedTextColor.RED)
-                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/ponder stop")));
+        Component bar = BaseMenu.colorizeItemText("&b&l[Ponder] &f" + title + " &8｜ ")
+                .append(Component.text("[◀上一步] ", NamedTextColor.YELLOW)
+                        .clickEvent(ClickEvent.custom(KEY_PONDER_PREV)))
+                .append(Component.text("[⏯播放/暫停] ", NamedTextColor.GREEN)
+                        .clickEvent(ClickEvent.custom(KEY_PONDER_TOGGLE)))
+                .append(Component.text("[下一步▶] ", NamedTextColor.YELLOW)
+                        .clickEvent(ClickEvent.custom(KEY_PONDER_NEXT)))
+                .append(Component.text("[↻旋轉] ", NamedTextColor.AQUA)
+                        .clickEvent(ClickEvent.custom(KEY_PONDER_ROTATE)))
+                .append(Component.text("[模式] ", NamedTextColor.LIGHT_PURPLE)
+                        .clickEvent(ClickEvent.custom(KEY_PONDER_MODE)))
+                .append(Component.text("[控制盤] ", NamedTextColor.WHITE)
+                        .clickEvent(ClickEvent.custom(KEY_PONDER_MENU)))
+                .append(Component.text("[✖關閉]", NamedTextColor.RED)
+                        .clickEvent(ClickEvent.custom(KEY_PONDER_STOP)));
         player.sendMessage(bar);
+    }
+
+    /**
+     * 接收 Ponder 聊天欄 {@link ClickEvent#custom(Key)} 原生自訂點擊封包（完全不計入聊天指令防刷額度）。
+     */
+    @EventHandler
+    public void onPonderCustomClick(PlayerCustomClickEvent event) {
+        Key id = event.getIdentifier();
+        if (!PONDER_CLICK_NAMESPACE.equals(id.namespace())) {
+            return;
+        }
+        String action = id.value();
+        if (!action.startsWith("ponder_")) {
+            return;
+        }
+        if (!(event.getCommonConnection() instanceof PlayerGameConnection gameConn)) {
+            return;
+        }
+        Player player = gameConn.getPlayer();
+        if (player == null || !player.isOnline()) {
+            return;
+        }
+        Runnable task = () -> handlePonderCustomAction(player, action);
+        if (Bukkit.isPrimaryThread()) {
+            task.run();
+        } else {
+            Bukkit.getScheduler().runTask(plugin, task);
+        }
+    }
+
+    private void handlePonderCustomAction(Player player, String action) {
+        if (!player.isOnline()) {
+            return;
+        }
+        switch (action) {
+            case "ponder_prev" -> ponderPrev(player);
+            case "ponder_toggle" -> ponderPlayPause(player);
+            case "ponder_next" -> ponderNext(player);
+            case "ponder_rotate" -> ponderRotate(player);
+            case "ponder_mode" -> ponderCycleMode(player);
+            case "ponder_menu" -> {
+                BedrockFormManager bfm = plugin.getBedrockFormManager();
+                if (bfm != null && bfm.isAvailableFor(player) && bfm.openPonderForm(player)) {
+                    return;
+                }
+                new PonderMenu(plugin, player).open();
+            }
+            case "ponder_stop" -> {
+                clearProjection(player);
+                player.sendActionBar(BaseMenu.colorizeItemText("&7[Ponder] 已關閉多方塊投影教學。"));
+            }
+            default -> {
+            }
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH)
