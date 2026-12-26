@@ -164,8 +164,8 @@ public final class FarmManagerService implements Listener {
                 "&a&l農場管理器",
                 "&7自動偵測相連的「單一封閉柵欄圈」（支援混搭柵欄／柵欄門）",
                 "&7▪ 自動消耗食物槽繁殖圍欄內成年動物",
-                "&7▪ 超出保留數量時自動以武器槽擊殺（吃搶奪／火焰附加／耐久附魔）",
-                "&7▪ 武器剩 1 耐久自動停手防爆，並保護幼崽與命名牌寵物",
+                "&7▪ 超出保留數量時自動以武器槽擊殺（吃搶奪／火焰附加・不消耗耐久）",
+                "&7▪ 預設關閉自動屠宰防誤殺牧場，並保護幼崽與命名牌寵物",
                 "&7▪ 戰利品優先輸出至相鄰箱子／木桶（可直連簡易儲物網路）",
                 "",
                 "&e▸ 放置後右鍵開啟管理介面"
@@ -234,7 +234,7 @@ public final class FarmManagerService implements Listener {
         String key = FarmManagerRecord.makeBlockKey(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
         FarmManagerRecord record = new FarmManagerRecord(
                 key, block.getWorld().getName(), block.getX(), block.getY(), block.getZ(),
-                player.getUniqueId(), player.getName(), true, true, true, 8
+                player.getUniqueId(), player.getName(), true, true, false, 8
         );
         farms.put(key, record);
         FenceLoopScanner.ScanResult scan = rescanPen(record);

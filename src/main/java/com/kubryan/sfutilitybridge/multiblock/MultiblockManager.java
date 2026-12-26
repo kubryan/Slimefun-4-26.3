@@ -147,6 +147,11 @@ public final class MultiblockManager implements Listener {
         if (!MultiblockWrenchItem.isDiagnosticWrench(held)) {
             return;
         }
+        // 若玩家正在等待錨定 3D 多方塊藍圖投影，優先禮讓給投影系統，不同時觸發結構診斷
+        MultiblockHologramManager holo = plugin.getMultiblockHologramManager();
+        if (holo != null && holo.hasPendingPlacement(event.getPlayer())) {
+            return;
+        }
 
         List<AbstractSFUMultiblock> candidates = findCandidatesForTrigger(clicked);
         if (candidates.isEmpty()) {

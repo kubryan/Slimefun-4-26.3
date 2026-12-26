@@ -172,7 +172,7 @@ public final class CardboardBoxModule implements BridgeModule, Listener {
                 Material.PAPER,
                 "&6&l方塊打包箱",
                 "&7Mekanism 風格領地搬家工具（單次消耗）",
-                "&e▸ 右鍵領地內白名單容器：打包成地上紙箱方塊",
+                "&e▸ 主手蹲下＋右鍵領地內白名單容器：打包成地上紙箱方塊",
                 "&e▸ 挖下地上紙箱方塊：掉落可搬運的打包紙箱",
                 "&8※ 嚴禁界伏盒／背包／紙箱套娃與 Slimefun 方塊"
         );
@@ -319,6 +319,19 @@ public final class CardboardBoxModule implements BridgeModule, Listener {
                 : inv.getItemInOffHand();
 
         if (isEmptyBox(used)) {
+            // 打包容器僅允許「主手 ＋ 蹲下右鍵」，避免副手持有或直接開箱時誤把箱子打包成紙箱
+            if (hand != org.bukkit.inventory.EquipmentSlot.HAND) {
+                return;
+            }
+            if (!player.isSneaking()) {
+                if (CardboardBoxPolicy.isAllowedContainer(clicked.getType(), config.allowedMaterials())
+                        && !isSlimefunBlockSafe(clicked)) {
+                    player.sendActionBar(BaseMenu.colorizeItemText(
+                            "&e📦 [打包箱] 提示：請「主手蹲下＋右鍵」打包容器（直接右鍵照常開箱）"
+                    ));
+                }
+                return;
+            }
             event.setCancelled(true);
             lastInteractTick.put(player.getUniqueId(), tick);
             tryWrapContainer(player, clicked, hand);

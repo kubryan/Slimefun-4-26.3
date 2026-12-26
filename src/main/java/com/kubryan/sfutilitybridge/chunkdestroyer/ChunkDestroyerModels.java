@@ -338,7 +338,7 @@ public final class ChunkDestroyerModels {
             this.silkTouch = false;
             this.drainLiquids = tier.supportsLiquidDrain();
             this.sealLiquidWalls = tier.supportsLiquidDrain();
-            this.voidDefaultTrash = true;
+            this.voidDefaultTrash = false;
             this.effectsEnabled = true;
             this.yMin = worldMinY;
             this.yMax = Math.max(worldMinY, y - 2);

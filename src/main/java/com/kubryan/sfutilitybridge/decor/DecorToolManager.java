@@ -339,6 +339,11 @@ public final class DecorToolManager implements Listener, BridgeModule {
             return;
         }
         if (!player.isSneaking()) {
+            event.setCancelled(true);
+            lastEntityInteractMs.put(player.getUniqueId(), System.currentTimeMillis());
+            player.sendActionBar(BaseMenu.colorizeItemText(
+                    "&e[裝飾調整工具] &7請「蹲下＋右鍵」套用模式（已防止工具誤放入展示框）"
+            ));
             return;
         }
 
@@ -401,7 +406,15 @@ public final class DecorToolManager implements Listener, BridgeModule {
         }
         Player player = event.getPlayer();
         ItemStack held = player.getInventory().getItemInMainHand();
-        if (!isDecorTool(held) || !player.isSneaking()) {
+        if (!isDecorTool(held)) {
+            return;
+        }
+        if (!player.isSneaking()) {
+            event.setCancelled(true);
+            lastEntityInteractMs.put(player.getUniqueId(), System.currentTimeMillis());
+            player.sendActionBar(BaseMenu.colorizeItemText(
+                    "&e[裝飾調整工具] &7請「蹲下＋右鍵」套用模式（已防止工具誤裝到盔甲座）"
+            ));
             return;
         }
 

@@ -320,7 +320,7 @@ public final class HopperCounterManager implements Listener, BridgeModule {
     // 玩家互動：主手手持計數器蹲下右鍵漏斗開啟 GUI
     // =========================================================================
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = false)
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlayerInteract(PlayerInteractEvent event) {
         if (!enabled || event.getHand() != EquipmentSlot.HAND) {
             return;
@@ -334,6 +334,9 @@ public final class HopperCounterManager implements Listener, BridgeModule {
         }
         Player player = event.getPlayer();
         if (!player.isSneaking()) {
+            return;
+        }
+        if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
             return;
         }
         ItemStack mainHand = player.getInventory().getItemInMainHand();

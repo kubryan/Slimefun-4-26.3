@@ -328,7 +328,7 @@ public class WarpMenu extends BaseMenu {
         createLore.add("&e▸ 點擊後輸入地標名稱");
 
         registerButton(
-                itemsSection,
+                null,
                 "create-warp",
                 47,
                 Material.EMERALD,

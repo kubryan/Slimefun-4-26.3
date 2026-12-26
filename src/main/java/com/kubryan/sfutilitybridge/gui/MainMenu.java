@@ -196,7 +196,7 @@ public class MainMenu extends BaseMenu {
     }
 
     public MainMenu(SFUtilityBridge plugin, Player viewer, Category category) {
-        super(plugin, viewer, MENU_PATH, "&8&l「&bSFU 終端&8&l」 &8▸ " + ((category != null) ? category : Category.TELEPORT).title(), 54);
+        super(plugin, viewer, null, "&8&l「&bSFU 終端&8&l」 &8▸ " + ((category != null) ? category : Category.TELEPORT).title(), 54);
         this.currentCategory = (category != null) ? category : Category.TELEPORT;
         LAST_CATEGORY.put(viewer.getUniqueId(), this.currentCategory);
         this.categoryRenderer = new MainMenuCategoryRenderer(this, plugin, viewer);

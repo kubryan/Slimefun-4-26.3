@@ -657,7 +657,7 @@ public class StorageNetworkManager {
             return true;
         }
         String id = sfItem.getId();
-        return id != null && id.startsWith("SFU_FISH_DISH_");
+        return id != null && (id.startsWith("SFU_DISH_") || id.startsWith("SFU_FISH_DISH_"));
     }
 
     public static boolean isEquipmentMaterial(Material material) {

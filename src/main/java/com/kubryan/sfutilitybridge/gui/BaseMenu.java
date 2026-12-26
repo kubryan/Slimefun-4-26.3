@@ -66,9 +66,11 @@ public abstract class BaseMenu implements InventoryHolder {
         this.plugin = plugin;
         this.viewer = viewer;
 
-        ConfigurationSection menuSection = (plugin.getConfigManager() != null)
-                ? plugin.getConfigManager().getGuiSection(menuPath)
-                : plugin.getConfig().getConfigurationSection(menuPath);
+        ConfigurationSection menuSection = (menuPath == null || menuPath.isBlank())
+                ? null
+                : (plugin.getConfigManager() != null)
+                        ? plugin.getConfigManager().getGuiSection(menuPath)
+                        : plugin.getConfig().getConfigurationSection(menuPath);
         String rawTitle = (menuSection != null)
                 ? menuSection.getString("title", defaultTitle)
                 : defaultTitle;

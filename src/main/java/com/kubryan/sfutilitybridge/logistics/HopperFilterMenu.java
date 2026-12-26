@@ -287,8 +287,13 @@ public final class HopperFilterMenu extends BaseMenu {
         } else {
             icon = Material.COMPASS;
             title = "&b&l狀態：清單共 " + count + " 項";
+            String matchLabel = switch (data.matchMode()) {
+                case EXACT -> "&f完全比對";
+                case MATERIAL_ONLY -> "&d僅比對材質";
+                case SLIMEFUN_ID -> "&b黏液 ID 比對";
+            };
             lore.add("&7規則：" + (data.mode() == FilterMode.WHITELIST ? "&a白名單" : "&c黑名單")
-                    + " &8| &7比對：" + (data.matchMode() == MatchMode.MATERIAL_ONLY ? "&d僅比對材質" : "&f完全比對"));
+                    + " &8| &7比對：" + matchLabel);
             lore.add("&7上游推入：" + (data.blockPush() ? "&c擋下" : "&a放行"));
         }
         lore.add("");

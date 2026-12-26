@@ -27,7 +27,7 @@ confirm-delete-menu:
         - "&7保留項目並返回上一頁"
 
 main-menu:
-  title: "&8&lSFUtilityBridge &7| &f主選單"
+  # 主選單標題會隨所選分類動態顯示（由 MainMenu 自動渲染）
   size: 54
   items:
     home:
@@ -127,9 +127,7 @@ warp-menu:
       slot: 47
       material: EMERALD
       name: "&a&l創建新地標"
-      lore:
-        - "&7將腳下位置設為公開傳送地標"
-        - "&e▸ 點擊後於聊天室輸入地標名稱"
+      # Lore 由 WarpMenu 動態顯示個人地標配額（owned / max）
     back-main:
       slot: 49
       material: ARROW

@@ -492,6 +492,10 @@ public final class MultiblockHologramManager implements Listener {
         }
     }
 
+    public boolean hasPendingPlacement(Player player) {
+        return player != null && pendingPlacements.containsKey(player.getUniqueId());
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onWrenchInteract(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) {
@@ -514,6 +518,11 @@ public final class MultiblockHologramManager implements Listener {
             Block anchor = clicked.getRelative(0, 1 + triggerYOffset, 0);
             MultiblockRotation rot = MultiblockRotation.fromBlockFace(player.getFacing().getOppositeFace());
             startProjectionAt(player, pending, anchor, rot);
+            return;
+        }
+
+        // 若方塊點擊已被較早監聽器（例如板手結構診斷）處理並取消，不再重複介入
+        if ((action == Action.RIGHT_CLICK_BLOCK || action == Action.LEFT_CLICK_BLOCK) && event.isCancelled()) {
             return;
         }
 

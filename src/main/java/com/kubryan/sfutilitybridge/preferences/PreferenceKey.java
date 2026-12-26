@@ -9,8 +9,8 @@ import org.bukkit.entity.Player;
  */
 public enum PreferenceKey {
 
-    TREE_CHOP("tree_chop", "連鎖砍樹", "使用斧頭一次砍倒整棵原木樹", Material.DIAMOND_AXE),
-    VEIN_MINER("vein_miner", "連鎖挖礦", "使用鎬子一次挖掘整片相連礦脈", Material.DIAMOND_PICKAXE),
+    TREE_CHOP("tree_chop", "連鎖砍樹", "斧頭正常砍樹觸發（按住 Shift 改單格精修）", Material.DIAMOND_AXE),
+    VEIN_MINER("vein_miner", "連鎖挖礦", "按住 Shift + 鎬子挖礦觸發整片礦脈連鎖", Material.DIAMOND_PICKAXE),
     AUTO_RESTOCK("auto_restock", "快捷欄自動補貨", "方塊用完或工具損壞時自動從背包補充", Material.CHEST_MINECART),
     AUTO_BEST_TOOL("auto_best_tool", "自動切換最佳工具", "挖掘方塊時自動切換快捷欄最快工具 (/bt)", Material.NETHERITE_PICKAXE),
     DURABILITY_GUARD("durability_guard", "工具耐久防爆", "工具與裝備剩餘 1 點耐久時自動攔截", Material.ANVIL),

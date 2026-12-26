@@ -163,7 +163,7 @@ public final class ChunkDestroyerMenu extends BaseMenu {
             ));
         }
 
-        // Slot 6: Y 層範圍設定
+        // Slot 6: Y 層範圍設定 & Slot 7: 一鍵重設 Y 層（生存 Java 與基岩版皆可直接點擊）
         if (tier.supportsCustomYRange()) {
             inventory.setItem(6, buildIcon(
                     Material.COMPASS,
@@ -172,11 +172,22 @@ public final class ChunkDestroyerMenu extends BaseMenu {
                             "&7自訂本機要挖掘的垂直層數區間：",
                             "&f▪ 左鍵 / 右鍵 &7→ 下限 Y -16 / +16",
                             "&f▪ Shift+左 / 右鍵 &7→ 上限 Y -16 / +16",
-                            "&f▪ 中鍵 &7→ 重設為預設全深度（核心下 2 格至世界底部）"
+                            "&f▪ 按 Q（或點右側重設鈕） &7→ 重設全深度"
                     ),
                     false
             ));
             slotActions.put(6, "adjust-y");
+
+            inventory.setItem(7, buildIcon(
+                    Material.REPEATER,
+                    "&e&l重設 Y 層全深度",
+                    List.of(
+                            "&7一鍵將挖掘範圍還原為「核心下 2 格 → 世界底部」",
+                            "&8（相容生存模式與基岩版，無需中鍵點擊）"
+                    ),
+                    false
+            ));
+            slotActions.put(7, "reset-y");
         } else {
             inventory.setItem(6, buildIcon(
                     Material.GRAY_DYE,
@@ -454,7 +465,7 @@ public final class ChunkDestroyerMenu extends BaseMenu {
                 int worldMin = (w != null) ? w.getMinHeight() : -64;
                 int maxAllowedY = Math.max(worldMin, m.y() - 2);
                 ClickType ct = event.getClick();
-                if (ct == ClickType.MIDDLE) {
+                if (ct == ClickType.MIDDLE || ct == ClickType.DROP || ct == ClickType.CONTROL_DROP) {
                     m.setYRange(worldMin, maxAllowedY);
                 } else if (event.isShiftClick()) {
                     int delta = event.isRightClick() ? 16 : -16;
@@ -465,6 +476,16 @@ public final class ChunkDestroyerMenu extends BaseMenu {
                     int nextMin = Math.clamp(m.yMin() + delta, worldMin, m.yMax());
                     m.setYRange(nextMin, m.yMax());
                 }
+                manager.saveDirtyAsync();
+                playClickSound(viewer);
+                refreshSelf();
+            }
+            case "reset-y" -> {
+                confirmReset = false;
+                World w = Bukkit.getWorld(m.worldName());
+                int worldMin = (w != null) ? w.getMinHeight() : -64;
+                int maxAllowedY = Math.max(worldMin, m.y() - 2);
+                m.setYRange(worldMin, maxAllowedY);
                 manager.saveDirtyAsync();
                 playClickSound(viewer);
                 refreshSelf();

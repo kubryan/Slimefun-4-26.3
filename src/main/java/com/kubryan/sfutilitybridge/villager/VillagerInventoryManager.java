@@ -88,8 +88,9 @@ public final class VillagerInventoryManager implements Listener {
         if (!player.isSneaking()) {
             return;
         }
-        // 手持拴繩時讓位給栓繩優化，不衝突
-        if (player.getInventory().getItemInMainHand().getType() == Material.LEAD) {
+        // 手持拴繩或命名牌時讓位給原版／栓繩互動，不攔截成開啟村民背包
+        Material mainHandType = player.getInventory().getItemInMainHand().getType();
+        if (mainHandType == Material.LEAD || mainHandType == Material.NAME_TAG) {
             return;
         }
         if (!(event.getRightClicked() instanceof AbstractVillager villager)) {
