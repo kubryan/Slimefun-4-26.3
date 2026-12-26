@@ -396,8 +396,9 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                 ), null, true),
                 new GuideCard(Material.ENDER_CHEST, "&b&l簡易儲物網路＆無線終端", storageOn, List.of(
                         "&7於黏液指南「&b簡易儲物網路&7」合成連接器、終端與無線終端：",
-                        "&f▪ &7內建 5 大分類篩選頁籤（全部／原版／黏液／裝備／食物）",
-                        "&f▪ &7合成無線終端時自動攔截已使用之背包，防止誤吞裝備"
+                        "&f▪ &7深度支援 &e蓬鬆木桶、無盡儲存單元、量子儲存與黏液多格箱",
+                        "&f▪ &7內建 5 大分類頁籤，存入優先回填同類大桶且強制防溢出銷毀",
+                        "&8合成無線終端時自動攔截已使用背包防誤吞；完整領地權限保護"
                 ), null, false),
                 new GuideCard(Material.BEACON, "&3&l區塊加載器（燃料緩存＆預警）", loaderOn, List.of(
                         "&7於黏液指南「&5區塊加載與傳送門&7」合成，維持領地內機器運作：",

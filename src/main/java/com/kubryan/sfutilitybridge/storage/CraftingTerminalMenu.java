@@ -166,7 +166,7 @@ public class CraftingTerminalMenu extends BaseMenu {
             int slot = STORAGE_SLOTS[i - start];
             StorageNetworkManager.AggregatedItem entry = currentItems.get(i);
             ItemStack display = entry.template().clone();
-            display.setAmount(Math.min(64, Math.max(1, entry.totalAmount())));
+            display.setAmount((int) Math.min(64L, Math.max(1L, entry.totalAmount())));
             ItemMeta meta = display.getItemMeta();
             if (meta != null) {
                 List<Component> lore = meta.lore() != null ? new ArrayList<>(meta.lore()) : new ArrayList<>();
@@ -276,14 +276,17 @@ public class CraftingTerminalMenu extends BaseMenu {
         int pct = currentNetwork.totalSlots() > 0
                 ? (int) Math.round(currentNetwork.usedSlots() * 100.0 / currentNetwork.totalSlots())
                 : 0;
-        setControlButton(SLOT_INFO_REFRESH, "refresh", Material.CLOCK, "&b&l儲物網路資訊",
-                List.of(
-                        "&7連線方式：" + (wireless ? "&b無線合成終端" : "&a實體合成終端"),
-                        "&7連接容器：&f" + currentNetwork.containerCount() + " &7個",
-                        "&7容量使用：&f" + currentNetwork.usedSlots() + " &7/ &f" + currentNetwork.totalSlots() + " &7格 (" + pct + "%)",
-                        "",
-                        "&e▸ 點擊重新掃描並刷新"
-                ));
+        List<String> infoLore = new ArrayList<>();
+        infoLore.add("&7連線方式：" + (wireless ? "&b無線合成終端" : "&a實體合成終端"));
+        infoLore.add("&7連接容器：&f" + currentNetwork.containerCount() + " &7個");
+        if (currentNetwork.bulkContainerCount() > 0 || currentNetwork.slimefunChestCount() > 0) {
+            infoLore.add("&7黏液擴充：&e" + currentNetwork.bulkContainerCount() + " &7大容量桶 &8｜ &b"
+                    + currentNetwork.slimefunChestCount() + " &7黏液多格箱");
+        }
+        infoLore.add("&7容量使用：&f" + currentNetwork.usedSlots() + " &7/ &f" + currentNetwork.totalSlots() + " &7格 (" + pct + "%)");
+        infoLore.add("");
+        infoLore.add("&e▸ 點擊重新掃描並刷新");
+        setControlButton(SLOT_INFO_REFRESH, "refresh", Material.CLOCK, "&b&l儲物網路資訊", infoLore);
 
         // 領取模式
         setControlButton(SLOT_WITHDRAW_MODE, "withdraw_mode", Material.CHEST_MINECART, "&e&l左鍵領取數量",

@@ -52,6 +52,7 @@ public class StorageNetworkManager {
 
     private final SFUtilityBridge plugin;
     private final List<StorageContainerAdapter> adapters = new ArrayList<>();
+    private final SlimefunAddonStorageAdapter slimefunAddonAdapter;
     private final Map<UUID, SortMode> playerSortModes = new ConcurrentHashMap<>();
     private final Map<UUID, WithdrawMode> playerWithdrawModes = new ConcurrentHashMap<>();
     private final Map<UUID, CategoryFilter> playerCategoryFilters = new ConcurrentHashMap<>();
@@ -67,6 +68,7 @@ public class StorageNetworkManager {
     private int maxCableNodes;
     private boolean wirelessAllowCrossWorld;
     private double wirelessMaxRange;
+    private boolean allowEmptyBulkFallback;
 
     public enum SortMode {
         COUNT_DESC("數量由多到少"),
@@ -159,15 +161,28 @@ public class StorageNetworkManager {
 
     public record StorageNetwork(
             Block connectorBlock,
-            List<Inventory> inventories,
+            List<StorageEndpoint> endpoints,
             int containerCount,
             int usedSlots,
-            int totalSlots
-    ) {}
+            int totalSlots,
+            int bulkContainerCount,
+            int slimefunChestCount
+    ) {
+        /** 相容舊版呼叫：回傳網路內原版容器清單 */
+        public List<Inventory> inventories() {
+            List<Inventory> invs = new ArrayList<>();
+            for (StorageEndpoint ep : endpoints) {
+                if (ep instanceof VanillaInventoryEndpoint ve && ve.inventory() != null) {
+                    invs.add(ve.inventory());
+                }
+            }
+            return invs;
+        }
+    }
 
     public record AggregatedItem(
             ItemStack template,
-            int totalAmount,
+            long totalAmount,
             String displayName,
             String searchText
     ) {}
@@ -178,8 +193,10 @@ public class StorageNetworkManager {
         this.wirelessXKey = new NamespacedKey(plugin, "storage_wireless_x");
         this.wirelessYKey = new NamespacedKey(plugin, "storage_wireless_y");
         this.wirelessZKey = new NamespacedKey(plugin, "storage_wireless_z");
-        // 預設註冊原版純儲物容器適配器；未來可透過 registerAdapter() 擴充黏液科技儲物方塊
+        this.slimefunAddonAdapter = new SlimefunAddonStorageAdapter(plugin);
+        // 註冊原版容器＋黏液科技＆擴充插件儲物適配器（蓬鬆木桶／無盡儲存／網路量子儲存／黏液多格箱）
         registerAdapter(new VanillaContainerAdapter());
+        registerAdapter(slimefunAddonAdapter);
         reload();
     }
 
@@ -190,6 +207,11 @@ public class StorageNetworkManager {
         this.maxCableNodes = Math.max(16, plugin.getConfig().getInt("storage-network.max-cable-nodes", 256));
         this.wirelessAllowCrossWorld = plugin.getConfig().getBoolean("storage-network.wireless-allow-cross-world", true);
         this.wirelessMaxRange = plugin.getConfig().getDouble("storage-network.wireless-max-range", -1.0);
+        this.allowEmptyBulkFallback = plugin.getConfig().getBoolean(
+                "storage-network.slimefun-integration.allow-empty-bulk-fallback", true);
+        if (slimefunAddonAdapter != null) {
+            slimefunAddonAdapter.reload();
+        }
     }
 
     public boolean isEnabled() {
@@ -359,7 +381,7 @@ public class StorageNetworkManager {
         ArrayDeque<Block> queue = new ArrayDeque<>();
         Set<String> visitedBlocks = new HashSet<>();
         Set<String> seenContainerKeys = new HashSet<>();
-        List<Inventory> inventories = new ArrayList<>();
+        List<StorageEndpoint> endpoints = new ArrayList<>();
 
         queue.add(connectorBlock);
         visitedBlocks.add(blockKey(connectorBlock));
@@ -392,23 +414,23 @@ public class StorageNetworkManager {
                     continue;
                 }
 
-                // 2. 若為已註冊適配器支援的容器，加入網路並繼續延伸（相鄰箱子自動連通，仿 Tom's Storage）
+                // 2. 若為已註冊適配器支援的容器（原版箱／蓬鬆木桶／無盡儲存／網路量子儲存／黏液多格箱），加入網路並繼續延伸
                 StorageContainerAdapter adapter = findMatchingAdapter(neighbor);
                 if (adapter != null) {
                     String canonicalKey = adapter.getCanonicalKey(neighbor);
                     if (seenContainerKeys.add(canonicalKey)) {
-                        List<Inventory> found = adapter.getInventories(neighbor);
+                        List<StorageEndpoint> found = adapter.getEndpoints(neighbor);
                         boolean allAllowed = true;
                         if (accessor != null) {
-                            for (Inventory inv : found) {
-                                if (!canAccessInventory(accessor, inv)) {
+                            for (StorageEndpoint ep : found) {
+                                if (!canAccessEndpoint(accessor, ep)) {
                                     allAllowed = false;
                                     break;
                                 }
                             }
                         }
                         if (allAllowed && !found.isEmpty()) {
-                            inventories.addAll(found);
+                            endpoints.addAll(found);
                             containerCount++;
                             if (containerCount >= maxContainers) {
                                 break;
@@ -424,17 +446,35 @@ public class StorageNetworkManager {
 
         int usedSlots = 0;
         int totalSlots = 0;
-        for (Inventory inv : inventories) {
-            ItemStack[] contents = inv.getStorageContents();
-            totalSlots += contents.length;
-            for (ItemStack stack : contents) {
-                if (stack != null && !stack.getType().isAir() && stack.getAmount() > 0) {
-                    usedSlots++;
-                }
+        int bulkCount = 0;
+        int sfChestCount = 0;
+        for (StorageEndpoint ep : endpoints) {
+            usedSlots += ep.usedSlots();
+            totalSlots += ep.totalSlots();
+            if (ep.kind() == StorageEndpoint.EndpointKind.BULK_BARREL) {
+                bulkCount++;
+            } else if (ep.kind() == StorageEndpoint.EndpointKind.SLIMEFUN_CHEST) {
+                sfChestCount++;
             }
         }
 
-        return new StorageNetwork(connectorBlock, inventories, containerCount, usedSlots, totalSlots);
+        return new StorageNetwork(connectorBlock, endpoints, containerCount, usedSlots, totalSlots, bulkCount, sfChestCount);
+    }
+
+    private boolean canAccessEndpoint(Player player, StorageEndpoint ep) {
+        if (player == null || ep == null) {
+            return true;
+        }
+        if (ep instanceof VanillaInventoryEndpoint ve) {
+            for (Location loc : ve.accessCheckLocations()) {
+                if (!canAccessLocation(player, loc)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        Location loc = ep.location();
+        return loc == null || canAccessLocation(player, loc);
     }
 
     private boolean canAccessInventory(Player player, Inventory inv) {
@@ -484,31 +524,27 @@ public class StorageNetworkManager {
             SortMode sortMode,
             CategoryFilter categoryFilter
     ) {
-        if (network == null || network.inventories().isEmpty()) {
+        if (network == null || network.endpoints().isEmpty()) {
             return List.of();
         }
         CategoryFilter effectiveFilter = (categoryFilter == null) ? CategoryFilter.ALL : categoryFilter;
 
-        Map<ItemStack, Integer> totals = new LinkedHashMap<>();
-        for (Inventory inv : network.inventories()) {
-            ItemStack[] contents = inv.getStorageContents();
-            for (ItemStack stack : contents) {
-                if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) {
-                    continue;
-                }
-                ItemStack key = stack.asOne();
-                totals.merge(key, stack.getAmount(), Integer::sum);
-            }
+        Map<ItemStack, Long> totals = new LinkedHashMap<>();
+        for (StorageEndpoint ep : network.endpoints()) {
+            ep.collectItems(totals);
         }
 
         String normalizedQuery = (searchQuery == null) ? "" : searchQuery.trim().toLowerCase(Locale.ROOT);
         List<AggregatedItem> results = new ArrayList<>(totals.size());
-        for (Map.Entry<ItemStack, Integer> entry : totals.entrySet()) {
+        for (Map.Entry<ItemStack, Long> entry : totals.entrySet()) {
             ItemStack template = entry.getKey();
             if (effectiveFilter != CategoryFilter.ALL && !matchesCategory(template, effectiveFilter)) {
                 continue;
             }
-            int count = entry.getValue();
+            long count = entry.getValue();
+            if (count <= 0L) {
+                continue;
+            }
             String displayName = resolvePlainDisplayName(template);
             String searchText = buildSearchText(template, displayName);
             if (!normalizedQuery.isEmpty() && !searchText.contains(normalizedQuery)) {
@@ -518,12 +554,12 @@ public class StorageNetworkManager {
         }
 
         Comparator<AggregatedItem> comparator = switch (sortMode) {
-            case COUNT_DESC -> Comparator.comparingInt(AggregatedItem::totalAmount).reversed()
+            case COUNT_DESC -> Comparator.comparingLong(AggregatedItem::totalAmount).reversed()
                     .thenComparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER);
-            case COUNT_ASC -> Comparator.comparingInt(AggregatedItem::totalAmount)
+            case COUNT_ASC -> Comparator.comparingLong(AggregatedItem::totalAmount)
                     .thenComparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER);
             case NAME_ASC -> Comparator.comparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER)
-                    .thenComparing(Comparator.comparingInt(AggregatedItem::totalAmount).reversed());
+                    .thenComparing(Comparator.comparingLong(AggregatedItem::totalAmount).reversed());
         };
         results.sort(comparator);
         return results;
@@ -664,7 +700,7 @@ public class StorageNetworkManager {
     }
 
     /**
-     * 直接從底層真實容器扣除指定數量的物品，回傳實際成功取出的物品清單（防複製、逐格更新不覆寫其他槽位）。
+     * 直接從底層真實容器（原版箱／黏液多格箱／蓬鬆木桶／無盡儲存／量子儲存）扣除指定數量的物品，回傳實際成功取出的物品清單。
      */
     public List<ItemStack> extractItems(StorageNetwork network, ItemStack template, int requestedAmount) {
         if (network == null || template == null || template.getType().isAir() || requestedAmount <= 0) {
@@ -673,46 +709,32 @@ public class StorageNetworkManager {
 
         int remaining = requestedAmount;
         List<ItemStack> extracted = new ArrayList<>();
-        List<Inventory> inventories = network.inventories();
+        List<StorageEndpoint> endpoints = network.endpoints();
 
-        // 由後往前掃描，優先消耗後端容器的零散堆疊
-        for (int invIdx = inventories.size() - 1; invIdx >= 0 && remaining > 0; invIdx--) {
-            Inventory inv = inventories.get(invIdx);
-            int size = inv.getStorageContents().length;
-
-            for (int slot = size - 1; slot >= 0 && remaining > 0; slot--) {
-                ItemStack current = inv.getItem(slot);
-                if (current == null || current.getType().isAir() || current.getAmount() <= 0) {
-                    continue;
-                }
-                if (!current.isSimilar(template)) {
-                    continue;
-                }
-
-                int take = Math.min(remaining, current.getAmount());
-                ItemStack taken = current.clone();
-                taken.setAmount(take);
-                extracted.add(taken);
-
-                int left = current.getAmount() - take;
-                if (left <= 0) {
-                    inv.setItem(slot, null);
-                } else {
-                    ItemStack updated = current.clone();
-                    updated.setAmount(left);
-                    inv.setItem(slot, updated);
-                }
-                remaining -= take;
-            }
+        // 由後往前掃描：先消耗普通箱子的零散堆疊，再從大容量儲物桶提取
+        for (int i = endpoints.size() - 1; i >= 0 && remaining > 0; i--) {
+            StorageEndpoint ep = endpoints.get(i);
+            if (ep.kind() == StorageEndpoint.EndpointKind.BULK_BARREL) continue;
+            int taken = ep.extract(template, remaining, extracted);
+            remaining -= taken;
+        }
+        for (int i = endpoints.size() - 1; i >= 0 && remaining > 0; i--) {
+            StorageEndpoint ep = endpoints.get(i);
+            if (ep.kind() != StorageEndpoint.EndpointKind.BULK_BARREL) continue;
+            int taken = ep.extract(template, remaining, extracted);
+            remaining -= taken;
         }
         return extracted;
     }
 
     /**
-     * 將物品存入底層真實容器（優先堆疊至既有未滿槽位，再放入空格），回傳無法存入的剩餘物品（若全數存入則回傳 null）。
-     * - 嚴格禁止界伏盒塞進界伏盒（防吃物／損毀）
-     * - 遵守容器與物品兩者的最大堆疊上限
-     * - 逐格以 {@code inv.setItem(slot, ...)} 寫入，避免整箱回寫覆蓋併發異動
+     * 四階段安全寫入底層真實容器（強制絕不觸發桶內 Void Excess 靜默銷毀玩家物品）：
+     * <ol>
+     *     <li>階段 1：優先回填已存放同種物品且有剩餘安全容量的大容量桶（蓬鬆木桶／無盡儲存／量子儲存）。</li>
+     *     <li>階段 2：合併進原版箱／黏液多格箱中既有未滿堆疊。</li>
+     *     <li>階段 3：放入原版箱／黏液多格箱的空槽位。</li>
+     *     <li>階段 4：若普通箱子皆已滿且開啟空桶備援，才放入完全空著的大容量桶。</li>
+     * </ol>
      */
     public ItemStack insertItem(StorageNetwork network, ItemStack toInsert) {
         if (network == null || toInsert == null || toInsert.getType().isAir() || toInsert.getAmount() <= 0) {
@@ -720,58 +742,41 @@ public class StorageNetworkManager {
         }
 
         ItemStack remaining = toInsert.clone();
+        List<StorageEndpoint> endpoints = network.endpoints();
 
-        // 第一輪：優先合併進現有同類未滿堆疊
-        for (Inventory inv : network.inventories()) {
-            if (remaining.getAmount() <= 0) {
-                return null;
-            }
-            if (!canInsertIntoInventory(inv, remaining)) {
-                continue;
-            }
-            int maxStack = Math.max(1, Math.min(inv.getMaxStackSize(), remaining.getMaxStackSize()));
-            int size = inv.getStorageContents().length;
-            for (int slot = 0; slot < size && remaining.getAmount() > 0; slot++) {
-                ItemStack current = inv.getItem(slot);
-                if (current == null || current.getType().isAir()) {
-                    continue;
-                }
-                if (!current.isSimilar(remaining) || current.getAmount() >= maxStack) {
-                    continue;
-                }
-                int space = maxStack - current.getAmount();
-                int add = Math.min(space, remaining.getAmount());
-                ItemStack merged = current.clone();
-                merged.setAmount(current.getAmount() + add);
-                inv.setItem(slot, merged);
-                remaining.setAmount(remaining.getAmount() - add);
+        // 階段 1：優先存入已配對的非空大容量桶（安全截斷於剩餘容量，絕不銷毀溢出）
+        for (StorageEndpoint ep : endpoints) {
+            if (remaining == null || remaining.getAmount() <= 0) return null;
+            if (ep.kind() != StorageEndpoint.EndpointKind.BULK_BARREL) continue;
+            if (!ep.matchesNonEmptyBulk(remaining)) continue;
+            remaining = ep.insertIntoExisting(remaining);
+        }
+
+        // 階段 2：合併進多格容器（原版箱／黏液多格箱）既有未滿堆疊
+        for (StorageEndpoint ep : endpoints) {
+            if (remaining == null || remaining.getAmount() <= 0) return null;
+            if (ep.kind() == StorageEndpoint.EndpointKind.BULK_BARREL) continue;
+            remaining = ep.insertIntoExisting(remaining);
+        }
+
+        // 階段 3：放入多格容器空格
+        for (StorageEndpoint ep : endpoints) {
+            if (remaining == null || remaining.getAmount() <= 0) return null;
+            if (ep.kind() == StorageEndpoint.EndpointKind.BULK_BARREL) continue;
+            remaining = ep.insertIntoEmpty(remaining);
+        }
+
+        // 階段 4：若所有多格箱皆滿，允許使用完全空著的大容量桶收容
+        if (allowEmptyBulkFallback && remaining != null && remaining.getAmount() > 0) {
+            for (StorageEndpoint ep : endpoints) {
+                if (remaining == null || remaining.getAmount() <= 0) return null;
+                if (ep.kind() != StorageEndpoint.EndpointKind.BULK_BARREL) continue;
+                if (!ep.isEmptyBulk()) continue;
+                remaining = ep.insertIntoEmpty(remaining);
             }
         }
 
-        // 第二輪：放入空格
-        for (Inventory inv : network.inventories()) {
-            if (remaining.getAmount() <= 0) {
-                return null;
-            }
-            if (!canInsertIntoInventory(inv, remaining)) {
-                continue;
-            }
-            int maxStack = Math.max(1, Math.min(inv.getMaxStackSize(), remaining.getMaxStackSize()));
-            int size = inv.getStorageContents().length;
-            for (int slot = 0; slot < size && remaining.getAmount() > 0; slot++) {
-                ItemStack current = inv.getItem(slot);
-                if (current != null && !current.getType().isAir()) {
-                    continue;
-                }
-                int place = Math.min(maxStack, remaining.getAmount());
-                ItemStack placed = remaining.clone();
-                placed.setAmount(place);
-                inv.setItem(slot, placed);
-                remaining.setAmount(remaining.getAmount() - place);
-            }
-        }
-
-        return remaining.getAmount() > 0 ? remaining : null;
+        return (remaining != null && remaining.getAmount() > 0) ? remaining : null;
     }
 
     public static boolean isShulkerBoxItem(ItemStack item) {
@@ -846,14 +851,11 @@ public class StorageNetworkManager {
         if (player == null || network == null) {
             return 0;
         }
-        Set<ItemStack> existingKeys = new HashSet<>();
-        for (Inventory inv : network.inventories()) {
-            for (ItemStack stack : inv.getStorageContents()) {
-                if (stack != null && !stack.getType().isAir() && stack.getAmount() > 0) {
-                    existingKeys.add(stack.asOne());
-                }
-            }
+        Map<ItemStack, Long> existingTotals = new HashMap<>();
+        for (StorageEndpoint ep : network.endpoints()) {
+            ep.collectItems(existingTotals);
         }
+        Set<ItemStack> existingKeys = existingTotals.keySet();
         if (existingKeys.isEmpty()) {
             return 0;
         }

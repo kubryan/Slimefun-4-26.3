@@ -17,6 +17,21 @@ storage-network:
   wireless-allow-cross-world: true
   # 無線終端同世界最大連線距離（格；-1 表示不限距離，僅需區塊保持加載）
   wireless-max-range: -1.0
+  # 黏液科技＆擴充插件深度儲物整合（強制防溢出銷毀，絕不靜默吞掉玩家存入的物品）
+  slimefun-integration:
+    enabled: true
+    # 整合蓬鬆科技（FluffyMachines）全系列大木桶（小型～無底蓬鬆桶）
+    fluffy-barrels: true
+    # 整合無盡擴充（InfinityExpansion）全系列儲存單元（基礎～無盡儲存）
+    infinity-storage: true
+    # 整合網路（Networks / NetworksExpansion）全系列量子儲存（T1～T8）
+    networks-quantum: true
+    # 整合 SimpleStorage 與 Slimefun4 純儲物多格箱（嚴格排除加工機器、發電機與垃圾桶）
+    slimefun-chests: true
+    # 當所有普通箱子與多格箱皆滿時，是否允許終端將新物品存入完全空著的大容量桶
+    allow-empty-bulk-fallback: true
+    # 額外白名單多格儲物箱 Slimefun ID（若有其他自訂擴充純儲物箱可於此填入）
+    extra-chest-ids: []
 
 # 區塊加載器與進階區塊加載器（燃料驅動、可自由切換離線運作與範圍）
 chunk-loader:
