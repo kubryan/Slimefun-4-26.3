@@ -562,8 +562,30 @@ public final class AgroMachineService implements Listener {
                     if (!world.isChunkLoaded(bx >> 4, bz >> 4)) continue;
                     Block b = world.getBlockAt(bx, cy + dy, bz);
                     Material mat = b.getType();
-                    if (mat.isAir() || isSlimefunManagedBlock(b)) continue;
+                    if (mat.isAir()) continue;
                     if (!canAffectLocation(rec, b.getLocation(), LandFlag.DESTROY)) continue;
+
+                    // 複用 SlimefunCropAdapter 原地自動收割並重種擴充作物（Gastronomicon／ExoticGarden／AlchimiaVitae／FlowerPower），
+                    // 非作物黏液方塊一律安全跳過絕不誤拆！
+                    if (isSlimefunManagedBlock(b)) {
+                        var harvestMgr = plugin.getRightClickHarvestManager();
+                        if (harvestMgr != null && Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+                            SlimefunItem sfCrop = BlockStorage.check(b);
+                            var adapter = harvestMgr.getSlimefunCropAdapter();
+                            if (sfCrop != null && adapter != null && adapter.supports(b, sfCrop) && adapter.isMature(b, sfCrop)) {
+                                List<ItemStack> sfDrops = adapter.harvestForMachine(b, sfCrop, rec.getTool(), skipSeeds);
+                                if (!sfDrops.isEmpty()) {
+                                    for (ItemStack d : sfDrops) {
+                                        storeOutput(rec, center, d);
+                                    }
+                                    world.spawnParticle(Particle.HAPPY_VILLAGER, b.getLocation().add(0.5, 0.5, 0.5), 2, 0.2, 0.2, 0.2, 0);
+                                    harvestedThisTick++;
+                                    dirty = true;
+                                }
+                            }
+                        }
+                        continue;
+                    }
 
                     if (mat == Material.MELON || mat == Material.PUMPKIN) {
                         b.setType(Material.AIR, true);

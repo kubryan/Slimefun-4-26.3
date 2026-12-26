@@ -106,6 +106,10 @@ public class RightClickHarvestManager implements Listener {
         return featureEnabled;
     }
 
+    public SlimefunCropAdapter getSlimefunCropAdapter() {
+        return slimefunAdapter;
+    }
+
     public boolean isHarvestEnabledFor(Player player) {
         if (!featureEnabled || player == null) {
             return false;
