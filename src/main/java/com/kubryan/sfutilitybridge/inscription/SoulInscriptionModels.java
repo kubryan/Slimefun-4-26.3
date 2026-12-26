@@ -24,6 +24,21 @@ public final class SoulInscriptionModels {
     public static final String PDC_SOURCE_NAME = "sfu_soul_inscription_name";
     public static final String PDC_SET_ID = "sfu_soul_inscription_set";
 
+    /** 原版胸甲 × 原版鞘翅滑翔融合專屬來源 ID（與黏液胸甲共用單一銘刻槽，互斥） */
+    public static final String ELYTRA_GLIDER_SOURCE_ID = "VANILLA_ELYTRA_GLIDER";
+    public static final String ELYTRA_GLIDER_DISPLAY_NAME = "鞘翅滑翔";
+
+    /**
+     * 內建強制排除之自訂事件／詞條鍛造系擴充插件（其盔甲核心能力仰賴擴充自家 Listener，
+     * 直接銘刻會遺失核心特效，預設全面防呆封鎖避免玩家誤燒終局神裝）。
+     */
+    public static final Set<String> DEFAULT_BLACKLIST_ADDONS = Set.of(
+            "slimetinker",
+            "foxymachines",
+            "obsidian-armor",
+            "obsidianarmor"
+    );
+
     /**
      * 內建強制排除清單（避免飛行／太空／外觀染色類胸甲或靴子被嫁接至原版裝備）。
      */
@@ -112,6 +127,32 @@ public final class SoulInscriptionModels {
                 default -> null;
             };
         }
+
+        /**
+         * 識別「右側效果來源槽」的部位：
+         * <ul>
+         *     <li>原版四部位盔甲材質 → 對應部位</li>
+         *     <li>純原版鞘翅（非 Slimefun 鞘翅）→ {@link #CHESTPLATE}</li>
+         *     <li>Slimefun 頭顱材質盔甲（{@code PLAYER_HEAD} 且實作 {@code SlimefunArmorPiece} 或 {@code ProtectiveArmor}）→ {@link #HELMET}</li>
+         * </ul>
+         */
+        public static @Nullable ArmorSlot fromSourceMaterial(
+                @Nullable Material mat,
+                boolean isSlimefunItem,
+                boolean isSlimefunArmorOrProtective
+        ) {
+            ArmorSlot direct = fromArmorMaterial(mat);
+            if (direct != null) {
+                return direct;
+            }
+            if (!isSlimefunItem && mat == Material.ELYTRA) {
+                return CHESTPLATE;
+            }
+            if (isSlimefunItem && mat == Material.PLAYER_HEAD && isSlimefunArmorOrProtective) {
+                return HELMET;
+            }
+            return null;
+        }
     }
 
     public enum SpecialArmorKind {
@@ -165,10 +206,11 @@ public final class SoulInscriptionModels {
             @Nullable String sourceDisplayName,
             @Nullable String setId,
             @Nullable String effectSummary,
-            boolean willOverwriteExisting
+            boolean willOverwriteExisting,
+            boolean willRemoveExistingElytra
     ) {
         public static ValidationResult fail(ValidationError error, String message) {
-            return new ValidationResult(false, error, message, null, null, null, null, null, false);
+            return new ValidationResult(false, error, message, null, null, null, null, null, false, false);
         }
 
         public static ValidationResult ok(
@@ -179,8 +221,20 @@ public final class SoulInscriptionModels {
                 String effectSummary,
                 boolean willOverwrite
         ) {
+            return ok(slot, sourceId, sourceDisplayName, setId, effectSummary, willOverwrite, false);
+        }
+
+        public static ValidationResult ok(
+                ArmorSlot slot,
+                String sourceId,
+                String sourceDisplayName,
+                @Nullable String setId,
+                String effectSummary,
+                boolean willOverwrite,
+                boolean willRemoveExistingElytra
+        ) {
             return new ValidationResult(true, ValidationError.NONE, "&a✔ 符合銘刻條件，可開始鑄魂",
-                    slot, sourceId, sourceDisplayName, setId, effectSummary, willOverwrite);
+                    slot, sourceId, sourceDisplayName, setId, effectSummary, willOverwrite, willRemoveExistingElytra);
         }
     }
 
@@ -309,6 +363,10 @@ public final class SoulInscriptionModels {
         return makeBlockKey(loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
     }
 
+    public static boolean isElytraGliderSource(@Nullable String sourceId) {
+        return sourceId != null && ELYTRA_GLIDER_SOURCE_ID.equalsIgnoreCase(sourceId.trim());
+    }
+
     public static boolean isBlacklistedId(@Nullable String rawId, @Nullable Set<String> extraBlacklist) {
         if (rawId == null || rawId.isBlank()) {
             return false;
@@ -326,5 +384,44 @@ public final class SoulInscriptionModels {
             }
         }
         return false;
+    }
+
+    /**
+     * 判斷擴充插件名稱或物品類別路徑是否位於自訂事件終局甲禁止銘刻黑名單（預設封鎖 SlimeTinker、FoxyMachines、Obsidian-Armor）。
+     */
+    public static boolean isBlacklistedAddon(
+            @Nullable String addonName,
+            @Nullable String className,
+            @Nullable Set<String> extraBlacklistAddons
+    ) {
+        String normAddon = normalizeAddonToken(addonName);
+        String lowerCls = (className != null) ? className.toLowerCase(Locale.ROOT) : "";
+
+        for (String blocked : DEFAULT_BLACKLIST_ADDONS) {
+            String normBlocked = normalizeAddonToken(blocked);
+            if (!normBlocked.isEmpty()) {
+                if (normAddon.equals(normBlocked) || lowerCls.contains(normBlocked)) {
+                    return true;
+                }
+            }
+        }
+        if (extraBlacklistAddons != null) {
+            for (String blocked : extraBlacklistAddons) {
+                String normBlocked = normalizeAddonToken(blocked);
+                if (!normBlocked.isEmpty()) {
+                    if (normAddon.equals(normBlocked) || lowerCls.contains(normBlocked)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static String normalizeAddonToken(@Nullable String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "";
+        }
+        return raw.trim().toLowerCase(Locale.ROOT).replace("-", "").replace("_", "").replace(" ", "");
     }
 }

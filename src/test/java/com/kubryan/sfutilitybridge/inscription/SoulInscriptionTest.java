@@ -131,4 +131,64 @@ class SoulInscriptionTest {
         assertEquals(2, afterReplace.size());
         assertEquals(LoreSectionCoordinator.SOUL_INSCRIPTION_INSERTION, afterReplace.get(1).insertion());
     }
+
+    @Test
+    void supportsVanillaElytraFusionMutualExclusionAndOverwriteWarning() {
+        // 來源部位解析：純原版鞘翅 -> 胸甲；Slimefun 鞘翅 -> 拒絕 (null)；PLAYER_HEAD 擴充頭盔 -> 頭盔
+        assertEquals(ArmorSlot.CHESTPLATE, ArmorSlot.fromSourceMaterial(Material.ELYTRA, false, false));
+        assertNull(ArmorSlot.fromSourceMaterial(Material.ELYTRA, true, true));
+        assertEquals(ArmorSlot.HELMET, ArmorSlot.fromSourceMaterial(Material.PLAYER_HEAD, true, true));
+        assertNull(ArmorSlot.fromSourceMaterial(Material.PLAYER_HEAD, true, false));
+        assertNull(ArmorSlot.fromSourceMaterial(Material.PLAYER_HEAD, false, false));
+
+        // 原版胸甲 + 原版鞘翅 -> 合法
+        ValidationResult elytraOk = SoulInscriptionRules.validatePure(
+                ArmorSlot.CHESTPLATE, false, null,
+                ArmorSlot.CHESTPLATE, SoulInscriptionModels.ELYTRA_GLIDER_SOURCE_ID, SoulInscriptionModels.ELYTRA_GLIDER_DISPLAY_NAME,
+                false, true, null, "原版鞘翅滑翔"
+        );
+        assertTrue(elytraOk.valid());
+        assertFalse(elytraOk.willOverwriteExisting());
+        assertFalse(elytraOk.willRemoveExistingElytra());
+
+        // 原版頭盔 + 原版鞘翅 -> 部位不符
+        ValidationResult wrongSlot = SoulInscriptionRules.validatePure(
+                ArmorSlot.HELMET, false, null,
+                ArmorSlot.CHESTPLATE, SoulInscriptionModels.ELYTRA_GLIDER_SOURCE_ID, SoulInscriptionModels.ELYTRA_GLIDER_DISPLAY_NAME,
+                false, true, null, "原版鞘翅滑翔"
+        );
+        assertFalse(wrongSlot.valid());
+        assertEquals(ValidationError.SLOT_MISMATCH, wrongSlot.error());
+
+        // 已融合鞘翅的胸甲再銘刻其他黏液胸甲 -> 允許覆寫但標記 willRemoveExistingElytra = true
+        ValidationResult overwriteElytra = SoulInscriptionRules.validatePure(
+                ArmorSlot.CHESTPLATE, false, SoulInscriptionModels.ELYTRA_GLIDER_SOURCE_ID,
+                ArmorSlot.CHESTPLATE, "HAZMAT_CHESTPLATE", "防化胸甲",
+                false, true, "slimefun:hazmat_suit", "輻射免疫"
+        );
+        assertTrue(overwriteElytra.valid());
+        assertTrue(overwriteElytra.willOverwriteExisting());
+        assertTrue(overwriteElytra.willRemoveExistingElytra());
+
+        // 重複融合鞘翅 -> 阻擋
+        ValidationResult dupElytra = SoulInscriptionRules.validatePure(
+                ArmorSlot.CHESTPLATE, false, SoulInscriptionModels.ELYTRA_GLIDER_SOURCE_ID,
+                ArmorSlot.CHESTPLATE, SoulInscriptionModels.ELYTRA_GLIDER_SOURCE_ID, SoulInscriptionModels.ELYTRA_GLIDER_DISPLAY_NAME,
+                false, true, null, "原版鞘翅滑翔"
+        );
+        assertFalse(dupElytra.valid());
+        assertEquals(ValidationError.SAME_EFFECT_ALREADY, dupElytra.error());
+    }
+
+    @Test
+    void blacklistsCustomEventArmorAddonsWhileAllowingInfinityExpansion() {
+        assertTrue(SoulInscriptionModels.isBlacklistedAddon("SlimeTinker", "io.github.sefiraat.slimetinker.Armor", Set.of()));
+        assertTrue(SoulInscriptionModels.isBlacklistedAddon("FoxyMachines", "me.gallowsdove.foxymachines.Armor", Set.of()));
+        assertTrue(SoulInscriptionModels.isBlacklistedAddon("Obsidian-Armor", "com.example.ObsidianArmor", Set.of()));
+        assertTrue(SoulInscriptionModels.isBlacklistedAddon("SomeCustomAddon", "com.example.Custom", Set.of("somecustomaddon")));
+
+        // InfinityExpansion 無盡甲允許銘刻並正確顯示套裝標籤
+        assertFalse(SoulInscriptionModels.isBlacklistedAddon("InfinityExpansion", "io.github.mooy1.infinityexpansion.items.gear.InfinityArmor", Set.of()));
+        assertEquals("無盡套裝 4件", SoulInscriptionRules.friendlySetLabel("infinityexpansion:infinity_armor"));
+    }
 }

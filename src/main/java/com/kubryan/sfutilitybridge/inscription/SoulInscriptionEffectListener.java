@@ -42,7 +42,10 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -91,6 +94,7 @@ public final class SoulInscriptionEffectListener implements Listener {
         }
         boolean active = manager.isFeatureEnabled();
         Set<String> extraBlacklist = manager.getExtraBlacklist();
+        Set<String> extraBlacklistAddons = manager.getExtraBlacklistAddons();
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!player.isOnline() || player.isDead()) {
@@ -103,11 +107,11 @@ public final class SoulInscriptionEffectListener implements Listener {
                 clearInscribedProfileHooks(player);
                 continue;
             }
-            processPlayerArmorTick(player, extraBlacklist);
+            processPlayerArmorTick(player, extraBlacklist, extraBlacklistAddons);
         }
     }
 
-    private void processPlayerArmorTick(Player player, Set<String> extraBlacklist) {
+    private void processPlayerArmorTick(Player player, Set<String> extraBlacklist, Set<String> extraBlacklistAddons) {
         ItemStack[] armor = player.getInventory().getArmorContents();
         if (armor == null || armor.length < 4) {
             return;
@@ -116,26 +120,14 @@ public final class SoulInscriptionEffectListener implements Listener {
         Optional<PlayerProfile> profileOpt = PlayerProfile.find(player);
         HashedArmorpiece[] hashed = profileOpt.map(PlayerProfile::getArmor).orElse(null);
 
-        List<String> equippedSetIds = new ArrayList<>(4);
-        boolean hasRadiationPiece = false;
-
         for (int i = 0; i < 4; i++) {
             ItemStack piece = armor[i];
             if (piece == null || piece.getType().isAir()) {
                 continue;
             }
 
-            // 1. 若本身就是實裝 Slimefun 盔甲（供「實裝＋銘刻裝混穿」套裝統計使用）
-            SlimefunItem directSf = SlimefunItem.getByItem(piece);
-            if (directSf != null) {
-                SpecialArmorKind special = SoulInscriptionRules.detectSpecialKind(directSf);
-                String setId = SoulInscriptionRules.resolveSetId(directSf, special);
-                if (setId != null) {
-                    equippedSetIds.add(setId);
-                }
-                if (special == SpecialArmorKind.HAZMAT_SET) {
-                    hasRadiationPiece = true;
-                }
+            // 1. 實裝 Slimefun 盔甲交由原版 Slimefun 自行處理
+            if (SlimefunItem.getByItem(piece) != null) {
                 continue;
             }
 
@@ -144,16 +136,25 @@ public final class SoulInscriptionEffectListener implements Listener {
             if (data == null) {
                 continue;
             }
-            SlimefunItem inscribedSf = SlimefunItem.getById(data.sourceId());
-            if (inscribedSf == null || inscribedSf.isDisabled()
-                    || SoulInscriptionRules.isBlacklistedSlimefunItem(inscribedSf, extraBlacklist)) {
+
+            // 2a. 原版鞘翅滑翔融合：走 Paper 原生 GLIDER 組件，不需掛接 Slimefun HashedArmorpiece
+            if (SoulInscriptionModels.isElytraGliderSource(data.sourceId())) {
                 if (hashed != null && i < hashed.length && hashed[i].getItem().isPresent()) {
                     hashed[i].update(piece, null);
                 }
                 continue;
             }
 
-            // 2a. 同步 SlimefunArmorPiece 至 PlayerProfile HashedArmorpiece（原生接通藥水與 ProtectiveArmor 套裝檢查）
+            SlimefunItem inscribedSf = SlimefunItem.getById(data.sourceId());
+            if (inscribedSf == null || inscribedSf.isDisabled()
+                    || SoulInscriptionRules.isBlacklistedSlimefunItem(inscribedSf, extraBlacklist, extraBlacklistAddons)) {
+                if (hashed != null && i < hashed.length && hashed[i].getItem().isPresent()) {
+                    hashed[i].update(piece, null);
+                }
+                continue;
+            }
+
+            // 2b. 同步 SlimefunArmorPiece 至 PlayerProfile HashedArmorpiece（原生接通藥水與 ProtectiveArmor 套裝檢查）
             if (inscribedSf instanceof SlimefunArmorPiece armorPiece) {
                 if (hashed != null && i < hashed.length) {
                     Optional<SlimefunArmorPiece> cached = hashed[i].getItem();
@@ -179,7 +180,7 @@ public final class SoulInscriptionEffectListener implements Listener {
                 }
             }
 
-            // 2b. 太陽能頭盔充電（僅限頭盔槽位 index = 3，白天露天）
+            // 2c. 太陽能頭盔充電（僅限頭盔槽位 index = 3，白天露天）
             if (i == 3 && inscribedSf instanceof SolarHelmet solarHelmet) {
                 World world = player.getWorld();
                 if (world.getEnvironment() == World.Environment.NORMAL
@@ -193,26 +194,12 @@ public final class SoulInscriptionEffectListener implements Listener {
                     }
                 }
             }
-
-            SpecialArmorKind special = SoulInscriptionRules.detectSpecialKind(inscribedSf);
-            String setId = data.hasSet() ? data.setId() : SoulInscriptionRules.resolveSetId(inscribedSf, special);
-            if (setId != null) {
-                equippedSetIds.add(setId);
-            }
-            if (special == SpecialArmorKind.HAZMAT_SET) {
-                hasRadiationPiece = true;
-            }
         }
 
-        // 3. 輻射全套免疫保底清除（實裝＋銘刻裝混穿滿 4 件同套裝）
-        if (hasRadiationPiece) {
-            for (String setId : equippedSetIds) {
-                if (setId.toLowerCase().contains("hazmat") && SoulInscriptionRules.hasFullSet(equippedSetIds, setId)) {
-                    if (RadiationUtils.getExposure(player) > 0) {
-                        RadiationUtils.clearExposure(player);
-                    }
-                    break;
-                }
+        // 3. 全擴充防輻射套裝免疫保底清除（不再寫死 "hazmat"，涵蓋 slimefun:hazmat_suit 與 infinityexpansion:infinity_armor 等全部 RADIATION 套裝）
+        if (hasFullProtectionSet(player, ProtectionType.RADIATION)) {
+            if (RadiationUtils.getExposure(player) > 0) {
+                RadiationUtils.clearExposure(player);
             }
         }
     }
@@ -250,7 +237,7 @@ public final class SoulInscriptionEffectListener implements Listener {
         if (block == null || block.getType() != Material.FARMLAND) {
             return;
         }
-        if (getInscribedSpecialKind(event.getPlayer(), 0) == SpecialArmorKind.FARMER_SHOES) {
+        if (hasInscribedSpecialKind(event.getPlayer(), 0, SpecialArmorKind.FARMER_SHOES)) {
             event.setCancelled(true);
         }
     }
@@ -263,17 +250,19 @@ public final class SoulInscriptionEffectListener implements Listener {
         EntityDamageEvent.DamageCause cause = event.getCause();
 
         if (cause == EntityDamageEvent.DamageCause.FLY_INTO_WALL) {
-            if (getInscribedSpecialKind(player, 3) == SpecialArmorKind.ELYTRA_CAP) {
+            // 支援單件防撞牆頭盔（如 ElytraCap）與多重保護擴充頭盔（如 InfinityExpansion 無盡王冠）
+            if (hasInscribedSpecialKind(player, 3, SpecialArmorKind.ELYTRA_CAP)
+                    || hasFullProtectionSet(player, ProtectionType.FLYING_INTO_WALL)) {
                 event.setCancelled(true);
             }
             return;
         }
 
         if (cause == EntityDamageEvent.DamageCause.FALL) {
-            SpecialArmorKind bootsKind = getInscribedSpecialKind(player, 0);
-            if (bootsKind == SpecialArmorKind.LONG_FALL_BOOTS) {
+            EnumSet<SpecialArmorKind> bootsKinds = getInscribedSpecialKinds(player, 0);
+            if (bootsKinds.contains(SpecialArmorKind.LONG_FALL_BOOTS)) {
                 event.setCancelled(true);
-            } else if (bootsKind == SpecialArmorKind.STOMPER_BOOTS) {
+            } else if (bootsKinds.contains(SpecialArmorKind.STOMPER_BOOTS)) {
                 double damage = event.getDamage();
                 event.setCancelled(true);
                 if (damage >= 2.0) {
@@ -292,13 +281,13 @@ public final class SoulInscriptionEffectListener implements Listener {
 
         // 終界靴：終界珍珠落地免傷
         if (damager instanceof EnderPearl) {
-            if (getInscribedSpecialKind(player, 0) == SpecialArmorKind.ENDER_BOOTS) {
+            if (hasInscribedSpecialKind(player, 0, SpecialArmorKind.ENDER_BOOTS)) {
                 event.setCancelled(true);
             }
             return;
         }
 
-        // 養蜂套裝：4 件（含實裝＋銘刻裝混穿）免疫蜜蜂蜇傷
+        // 養蜂套裝／無盡套裝：4 件（含實裝＋銘刻裝混穿）免疫蜜蜂蜇傷
         if (damager instanceof Bee) {
             if (hasFullProtectionSet(player, ProtectionType.BEES)) {
                 event.setCancelled(true);
@@ -332,25 +321,29 @@ public final class SoulInscriptionEffectListener implements Listener {
         }
     }
 
-    private SpecialArmorKind getInscribedSpecialKind(Player player, int armorSlotIndex) {
+    private boolean hasInscribedSpecialKind(Player player, int armorSlotIndex, SpecialArmorKind target) {
+        return getInscribedSpecialKinds(player, armorSlotIndex).contains(target);
+    }
+
+    private EnumSet<SpecialArmorKind> getInscribedSpecialKinds(Player player, int armorSlotIndex) {
         ItemStack[] armor = player.getInventory().getArmorContents();
         if (armor == null || armorSlotIndex < 0 || armorSlotIndex >= armor.length) {
-            return SpecialArmorKind.NONE;
+            return EnumSet.noneOf(SpecialArmorKind.class);
         }
         ItemStack piece = armor[armorSlotIndex];
         if (piece == null || piece.getType().isAir() || SlimefunItem.getByItem(piece) != null) {
-            return SpecialArmorKind.NONE;
+            return EnumSet.noneOf(SpecialArmorKind.class);
         }
         InscriptionData data = SoulInscriptionRules.readInscription(plugin, piece);
-        if (data == null) {
-            return SpecialArmorKind.NONE;
+        if (data == null || SoulInscriptionModels.isElytraGliderSource(data.sourceId())) {
+            return EnumSet.noneOf(SpecialArmorKind.class);
         }
         SlimefunItem sf = SlimefunItem.getById(data.sourceId());
         if (sf == null || sf.isDisabled()
-                || SoulInscriptionRules.isBlacklistedSlimefunItem(sf, manager.getExtraBlacklist())) {
-            return SpecialArmorKind.NONE;
+                || SoulInscriptionRules.isBlacklistedSlimefunItem(sf, manager.getExtraBlacklist(), manager.getExtraBlacklistAddons())) {
+            return EnumSet.noneOf(SpecialArmorKind.class);
         }
-        return SoulInscriptionRules.detectSpecialKind(sf);
+        return SoulInscriptionRules.detectSpecialKinds(sf);
     }
 
     private boolean hasFullProtectionSet(Player player, ProtectionType protectionType) {
@@ -358,7 +351,7 @@ public final class SoulInscriptionEffectListener implements Listener {
         if (armor == null || armor.length < 4) {
             return false;
         }
-        List<String> matchingSetIds = new ArrayList<>(4);
+        Map<String, Integer> setCounts = new HashMap<>(2);
         for (ItemStack piece : armor) {
             if (piece == null || piece.getType().isAir()) {
                 continue;
@@ -366,29 +359,36 @@ public final class SoulInscriptionEffectListener implements Listener {
             SlimefunItem sf = SlimefunItem.getByItem(piece);
             if (sf == null) {
                 InscriptionData data = SoulInscriptionRules.readInscription(plugin, piece);
-                if (data == null) {
+                if (data == null || SoulInscriptionModels.isElytraGliderSource(data.sourceId())) {
                     continue;
                 }
                 sf = SlimefunItem.getById(data.sourceId());
                 if (sf == null || sf.isDisabled()
-                        || SoulInscriptionRules.isBlacklistedSlimefunItem(sf, manager.getExtraBlacklist())) {
+                        || SoulInscriptionRules.isBlacklistedSlimefunItem(sf, manager.getExtraBlacklist(), manager.getExtraBlacklistAddons())) {
                     continue;
                 }
             }
             if (sf instanceof ProtectiveArmor pa) {
-                for (ProtectionType pt : pa.getProtectionTypes()) {
+                ProtectionType[] types = pa.getProtectionTypes();
+                if (types == null) {
+                    continue;
+                }
+                for (ProtectionType pt : types) {
                     if (pt == protectionType) {
+                        if (!pa.isFullSetRequired()) {
+                            return true;
+                        }
                         String setId = pa.getArmorSetId() != null ? pa.getArmorSetId().toString() : protectionType.name();
-                        matchingSetIds.add(setId);
+                        int next = setCounts.merge(setId.toLowerCase(java.util.Locale.ROOT), 1, Integer::sum);
+                        if (next >= 4) {
+                            return true;
+                        }
                         break;
                     }
                 }
             }
         }
-        if (matchingSetIds.size() < 4) {
-            return false;
-        }
-        return SoulInscriptionRules.hasFullSet(matchingSetIds, matchingSetIds.getFirst());
+        return false;
     }
 
     // ==================== 砂輪洗附魔與鐵砧修復保留銘刻 ====================
@@ -406,7 +406,7 @@ public final class SoulInscriptionEffectListener implements Listener {
         InscriptionData lowerData = SoulInscriptionRules.readInscription(plugin, lower);
         InscriptionData preserved = (upperData != null) ? upperData : lowerData;
         if (preserved != null) {
-            // 確保砂輪洗附魔／合併修復後，銘刻 PDC 與 Lore 依然完好保留
+            // 確保砂輪洗附魔／合併修復後，銘刻 PDC、Lore 與鞘翅 GLIDER 組件依然完好保留
             ItemStack restored = SoulInscriptionRules.applyInscription(plugin, result, preserved);
             event.setResult(restored);
         }
@@ -420,8 +420,12 @@ public final class SoulInscriptionEffectListener implements Listener {
         }
         ItemStack left = event.getInventory().getFirstItem();
         InscriptionData data = SoulInscriptionRules.readInscription(plugin, left);
-        if (data != null && SoulInscriptionRules.readInscription(plugin, result) == null) {
-            event.setResult(SoulInscriptionRules.applyInscription(plugin, result, data));
+        if (data != null) {
+            boolean missingPdc = SoulInscriptionRules.readInscription(plugin, result) == null;
+            boolean needsGliderRestore = SoulInscriptionModels.isElytraGliderSource(data.sourceId());
+            if (missingPdc || needsGliderRestore) {
+                event.setResult(SoulInscriptionRules.applyInscription(plugin, result, data));
+            }
         }
     }
 }

@@ -95,8 +95,11 @@ public final class SoulInscriptionMenu extends BaseMenu {
 
         int storedEnergy = mgr.getCoreStoredEnergy(session);
         int coreCap = mgr.getCoreCapacity();
-        int totalEnergy = mgr.getEnergyPerTick() * mgr.getTotalProcessTicks();
-        int durationSec = Math.max(1, mgr.getTotalProcessTicks() / 2);
+        boolean isElytraSource = SoulInscriptionManager.isVanillaElytraStack(session.getSourceItem());
+        int stepEnergy = mgr.getEnergyPerTickFor(isElytraSource);
+        int reqTicks = mgr.getProcessTicksFor(isElytraSource);
+        int totalEnergy = stepEnergy * reqTicks;
+        int durationSec = Math.max(1, reqTicks / 2);
 
         // Slot 4: 能量與規則總覽卡
         placeButton(
@@ -105,10 +108,10 @@ public final class SoulInscriptionMenu extends BaseMenu {
                 "&3&l鑄魂銘刻台 &8(3×3×2)",
                 List.of(
                         "&7核心蓄電：&b" + storedEnergy + " &8/ &f" + coreCap + " J",
-                        "&7單次需求：&b" + totalEnergy + " J &8(" + mgr.getEnergyPerTick() + " J/sf-tick，約 " + durationSec + " 秒)",
+                        "&7單次需求：&b" + totalEnergy + " J &8(" + stepEnergy + " J/sf-tick，約 " + durationSec + " 秒)",
                         "",
-                        "&e▸ 操作方式：直接單擊下方背包中的原版盔甲與同部位 Slimefun 盔甲",
-                        "&8僅限四部位盔甲；原版外觀／防禦／附魔／改名完全保留"
+                        "&e▸ 操作方式：直接單擊下方背包中的原版盔甲＋同部位 Slimefun 盔甲或原版鞘翅",
+                        "&8僅限原版四部位盔甲；外觀／防禦／附魔／改名完全保留"
                 ),
                 session.isRunning() && !session.isPausedNoPower(),
                 null
@@ -144,13 +147,14 @@ public final class SoulInscriptionMenu extends BaseMenu {
             placeButton(
                     12,
                     Material.ENCHANTED_BOOK,
-                    "&b&l[2] Slimefun 效果來源槽（空）",
+                    "&b&l[2] 效果來源槽（空）",
                     List.of(
                             "&7此裝備於銘刻完成後會被&c消耗&7，將效果移轉至原版裝備",
-                            "&7必須與左側原版基底為相同部位（不可跨部位）",
-                            "&8排除：噴射背包／噴射靴／降落傘／太空衣／彩虹裝",
+                            "&7支援：同部位 Slimefun 盔甲（含頭顱擴充頭盔）",
+                            "&7支援：&d原版鞘翅&7（與原版胸甲融合，與黏液胸甲互斥）",
+                            "&8排除：噴射裝／太空衣／彩虹裝／SlimeTinker／FoxyMachines／Obsidian-Armor",
                             "",
-                            "&e▸ 單擊下方背包中的 Slimefun 盔甲即可放入"
+                            "&e▸ 單擊下方背包中的 Slimefun 盔甲或原版鞘翅即可放入"
                     ),
                     false,
                     null
@@ -217,14 +221,17 @@ public final class SoulInscriptionMenu extends BaseMenu {
             );
         } else {
             ValidationResult check = SoulInscriptionRules.validateRuntimePair(
-                    plugin, base, source, mgr.getExtraBlacklist()
+                    plugin, base, source, mgr.getExtraBlacklist(), mgr.getExtraBlacklistAddons()
             );
             if (check.valid()) {
                 List<String> startLore = new ArrayList<>();
                 startLore.add("&7裝備部位：&f" + check.slot().displayName());
                 startLore.add("&7銘刻來源：&b" + check.sourceDisplayName());
                 startLore.add("&7預期效果：&a" + check.effectSummary());
-                if (check.willOverwriteExisting()) {
+                if (check.willRemoveExistingElytra()) {
+                    startLore.add("");
+                    startLore.add("&c&l⚠ 警告：此胸甲已融合鞘翅，啟動後將覆蓋並移除原有鞘翅滑翔（不退還鞘翅）！");
+                } else if (check.willOverwriteExisting()) {
                     startLore.add("");
                     startLore.add("&c⚠ 注意：此原版裝備已有舊銘刻，啟動後將覆蓋舊效果且不退還舊材料！");
                 }
@@ -258,7 +265,7 @@ public final class SoulInscriptionMenu extends BaseMenu {
                         List.of(
                                 check.message(),
                                 "",
-                                "&8請於下方背包單擊 1 件原版盔甲與 1 件同部位 Slimefun 盔甲"
+                                "&8請於下方背包單擊 1 件原版盔甲＋1 件同部位 Slimefun 盔甲或原版鞘翅"
                         ),
                         false,
                         null
@@ -293,11 +300,12 @@ public final class SoulInscriptionMenu extends BaseMenu {
                     Material.BOOK,
                     "&b&l支援效果與規則說明",
                     List.of(
-                            "&a✔ 全插件 SlimefunArmorPiece 通用藥水盔甲",
-                            "&a✔ 防化輻射／養蜂 4 件套裝（支援實裝＋銘刻混穿）",
+                            "&a✔ 原版胸甲 × 原版鞘翅融合（原生滑翔，與黏液胸甲互斥）",
+                            "&a✔ 全插件藥水盔甲與頭顱材質擴充頭盔",
+                            "&a✔ 多重保護套裝（防化／養蜂／無盡甲，輻射＋蜜蜂＋防撞牆完整保留）",
                             "&a✔ 農夫鞋／踐踏靴／終界靴／長墜靴／太陽能／鞘翅頭盔",
-                            "&c✘ 禁止：噴射背包／噴射靴／降落傘／太空衣／彩虹裝",
-                            "&7砂輪洗附魔與鐵砧修復皆完整保留銘刻效果"
+                            "&c✘ 禁止：噴射裝／太空衣／彩虹裝／SlimeTinker／FoxyMachines／Obsidian-Armor",
+                            "&7砂輪洗附魔與鐵砧修復皆完整保留銘刻與鞘翅滑翔"
                     ),
                     false,
                     null

@@ -133,10 +133,10 @@ public final class SoulInscriptionSlimefunRegistry {
                 SoulInscriptionModels.FORGE_MULTIBLOCK_ID,
                 Material.SOUL_LANTERN,
                 "&3&l鑄魂銘刻台 &8(3×3×2 多方塊)",
-                "&7消耗 1 件同部位 Slimefun 盔甲，將其效果銘刻至原版盔甲",
-                "&7原版裝備保留外觀、防禦、韌性、耐久、附魔與改名",
-                "&7支援全插件藥水盔甲、防化／養蜂 4 件套裝與本體特殊機能甲",
-                "&8（不包含噴射背包／噴射靴／降落傘／太空衣／彩虹裝）",
+                "&7消耗 1 件同部位 Slimefun 盔甲或原版鞘翅，銘刻至原版盔甲",
+                "&7支援：&d原版胸甲 × 原版鞘翅滑翔融合&7（與黏液胸甲互斥）",
+                "&7支援：全插件藥水／多重保護套裝（含無盡甲與頭顱擴充頭盔）",
+                "&8（排除噴射裝／太空衣／彩虹裝／SlimeTinker／FoxyMachines／Obsidian-Armor）",
                 "",
                 "&b▸ 點擊查看逐層平面圖，或於 Ponder 觀看 3D 動畫教學"
         );
@@ -207,7 +207,7 @@ public final class SoulInscriptionSlimefunRegistry {
 
         @Override
         public int getCapacity() {
-            return Math.max(8_192, manager.getEnergyPerTick() * 4);
+            return manager.getCoreCapacity();
         }
     }
 

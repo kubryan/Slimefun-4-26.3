@@ -103,15 +103,19 @@ flux-energy:
     plug: WAXED_OXIDIZED_COPPER_BULB
     point: WAXED_COPPER_BULB
 
-# 鑄魂銘刻台（3×3×2 多方塊祭壇：將同部位 Slimefun 盔甲效果銘刻至原版盔甲，數值不變）
+# 鑄魂銘刻台（3×3×2 多方塊祭壇：將同部位 Slimefun 盔甲效果或原版鞘翅滑翔銘刻至原版盔甲，數值不變）
 soul-inscription:
   enabled: true
   # 單次鑄魂耗時（秒，預設 20 秒 = 40 sf-ticks）
   process-seconds: 20
   # 每 Slimefun tick（約 0.5 秒）耗電（J，預設 512 J → 總計 20,480 J）
   energy-per-sf-tick: 512
+  # 原版胸甲 × 原版鞘翅融合之電費與時間倍率（預設 1.0 倍，可依服內進度調高如 2.0）
+  elytra-cost-multiplier: 1.0
   # 額外禁止銘刻的 Slimefun 盔甲 ID 黑名單（內建已排除所有噴射背包／噴射靴／降落傘／太空衣／彩虹裝）
   blacklist-ids: []
+  # 額外禁止銘刻的擴充插件名稱黑名單（內建已預設封鎖 SlimeTinker、FoxyMachines、Obsidian-Armor 自訂事件甲）
+  blacklist-addons: []
 
 # 區塊破壞器（Chunk Destroyer：T1～T5 五階 5×5×4 重型龍門鑽井架，全階固定 1×1 區塊，無倍率通膨，零實體掉落防卡服）
 chunk-destroyer:

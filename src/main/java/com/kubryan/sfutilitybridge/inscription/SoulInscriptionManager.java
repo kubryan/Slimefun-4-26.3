@@ -15,11 +15,14 @@ import com.kubryan.sfutilitybridge.multiblock.MultiblockValidator;
 import com.kubryan.sfutilitybridge.service.ServiceResult;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
+import io.github.thebusybiscuit.slimefun4.core.attributes.ProtectiveArmor;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import io.github.thebusybiscuit.slimefun4.implementation.items.armor.SlimefunArmorPiece;
 import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
@@ -81,7 +84,9 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
     private boolean enabled = true;
     private int energyPerTick = 512;
     private int totalProcessTicks = 40; // 40 sf-ticks × 0.5s = 20 秒
+    private double elytraCostMultiplier = 1.0;
     private final Set<String> extraBlacklist = ConcurrentHashMap.newKeySet();
+    private final Set<String> extraBlacklistAddons = ConcurrentHashMap.newKeySet();
 
     public SoulInscriptionManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
@@ -110,8 +115,34 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
         return totalProcessTicks;
     }
 
+    public double getElytraCostMultiplier() {
+        return elytraCostMultiplier;
+    }
+
+    public int getEnergyPerTickFor(boolean isElytraSource) {
+        if (!isElytraSource || elytraCostMultiplier == 1.0) {
+            return energyPerTick;
+        }
+        return Math.max(16, (int) Math.round(energyPerTick * elytraCostMultiplier));
+    }
+
+    public int getProcessTicksFor(boolean isElytraSource) {
+        if (!isElytraSource || elytraCostMultiplier == 1.0) {
+            return totalProcessTicks;
+        }
+        return Math.max(4, (int) Math.round(totalProcessTicks * elytraCostMultiplier));
+    }
+
+    public static boolean isVanillaElytraStack(@Nullable ItemStack stack) {
+        return stack != null && stack.getType() == Material.ELYTRA && SlimefunItem.getByItem(stack) == null;
+    }
+
     public Set<String> getExtraBlacklist() {
         return Collections.unmodifiableSet(extraBlacklist);
+    }
+
+    public Set<String> getExtraBlacklistAddons() {
+        return Collections.unmodifiableSet(extraBlacklistAddons);
     }
 
     public SoulInscriptionEffectListener getEffectListener() {
@@ -124,21 +155,30 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
     public void loadConfig() {
         ConfigurationSection sec = plugin.getConfig().getConfigurationSection("soul-inscription");
         extraBlacklist.clear();
+        extraBlacklistAddons.clear();
         if (sec == null) {
             enabled = true;
             energyPerTick = 512;
             totalProcessTicks = 40;
+            elytraCostMultiplier = 1.0;
             return;
         }
         enabled = sec.getBoolean("enabled", true);
         energyPerTick = Math.max(16, sec.getInt("energy-per-sf-tick", 512));
         int durationSeconds = Math.max(2, sec.getInt("process-seconds", 20));
         totalProcessTicks = Math.max(4, durationSeconds * 2);
+        elytraCostMultiplier = Math.clamp(sec.getDouble("elytra-cost-multiplier", 1.0), 0.1, 10.0);
 
         List<String> rawBl = sec.getStringList("blacklist-ids");
         for (String id : rawBl) {
             if (id != null && !id.isBlank()) {
                 extraBlacklist.add(id.trim().toUpperCase(Locale.ROOT));
+            }
+        }
+        List<String> rawAddonBl = sec.getStringList("blacklist-addons");
+        for (String addon : rawAddonBl) {
+            if (addon != null && !addon.isBlank()) {
+                extraBlacklistAddons.add(addon.trim().toLowerCase(Locale.ROOT));
             }
         }
     }
@@ -403,7 +443,8 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
     }
 
     public int getCoreCapacity() {
-        return Math.max(8_192, energyPerTick * 4);
+        int peakPerTick = Math.max(energyPerTick, getEnergyPerTickFor(true));
+        return Math.max(8_192, peakPerTick * 4);
     }
 
     private boolean isActiveSession(@Nullable ForgeSession session) {
@@ -427,11 +468,24 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
             return ServiceResult.fail("messages.soul-forge-single-only", "&c僅能放入單件（堆疊數為 1）的盔甲裝備。");
         }
 
-        boolean isSlimefun = SlimefunItem.getByItem(clicked) != null;
+        SlimefunItem sf = SlimefunItem.getByItem(clicked);
+        boolean isSlimefun = sf != null;
         if (!isSlimefun) {
+            // 純原版鞘翅自動投入右側來源槽（供原版胸甲融合）
+            if (clicked.getType() == Material.ELYTRA) {
+                if (session.getSourceItem() != null) {
+                    return ServiceResult.fail("messages.soul-forge-source-occupied", "&e來源槽已有裝備，請先單擊來源槽取回後再更換。");
+                }
+                ItemStack moved = clicked.clone();
+                player.getInventory().setItem(playerInvSlot, null);
+                session.setSourceItem(moved);
+                session.setOwnerUuid(player.getUniqueId());
+                persistImmediatelyAsync();
+                return ServiceResult.ok("messages.soul-forge-source-placed", "&a已放入原版鞘翅作為滑翔來源（需搭配左側原版胸甲）！");
+            }
             if (SoulInscriptionModels.ArmorSlot.fromArmorMaterial(clicked.getType()) == null) {
                 return ServiceResult.fail("messages.soul-forge-not-armor",
-                        "&c僅接受四部位原版盔甲（頭盔／胸甲／護腿／靴子，不含鞘翅、武器或工具）。");
+                        "&c僅接受四部位原版盔甲（頭盔／胸甲／護腿／靴子）或純原版鞘翅。");
             }
             if (session.getBaseItem() != null) {
                 return ServiceResult.fail("messages.soul-forge-base-occupied", "&e基底槽已有裝備，請先單擊基底槽取回後再更換。");
@@ -443,14 +497,18 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
             persistImmediatelyAsync();
             return ServiceResult.ok("messages.soul-forge-base-placed", "&a已放入原版基底裝備！");
         } else {
-            SlimefunItem sf = SlimefunItem.getByItem(clicked);
-            if (SoulInscriptionModels.ArmorSlot.fromArmorMaterial(clicked.getType()) == null) {
-                return ServiceResult.fail("messages.soul-forge-source-not-armor",
-                        "&c效果來源僅接受四部位 Slimefun 盔甲（頭盔／胸甲／護腿／靴子）。");
+            if (clicked.getType() == Material.ELYTRA) {
+                return ServiceResult.fail("messages.soul-forge-sf-elytra-blocked",
+                        "&c僅限純原版鞘翅作為滑翔來源（禁止使用 Slimefun 特殊鞘翅，避免遺失其專屬能力）。");
             }
-            if (SoulInscriptionRules.isBlacklistedSlimefunItem(sf, extraBlacklist)) {
+            boolean isArmorOrProtective = (sf instanceof SlimefunArmorPiece) || (sf instanceof ProtectiveArmor);
+            if (SoulInscriptionModels.ArmorSlot.fromSourceMaterial(clicked.getType(), true, isArmorOrProtective) == null) {
+                return ServiceResult.fail("messages.soul-forge-source-not-armor",
+                        "&c效果來源僅接受四部位 Slimefun 盔甲（含頭顱材質擴充頭盔）或純原版鞘翅。");
+            }
+            if (SoulInscriptionRules.isBlacklistedSlimefunItem(sf, extraBlacklist, extraBlacklistAddons)) {
                 return ServiceResult.fail("messages.soul-forge-blacklisted",
-                        "&c此 Slimefun 盔甲屬於禁止銘刻類型（噴射背包／噴射靴／降落傘／太空衣／彩虹裝）。");
+                        "&c此 Slimefun 盔甲位於禁止銘刻黑名單（噴射裝／太空衣／彩虹裝，或 SlimeTinker／FoxyMachines／Obsidian-Armor 自訂事件甲）。");
             }
             if (session.getSourceItem() != null) {
                 return ServiceResult.fail("messages.soul-forge-source-occupied", "&e來源槽已有裝備，請先單擊來源槽取回後再更換。");
@@ -506,15 +564,19 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
         }
 
         ValidationResult check = SoulInscriptionRules.validateRuntimePair(
-                plugin, session.getBaseItem(), session.getSourceItem(), extraBlacklist
+                plugin, session.getBaseItem(), session.getSourceItem(), extraBlacklist, extraBlacklistAddons
         );
         if (!check.valid()) {
             return ServiceResult.fail("messages.soul-forge-invalid", check.message());
         }
 
+        boolean isElytra = SoulInscriptionModels.isElytraGliderSource(check.sourceId());
+        int reqTicks = getProcessTicksFor(isElytra);
+        int reqEnergyPerTick = getEnergyPerTickFor(isElytra);
+
         session.setOwnerUuid(player.getUniqueId());
         session.setProgressTicks(0);
-        session.setTotalTicks(totalProcessTicks);
+        session.setTotalTicks(reqTicks);
         session.setRunning(true);
         session.setPausedNoPower(false);
         persistImmediatelyAsync();
@@ -522,8 +584,8 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
         loc.getWorld().playSound(loc, Sound.BLOCK_BEACON_ACTIVATE, 0.75f, 1.35f);
         updateWorldVisual(session, loc);
         return ServiceResult.ok("messages.soul-forge-started",
-                "&3✦ 已啟動鑄魂銘刻！&7消耗 &b" + (energyPerTick * totalProcessTicks)
-                        + " J &7｜ 約 &e" + Math.max(1, totalProcessTicks / 2) + " 秒（斷電將自動暫停不吃料）。");
+                "&3✦ 已啟動鑄魂銘刻！&7消耗 &b" + (reqEnergyPerTick * reqTicks)
+                        + " J &7｜ 約 &e" + Math.max(1, reqTicks / 2) + " 秒（斷電將自動暫停不吃料）。");
     }
 
     public ServiceResult cancelForging(Player player, ForgeSession session) {
@@ -604,15 +666,16 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
                 continue;
             }
 
+            int stepEnergy = getEnergyPerTickFor(isVanillaElytraStack(session.getSourceItem()));
             int charge = coreComp.getCharge(loc);
-            if (charge < energyPerTick) {
+            if (charge < stepEnergy) {
                 session.setPausedNoPower(true);
                 updateWorldVisual(session, loc);
                 continue;
             }
 
             // 原子扣電並推進進度
-            coreComp.removeCharge(loc, energyPerTick);
+            coreComp.removeCharge(loc, stepEnergy);
             session.setPausedNoPower(false);
             session.setProgressTicks(session.getProgressTicks() + 1);
 
@@ -629,7 +692,9 @@ public final class SoulInscriptionManager implements BridgeModule, Listener {
     private void completeForgeAtomically(ForgeSession session, Location loc) {
         ItemStack base = session.getBaseItem();
         ItemStack source = session.getSourceItem();
-        ValidationResult check = SoulInscriptionRules.validateRuntimePair(plugin, base, source, extraBlacklist);
+        ValidationResult check = SoulInscriptionRules.validateRuntimePair(
+                plugin, base, source, extraBlacklist, extraBlacklistAddons
+        );
         if (!check.valid() || base == null || source == null) {
             // 防呆：若條件已失效，暫停並保留材料
             session.setRunning(false);
