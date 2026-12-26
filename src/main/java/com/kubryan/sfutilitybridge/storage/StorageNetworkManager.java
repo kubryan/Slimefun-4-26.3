@@ -27,6 +27,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -979,6 +980,49 @@ public class StorageNetworkManager {
             return null;
         }
         return new BoundLocation(worldName, x, y, z);
+    }
+
+    /**
+     * 靜默解析玩家背包中（0..35 與副手）第一個有效已綁定無線終端所連線之簡易儲物網路
+     * （供材料規劃器自動扣抵庫存與一鍵領料使用；完整遵守區塊加載、跨世界、距離與領地 CONTAINER 權限）。
+     */
+    public @Nullable StorageNetwork resolvePlayerWirelessNetwork(@Nullable Player player) {
+        if (!enabled || player == null || !player.isOnline()) {
+            return null;
+        }
+        ItemStack[] candidates = new ItemStack[37];
+        for (int i = 0; i < 36; i++) {
+            candidates[i] = player.getInventory().getItem(i);
+        }
+        candidates[36] = player.getInventory().getItemInOffHand();
+
+        for (ItemStack item : candidates) {
+            if (item == null || item.getType().isAir()) continue;
+            BoundLocation bound = getBoundTransceiver(item);
+            if (bound == null) continue;
+
+            World world = Bukkit.getWorld(bound.worldName());
+            if (world == null) continue;
+            if (!wirelessAllowCrossWorld && !player.getWorld().equals(world)) continue;
+            if (wirelessMaxRange > 0 && player.getWorld().equals(world)) {
+                double dist = player.getLocation().distance(new Location(world, bound.x() + 0.5, bound.y() + 0.5, bound.z() + 0.5));
+                if (dist > wirelessMaxRange) continue;
+            }
+            if (!bound.isChunkLoaded()) continue;
+
+            Block transceiverBlock = world.getBlockAt(bound.x(), bound.y(), bound.z());
+            if (!StorageNodeType.WIRELESS_TRANSCEIVER_ID.equals(getSlimefunBlockId(transceiverBlock))) continue;
+            if (!canAccessLocation(player, transceiverBlock.getLocation())) continue;
+
+            Block connector = findConnectedConnector(transceiverBlock);
+            if (connector == null || !canAccessLocation(player, connector.getLocation())) continue;
+
+            StorageNetwork net = scanNetwork(connector, player);
+            if (net != null) {
+                return net;
+            }
+        }
+        return null;
     }
 
     /**

@@ -97,6 +97,33 @@ public final class RecipeEquivalenceManager implements Listener {
         return enabled;
     }
 
+    /**
+     * 查詢指定 Token（如 {@code SF:COPPER_INGOT} 或 {@code VANILLA:COPPER_INGOT}）同群組之全部等價 Token 集合。
+     */
+    public Set<String> getEquivalentTokens(@Nullable String rawToken) {
+        if (!enabled || tokenToGroups == null || tokenToGroups.isEmpty()) {
+            return Set.of();
+        }
+        String norm = normalizeToken(rawToken);
+        if (norm == null) {
+            return Set.of();
+        }
+        Set<String> groups = tokenToGroups.get(norm);
+        if (groups == null || groups.isEmpty()) {
+            return Set.of();
+        }
+        Set<String> result = new java.util.LinkedHashSet<>();
+        for (Map.Entry<String, Set<String>> e : tokenToGroups.entrySet()) {
+            for (String g : groups) {
+                if (e.getValue().contains(g)) {
+                    result.add(e.getKey());
+                    break;
+                }
+            }
+        }
+        return result;
+    }
+
     public static Map<String, List<String>> defaultGroups() {
         return DEFAULT_GROUPS;
     }

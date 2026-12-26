@@ -1,6 +1,9 @@
 package com.kubryan.sfutilitybridge.planner;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.slimefun.RecipeEquivalenceManager;
+import com.kubryan.sfutilitybridge.storage.StorageEndpoint;
+import com.kubryan.sfutilitybridge.storage.StorageNetworkManager;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.player.PlayerProfile;
@@ -15,15 +18,18 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -106,7 +112,24 @@ public final class MaterialPlannerManager {
             boolean completed
     ) {}
 
-    private record CachedProgress(String planId, int inventoryHash, ProgressSnapshot snapshot) {}
+    private record CachedProgress(String planId, int inventoryHash, long computedAtMs, ProgressSnapshot snapshot) {}
+
+    /**
+     * 整合玩家主背包與（若攜帶已綁定無線終端）簡易儲物網路（含蓬鬆桶／無盡儲存／量子儲存）之庫存快照。
+     */
+    public record CombinedInventoryScan(
+            Map<MaterialKey, Long> totalCounts,
+            Map<MaterialKey, Long> backpackCounts,
+            Map<MaterialKey, Long> storageCounts,
+            @Nullable StorageNetworkManager.StorageNetwork network
+    ) {
+        public boolean hasStorageConnected() {
+            return network != null;
+        }
+    }
+
+    /** 一鍵從儲物網路領料結果摘要 */
+    public record WithdrawSummary(boolean connected, int itemTypesPulled, int totalItemsPulled, boolean bagFull) {}
 
     public MaterialPlannerManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
@@ -266,14 +289,189 @@ public final class MaterialPlannerManager {
     }
 
     public PlannerModels.PlanResult calculatePlan(Player player, SlimefunItem target, int amount, PlannerModels.PlanMode mode) {
-        Map<MaterialKey, Long> invSnapshot = RecipeCalculator.scanPlayerInventory(player);
-        return RecipeCalculator.calculate(
+        return calculatePlanWithScan(player, target, amount, mode).result();
+    }
+
+    public record PlanWithScan(PlannerModels.PlanResult result, CombinedInventoryScan scan) {}
+
+    public PlanWithScan calculatePlanWithScan(Player player, SlimefunItem target, int amount, PlannerModels.PlanMode mode) {
+        CombinedInventoryScan scan = scanPlayerAndStorageInventory(player);
+        PlannerModels.PlanResult result = RecipeCalculator.calculate(
                 target,
                 amount,
                 mode,
-                invSnapshot,
-                sf -> resolveResearchStatus(player, sf)
+                scan.totalCounts(),
+                sf -> resolveResearchStatus(player, sf),
+                this::resolveEquivalentKeys
         );
+        return new PlanWithScan(result, scan);
+    }
+
+    /**
+     * 同時掃描玩家主背包（0..35）與玩家背包中第一個有效綁定無線終端所連線之簡易儲物網路
+     * （完整涵蓋原版箱、蓬鬆大木桶、無盡儲存單元、Networks 量子儲存與黏液多格箱）。
+     */
+    public CombinedInventoryScan scanPlayerAndStorageInventory(@Nullable Player player) {
+        Map<MaterialKey, Long> backpack = RecipeCalculator.scanPlayerInventory(player);
+        Map<MaterialKey, Long> storage = new HashMap<>();
+        StorageNetworkManager.StorageNetwork network = null;
+
+        StorageNetworkManager storageMgr = plugin.getStorageNetworkManager();
+        if (player != null && storageMgr != null && storageMgr.isEnabled()) {
+            network = storageMgr.resolvePlayerWirelessNetwork(player);
+            if (network != null) {
+                Map<ItemStack, Long> rawTotals = new LinkedHashMap<>();
+                for (StorageEndpoint ep : network.endpoints()) {
+                    ep.collectItems(rawTotals);
+                }
+                for (Map.Entry<ItemStack, Long> entry : rawTotals.entrySet()) {
+                    ItemStack st = entry.getKey();
+                    long amt = entry.getValue() != null ? entry.getValue() : 0L;
+                    if (st == null || amt <= 0L) continue;
+                    MaterialKey key = MaterialKey.fromItemStack(st);
+                    if (key != null) {
+                        storage.merge(key, amt, Long::sum);
+                    }
+                }
+            }
+        }
+
+        Map<MaterialKey, Long> combined = new HashMap<>(backpack);
+        for (Map.Entry<MaterialKey, Long> e : storage.entrySet()) {
+            combined.merge(e.getKey(), e.getValue(), Long::sum);
+        }
+        return new CombinedInventoryScan(combined, backpack, storage, network);
+    }
+
+    /**
+     * 將指定 {@link MaterialKey} 轉換為 {@link RecipeEquivalenceManager} 同群組之所有等價 {@link MaterialKey}。
+     */
+    public List<MaterialKey> resolveEquivalentKeys(@Nullable MaterialKey key) {
+        RecipeEquivalenceManager eq = plugin.getRecipeEquivalenceManager();
+        if (key == null || eq == null || !eq.isFeatureEnabled()) {
+            return List.of();
+        }
+        String token = key.isSlimefun()
+                ? "SF:" + key.getSlimefunId().toUpperCase(Locale.ROOT)
+                : (key.getVanillaMaterial() != null ? "VANILLA:" + key.getVanillaMaterial().name() : null);
+        Set<String> tokens = eq.getEquivalentTokens(token);
+        if (tokens.isEmpty()) {
+            return List.of();
+        }
+        List<MaterialKey> out = new ArrayList<>(tokens.size());
+        for (String t : tokens) {
+            if (t.startsWith("SF:")) {
+                out.add(MaterialKey.slimefun(t.substring(3)));
+            } else if (t.startsWith("VANILLA:")) {
+                Material mat = Material.matchMaterial(t.substring(8));
+                if (mat != null) {
+                    out.add(MaterialKey.vanilla(mat));
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * 一鍵從玩家已綁定無線終端的簡易儲物網路提取目前背包尚缺的材料（遵守背包空位上限與原版↔黏液等價，零吞物）。
+     */
+    public WithdrawSummary withdrawNeededFromStorage(Player player, PlannerModels.PlanResult result) {
+        StorageNetworkManager storageMgr = plugin.getStorageNetworkManager();
+        if (player == null || result == null || storageMgr == null || !storageMgr.isEnabled()) {
+            return new WithdrawSummary(false, 0, 0, false);
+        }
+        StorageNetworkManager.StorageNetwork network = storageMgr.resolvePlayerWirelessNetwork(player);
+        if (network == null) {
+            return new WithdrawSummary(false, 0, 0, false);
+        }
+
+        Map<MaterialKey, Long> backpackWorking = new HashMap<>(RecipeCalculator.scanPlayerInventory(player));
+        Map<ItemStack, Long> rawStorage = new LinkedHashMap<>();
+        for (StorageEndpoint ep : network.endpoints()) {
+            ep.collectItems(rawStorage);
+        }
+        // 建立 MaterialKey -> 可提取真實範本清單
+        Map<MaterialKey, List<ItemStack>> templatesByKey = new HashMap<>();
+        for (Map.Entry<ItemStack, Long> e : rawStorage.entrySet()) {
+            if (e.getKey() == null || e.getValue() == null || e.getValue() <= 0L) continue;
+            MaterialKey mk = MaterialKey.fromItemStack(e.getKey());
+            if (mk != null) {
+                templatesByKey.computeIfAbsent(mk, k -> new ArrayList<>()).add(e.getKey());
+            }
+        }
+
+        int typesPulled = 0;
+        int totalPulled = 0;
+        boolean bagFull = false;
+
+        for (PlannerModels.MaterialLine line : result.materials()) {
+            long alreadyInBag = PlannerAddonCompat.deductAvailableWithEquivalence(
+                    line.key(), line.required(), backpackWorking, this::resolveEquivalentKeys);
+            long need = Math.max(0L, line.required() - alreadyInBag);
+            if (need <= 0L) continue;
+
+            // 先試精確鍵，再試等價鍵
+            List<MaterialKey> lookupKeys = new ArrayList<>();
+            lookupKeys.add(line.key());
+            for (MaterialKey alt : resolveEquivalentKeys(line.key())) {
+                if (!alt.equals(line.key())) lookupKeys.add(alt);
+            }
+
+            int pulledForThisLine = 0;
+            for (MaterialKey candidateKey : lookupKeys) {
+                if (need <= 0L) break;
+                List<ItemStack> templates = templatesByKey.get(candidateKey);
+                if (templates == null || templates.isEmpty()) continue;
+
+                for (ItemStack tpl : templates) {
+                    if (need <= 0L) break;
+                    int freeCap = computeBackpackFreeSpaceFor(player.getInventory(), tpl);
+                    if (freeCap <= 0) {
+                        bagFull = true;
+                        break;
+                    }
+                    int want = (int) Math.min(need, freeCap);
+                    if (want <= 0) continue;
+
+                    List<ItemStack> extracted = storageMgr.extractItems(network, tpl, want);
+                    for (ItemStack stack : extracted) {
+                        if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) continue;
+                        int before = stack.getAmount();
+                        Map<Integer, ItemStack> overflow = player.getInventory().addItem(stack);
+                        int leftoverAmt = 0;
+                        for (ItemStack left : overflow.values()) {
+                            leftoverAmt += left.getAmount();
+                            // 無法塞入背包的餘料立即安全歸還儲物網路，絕不掉地上或遺失
+                            storageMgr.insertItem(network, left);
+                            bagFull = true;
+                        }
+                        int accepted = Math.max(0, before - leftoverAmt);
+                        pulledForThisLine += accepted;
+                        totalPulled += accepted;
+                        need -= accepted;
+                    }
+                }
+            }
+            if (pulledForThisLine > 0) {
+                typesPulled++;
+            }
+        }
+        hudProgressCache.remove(player.getUniqueId());
+        return new WithdrawSummary(true, typesPulled, totalPulled, bagFull);
+    }
+
+    private static int computeBackpackFreeSpaceFor(Inventory inv, ItemStack template) {
+        int maxStack = Math.max(1, template.getMaxStackSize());
+        int free = 0;
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack cur = inv.getItem(slot);
+            if (cur == null || cur.getType().isAir()) {
+                free += maxStack;
+            } else if (cur.isSimilar(template) && cur.getAmount() < maxStack) {
+                free += (maxStack - cur.getAmount());
+            }
+        }
+        return free;
     }
 
     // ==================== 搜尋歷史（PDC 保存，上限 12 筆） ====================
@@ -488,8 +686,12 @@ public final class MaterialPlannerManager {
         }
 
         int invHash = computeInventoryHash(player);
+        long now = System.currentTimeMillis();
         CachedProgress cached = hudProgressCache.get(player.getUniqueId());
-        if (cached != null && cached.planId().equals(pinnedId) && cached.inventoryHash() == invHash) {
+        // 背包雜湊相同且距上次計算不足 2 秒（涵蓋無線儲物網路即時變動刷新）時直接命中快取
+        if (cached != null && cached.planId().equals(pinnedId)
+                && cached.inventoryHash() == invHash
+                && (now - cached.computedAtMs()) < 2000L) {
             return cached.snapshot();
         }
 
@@ -507,7 +709,7 @@ public final class MaterialPlannerManager {
             return null;
         }
 
-        hudProgressCache.put(player.getUniqueId(), new CachedProgress(pinnedId, invHash, snapshot));
+        hudProgressCache.put(player.getUniqueId(), new CachedProgress(pinnedId, invHash, now, snapshot));
         return snapshot;
     }
 

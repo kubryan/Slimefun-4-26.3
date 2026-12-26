@@ -69,6 +69,17 @@ public final class RecipeCalculator {
             Map<MaterialKey, Long> inventorySnapshot,
             Function<SlimefunItem, PlannerModels.ResearchStatus> researchResolver
     ) {
+        return calculate(target, rawAmount, mode, inventorySnapshot, researchResolver, null);
+    }
+
+    public static PlannerModels.PlanResult calculate(
+            SlimefunItem target,
+            int rawAmount,
+            PlannerModels.PlanMode mode,
+            Map<MaterialKey, Long> inventorySnapshot,
+            Function<SlimefunItem, PlannerModels.ResearchStatus> researchResolver,
+            Function<MaterialKey, List<MaterialKey>> equivalentsResolver
+    ) {
         int amount = Math.clamp(rawAmount, MIN_TARGET_AMOUNT, MAX_TARGET_AMOUNT);
         String targetId = target.getId();
         String targetName = MaterialKey.stripColors(target.getItemName());
@@ -98,9 +109,10 @@ public final class RecipeCalculator {
         if (mode == PlannerModels.PlanMode.DIRECT) {
             List<PlannerModels.MaterialLine> lines = buildMaterialLines(
                     initialDemands,
-                    inventorySnapshot,
+                    new HashMap<>(inventorySnapshot),
                     Map.of(),
-                    researchResolver
+                    researchResolver,
+                    equivalentsResolver
             );
             return new PlannerModels.PlanResult(
                     targetId, targetName, amount, mode,
@@ -175,13 +187,14 @@ public final class RecipeCalculator {
                     surplusOutputs.put(key, surplus - usedSurplus);
                 }
 
-                // 2. 智慧扣除玩家背包已有的中間產物（同一份庫存僅扣一次）
-                long avail = remainingInventory.getOrDefault(key, 0L);
-                if (demand > 0L && avail > 0L) {
-                    long usedInv = Math.min(demand, avail);
-                    demand -= usedInv;
-                    remainingInventory.put(key, avail - usedInv);
-                    deductedIntermediates.merge(key, usedInv, Long::sum);
+                // 2. 智慧扣除玩家背包／儲物網路已有的中間產物（支援原版↔黏液等價折抵且同一份庫存僅扣一次）
+                if (demand > 0L) {
+                    long usedInv = PlannerAddonCompat.deductAvailableWithEquivalence(
+                            key, demand, remainingInventory, equivalentsResolver);
+                    if (usedInv > 0L) {
+                        demand -= usedInv;
+                        deductedIntermediates.merge(key, usedInv, Long::sum);
+                    }
                 }
 
                 if (demand <= 0L) {
@@ -220,7 +233,8 @@ public final class RecipeCalculator {
                 currentDemands,
                 remainingInventory,
                 unresolvableReasons,
-                researchResolver
+                researchResolver,
+                equivalentsResolver
         );
         return new PlannerModels.PlanResult(
                 targetId, targetName, amount, mode,
@@ -233,8 +247,11 @@ public final class RecipeCalculator {
             Map<MaterialKey, Long> demands,
             Map<MaterialKey, Long> inventoryMap,
             Map<MaterialKey, String> unresolvableReasons,
-            Function<SlimefunItem, PlannerModels.ResearchStatus> researchResolver
+            Function<SlimefunItem, PlannerModels.ResearchStatus> researchResolver,
+            Function<MaterialKey, List<MaterialKey>> equivalentsResolver
     ) {
+        // 先複製一份剩餘庫存供等價折抵單次分配，確保同一份原版銅錠不會被重複抵扣多條需求
+        Map<MaterialKey, Long> workingStock = new HashMap<>(inventoryMap);
         List<PlannerModels.MaterialLine> lines = new ArrayList<>(demands.size());
         for (Map.Entry<MaterialKey, Long> entry : demands.entrySet()) {
             MaterialKey key = entry.getKey();
@@ -242,7 +259,14 @@ public final class RecipeCalculator {
             if (required <= 0L) {
                 continue;
             }
-            long owned = inventoryMap.getOrDefault(key, 0L);
+            long owned;
+            if (equivalentsResolver != null) {
+                long used = PlannerAddonCompat.deductAvailableWithEquivalence(key, required, workingStock, equivalentsResolver);
+                long extra = PlannerAddonCompat.peekAvailableWithEquivalence(key, workingStock, equivalentsResolver);
+                owned = used + extra;
+            } else {
+                owned = workingStock.getOrDefault(key, 0L);
+            }
             long missing = Math.max(0L, required - owned);
             String reason = unresolvableReasons.get(key);
             boolean unresolvable = reason != null;
@@ -304,8 +328,13 @@ public final class RecipeCalculator {
             String keyName = (type != null && type.getKey() != null) ? type.getKey().getKey() : "未知來源";
             return ParsedRecipe.invalid("非一般合成取得 (" + keyName + ")");
         }
-        if (type.getKey() != null && NON_CRAFTABLE_RECIPE_KEYS.contains(type.getKey().getKey().toLowerCase(Locale.ROOT))) {
-            return ParsedRecipe.invalid("非一般合成取得 (" + type.getKey().getKey() + ")");
+        if (type.getKey() != null) {
+            String ns = type.getKey().getNamespace();
+            String rk = type.getKey().getKey();
+            if (NON_CRAFTABLE_RECIPE_KEYS.contains(rk.toLowerCase(Locale.ROOT))
+                    || PlannerAddonCompat.isNonCraftableRecipeTypeKey(ns, rk)) {
+                return ParsedRecipe.invalid("非一般合成取得 (" + rk + ")");
+            }
         }
 
         ItemStack[] rawRecipe = item.getRecipe();
@@ -322,11 +351,24 @@ public final class RecipeCalculator {
             if (key == null) {
                 continue;
             }
+            // 過濾擴充教學佔位說明物（自訂改名紙張／玻璃板／屏障等），不誤濾真正的原版紙張／書本原料
+            String customName = (slot.hasItemMeta() && slot.getItemMeta() != null && slot.getItemMeta().hasDisplayName())
+                    ? MaterialKey.plainDisplayNameOf(slot)
+                    : null;
+            if (PlannerAddonCompat.isDummyInstructionItem(slot.getType(), customName, key.isSlimefun())) {
+                continue;
+            }
             // 自引用單一配方直接視為無法拆解
             if (key.isSlimefun() && key.getSlimefunId().equalsIgnoreCase(item.getId())) {
                 return ParsedRecipe.invalid("配方自引用");
             }
             merged.merge(key, (long) slot.getAmount(), Long::sum);
+        }
+
+        // InfinityExpansion 奇點真實消耗量（反射讀取 Singularity.amount，不再誤報成 1 個）
+        int singularityAmount = PlannerAddonCompat.resolveSingularityRequiredAmount(item);
+        if (singularityAmount > 1) {
+            PlannerAddonCompat.applySingularityOverride(merged, singularityAmount);
         }
 
         if (merged.isEmpty()) {

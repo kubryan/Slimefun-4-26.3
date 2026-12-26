@@ -37,6 +37,7 @@ public class PlannerResultMenu extends BaseMenu {
     private final Runnable backAction;
 
     private PlannerModels.PlanResult currentResult;
+    private MaterialPlannerManager.CombinedInventoryScan currentScan;
 
     public PlannerResultMenu(
             SFUtilityBridge plugin,
@@ -75,7 +76,10 @@ public class PlannerResultMenu extends BaseMenu {
 
     @Override
     protected void setupItems() {
-        currentResult = planner.calculatePlan(viewer, target, targetAmount, mode);
+        MaterialPlannerManager.PlanWithScan evaluated = planner.calculatePlanWithScan(viewer, target, targetAmount, mode);
+        currentResult = evaluated.result();
+        currentScan = evaluated.scan();
+        boolean hasStorage = currentScan != null && currentScan.hasStorageConnected();
         NumberFormat nf = NumberFormat.getIntegerInstance(Locale.US);
 
         // 第 1 排：數量控制與目標物品
@@ -156,8 +160,40 @@ public class PlannerResultMenu extends BaseMenu {
         }
         registerButton(null, "noop", 13, Material.HOPPER, "&e&l智慧中間產物抵銷資訊", deductLore);
 
-        registerButton(null, "refresh", 15, Material.CLOCK, "&b&l重新掃描背包",
-                List.of("&7依目前主背包與快捷欄物品重新計算已有與缺少數量"));
+        if (hasStorage) {
+            registerButton(
+                    null,
+                    "withdraw-storage",
+                    14,
+                    Material.ENDER_CHEST,
+                    "&a&l📦 從儲物網路一鍵領料",
+                    List.of(
+                            "&a✔ 已偵測到背包內已綁定之無線儲物終端",
+                            "&7本次規劃已自動計入儲物網路庫存（含蓬鬆桶／無盡儲存／量子儲存）",
+                            "&7並自動套用原版↔黏液等價材料折抵",
+                            "",
+                            "&e▸ 點擊一鍵將背包尚缺的材料從儲物網路提取至背包"
+                    )
+            );
+        } else {
+            registerButton(
+                    null,
+                    "noop",
+                    14,
+                    Material.CHEST,
+                    "&7&l📦 儲物網路聯動（未連線）",
+                    List.of(
+                            "&7背包內未偵測到已綁定且區塊已加載的無線終端",
+                            "&7攜帶已綁定無線終端後將自動計入全網大桶庫存",
+                            "&7並解鎖「一鍵領料」功能！"
+                    )
+            );
+        }
+
+        registerButton(null, "refresh", 15, Material.CLOCK, "&b&l重新掃描庫存",
+                List.of(hasStorage
+                        ? "&7重新掃描主背包＋已綁定無線儲物網路並重算缺料"
+                        : "&7依目前主背包與快捷欄物品重新計算已有與缺少數量"));
 
         PlannerModels.SavedPlan currentPinned = planner.getPinnedPlan(viewer);
         boolean thisPinned = currentPinned != null
@@ -224,7 +260,16 @@ public class PlannerResultMenu extends BaseMenu {
                     }
                     lore.add(Component.empty());
                     lore.add(colorizeItemText("&7總需求：&e" + nf.format(line.required())));
-                    lore.add(colorizeItemText("&7背包已有：&a" + nf.format(line.owned())));
+                    if (hasStorage) {
+                        long bagOwn = PlannerAddonCompat.peekAvailableWithEquivalence(
+                                line.key(), currentScan.backpackCounts(), planner::resolveEquivalentKeys);
+                        long netOwn = PlannerAddonCompat.peekAvailableWithEquivalence(
+                                line.key(), currentScan.storageCounts(), planner::resolveEquivalentKeys);
+                        lore.add(colorizeItemText("&7合計已有：&a" + nf.format(line.owned())
+                                + " &8(背包 " + nf.format(bagOwn) + " ＋ 儲物網 " + nf.format(netOwn) + ")"));
+                    } else {
+                        lore.add(colorizeItemText("&7背包已有：&a" + nf.format(line.owned())));
+                    }
                     lore.add(line.missing() == 0
                             ? colorizeItemText("&a還缺少：&a&l0（已充足）")
                             : colorizeItemText("&c還缺少：&c&l" + nf.format(line.missing())));
@@ -316,6 +361,28 @@ public class PlannerResultMenu extends BaseMenu {
                     playErrorSound(viewer);
                     viewer.sendMessage(colorizeItemText("&c已保存規劃已達上限（最多 " + MaterialPlannerManager.MAX_SAVED_PLANS + " 筆），請先於規劃器首頁刪除舊規劃。"));
                 }
+            }
+            case "withdraw-storage" -> {
+                if (currentResult == null || currentResult.targetUnresolvable()) {
+                    playErrorSound(viewer);
+                    return;
+                }
+                MaterialPlannerManager.WithdrawSummary ws = planner.withdrawNeededFromStorage(viewer, currentResult);
+                if (!ws.connected()) {
+                    playErrorSound(viewer);
+                    viewer.sendMessage(colorizeItemText("&c[材料規劃] 無線儲物網路目前未連線或收發器區塊未加載。"));
+                } else if (ws.totalItemsPulled() <= 0) {
+                    playClickSound(viewer);
+                    viewer.sendMessage(colorizeItemText(ws.bagFull()
+                            ? "&e[材料規劃] 背包空間已滿，無法再從儲物網路提取材料。"
+                            : "&e[材料規劃] 背包已具備所需材料，或儲物網路內暫無可提取之缺料。"));
+                } else {
+                    playSuccessSound(viewer);
+                    String fullNote = ws.bagFull() ? " &e（背包空間已滿，部分材料留在儲物網）" : "";
+                    viewer.sendMessage(colorizeItemText("&a[材料規劃] 已從儲物網路一鍵提取 &e" + ws.itemTypesPulled()
+                            + " 種&a材料（共 &f" + ws.totalItemsPulled() + " 件&a）至背包！" + fullNote));
+                }
+                refresh();
             }
             case "refresh" -> {
                 playClickSound(viewer);
