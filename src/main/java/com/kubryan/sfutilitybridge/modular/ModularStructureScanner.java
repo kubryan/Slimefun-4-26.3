@@ -1,0 +1,561 @@
+package com.kubryan.sfutilitybridge.modular;
+
+import com.kubryan.sfutilitybridge.kinetic.KineticStructure;
+import com.kubryan.sfutilitybridge.modular.ModularModels.AssemblyCoreKind;
+import com.kubryan.sfutilitybridge.modular.ModularModels.BlockPos;
+import com.kubryan.sfutilitybridge.modular.ModularModels.HatchKind;
+import com.kubryan.sfutilitybridge.modular.ModularModels.HatchSpec;
+import com.kubryan.sfutilitybridge.modular.ModularModels.MachineFacing;
+import com.kubryan.sfutilitybridge.modular.ModularModels.MachineType;
+import com.kubryan.sfutilitybridge.multiblock.BlockMatcher;
+import com.kubryan.sfutilitybridge.multiblock.MultiblockStructure;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import me.mrCookieSlime.Slimefun.api.BlockStorage;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
+
+/**
+ * 模塊化工業機械 5×5×4 結構驗證與中央核心辨識引擎：
+ * <ul>
+ *     <li>統一以控制器方塊為局部原點 {@code (localRight=0, dy=0, localDepth=0)}，廠房向內延伸 {@code localDepth ∈ [0..4]}、寬度 {@code [-2..2]}、高度 {@code [-1..2]}。</li>
+ *     <li>外殼非四角柱槽位皆允許玩家自由替換為通用倉室（輸入倉／輸出倉／能源倉／並行倉／流體觸媒倉），自動驗證單主獨占鎖與並行倉數量上限。</li>
+ *     <li>自動組裝線嚴格掃描中央 3×3×2 無塵核心腔室（高壓艙頂排可嵌於 Y+2 內圈），辨識玩家真實蓋出的黏液多方塊核心。</li>
+ * </ul>
+ */
+public final class ModularStructureScanner {
+
+    private ModularStructureScanner() {
+    }
+
+    public record ScanResult(
+            boolean valid,
+            boolean hatchConflict,
+            @Nullable String errorMessage,
+            @Nullable BlockPos errorPos,
+            AssemblyCoreKind detectedCoreKind,
+            @Nullable String detectedAddonCoreId,
+            @Nullable String detectedAddonCoreName,
+            List<ModularHatchRecord> boundHatches,
+            int inputBusCount,
+            int outputBusCount,
+            int energyHatchCount,
+            int parallelHatchCount,
+            int fluidHatchCount,
+            int parallelMultiplier
+    ) {
+        public static ScanResult fail(String msg, @Nullable BlockPos pos, boolean conflict) {
+            return new ScanResult(
+                    false, conflict, msg, pos,
+                    AssemblyCoreKind.NONE, null, null,
+                    List.of(), 0, 0, 0, 0, 0, 1
+            );
+        }
+    }
+
+    public static Block relativeBlock(Block controller, MachineFacing facing, int localRight, int dy, int localDepth) {
+        int ox = facing.worldOffsetX(localRight, localDepth);
+        int oz = facing.worldOffsetZ(localRight, localDepth);
+        return controller.getRelative(ox, dy, oz);
+    }
+
+    public static @Nullable String getSlimefunBlockId(@Nullable Block block) {
+        if (block == null || block.getType().isAir()) return null;
+        try {
+            SlimefunItem sf = BlockStorage.check(block);
+            return sf != null ? sf.getId() : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    public static boolean isModularCasing(@Nullable Block block) {
+        String id = getSlimefunBlockId(block);
+        return ModularModels.CASING_ID.equalsIgnoreCase(id);
+    }
+
+    public static boolean isModularGlass(@Nullable Block block) {
+        String id = getSlimefunBlockId(block);
+        return ModularModels.GLASS_ID.equalsIgnoreCase(id);
+    }
+
+    /**
+     * 掃描並驗證 5×5×4 模塊化機台結構與全部倉室。
+     *
+     * @param controllerBlock      控制器方塊
+     * @param machineType          機台種類（組裝線／煉金發酵槽）
+     * @param facing               控制器正面朝向
+     * @param controllerKey        控制器唯一鍵（用於單主獨占綁定檢查）
+     * @param hatchLookup          依 blockKey 查詢已註冊倉室紀錄
+     * @param addonCoreRecognizer  擴充單方塊工作台核心辨識器（傳入 Slimefun ID 回傳顯示名稱，非工作台回傳 null）
+     * @param allowVanillaTable    組裝線是否允許原版工作台核心
+     * @param allowAddonSingleCore 組裝線是否允許擴充單方塊核心
+     */
+    public static ScanResult scan(
+            Block controllerBlock,
+            MachineType machineType,
+            MachineFacing facing,
+            String controllerKey,
+            Map<String, ModularHatchRecord> hatchLookup,
+            @Nullable Function<String, @Nullable String> addonCoreRecognizer,
+            boolean allowVanillaTable,
+            boolean allowAddonSingleCore
+    ) {
+        if (controllerBlock == null) {
+            return ScanResult.fail("找不到控制器方塊", null, false);
+        }
+        World world = controllerBlock.getWorld();
+        String worldName = world.getName();
+
+        List<ModularHatchRecord> foundHatches = new ArrayList<>();
+        int inputBuses = 0;
+        int outputBuses = 0;
+        int energyHatches = 0;
+        int parallelHatches = 0;
+        int fluidHatches = 0;
+        int parallelMult = 1;
+        boolean hasConflict = false;
+        BlockPos conflictPos = null;
+
+        // 預先判斷組裝線中央腔室是否為 3 格高的高壓艙（若為高壓艙，允許 Y+2 內圈中間排為平滑石半磚+發射器）
+        boolean isPressureChamberCore = (machineType == MachineType.ASSEMBLY_LINE)
+                && matchesPressureChamber(controllerBlock, facing);
+
+        for (int dy = -1; dy <= 2; dy++) {
+            for (int d = 0; d <= 4; d++) {
+                for (int r = -2; r <= 2; r++) {
+                    Block b = relativeBlock(controllerBlock, facing, r, dy, d);
+                    BlockPos pos = new BlockPos(worldName, b.getX(), b.getY(), b.getZ());
+
+                    // 控制器本身
+                    if (r == 0 && dy == 0 && d == 0) {
+                        continue;
+                    }
+
+                    boolean isCorner = Math.abs(r) == 2 && (d == 0 || d == 4);
+                    boolean isOuterRing = Math.abs(r) == 2 || d == 0 || d == 4;
+
+                    if (isCorner) {
+                        if (machineType == MachineType.ASSEMBLY_LINE) {
+                            if (dy == 2) {
+                                if (!KineticStructure.isAnyCopperBlock(b.getType())) {
+                                    return ScanResult.fail("Y+2 四角柱頂缺少銅塊", pos, false);
+                                }
+                            } else if (b.getType() != Material.DEEPSLATE_BRICKS) {
+                                return ScanResult.fail("Y" + (dy >= 0 ? "+" : "") + dy + " 四角承重柱缺少深板岩磚", pos, false);
+                            }
+                        } else {
+                            if (!KineticStructure.isAnyCopperBlock(b.getType())) {
+                                return ScanResult.fail("Y" + (dy >= 0 ? "+" : "") + dy + " 四角銅柱缺少銅塊", pos, false);
+                            }
+                        }
+                        continue;
+                    }
+
+                    if (isOuterRing) {
+                        // 外牆槽位：接受機械外殼、強化觀察玻璃（Y+0/+1/+2）或任意已註冊倉室
+                        String sfId = getSlimefunBlockId(b);
+                        HatchSpec spec = ModularModels.resolveHatchSpec(sfId);
+                        if (spec != null) {
+                            ModularHatchRecord hatch = hatchLookup.get(pos.key());
+                            if (hatch == null) {
+                                return ScanResult.fail("倉室資料尚未註冊，請重新放置此倉室", pos, false);
+                            }
+                            if (!hatch.canBindTo(controllerKey)) {
+                                hasConflict = true;
+                                conflictPos = pos;
+                            }
+                            foundHatches.add(hatch);
+                            switch (spec.kind()) {
+                                case INPUT_BUS -> inputBuses++;
+                                case OUTPUT_BUS -> outputBuses++;
+                                case ENERGY_HATCH -> energyHatches++;
+                                case PARALLEL_HATCH -> {
+                                    parallelHatches++;
+                                    parallelMult = Math.max(parallelMult, spec.tier().parallelMultiplier());
+                                }
+                                case FLUID_HATCH -> fluidHatches++;
+                            }
+                            continue;
+                        }
+
+                        boolean casingOk = ModularModels.CASING_ID.equalsIgnoreCase(sfId);
+                        boolean glassOk = dy >= 0 && ModularModels.GLASS_ID.equalsIgnoreCase(sfId);
+                        if (!casingOk && !glassOk) {
+                            String expect = (dy == -1)
+                                    ? "工業機械外殼或任意模塊化倉室"
+                                    : "工業機械外殼、強化工業觀察玻璃或任意模塊化倉室";
+                            return ScanResult.fail("外牆 (" + b.getX() + "," + b.getY() + "," + b.getZ() + ") 缺少" + expect, pos, false);
+                        }
+                        continue;
+                    }
+
+                    // 內圈 3×3 檢查（|r| <= 1 且 d ∈ [1..3]）
+                    if (dy == -1) {
+                        boolean validFloor = (machineType == MachineType.ASSEMBLY_LINE)
+                                ? (b.getType() == Material.IRON_BLOCK || b.getType() == Material.SMOOTH_STONE || isModularCasing(b))
+                                : (b.getType() == Material.DEEPSLATE_BRICKS || b.getType() == Material.MAGMA_BLOCK || isModularCasing(b));
+                        if (!validFloor) {
+                            String need = (machineType == MachineType.ASSEMBLY_LINE)
+                                    ? "鐵塊／平滑石／機械外殼"
+                                    : "深板岩磚／岩漿塊／機械外殼";
+                            return ScanResult.fail("Y-1 內部承重底板缺少" + need, pos, false);
+                        }
+                    } else if (dy == 2) {
+                        if (machineType == MachineType.ASSEMBLY_LINE) {
+                            if (isPressureChamberCore && d == 2) {
+                                // 高壓艙頂排已於 matchesPressureChamber 驗證通過
+                                continue;
+                            }
+                            if (!isModularGlass(b) && !isModularCasing(b)) {
+                                return ScanResult.fail("Y+2 天窗缺少強化工業觀察玻璃或工業機械外殼", pos, false);
+                            }
+                        } else {
+                            if (r == 0 && d == 2) {
+                                boolean capOk = b.getType() == Material.LIGHTNING_ROD
+                                        || b.getType() == Material.IRON_BARS
+                                        || KineticStructure.isAnyCopperBlock(b.getType())
+                                        || isModularCasing(b);
+                                if (!capOk) {
+                                    return ScanResult.fail("Y+2 中央冷凝頂蓋缺少避雷針／銅塊／鐵柵欄", pos, false);
+                                }
+                            } else if (!isModularGlass(b) && !isModularCasing(b) && !KineticStructure.isAnyCopperBlock(b.getType())) {
+                                return ScanResult.fail("Y+2 頂蓋缺少強化觀察玻璃、銅塊或機械外殼", pos, false);
+                            }
+                        }
+                    } else if (machineType == MachineType.ALCHEMY_VAT) {
+                        // 煉金槽中央 3×3×2 必須淨空（供 3D 動態液體反應腔使用）
+                        if (!b.getType().isAir() && b.getType().isSolid()) {
+                            return ScanResult.fail("反應槽內部 3×3×2 空間必須保持淨空（遭到方塊阻擋）", pos, false);
+                        }
+                    }
+                }
+            }
+        }
+
+        // 倉室規則與單主獨占衝突檢查
+        String hatchError = ModularModels.validateHatchRules(
+                inputBuses, outputBuses, energyHatches, parallelHatches, fluidHatches,
+                machineType == MachineType.ALCHEMY_VAT,
+                hasConflict
+        );
+        if (hatchError != null) {
+            return ScanResult.fail(hatchError, conflictPos, hasConflict);
+        }
+
+        // 自動組裝線中央 3×3×2 真實核心工作台辨識
+        AssemblyCoreKind coreKind = AssemblyCoreKind.NONE;
+        String addonCoreId = null;
+        String addonCoreName = null;
+        if (machineType == MachineType.ASSEMBLY_LINE) {
+            CoreDetectResult core = detectAssemblyCore(
+                    controllerBlock, facing, isPressureChamberCore,
+                    addonCoreRecognizer, allowVanillaTable, allowAddonSingleCore
+            );
+            if (!core.valid()) {
+                return ScanResult.fail(core.errorMessage(), core.errorPos(), false);
+            }
+            coreKind = core.kind();
+            addonCoreId = core.addonId();
+            addonCoreName = core.addonName();
+        }
+
+        return new ScanResult(
+                true, false, null, null,
+                coreKind, addonCoreId, addonCoreName,
+                foundHatches,
+                inputBuses, outputBuses, energyHatches, parallelHatches, fluidHatches,
+                parallelMult
+        );
+    }
+
+    private record CoreDetectResult(
+            boolean valid,
+            AssemblyCoreKind kind,
+            @Nullable String addonId,
+            @Nullable String addonName,
+            @Nullable String errorMessage,
+            @Nullable BlockPos errorPos
+    ) {
+        static CoreDetectResult ok(AssemblyCoreKind kind) {
+            return new CoreDetectResult(true, kind, null, null, null, null);
+        }
+
+        static CoreDetectResult okAddon(String id, String name) {
+            return new CoreDetectResult(true, AssemblyCoreKind.ADDON_SINGLE_BLOCK, id, name, null, null);
+        }
+
+        static CoreDetectResult fail(String msg, @Nullable BlockPos pos) {
+            return new CoreDetectResult(false, AssemblyCoreKind.NONE, null, null, msg, pos);
+        }
+    }
+
+    private static CoreDetectResult detectAssemblyCore(
+            Block controller,
+            MachineFacing facing,
+            boolean isPressureChamber,
+            @Nullable Function<String, @Nullable String> addonCoreRecognizer,
+            boolean allowVanillaTable,
+            boolean allowAddonSingleCore
+    ) {
+        Block centerLow = relativeBlock(controller, facing, 0, 0, 2);
+        Block centerHigh = relativeBlock(controller, facing, 0, 1, 2);
+        BlockPos centerPos = new BlockPos(controller.getWorld().getName(), centerLow.getX(), centerLow.getY(), centerLow.getZ());
+
+        // 1. 高壓艙（3 格高標準 Slimefun 結構）
+        if (isPressureChamber) {
+            return CoreDetectResult.ok(AssemblyCoreKind.PRESSURE_CHAMBER);
+        }
+
+        // 2. 古代祭壇（中央 ANCIENT_ALTAR + 周圍 8 座 ANCIENT_PEDESTAL）
+        String centerSfId = getSlimefunBlockId(centerLow);
+        if ("ANCIENT_ALTAR".equalsIgnoreCase(centerSfId)) {
+            int pedestals = 0;
+            for (int r = -1; r <= 1; r++) {
+                for (int d = 1; d <= 3; d++) {
+                    if (r == 0 && d == 2) continue;
+                    Block p = relativeBlock(controller, facing, r, 0, d);
+                    if ("ANCIENT_PEDESTAL".equalsIgnoreCase(getSlimefunBlockId(p))) {
+                        pedestals++;
+                    }
+                }
+            }
+            if (pedestals == 8) {
+                return CoreDetectResult.ok(AssemblyCoreKind.ANCIENT_ALTAR);
+            }
+            return CoreDetectResult.fail("古代祭壇核心周圍必須擺滿 8 座古代基座（目前僅 " + pedestals + "/8）", centerPos);
+        }
+
+        // 3. 增強型合成台（下發射器＋上工作台）
+        if (centerLow.getType() == Material.DISPENSER && centerHigh.getType() == Material.CRAFTING_TABLE) {
+            return CoreDetectResult.ok(AssemblyCoreKind.ENHANCED_CRAFTING_TABLE);
+        }
+
+        // 4. 裝甲鍛造台（下發射器＋上鐵砧）
+        if (centerLow.getType() == Material.DISPENSER && isAnyAnvil(centerHigh.getType())) {
+            return CoreDetectResult.ok(AssemblyCoreKind.ARMOR_FORGE);
+        }
+
+        // 5. 魔法工作台（橫排 3 格：書櫃 + 工作台 + 發射器，左右順序皆可）
+        if (centerLow.getType() == Material.CRAFTING_TABLE && centerSfId == null) {
+            Block left = relativeBlock(controller, facing, -1, 0, 2);
+            Block right = relativeBlock(controller, facing, 1, 0, 2);
+            Block front = relativeBlock(controller, facing, 0, 0, 1);
+            Block back = relativeBlock(controller, facing, 0, 0, 3);
+            boolean magicLR = (left.getType() == Material.BOOKSHELF && right.getType() == Material.DISPENSER)
+                    || (left.getType() == Material.DISPENSER && right.getType() == Material.BOOKSHELF);
+            boolean magicFB = (front.getType() == Material.BOOKSHELF && back.getType() == Material.DISPENSER)
+                    || (front.getType() == Material.DISPENSER && back.getType() == Material.BOOKSHELF);
+            if (magicLR || magicFB) {
+                return CoreDetectResult.ok(AssemblyCoreKind.MAGIC_WORKBENCH);
+            }
+            if (allowVanillaTable) {
+                return CoreDetectResult.ok(AssemblyCoreKind.VANILLA_CRAFTING);
+            }
+            return CoreDetectResult.fail("伺服器已關閉原版工作台核心，請改放黏液科技多方塊核心", centerPos);
+        }
+
+        // 6. 擴充單方塊工作台核心（如 Gastronomicon 廚藝台、InfinityExpansion 無盡工作台等）
+        if (allowAddonSingleCore && centerSfId != null && addonCoreRecognizer != null) {
+            String addonName = addonCoreRecognizer.apply(centerSfId);
+            if (addonName != null && !addonName.isBlank()) {
+                return CoreDetectResult.okAddon(centerSfId.toUpperCase(Locale.ROOT), addonName);
+            }
+        }
+
+        return CoreDetectResult.fail(
+                "中央 3×3×2 腔室缺少真實工作台核心（請放入原版工作台、增強型合成台、魔法工作台、裝甲鍛造台、高壓艙、古代祭壇或擴充工作台）",
+                centerPos
+        );
+    }
+
+    private static boolean matchesPressureChamber(Block controller, MachineFacing facing) {
+        // Y+0: P C P (橫向 r=-1,0,1 於 d=2)
+        Block c0 = relativeBlock(controller, facing, 0, 0, 2);
+        Block c1 = relativeBlock(controller, facing, 0, 1, 2);
+        Block c2 = relativeBlock(controller, facing, 0, 2, 2);
+        if (c0.getType() != Material.CAULDRON || c1.getType() != Material.GLASS || c2.getType() != Material.DISPENSER) {
+            return false;
+        }
+        // 支援沿左右軸或前後軸擺放
+        boolean lr = isPiston(relativeBlock(controller, facing, -1, 0, 2).getType())
+                && isPiston(relativeBlock(controller, facing, 1, 0, 2).getType())
+                && isPiston(relativeBlock(controller, facing, -1, 1, 2).getType())
+                && isPiston(relativeBlock(controller, facing, 1, 1, 2).getType())
+                && relativeBlock(controller, facing, -1, 2, 2).getType() == Material.SMOOTH_STONE_SLAB
+                && relativeBlock(controller, facing, 1, 2, 2).getType() == Material.SMOOTH_STONE_SLAB;
+        if (lr) return true;
+        return isPiston(relativeBlock(controller, facing, 0, 0, 1).getType())
+                && isPiston(relativeBlock(controller, facing, 0, 0, 3).getType())
+                && isPiston(relativeBlock(controller, facing, 0, 1, 1).getType())
+                && isPiston(relativeBlock(controller, facing, 0, 1, 3).getType())
+                && relativeBlock(controller, facing, 0, 2, 1).getType() == Material.SMOOTH_STONE_SLAB
+                && relativeBlock(controller, facing, 0, 2, 3).getType() == Material.SMOOTH_STONE_SLAB;
+    }
+
+    private static boolean isPiston(Material mat) {
+        return mat == Material.PISTON || mat == Material.STICKY_PISTON;
+    }
+
+    private static boolean isAnyAnvil(Material mat) {
+        return mat == Material.ANVIL || mat == Material.CHIPPED_ANVIL || mat == Material.DAMAGED_ANVIL;
+    }
+
+    // ===== /ponder 3D 逐格教學藍圖（標準 5×5×4 參考示範結構） =====
+
+    public static MultiblockStructure buildAssemblyMultiblockStructure() {
+        BlockMatcher deepBrick = BlockMatcher.material(Material.DEEPSLATE_BRICKS, "深板岩磚（四角承重柱）");
+        BlockMatcher copper = buildAnyCopperMatcher("銅塊（四角柱頂）");
+        BlockMatcher iron = BlockMatcher.material(Material.IRON_BLOCK, "鐵塊（內圈底板）");
+        BlockMatcher casing = BlockMatcher.slimefun(ModularModels.CASING_ID, "工業機械外殼（可自由替換為倉室）", Material.DEEPSLATE_TILES);
+        BlockMatcher glass = BlockMatcher.slimefun(ModularModels.GLASS_ID, "強化工業觀察玻璃", Material.LIGHT_GRAY_STAINED_GLASS);
+        BlockMatcher controller = BlockMatcher.slimefun(ModularModels.ASSEMBLY_CONTROLLER_ID, "自動組裝線控制器", Material.OBSERVER);
+        BlockMatcher inBus = BlockMatcher.slimefun(ModularModels.INPUT_BUS_T1, "物品輸入倉（示範位置，可自由換位）", Material.CHEST);
+        BlockMatcher outBus = BlockMatcher.slimefun(ModularModels.OUTPUT_BUS_T1, "物品輸出倉（示範位置，可自由換位）", Material.BARREL);
+        BlockMatcher energy = BlockMatcher.slimefun(ModularModels.ENERGY_HATCH_T1, "能源輸入倉（示範位置，可自由換位）", Material.WAXED_COPPER_BULB);
+        BlockMatcher dispenser = BlockMatcher.material(Material.DISPENSER, "發射器（中央示範核心：增強型合成台，可換其他核心）");
+        BlockMatcher table = BlockMatcher.material(Material.CRAFTING_TABLE, "工作台（中央示範核心：增強型合成台）");
+
+        return MultiblockStructure.builder()
+                // Y-1：承重底盤＋示範倉室（左進、右出、後電）
+                .layer(
+                        "DMEMD",
+                        "MIIIM",
+                        "AIIIB",
+                        "MIIIM",
+                        "DMMMD"
+                )
+                // Y+0：前中控制器＋強化玻璃外牆＋中央發射器
+                .layer(
+                        "DGGGD",
+                        "G___G",
+                        "G_P_G",
+                        "G___G",
+                        "DGCGD"
+                )
+                // Y+1：強化玻璃觀察窗＋中央工作台
+                .layer(
+                        "DGGGD",
+                        "G___G",
+                        "G_T_G",
+                        "G___G",
+                        "DGGGD"
+                )
+                // Y+2：銅帽屋頂＋玻璃天窗
+                .layer(
+                        "KMMMK",
+                        "MGGGM",
+                        "MGGGM",
+                        "MGGGM",
+                        "KMMMK"
+                )
+                .key('D', deepBrick)
+                .key('K', copper)
+                .key('I', iron)
+                .key('M', casing)
+                .key('G', glass)
+                .key('C', controller)
+                .key('A', inBus)
+                .key('B', outBus)
+                .key('E', energy)
+                .key('P', dispenser)
+                .key('T', table)
+                .trigger('C')
+                .build();
+    }
+
+    public static MultiblockStructure buildAlchemyMultiblockStructure() {
+        BlockMatcher copper = buildAnyCopperMatcher("銅塊（四角銅柱）");
+        BlockMatcher deepBrick = BlockMatcher.material(Material.DEEPSLATE_BRICKS, "深板岩磚（加熱底板）");
+        BlockMatcher casing = BlockMatcher.slimefun(ModularModels.CASING_ID, "工業機械外殼（可自由替換為倉室）", Material.DEEPSLATE_TILES);
+        BlockMatcher glass = BlockMatcher.slimefun(ModularModels.GLASS_ID, "強化工業觀察玻璃", Material.LIGHT_GRAY_STAINED_GLASS);
+        BlockMatcher controller = BlockMatcher.slimefun(ModularModels.ALCHEMY_CONTROLLER_ID, "工業煉金發酵槽控制器", Material.BLAST_FURNACE);
+        BlockMatcher inBus = BlockMatcher.slimefun(ModularModels.INPUT_BUS_T1, "物品輸入倉（示範位置，可自由換位）", Material.CHEST);
+        BlockMatcher outBus = BlockMatcher.slimefun(ModularModels.OUTPUT_BUS_T1, "物品輸出倉（示範位置，可自由換位）", Material.BARREL);
+        BlockMatcher energy = BlockMatcher.slimefun(ModularModels.ENERGY_HATCH_T1, "能源輸入倉（示範位置，可自由換位）", Material.WAXED_COPPER_BULB);
+        BlockMatcher fluid = BlockMatcher.slimefun(ModularModels.FLUID_HATCH_T1, "流體／觸媒倉（必裝至少 1 個）", Material.CAULDRON);
+        BlockMatcher rod = BlockMatcher.material(Material.LIGHTNING_ROD, "避雷針（中央冷凝頂蓋）");
+
+        return MultiblockStructure.builder()
+                // Y-1：承重加熱底盤＋四類示範倉室
+                .layer(
+                        "KMEFK",
+                        "MDDDM",
+                        "ADDDB",
+                        "MDDDM",
+                        "KMMMK"
+                )
+                // Y+0：前中控制器＋透明玻璃反應腔（中央 3×3 淨空）
+                .layer(
+                        "KGGGK",
+                        "G___G",
+                        "G___G",
+                        "G___G",
+                        "KGCKG"
+                )
+                // Y+1：透明玻璃上腔（中央 3×3 淨空給 3D 液面升降）
+                .layer(
+                        "KGGGK",
+                        "G___G",
+                        "G___G",
+                        "G___G",
+                        "KGGGK"
+                )
+                // Y+2：冷凝盤管頂蓋
+                .layer(
+                        "KMMMK",
+                        "MGGGM",
+                        "MGRGM",
+                        "MGGGM",
+                        "KMMMK"
+                )
+                .key('K', copper)
+                .key('D', deepBrick)
+                .key('M', casing)
+                .key('G', glass)
+                .key('C', controller)
+                .key('A', inBus)
+                .key('B', outBus)
+                .key('E', energy)
+                .key('F', fluid)
+                .key('R', rod)
+                .trigger('C')
+                .build();
+    }
+
+    private static BlockMatcher buildAnyCopperMatcher(String label) {
+        return new BlockMatcher() {
+            @Override
+            public boolean matches(Block block) {
+                return block != null && KineticStructure.isAnyCopperBlock(block.getType());
+            }
+
+            @Override
+            public String displayName() {
+                return label;
+            }
+
+            @Override
+            public org.bukkit.inventory.ItemStack representativeItem() {
+                return new org.bukkit.inventory.ItemStack(Material.WAXED_COPPER_BLOCK);
+            }
+
+            @Override
+            public Material previewBlockMaterial() {
+                return Material.WAXED_COPPER_BLOCK;
+            }
+
+            @Override
+            public String summaryKey() {
+                return "any_copper_block";
+            }
+        };
+    }
+}

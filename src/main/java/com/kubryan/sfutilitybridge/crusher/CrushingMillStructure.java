@@ -3,6 +3,8 @@ package com.kubryan.sfutilitybridge.crusher;
 import com.kubryan.sfutilitybridge.crusher.CrushingMillModels.BlockedPos;
 import com.kubryan.sfutilitybridge.crusher.CrushingMillModels.MillFacing;
 import com.kubryan.sfutilitybridge.kinetic.KineticStructure;
+import com.kubryan.sfutilitybridge.modular.ModularModels;
+import com.kubryan.sfutilitybridge.modular.ModularStructureScanner;
 import com.kubryan.sfutilitybridge.multiblock.BlockMatcher;
 import com.kubryan.sfutilitybridge.multiblock.MultiblockStructure;
 import me.mrCookieSlime.Slimefun.api.BlockStorage;
@@ -111,8 +113,11 @@ public final class CrushingMillStructure {
                         return fail(b, "Y-1 四邊中點缺少銅塊");
                     }
                 } else if (Math.abs(dx) == 2 || Math.abs(dz) == 2) {
-                    if (b.getType() != Material.DEEPSLATE_BRICKS) {
-                        return fail(b, "Y-1 外框缺少深板岩磚");
+                    String sfId = ModularStructureScanner.getSlimefunBlockId(b);
+                    boolean isModularShellOrHatch = ModularModels.CASING_ID.equalsIgnoreCase(sfId)
+                            || ModularModels.resolveHatchSpec(sfId) != null;
+                    if (b.getType() != Material.DEEPSLATE_BRICKS && !isModularShellOrHatch) {
+                        return fail(b, "Y-1 外框缺少深板岩磚、工業機械外殼或模塊化倉室");
                     }
                 }
             }

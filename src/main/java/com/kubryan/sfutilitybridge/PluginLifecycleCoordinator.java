@@ -23,6 +23,8 @@ import com.kubryan.sfutilitybridge.cableway.CablewayCommand;
 import com.kubryan.sfutilitybridge.cableway.CablewayManager;
 import com.kubryan.sfutilitybridge.crusher.CrushingMillCommand;
 import com.kubryan.sfutilitybridge.crusher.CrushingMillManager;
+import com.kubryan.sfutilitybridge.modular.ModularCommand;
+import com.kubryan.sfutilitybridge.modular.ModularMachineryManager;
 import com.kubryan.sfutilitybridge.kinetic.KineticCommand;
 import com.kubryan.sfutilitybridge.kinetic.KineticEnergyManager;
 import com.kubryan.sfutilitybridge.chunkdestroyer.ChunkDestroyerManager;
@@ -179,6 +181,9 @@ final class PluginLifecycleCoordinator {
         if (plugin.crushingMillManager != null) {
             plugin.crushingMillManager.registerSlimefunItems();
         }
+        if (plugin.modularMachineryManager != null) {
+            plugin.modularMachineryManager.registerSlimefunItems();
+        }
         startScheduledModules();
         // 所有 SFU Slimefun 物品註冊完成後，統一掛載 Slimefun 經驗研究解鎖
         SfuResearchRegistry.registerAll(plugin);
@@ -288,6 +293,8 @@ final class PluginLifecycleCoordinator {
         plugin.kineticEnergyManager.initializeDatabase();
         plugin.crushingMillManager = new CrushingMillManager(plugin);
         plugin.crushingMillManager.initializeDatabase();
+        plugin.modularMachineryManager = new ModularMachineryManager(plugin);
+        plugin.modularMachineryManager.initializeDatabase();
         // 所有核心模組（含 Portal / Flux / SoulForge / ChunkDestroyer / Cableway / KineticEnergy / CrushingMill）已實例化，統一註冊進熱重載表
         registerManagedModules();
         plugin.squadModule = new com.kubryan.sfutilitybridge.squad.SquadModule(plugin);
@@ -380,6 +387,7 @@ final class PluginLifecycleCoordinator {
         pm.registerEvents(plugin.cablewayManager, plugin);
         pm.registerEvents(plugin.kineticEnergyManager, plugin);
         pm.registerEvents(plugin.crushingMillManager, plugin);
+        pm.registerEvents(plugin.modularMachineryManager, plugin);
         pm.registerEvents(plugin.tutorialManager, plugin);
         pm.registerEvents(plugin.leashEnhancementManager, plugin);
         pm.registerEvents(plugin.farmManagerService, plugin);
@@ -642,6 +650,12 @@ final class PluginLifecycleCoordinator {
             crusherCommand.setExecutor(cc);
             crusherCommand.setTabCompleter(cc);
         }
+        PluginCommand mmCommand = plugin.getCommand("mm");
+        if (mmCommand != null) {
+            var mc = new ModularCommand(plugin);
+            mmCommand.setExecutor(mc);
+            mmCommand.setTabCompleter(mc);
+        }
     }
 
     private void startScheduledModules() {
@@ -680,6 +694,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.crushingMillManager != null) {
             plugin.crushingMillManager.start();
+        }
+        if (plugin.modularMachineryManager != null) {
+            plugin.modularMachineryManager.start();
         }
         if (plugin.itemCleanupManager != null) {
             plugin.itemCleanupManager.start();
@@ -725,6 +742,7 @@ final class PluginLifecycleCoordinator {
         plugin.moduleRegistry.register(plugin.cablewayManager);
         plugin.moduleRegistry.register(plugin.kineticEnergyManager);
         plugin.moduleRegistry.register(plugin.crushingMillManager);
+        plugin.moduleRegistry.register(plugin.modularMachineryManager);
         plugin.moduleRegistry.registerSimple("chat", "聊天物品展示", () -> {
             if (plugin.chatItemShowcaseManager != null) plugin.chatItemShowcaseManager.reload();
         });
@@ -858,6 +876,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.cablewayManager != null) plugin.cablewayManager.reload();
         if (plugin.kineticEnergyManager != null) plugin.kineticEnergyManager.reload();
         if (plugin.crushingMillManager != null) plugin.crushingMillManager.reload();
+        if (plugin.modularMachineryManager != null) plugin.modularMachineryManager.reload();
         if (plugin.squadModule != null) plugin.squadModule.reload();
         if (plugin.itemCleanupManager != null) plugin.itemCleanupManager.reload();
         if (plugin.woolDyeInPlaceManager != null) plugin.woolDyeInPlaceManager.reload();
@@ -1023,6 +1042,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.crushingMillManager != null) {
             runShutdownSafely("CrushingMillManager", plugin.crushingMillManager::shutdown);
+        }
+        if (plugin.modularMachineryManager != null) {
+            runShutdownSafely("ModularMachineryManager", plugin.modularMachineryManager::shutdown);
         }
         if (plugin.squadModule != null) {
             runShutdownSafely("SquadModule", plugin.squadModule::shutdown);

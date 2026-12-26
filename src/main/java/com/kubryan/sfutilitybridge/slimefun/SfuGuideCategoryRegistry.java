@@ -171,10 +171,10 @@ public final class SfuGuideCategoryRegistry {
                 13,
                 Material.WAXED_CHISELED_COPPER,
                 null,
-                "&6&l重工實景工廠",
+                "&6&l重工實景工廠（模塊化工業）",
                 List.of(
-                        "&75×5×4 巨型雙齒輪粉碎磨坊（3.5m 反向咬合旋轉巨輪＋Ponder）",
-                        "&7動態整合全服擴充 ORE_CRUSHER／GRIND_STONE、1×～5×壓縮圓石與 3 款升級模組"
+                        "&7SFU 模塊化工業機械系統：共用外殼＋5 類 15 款自由倉室",
+                        "&7旗艦三大巨型廠房：多擴充自動組裝線、煉金發酵蒸餾槽、雙齒輪粉碎磨坊"
                 )
         );
 

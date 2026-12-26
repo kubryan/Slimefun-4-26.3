@@ -3,6 +3,7 @@ package com.kubryan.sfutilitybridge.research;
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.cableway.CablewayModels;
 import com.kubryan.sfutilitybridge.crusher.CrushingMillModels;
+import com.kubryan.sfutilitybridge.modular.ModularModels;
 import com.kubryan.sfutilitybridge.kinetic.KineticModels;
 import com.kubryan.sfutilitybridge.chunkdestroyer.ChunkDestroyerTier;
 import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager;
@@ -257,6 +258,51 @@ public final class SfuResearchRegistry {
                                 CrushingMillModels.UPGRADE_OVERCLOCK_ID,
                                 CrushingMillModels.UPGRADE_FORTUNE_ID,
                                 CrushingMillModels.UPGRADE_SMELTER_ID
+                        )
+                ),
+                new ResearchSpec(
+                        "modular_industry_basic",
+                        850024,
+                        "模塊化工業基礎（外殼、T1 倉室、組裝線與煉金槽）",
+                        18,
+                        List.of(
+                                ModularModels.CASING_ID,
+                                ModularModels.GLASS_ID,
+                                ModularModels.INPUT_BUS_T1,
+                                ModularModels.OUTPUT_BUS_T1,
+                                ModularModels.ENERGY_HATCH_T1,
+                                ModularModels.FLUID_HATCH_T1,
+                                ModularModels.ASSEMBLY_CONTROLLER_ID,
+                                ModularModels.ASSEMBLY_RIG_ID,
+                                ModularModels.ALCHEMY_CONTROLLER_ID,
+                                ModularModels.ALCHEMY_RIG_ID
+                        )
+                ),
+                new ResearchSpec(
+                        "modular_industry_advanced",
+                        850025,
+                        "模塊化工業擴建（T2 進階倉室與 2×／4× 並行倉）",
+                        26,
+                        List.of(
+                                ModularModels.INPUT_BUS_T2,
+                                ModularModels.OUTPUT_BUS_T2,
+                                ModularModels.ENERGY_HATCH_T2,
+                                ModularModels.FLUID_HATCH_T2,
+                                ModularModels.PARALLEL_HATCH_T1,
+                                ModularModels.PARALLEL_HATCH_T2
+                        )
+                ),
+                new ResearchSpec(
+                        "modular_industry_endgame",
+                        850026,
+                        "模塊化終局並行（T3 巨型倉室與 8× 終局並行倉）",
+                        35,
+                        List.of(
+                                ModularModels.INPUT_BUS_T3,
+                                ModularModels.OUTPUT_BUS_T3,
+                                ModularModels.ENERGY_HATCH_T3,
+                                ModularModels.FLUID_HATCH_T3,
+                                ModularModels.PARALLEL_HATCH_T3
                         )
                 )
         );

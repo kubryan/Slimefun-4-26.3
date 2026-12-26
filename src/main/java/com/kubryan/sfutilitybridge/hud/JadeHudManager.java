@@ -1036,6 +1036,65 @@ public class JadeHudManager implements Listener {
             }
         }
 
+        // 4B. 模塊化工業機械控制器與通用倉室
+        if (plugin.getModularMachineryManager() != null) {
+            var mm = plugin.getModularMachineryManager();
+            String mmKey = com.kubryan.sfutilitybridge.modular.ModularModels.blockKey(
+                    block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
+            var ctrl = mm.getMachine(mmKey);
+            if (ctrl != null) {
+                String jobPart = ctrl.hasActiveJob()
+                        ? (" &8| &f" + ctrl.activeRecipeName() + " &a" + ctrl.progressSeconds() + "/" + ctrl.targetSeconds() + "s")
+                        : "";
+                title = title.append(BaseMenu.colorizeItemText(
+                        " &8| " + ctrl.status().badge()
+                                + " &8| &d" + ctrl.cachedParallelMultiplier() + "×"
+                                + " &8| &e⚡ " + formatEnergy(ctrl.cachedEnergyStored()) + "&7/&e" + formatEnergy(ctrl.cachedEnergyCapacity()) + " J"
+                                + jobPart
+                ));
+                float bar = ctrl.hasActiveJob() && ctrl.targetSeconds() > 0
+                        ? Math.clamp((float) ctrl.progressSeconds() / ctrl.targetSeconds(), 0.0f, 1.0f)
+                        : (ctrl.cachedEnergyCapacity() > 0
+                        ? Math.clamp((float) ctrl.cachedEnergyStored() / ctrl.cachedEnergyCapacity(), 0.0f, 1.0f) : 1.0f);
+                BossBar.Color color = switch (ctrl.status()) {
+                    case RUNNING -> BossBar.Color.GREEN;
+                    case IDLE, NO_RECIPE -> BossBar.Color.BLUE;
+                    case OUTPUT_FULL, MISSING_FLUID -> BossBar.Color.YELLOW;
+                    case NO_POWER, INVALID_STRUCTURE, HATCH_CONFLICT -> BossBar.Color.RED;
+                    case DISABLED -> BossBar.Color.WHITE;
+                };
+                return new HudSnapshot(title, bar, color);
+            }
+            var hatch = mm.getHatch(mmKey);
+            if (hatch != null) {
+                String detail;
+                float bar = 1.0f;
+                if (hatch.kind() == com.kubryan.sfutilitybridge.modular.ModularModels.HatchKind.ENERGY_HATCH) {
+                    int charge = mm.getEnergyHatchCharge(hatch);
+                    int cap = hatch.tier().energyCapacity();
+                    detail = " &8| &e⚡ " + formatEnergy(charge) + "&7/&e" + formatEnergy(cap) + " J";
+                    bar = cap > 0 ? Math.clamp((float) charge / cap, 0.0f, 1.0f) : 0.0f;
+                } else if (hatch.kind() == com.kubryan.sfutilitybridge.modular.ModularModels.HatchKind.FLUID_HATCH) {
+                    int amt = hatch.fluidAmountMb();
+                    int cap = Math.max(1, hatch.fluidCapacityMb());
+                    detail = " &8| &9💧 " + hatch.fluidType().displayName() + " &f" + amt + "&7/" + cap + " mB";
+                    bar = Math.clamp((float) amt / cap, 0.0f, 1.0f);
+                } else if (hatch.kind() == com.kubryan.sfutilitybridge.modular.ModularModels.HatchKind.PARALLEL_HATCH) {
+                    detail = " &8| &d並行 " + hatch.tier().parallelMultiplier() + "× &8(×" + hatch.tier().parallelEnergyFactor() + "電)";
+                } else {
+                    int used = 0;
+                    for (ItemStack s : hatch.itemSlots()) {
+                        if (s != null && !s.getType().isAir()) used++;
+                    }
+                    detail = " &8| &7槽位 &f" + used + "&7/" + hatch.itemSlots().length;
+                    bar = hatch.itemSlots().length > 0 ? (float) used / hatch.itemSlots().length : 0.0f;
+                }
+                String bindBadge = hatch.boundControllerKey() != null ? " &8| &a已綁定" : " &8| &7未綁定";
+                title = title.append(BaseMenu.colorizeItemText(detail + bindBadge));
+                return new HudSnapshot(title, bar, hatch.boundControllerKey() != null ? BossBar.Color.GREEN : BossBar.Color.BLUE);
+            }
+        }
+
         // 5. 動能綠能工坊（大型風車／水車發電廠）
         if (plugin.getKineticEnergyManager() != null) {
             var gen = plugin.getKineticEnergyManager().getGeneratorAt(block);

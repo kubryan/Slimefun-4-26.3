@@ -1,0 +1,57 @@
+# ==============================================================================
+# SFUtilityBridge 模塊化工業機械系統（Modular Machinery）
+# 包含：共用工業外殼與 5 類 15 款倉室、多擴充自動組裝線、工業煉金與發酵蒸餾槽，
+#       以及重型雙齒輪粉碎磨坊倉室接軌設定。
+# ==============================================================================
+modular-machinery:
+  # 總開關
+  enabled: true
+  # 每名玩家每種模塊化控制器上限（OP 或 sfutilitybridge.modular.bypass 不受限）
+  max-per-player-per-type: 4
+  # 全域耗電倍率（1.0 = 電力前期 EcoPower 友善基準）
+  energy-multiplier: 1.0
+  # 全域工藝時間倍率（1.0 = 標準；調高會讓加工更久）
+  duration-multiplier: 1.0
+  # 3D 實景動畫可視半徑（格）：超過此距離自動收起 DisplayEntity，背景仍照常運作
+  visual-active-radius: 48.0
+  # 是否播放運作粒子與低沉機械／氣泡音效
+  ambient-effects: true
+
+  # 旗艦 1：多擴充自動組裝線設定
+  assembly:
+    # 1× 基礎每秒耗電（J/s，約合 64 J/t 內，EcoPower 電力前期即可啟動）
+    base-energy-per-sec: 1280
+    # 1× 基礎單次組裝秒數
+    base-craft-seconds: 4
+    # 設定配方記憶槽時，強制檢查操作者已解鎖該物品之 Slimefun 研究（防跳科技樹）
+    enforce-research: true
+    # 是否允許原版工作台核心批量合成原版配方
+    allow-vanilla-workbench: true
+    # 是否允許中央腔室辨識擴充單方塊工作台（如 Gastronomicon、InfinityExpansion 等）
+    allow-addon-single-block-cores: true
+    # 禁止自動化的 Slimefun ID 或原版材質黑名單
+    disabled-recipe-ids: []
+    # 禁止自動化的擴充插件名稱黑名單
+    disabled-addons:
+      - SlimefunLuckyBlocks
+
+  # 旗艦 2：工業煉金與發酵蒸餾槽設定
+  alchemy:
+    # 1× 基礎每秒耗電（J/s）
+    base-energy-per-sec: 1600
+    # 設定配方記憶槽時，強制檢查操作者已解鎖該物品之 Slimefun 研究
+    enforce-research: true
+    # 產線開關
+    enable-vanilla-potions: true
+    enable-juicer-and-drinks: true
+    enable-addon-alchemy: true
+    enable-tree-taps: true
+    enable-brewery-ferment: true
+    enable-soul-fire-batch: true
+    # 酒類發酵工藝秒數（保留合理發酵時間，不破壞酒館樂趣）
+    brewery-ferment-seconds: 60
+    # 禁止自動化的 Slimefun ID 或配方 ID 黑名單
+    disabled-recipe-ids: []
+    # 禁止自動化的擴充插件名稱黑名單
+    disabled-addons:
+      - SlimefunLuckyBlocks

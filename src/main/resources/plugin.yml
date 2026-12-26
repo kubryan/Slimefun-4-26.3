@@ -131,6 +131,11 @@ commands:
     usage: /crusher [list|addons|help|cleanup]
     aliases: [ mill, crushingmill ]
     permission: sfutilitybridge.use
+  mm:
+    description: SFU 模塊化工業機械系統輔助指令（個人工廠總覽、51 插件配方統計、教學與管理員清理）
+    usage: /mm [list|addons|help|cleanup]
+    aliases: [ modular, modularmachinery ]
+    permission: sfutilitybridge.use
 
 permissions:
   sfutilitybridge.use:
@@ -198,6 +203,9 @@ permissions:
     default: op
   sfutilitybridge.kinetic.bypass:
     description: 繞過個人動能綠能發電機組（風車／水車）放置數量上限
+    default: op
+  sfutilitybridge.modular.bypass:
+    description: 繞過個人模塊化工業機械上限與 Slimefun 研究驗證
     default: op
   sfutilitybridge.crusher.bypass:
     description: 繞過個人巨型雙齒輪粉碎磨坊放置數量上限

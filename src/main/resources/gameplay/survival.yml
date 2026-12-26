@@ -49,6 +49,9 @@ research:
       sky_transit: 20
       kinetic_green_power: 28
       heavy_crushing_mill: 30
+      modular_industry_basic: 18
+      modular_industry_advanced: 26
+      modular_industry_endgame: 35
 
 xp-bank:
   enabled: true

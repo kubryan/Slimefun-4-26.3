@@ -237,6 +237,7 @@ public final class SlimefunHudBridgeHelper {
                 || id.startsWith("SFU_CHUNK_LOADER")
                 || id.equals("SFU_ADVANCED_CHUNK_LOADER")
                 || id.equals("SFU_CRUSHING_MILL_CORE")
+                || id.startsWith("SFU_MM_")
                 || id.startsWith("SFU_KINETIC_")
                 || id.equals("SFU_WINDMILL_CORE")
                 || id.equals("SFU_WATERWHEEL_CORE")

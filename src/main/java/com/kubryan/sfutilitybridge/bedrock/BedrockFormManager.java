@@ -47,6 +47,7 @@ public class BedrockFormManager {
     private final BedrockCablewayForms cablewayForms;
     private final BedrockKineticForms kineticForms;
     private final BedrockCrushingMillForms crushingMillForms;
+    private final BedrockModularForms modularForms;
 
     public BedrockFormManager(SFUtilityBridge plugin) {
         this.support = new BedrockFormSupport(plugin);
@@ -71,6 +72,7 @@ public class BedrockFormManager {
         this.cablewayForms = new BedrockCablewayForms(support);
         this.kineticForms = new BedrockKineticForms(support);
         this.crushingMillForms = new BedrockCrushingMillForms(plugin, support);
+        this.modularForms = new BedrockModularForms(plugin, support);
     }
 
     // ==================== 生命週期與可用性 ====================
@@ -427,5 +429,13 @@ public class BedrockFormManager {
 
     public boolean openPonderForm(Player player) {
         return ponderForms.openPonderForm(player);
+    }
+
+    public boolean openModularControllerForm(Player player, String blockKey) {
+        return modularForms.openControllerForm(player, blockKey);
+    }
+
+    public boolean openModularOverviewForm(Player player) {
+        return modularForms.openOverviewForm(player);
     }
 }

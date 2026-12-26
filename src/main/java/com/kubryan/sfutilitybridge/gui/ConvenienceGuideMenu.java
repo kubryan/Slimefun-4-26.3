@@ -374,6 +374,7 @@ public final class ConvenienceGuideMenu extends BaseMenu {
         boolean quarryOn = plugin.getChunkDestroyerManager() != null && plugin.getChunkDestroyerManager().isFeatureEnabled();
         boolean kineticOn = plugin.getKineticEnergyManager() != null && plugin.getKineticEnergyManager().isFeatureEnabled();
         boolean crusherOn = plugin.getCrushingMillManager() != null && plugin.getCrushingMillManager().isFeatureEnabled();
+        boolean modularOn = plugin.getModularMachineryManager() != null && plugin.getModularMachineryManager().isFeatureEnabled();
 
         return List.of(
                 new GuideCard(Material.BLAST_FURNACE, "&6&l熔爐原料格守衛", furnaceOn, List.of(
@@ -452,7 +453,13 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                         "&7於黏液指南「&6重工實景工廠&7」合成核心並依 &f/ponder &7建造 5×5×4 機座：",
                         "&f▪ &7兩顆 3.5m 反向咬合巨齒輪，支援直接丟料＋頂部吸箱／底部推箱",
                         "&f▪ &7動態整合全服擴充 ORE_CRUSHER／GRIND_STONE 與 1×～5× 壓縮圓石分批連破",
-                        "&84 套免費風格、超頻／磁力時運／電弧直燒金屬錠 3 款無損升級模組"
+                        "&a▪ 已接軌模塊化系統 &7：Y-1 底座外框可直接鑲嵌通用輸入／輸出／能源／並行倉"
+                ), "open:ponder", true),
+                new GuideCard(Material.OBSERVER, "&b&l模塊化工業機械系統 &7(組裝線＋煉金槽)", modularOn, List.of(
+                        "&7於黏液指南「&6重工實景工廠&7」合成共用外殼、5 類 15 款倉室與控制器：",
+                        "&f▪ 多擴充自動組裝線 &7：中央須真蓋黏液工作台（專機專用、9 格記憶槽、等價料相容）",
+                        "&f▪ 工業煉金發酵槽 &7：3D 動態變色液面、全藥水／酒類／飲品／樹液／靈魂批次轉化",
+                        "&8輸入 &f/mm help &8或 &f/ponder &8查看 3D 逐格組裝教學（EcoPower 前期即可起步）"
                 ), "open:ponder", true)
         );
     }

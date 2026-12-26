@@ -16,6 +16,11 @@ import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.land.Claim;
 import com.kubryan.sfutilitybridge.land.ClaimManager;
 import com.kubryan.sfutilitybridge.land.LandFlag;
+import com.kubryan.sfutilitybridge.modular.ModularHatchRecord;
+import com.kubryan.sfutilitybridge.modular.ModularMachineryManager;
+import com.kubryan.sfutilitybridge.modular.ModularModels;
+import com.kubryan.sfutilitybridge.modular.ModularModels.HatchKind;
+import com.kubryan.sfutilitybridge.modular.ModularStructureScanner;
 import com.kubryan.sfutilitybridge.module.BridgeModule;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import org.bukkit.Bukkit;
@@ -287,6 +292,9 @@ public final class CrushingMillManager implements Listener, BridgeModule {
     public void handleCoreBroken(Block block, @Nullable Player breaker) {
         String key = CrushingMillModels.toBlockKey(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
         CrushingMillRecord removed = mills.remove(key);
+        if (plugin.getModularMachineryManager() != null) {
+            plugin.getModularMachineryManager().unbindCrusherHatches(key);
+        }
         if (removed == null) return;
 
         // 原子快照＋立即清空原物件所有槽位與佇列，徹底封堵拆機瞬間點擊刷物
@@ -550,14 +558,59 @@ public final class CrushingMillManager implements Listener, BridgeModule {
 
     private void validateRig(CrushingMillRecord rec, Block core) {
         CrushingMillStructure.RigValidationResult res = CrushingMillStructure.validateLiveRig(core, rec.facing());
-        if (res.valid()) {
-            rec.setRigError(null);
-            rec.setRigErrorPos(null);
-        } else {
+        ModularMachineryManager mm = plugin.getModularMachineryManager();
+        if (!res.valid()) {
+            if (mm != null) mm.unbindCrusherHatches(rec.blockKey());
             rec.setRigError(res.errorMessage());
             rec.setRigErrorPos(res.errorPos());
             rec.setStatus(MillStatus.INVALID_RIG);
+            return;
         }
+        if (mm != null) {
+            List<ModularHatchRecord> found = collectBaseModularHatches(core, mm);
+            int parCount = 0;
+            String ownerTag = "crusher:" + rec.blockKey();
+            for (ModularHatchRecord h : found) {
+                if (!h.canBindTo(ownerTag)) {
+                    mm.unbindCrusherHatches(rec.blockKey());
+                    rec.setRigError("Y-1 底座倉室已被另一座工廠獨占綁定（禁止共用倉室防刷物）");
+                    rec.setRigErrorPos(new BlockedPos(h.x(), h.y(), h.z(), "底座倉室歸屬衝突"));
+                    rec.setStatus(MillStatus.INVALID_RIG);
+                    return;
+                }
+                if (h.kind() == HatchKind.PARALLEL_HATCH) parCount++;
+            }
+            if (parCount > ModularModels.MAX_PARALLEL_HATCHES) {
+                mm.unbindCrusherHatches(rec.blockKey());
+                rec.setRigError("底座並行控制倉最多限裝 1 個（目前 " + parCount + " 個）");
+                rec.setRigErrorPos(null);
+                rec.setStatus(MillStatus.INVALID_RIG);
+                return;
+            }
+            mm.syncCrusherBoundHatches(rec.blockKey(), found);
+        }
+        rec.setRigError(null);
+        rec.setRigErrorPos(null);
+    }
+
+    private List<ModularHatchRecord> collectBaseModularHatches(Block core, ModularMachineryManager mm) {
+        List<ModularHatchRecord> found = new ArrayList<>();
+        String wName = core.getWorld().getName();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                boolean isCenterCross = (dx == 0 && Math.abs(dz) <= 1) || (dz == 0 && Math.abs(dx) <= 1);
+                boolean isMidEdge = (Math.abs(dx) == 2 && dz == 0) || (Math.abs(dz) == 2 && dx == 0);
+                if (isCenterCross || isMidEdge) continue;
+                if (Math.abs(dx) != 2 && Math.abs(dz) != 2) continue;
+                Block b = core.getRelative(dx, -1, dz);
+                String sfId = ModularStructureScanner.getSlimefunBlockId(b);
+                if (ModularModels.resolveHatchSpec(sfId) != null) {
+                    ModularHatchRecord h = mm.getHatch(ModularModels.blockKey(wName, b.getX(), b.getY(), b.getZ()));
+                    if (h != null) found.add(h);
+                }
+            }
+        }
+        return found;
     }
 
     /**
@@ -639,15 +692,53 @@ public final class CrushingMillManager implements Listener, BridgeModule {
         // 2. 再從頂部進料口上方 (Y+2/Y+3) 的箱子／木桶自動吸取合法原料（兼容 Networks / SlimeAE / FluffyMachines）
         pullInputsFromTopContainers(rec, core);
 
+        // 2B. 模塊化倉室接軌（若 Y-1 底座鑲嵌了輸入／輸出／能源／並行倉）
+        ModularMachineryManager mm = plugin.getModularMachineryManager();
+        List<ModularHatchRecord> boundEnergyHatches = List.of();
+        int modularParallelMult = 1;
+        if (mm != null) {
+            List<ModularHatchRecord> baseHatches = collectBaseModularHatches(core, mm);
+            List<ModularHatchRecord> eList = new ArrayList<>();
+            for (ModularHatchRecord h : baseHatches) {
+                switch (h.kind()) {
+                    case INPUT_BUS -> {
+                        mm.pullAdjacentStorageIntoBus(h, core.getWorld(), 16);
+                        pullFromModularInputBus(rec, h);
+                    }
+                    case OUTPUT_BUS -> {
+                        pushOutputsToModularOutputBus(rec, h);
+                        mm.pushBusToAdjacentStorage(h, core.getWorld());
+                    }
+                    case ENERGY_HATCH -> eList.add(h);
+                    case PARALLEL_HATCH -> modularParallelMult = Math.max(modularParallelMult, h.tier().parallelMultiplier());
+                    default -> { }
+                }
+            }
+            boundEnergyHatches = eList;
+        }
+
         boolean hasOverclock = rec.hasUpgrade(CrushingUpgradeType.OVERCLOCK);
         boolean hasFortune = rec.hasUpgrade(CrushingUpgradeType.FORTUNE);
         boolean hasSmelter = rec.hasUpgrade(CrushingUpgradeType.SMELTER);
 
-        int batchLimit = CrushingRecipeCatalog.computeBatchSize(hasOverclock);
-        int energyPerUnit = CrushingRecipeCatalog.computeEnergyPerUnit(
+        int combinedMult = ModularModels.computeCrushingCombinedMultiplier(hasOverclock, modularParallelMult);
+        int batchLimit = (modularParallelMult > 1)
+                ? (4 * combinedMult)
+                : CrushingRecipeCatalog.computeBatchSize(hasOverclock);
+        int baseEnergyPerUnit = CrushingRecipeCatalog.computeEnergyPerUnit(
                 rec.mode(), hasOverclock, hasFortune, hasSmelter, energyMultiplier);
+        int energyPerUnit = (modularParallelMult > 1)
+                ? Math.max(baseEnergyPerUnit, (int) Math.round(baseEnergyPerUnit * (ModularModels.computeParallelEnergyFactor(modularParallelMult) / modularParallelMult)))
+                : baseEnergyPerUnit;
 
-        int charge = slimefunRegistry.getCharge(core.getLocation());
+        int coreCharge = slimefunRegistry.getCharge(core.getLocation());
+        int hatchCharge = 0;
+        if (mm != null) {
+            for (ModularHatchRecord eh : boundEnergyHatches) {
+                hatchCharge += mm.getEnergyHatchCharge(eh);
+            }
+        }
+        int charge = coreCharge + hatchCharge;
         rec.setLastCharge(charge);
 
         // 先檢查是否有待處理原料（壓縮佇列或進料槽）
@@ -745,7 +836,14 @@ public final class CrushingMillManager implements Listener, BridgeModule {
         }
 
         if (energySpent > 0) {
-            slimefunRegistry.removeCharge(core.getLocation(), energySpent);
+            int fromCore = Math.min(coreCharge, energySpent);
+            if (fromCore > 0) {
+                slimefunRegistry.removeCharge(core.getLocation(), fromCore);
+            }
+            int fromHatches = energySpent - fromCore;
+            if (fromHatches > 0 && mm != null && !boundEnergyHatches.isEmpty()) {
+                mm.drawEnergyFromHatches(boundEnergyHatches, fromHatches);
+            }
             rec.setLastCharge(Math.max(0, charge - energySpent));
         }
 
@@ -755,6 +853,54 @@ public final class CrushingMillManager implements Listener, BridgeModule {
             rec.setStatus(MillStatus.CRUSHING);
         } else if (rec.status() != MillStatus.OUTPUT_FULL) {
             rec.setStatus(rec.lastCharge() >= energyPerUnit ? MillStatus.IDLE : MillStatus.NO_POWER);
+        }
+    }
+
+    private void pullFromModularInputBus(CrushingMillRecord rec, ModularHatchRecord inputBus) {
+        ItemStack[] busSlots = inputBus.itemSlots();
+        for (int i = 0; i < busSlots.length; i++) {
+            ItemStack cur = busSlots[i];
+            if (cur == null || cur.getType().isAir() || cur.getAmount() <= 0) continue;
+            if (!isAcceptedInput(cur, rec.mode())) continue;
+            int compMult = getCompressedMultiplier(cur);
+            if (compMult > 0) {
+                if (rec.pendingCobbleQueue() < 50_000L) {
+                    rec.addPendingCobble(compMult);
+                    int left = cur.getAmount() - 1;
+                    busSlots[i] = left <= 0 ? null : cur.asQuantity(left);
+                    inputBus.markDirty();
+                    rec.markDirty();
+                }
+                continue;
+            }
+            ItemStack rem = AgroMachineService.insertIntoSlotArray(rec.inputSlots(), cur);
+            if (rem == null || rem.getType().isAir() || rem.getAmount() <= 0) {
+                busSlots[i] = null;
+                inputBus.markDirty();
+                rec.markDirty();
+            } else if (rem.getAmount() < cur.getAmount()) {
+                busSlots[i] = rem;
+                inputBus.markDirty();
+                rec.markDirty();
+            }
+        }
+    }
+
+    private void pushOutputsToModularOutputBus(CrushingMillRecord rec, ModularHatchRecord outputBus) {
+        ItemStack[] outs = rec.outputSlots();
+        for (int i = 0; i < outs.length; i++) {
+            ItemStack cur = outs[i];
+            if (cur == null || cur.getType().isAir() || cur.getAmount() <= 0) continue;
+            ItemStack rem = AgroMachineService.insertIntoSlotArray(outputBus.itemSlots(), cur);
+            if (rem == null || rem.getType().isAir() || rem.getAmount() <= 0) {
+                outs[i] = null;
+                outputBus.markDirty();
+                rec.markDirty();
+            } else if (rem.getAmount() < cur.getAmount()) {
+                outs[i] = rem;
+                outputBus.markDirty();
+                rec.markDirty();
+            }
         }
     }
 
