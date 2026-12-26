@@ -44,6 +44,11 @@ research:
       portal_network: 25
       flux_wireless_energy: 35
       soul_inscription_forge: 30
+      heavy_mining_basic: 25
+      heavy_mining_advanced: 35
+      sky_transit: 20
+      kinetic_green_power: 28
+      heavy_crushing_mill: 30
 
 xp-bank:
   enabled: true
@@ -133,7 +138,6 @@ material-planner:
 # SFU 生存調試棒（防刷物安全建築微調工具）
 debug-stick:
   enabled: true
-  guide-tier: -95
   cooldown-ms: 120
 
 # 栓繩優化（可拴村民與更多生物、隨玩家傳送、防拉斷保護）
@@ -149,7 +153,6 @@ leash-enhancement:
 # 農場管理器（單一封閉柵欄自動繁殖、吃附魔超量擊殺、箱子自動輸出）
 farm-manager:
   enabled: true
-  guide-tier: -94
   max-per-player: 4
   max-perimeter: 256
   max-area: 400

@@ -37,6 +37,7 @@ public final class SoulInscriptionMenu extends BaseMenu {
     private final String blockKey;
     private final Map<Integer, Runnable> handlers = new HashMap<>();
     private BukkitTask liveRefreshTask;
+    private long confirmOverwriteUntil = 0L;
 
     public SoulInscriptionMenu(SFUtilityBridge plugin, Player viewer, String blockKey) {
         super(plugin, viewer, "gui.soul-inscription", "&8&lSFUtilityBridge &7| &3鑄魂銘刻台", 27);
@@ -228,6 +229,8 @@ public final class SoulInscriptionMenu extends BaseMenu {
                 startLore.add("&7裝備部位：&f" + check.slot().displayName());
                 startLore.add("&7銘刻來源：&b" + check.sourceDisplayName());
                 startLore.add("&7預期效果：&a" + check.effectSummary());
+                boolean needsOverwriteConfirm = check.willRemoveExistingElytra() || check.willOverwriteExisting();
+                boolean confirmPending = needsOverwriteConfirm && System.currentTimeMillis() <= confirmOverwriteUntil;
                 if (check.willRemoveExistingElytra()) {
                     startLore.add("");
                     startLore.add("&c&l⚠ 警告：此胸甲已融合鞘翅，啟動後將覆蓋並移除原有鞘翅滑翔（不退還鞘翅）！");
@@ -237,11 +240,28 @@ public final class SoulInscriptionMenu extends BaseMenu {
                 }
                 startLore.add("");
                 startLore.add("&7消耗電力：&b" + totalEnergy + " J &8(約 " + durationSec + " 秒)");
-                startLore.add("&e▸ 單擊立即啟動鑄魂銘刻");
-                placeButton(14, Material.NETHER_STAR, "&a&l▶ 開始鑄魂銘刻", startLore, true, () -> {
-                    ServiceResult res = mgr.startForging(viewer, session);
-                    handleResult(res);
-                });
+                startLore.add(confirmPending
+                        ? "&c&l▸ 請於 3 秒內再次點擊確認覆蓋並啟動！"
+                        : (needsOverwriteConfirm ? "&e▸ 單擊一次進入覆蓋確認（防誤燒舊銘刻／鞘翅）" : "&e▸ 單擊立即啟動鑄魂銘刻"));
+                placeButton(
+                        14,
+                        confirmPending ? Material.RED_CONCRETE : Material.NETHER_STAR,
+                        confirmPending ? "&c&l⚠ 再次點擊確認覆蓋並啟動！" : "&a&l▶ 開始鑄魂銘刻",
+                        startLore,
+                        true,
+                        () -> {
+                            if (needsOverwriteConfirm && System.currentTimeMillis() > confirmOverwriteUntil) {
+                                confirmOverwriteUntil = System.currentTimeMillis() + 3000L;
+                                viewer.playSound(viewer.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 0.8f);
+                                viewer.sendActionBar(colorizeItemText("&c⚠ 將覆蓋原有鞘翅／舊銘刻且不退還！請於 3 秒內再次點擊確認啟動"));
+                                setupItems();
+                                return;
+                            }
+                            confirmOverwriteUntil = 0L;
+                            ServiceResult res = mgr.startForging(viewer, session);
+                            handleResult(res);
+                        }
+                );
 
                 placeButton(
                         16,

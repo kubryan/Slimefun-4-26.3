@@ -20,8 +20,11 @@ public class TrashFilterMenu extends BaseMenu {
 
     private static final String MENU_PATH = "gui.trash-filter-menu";
     private static final int PAGE_SIZE = 36;
+    private static final long CONFIRM_WINDOW_MS = 3000L;
 
     private final int page;
+    private long confirmCleanUntil = 0L;
+    private long confirmClearUntil = 0L;
 
     public TrashFilterMenu(SFUtilityBridge plugin, Player viewer) {
         this(plugin, viewer, 0);
@@ -105,18 +108,38 @@ public class TrashFilterMenu extends BaseMenu {
                 )
         );
 
-        registerButton(
-                itemsSection,
-                "clean-inventory",
-                48,
-                Material.BRUSH,
-                "&b&l立即清理背包雜物",
-                List.of(
-                        "&7掃描目前背包並銷毀符合過濾清單的物品",
-                        "&8（自動跳過附魔、自訂命名與特殊容器物品）",
-                        "&e▸ 點擊立即清理背包"
-                )
-        );
+        long now = System.currentTimeMillis();
+        boolean confirmClean = now <= confirmCleanUntil;
+        boolean filterEnabled = filterManager.isFilterEnabledFor(viewer);
+        if (confirmClean) {
+            List<String> confirmCleanLore = new ArrayList<>();
+            confirmCleanLore.add("&c將永久銷毀背包中所有符合過濾清單的物品！");
+            if (!filterEnabled) {
+                confirmCleanLore.add("&e⚠ 注意：你目前處於「暫停過濾」狀態，確認後仍會執行一次性清理");
+            }
+            confirmCleanLore.add("&e▸ 請於 3 秒內再次點擊確認清理");
+            registerButton(
+                    null,
+                    "clean-inventory",
+                    48,
+                    Material.RED_CONCRETE,
+                    "&c&l⚠ 再次點擊確認清理背包！",
+                    confirmCleanLore
+            );
+        } else {
+            registerButton(
+                    itemsSection,
+                    "clean-inventory",
+                    48,
+                    Material.BRUSH,
+                    "&b&l立即清理背包雜物",
+                    List.of(
+                            "&7掃描目前背包並銷毀符合過濾清單的物品",
+                            "&8（自動跳過附魔、自訂命名與特殊容器物品；需二次確認）",
+                            "&e▸ 點擊一次進入清理確認"
+                    )
+            );
+        }
 
         registerButton(
                 itemsSection,
@@ -127,14 +150,29 @@ public class TrashFilterMenu extends BaseMenu {
                 List.of("&7回到 SFUtilityBridge 主選單")
         );
 
-        registerButton(
-                itemsSection,
-                "clear-all",
-                51,
-                Material.LAVA_BUCKET,
-                "&c&l清空所有過濾項目",
-                List.of("&7移除目前清單中所有已錄入的物品", "&e▸ 點擊立即清空")
-        );
+        boolean confirmClear = now <= confirmClearUntil;
+        if (confirmClear) {
+            registerButton(
+                    null,
+                    "clear-all",
+                    51,
+                    Material.RED_WOOL,
+                    "&c&l⚠ 再次點擊確認清空清單！",
+                    List.of(
+                            "&7將清空全部 &f" + entries.size() + " &7項過濾規則",
+                            "&e▸ 請於 3 秒內再次點擊確認清空"
+                    )
+            );
+        } else {
+            registerButton(
+                    itemsSection,
+                    "clear-all",
+                    51,
+                    Material.LAVA_BUCKET,
+                    "&c&l清空所有過濾項目",
+                    List.of("&7移除目前清單中所有已錄入的物品", "&8（需二次確認防誤觸）", "&e▸ 點擊一次進入清空確認")
+            );
+        }
 
         if (safePage + 1 < totalPages) {
             registerButton(
@@ -292,7 +330,9 @@ public class TrashFilterMenu extends BaseMenu {
                 new TrashFilterMenu(plugin, player, page).open();
             }
             case "clean-inventory" -> {
+                confirmClearUntil = 0L;
                 if (filterManager.getEntries(player).isEmpty()) {
+                    confirmCleanUntil = 0L;
                     playErrorSound(player);
                     sendConfigMessage(
                             plugin,
@@ -302,6 +342,16 @@ public class TrashFilterMenu extends BaseMenu {
                     );
                     return;
                 }
+                long now = System.currentTimeMillis();
+                if (now > confirmCleanUntil) {
+                    confirmCleanUntil = now + CONFIRM_WINDOW_MS;
+                    playClickSound(player);
+                    inventory.clear();
+                    slotActions.clear();
+                    setupItems();
+                    return;
+                }
+                confirmCleanUntil = 0L;
                 TrashFilterManager.CleanResult result = filterManager.cleanInventory(player);
                 if (result.itemCount() > 0) {
                     playSuccessSound(player);
@@ -323,8 +373,28 @@ public class TrashFilterMenu extends BaseMenu {
                             "&e背包中沒有符合過濾清單的雜物。"
                     );
                 }
+                inventory.clear();
+                slotActions.clear();
+                setupItems();
             }
             case "clear-all" -> {
+                confirmCleanUntil = 0L;
+                if (filterManager.getEntries(player).isEmpty()) {
+                    confirmClearUntil = 0L;
+                    playErrorSound(player);
+                    player.sendMessage(colorizeItemText("&e你的過濾清單目前已經是空的。"));
+                    return;
+                }
+                long now = System.currentTimeMillis();
+                if (now > confirmClearUntil) {
+                    confirmClearUntil = now + CONFIRM_WINDOW_MS;
+                    playClickSound(player);
+                    inventory.clear();
+                    slotActions.clear();
+                    setupItems();
+                    return;
+                }
+                confirmClearUntil = 0L;
                 filterManager.clearEntries(player);
                 playClickSound(player);
                 sendConfigMessage(

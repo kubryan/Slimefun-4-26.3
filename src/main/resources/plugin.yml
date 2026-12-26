@@ -35,7 +35,7 @@ commands:
   sfu:
     description: 開啟 SFUtilityBridge 橋接終端主選單
     usage: /<command>
-    aliases: [ m, sfmenu ]
+    aliases: [ sfmenu ]
     permission: sfutilitybridge.menu
   soul:
     description: 切換靈魂出竅／立即回魂

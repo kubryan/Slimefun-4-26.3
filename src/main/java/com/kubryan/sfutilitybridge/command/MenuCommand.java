@@ -24,12 +24,6 @@ public class MenuCommand implements CommandExecutor {
         }
 
         Player player = (Player) sender;
-        if (args.length > 0 && (args[0].equalsIgnoreCase("fish") || args[0].equalsIgnoreCase("fishing"))) {
-            if (plugin.getFishingManager() != null) {
-                plugin.getFishingManager().openCodex(player);
-            }
-            return true;
-        }
         if (!player.hasPermission("sfutilitybridge.menu")) {
             player.sendMessage("§c你沒有權限開啟橋接終端。");
             return true;
@@ -43,6 +37,13 @@ public class MenuCommand implements CommandExecutor {
                     "messages.home-teleport-in-progress",
                     "&e你目前正在進行家園傳送，請稍候。"
             );
+            return true;
+        }
+
+        if (args.length > 0 && (args[0].equalsIgnoreCase("fish") || args[0].equalsIgnoreCase("fishing"))) {
+            if (plugin.getFishingManager() != null) {
+                plugin.getFishingManager().openCodex(player);
+            }
             return true;
         }
 

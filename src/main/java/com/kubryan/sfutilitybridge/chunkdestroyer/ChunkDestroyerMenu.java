@@ -38,6 +38,7 @@ public final class ChunkDestroyerMenu extends BaseMenu {
     private final String blockKey;
     private boolean filterView;
     private boolean confirmReset;
+    private long confirmClearFilterUntil;
     private final List<Material> displayedFilterList = new ArrayList<>();
 
     public ChunkDestroyerMenu(SFUtilityBridge plugin, ChunkDestroyerManager manager, Player viewer, String blockKey) {
@@ -399,7 +400,15 @@ public final class ChunkDestroyerMenu extends BaseMenu {
         inventory.setItem(49, buildIcon(Material.ARROW, "&a◀ 返回主控制台", List.of(), false));
         slotActions.put(49, "close-filter");
 
-        inventory.setItem(51, buildIcon(Material.LAVA_BUCKET, "&c&l清空全部名單", List.of("&7清除所有自訂材質項目"), false));
+        boolean confirmClear = System.currentTimeMillis() <= confirmClearFilterUntil;
+        inventory.setItem(51, buildIcon(
+                confirmClear ? Material.RED_WOOL : Material.LAVA_BUCKET,
+                confirmClear ? "&c&l⚠ 再次點擊確認清空名單！" : "&c&l清空全部名單",
+                confirmClear
+                        ? List.of("&7將會清空全部 &f" + displayedFilterList.size() + " &7項自訂材質", "&e▸ 請於 3 秒內再次點擊確認")
+                        : List.of("&7清除所有自訂材質項目", "&8（需二次點擊確認防誤觸）"),
+                confirmClear
+        ));
         slotActions.put(51, "filter-clear");
     }
 
@@ -541,6 +550,19 @@ public final class ChunkDestroyerMenu extends BaseMenu {
                 refreshSelf();
             }
             case "filter-clear" -> {
+                if (m.customFilterMaterials().isEmpty()) {
+                    confirmClearFilterUntil = 0L;
+                    playErrorSound(viewer);
+                    return;
+                }
+                long now = System.currentTimeMillis();
+                if (now > confirmClearFilterUntil) {
+                    confirmClearFilterUntil = now + 3000L;
+                    playClickSound(viewer);
+                    refreshSelf();
+                    return;
+                }
+                confirmClearFilterUntil = 0L;
                 m.customFilterMaterials().clear();
                 m.markDirty();
                 manager.saveDirtyAsync();

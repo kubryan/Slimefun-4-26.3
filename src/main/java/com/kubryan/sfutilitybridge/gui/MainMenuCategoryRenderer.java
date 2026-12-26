@@ -117,37 +117,40 @@ final class MainMenuCategoryRenderer {
         UUID uuid = viewer.getUniqueId();
         slotActions.remove(9);
 
-        // Slot 18: 個人狀態（名牌：遊玩時間、領地數量／上限、mcMMO 總等級）
-        long playTicks = viewer.getStatistic(org.bukkit.Statistic.PLAY_ONE_MINUTE);
-        double playHours = playTicks / 72000.0;
-        String claimLine;
-        ClaimManager cm = plugin.getClaimManager();
-        if (cm != null && cm.settings().isEnabled()) {
-            int owned = cm.getPlayerClaims(uuid).size();
-            int maxClaims = cm.settings().maxClaimsPerPlayer();
-            long remainArea = cm.getRemainingArea(uuid);
-            claimLine = "&7領地：&a" + owned + " &7/ &f" + maxClaims + " 塊 &8（餘 " + remainArea + " 格）";
+        // Slot 18: 個人功能快速總控入口（避免與 Slot 0 頭顱重複開啟「個人資訊」）
+        var prefMgr = plugin.getPlayerPreferencesManager();
+        if (prefMgr != null) {
+            var keys = prefMgr.getAvailableKeys();
+            int enabledCount = 0;
+            for (var key : keys) {
+                if (prefMgr.get(viewer, key)) {
+                    enabledCount++;
+                }
+            }
+            placeCustomIcon(
+                    18,
+                    "preferences-hub",
+                    Material.COMPARATOR,
+                    "&a&l✦ 個人快速開關",
+                    List.of(
+                            "&7集中管理連鎖、防爆、HUD、雙門、",
+                            "&7界伏盒免放與多方塊批次等個人偏好",
+                            "&7已開啟：&a" + enabledCount + " &7/ &f" + keys.size() + " &7項",
+                            "",
+                            "&e▸ 點擊開啟「個人功能總控面板」"
+                    ),
+                    false
+            );
         } else {
-            claimLine = "&7領地：&8未啟用";
+            placeCustomIcon(
+                    18,
+                    "noop",
+                    Material.GRAY_STAINED_GLASS_PANE,
+                    "&8個人開關未啟用",
+                    List.of(),
+                    false
+            );
         }
-        var mcmmoMgr = plugin.getMcMmoBridgeManager();
-        String mcmmoLine = (mcmmoMgr != null && mcmmoMgr.isAvailable())
-                ? "&7mcMMO 總等級：&e" + Math.max(0, mcmmoMgr.getPowerLevel(viewer))
-                : "&7mcMMO 總等級：&8未啟用";
-        placeCustomIcon(
-                18,
-                "player-info",
-                Material.NAME_TAG,
-                "&e&l✦ 個人狀態",
-                List.of(
-                        "&7遊玩時間：&f" + String.format(java.util.Locale.ROOT, "%.1f", playHours) + " &7小時",
-                        claimLine,
-                        mcmmoLine,
-                        "",
-                        "&e▸ 點擊查看完整個人資訊"
-                ),
-                false
-        );
 
         // Slot 27: 伺服器狀態（烽火台：在線人數、掃地倒數、重啟倒數）
         int online = Bukkit.getOnlinePlayers().size();

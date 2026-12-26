@@ -28,10 +28,16 @@ public final class PlayerPreferencesMenu extends BaseMenu {
     };
 
     private final PlayerPreferencesManager prefs;
+    private final int page;
 
     public PlayerPreferencesMenu(SFUtilityBridge plugin, PlayerPreferencesManager prefs, Player viewer) {
+        this(plugin, prefs, viewer, 0);
+    }
+
+    public PlayerPreferencesMenu(SFUtilityBridge plugin, PlayerPreferencesManager prefs, Player viewer, int page) {
         super(plugin, viewer, "gui.player-preferences-menu", "&b&l個人功能總控面板", 54);
         this.prefs = prefs;
+        this.page = Math.max(0, page);
     }
 
     @Override
@@ -53,6 +59,12 @@ public final class PlayerPreferencesMenu extends BaseMenu {
         }
 
         List<PreferenceKey> keys = prefs.getAvailableKeys();
+        int totalPages = Math.max(1, (int) Math.ceil(keys.size() / (double) CARD_SLOTS.length));
+        int safePage = Math.min(page, totalPages - 1);
+        int start = safePage * CARD_SLOTS.length;
+        int end = Math.min(start + CARD_SLOTS.length, keys.size());
+        List<PreferenceKey> pageKeys = keys.subList(start, end);
+
         int enabledCount = 0;
         for (PreferenceKey key : keys) {
             if (prefs.get(viewer, key)) {
@@ -64,7 +76,9 @@ public final class PlayerPreferencesMenu extends BaseMenu {
         ItemStack header = new ItemStack(Material.COMPARATOR);
         ItemMeta hm = header.getItemMeta();
         if (hm != null) {
-            hm.displayName(colorizeItemText("&b&l⚙ 個人功能總控面板"));
+            hm.displayName(colorizeItemText(totalPages > 1
+                    ? "&b&l⚙ 個人功能總控面板 &7(" + (safePage + 1) + "/" + totalPages + ")"
+                    : "&b&l⚙ 個人功能總控面板"));
             hm.lore(List.of(
                     colorizeItemText("&7已開啟：&a" + enabledCount + " &7/ &f" + keys.size() + " &7項個人開關"),
                     colorizeItemText(buildProgressBar(enabledCount, keys.size())),
@@ -77,21 +91,43 @@ public final class PlayerPreferencesMenu extends BaseMenu {
         inventory.setItem(4, header);
 
         // 3 排（每排 7 格），最後一排未滿 7 格時自動水平置中，維持視覺平衡
-        int total = Math.min(keys.size(), CARD_SLOTS.length);
+        int total = pageKeys.size();
         int fullRows = total / 7;
         int remainder = total % 7;
         int idx = 0;
         for (int r = 0; r < fullRows; r++) {
             for (int c = 0; c < 7; c++) {
-                placePreferenceCard(CARD_SLOTS[r * 7 + c], keys.get(idx++));
+                placePreferenceCard(CARD_SLOTS[r * 7 + c], pageKeys.get(idx++));
             }
         }
         if (remainder > 0) {
             int startCol = (7 - remainder) / 2;
             int rowBase = fullRows * 7;
             for (int c = 0; c < remainder; c++) {
-                placePreferenceCard(CARD_SLOTS[rowBase + startCol + c], keys.get(idx++));
+                placePreferenceCard(CARD_SLOTS[rowBase + startCol + c], pageKeys.get(idx++));
             }
+        }
+
+        // 分頁翻頁按鈕（超出 21 項時自動顯示）
+        if (safePage > 0) {
+            ItemStack prev = new ItemStack(Material.ARROW);
+            ItemMeta pm = prev.getItemMeta();
+            if (pm != null) {
+                pm.displayName(colorizeItemText("&e◀ 上一頁 &7(" + safePage + "/" + totalPages + ")"));
+                prev.setItemMeta(pm);
+            }
+            inventory.setItem(45, prev);
+            slotActions.put(45, "prev-page");
+        }
+        if (safePage + 1 < totalPages) {
+            ItemStack next = new ItemStack(Material.ARROW);
+            ItemMeta nm = next.getItemMeta();
+            if (nm != null) {
+                nm.displayName(colorizeItemText("&e下一頁 ▶ &7(" + (safePage + 2) + "/" + totalPages + ")"));
+                next.setItemMeta(nm);
+            }
+            inventory.setItem(51, next);
+            slotActions.put(51, "next-page");
         }
 
         // 返回「個人設定」分頁 + 關閉按鈕
@@ -150,20 +186,20 @@ public final class PlayerPreferencesMenu extends BaseMenu {
         slotActions.put(slot, "toggle:" + key.id());
     }
 
-    private static ItemStack plainPane(Material mat) {
-        ItemStack pane = new ItemStack(mat);
-        ItemMeta pm = pane.getItemMeta();
-        if (pm != null) {
-            pm.displayName(Component.text(" "));
-            pane.setItemMeta(pm);
-        }
-        return pane;
-    }
-
     @Override
     public void handleClick(InventoryClickEvent event) {
         String action = slotActions.get(event.getRawSlot());
         if (action == null) return;
+        if ("prev-page".equals(action)) {
+            playClickSound(viewer);
+            new PlayerPreferencesMenu(plugin, prefs, viewer, Math.max(0, page - 1)).open();
+            return;
+        }
+        if ("next-page".equals(action)) {
+            playClickSound(viewer);
+            new PlayerPreferencesMenu(plugin, prefs, viewer, page + 1).open();
+            return;
+        }
         if ("back".equals(action)) {
             playClickSound(viewer);
             new MainMenu(plugin, viewer, MainMenu.Category.SETTINGS).open();

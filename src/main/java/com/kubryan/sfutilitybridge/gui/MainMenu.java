@@ -242,7 +242,7 @@ public class MainMenu extends BaseMenu {
                 ? tpaManager.getPendingRequests(viewer.getUniqueId()).size()
                 : 0;
 
-        // Slot 0: 玩家迷你狀態頭顱（點擊直接看角色總屬性）
+        // Slot 0: 玩家迷你狀態頭顱（整合生命、遊玩時間、領地與 mcMMO，點擊開啟完整個人資訊）
         ItemStack head = new ItemStack(Material.PLAYER_HEAD);
         if (head.getItemMeta() instanceof SkullMeta sm) {
             sm.setOwningPlayer(viewer);
@@ -250,10 +250,23 @@ public class MainMenu extends BaseMenu {
             List<Component> hLore = new ArrayList<>();
             var hpAttr = viewer.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
             double maxHp = hpAttr != null ? hpAttr.getValue() : 20.0;
+            double playHours = viewer.getStatistic(org.bukkit.Statistic.PLAY_ONE_MINUTE) / 72000.0;
             hLore.add(colorizeItemText("&c❤ 生命：&f" + String.format(java.util.Locale.ROOT, "%.1f / %.1f", viewer.getHealth(), maxHp)));
+            hLore.add(colorizeItemText("&7遊玩時間：&f" + String.format(java.util.Locale.ROOT, "%.1f", playHours) + " &7小時"));
+            var cm = plugin.getClaimManager();
+            if (cm != null && cm.settings().isEnabled()) {
+                int owned = cm.getPlayerClaims(viewer.getUniqueId()).size();
+                int maxClaims = cm.settings().maxClaimsPerPlayer();
+                long remainArea = cm.getRemainingArea(viewer.getUniqueId());
+                hLore.add(colorizeItemText("&7領地：&a" + owned + " &7/ &f" + maxClaims + " 塊 &8（餘 " + remainArea + " 格）"));
+            }
+            var mcmmoMgr = plugin.getMcMmoBridgeManager();
+            if (mcmmoMgr != null && mcmmoMgr.isAvailable()) {
+                hLore.add(colorizeItemText("&7mcMMO 總等級：&e" + Math.max(0, mcmmoMgr.getPowerLevel(viewer))));
+            }
             hLore.add(colorizeItemText("&7目前頁籤：" + currentCategory.title()));
             hLore.add(Component.empty());
-            hLore.add(colorizeItemText("&e▸ 點擊查看「個人資訊面板」"));
+            hLore.add(colorizeItemText("&e▸ 點擊查看完整「個人資訊面板」"));
             sm.lore(hLore);
             sm.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
             head.setItemMeta(sm);

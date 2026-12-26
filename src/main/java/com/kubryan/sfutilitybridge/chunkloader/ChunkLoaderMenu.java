@@ -33,7 +33,8 @@ public class ChunkLoaderMenu extends BaseMenu {
     private static final int SLOT_FUEL = 14;
     private static final int SLOT_PREVIEW = 15;
     private static final int SLOT_INFO = 16;
-    private static final int SLOT_DISMANTLE = 22;
+    private static final int SLOT_DISMANTLE = 18;
+    private static final int SLOT_CLOSE = 26;
 
     private final ChunkLoaderManager manager;
     private final ChunkLoaderRecord record;
@@ -217,6 +218,14 @@ public class ChunkLoaderMenu extends BaseMenu {
                     )
             );
         }
+
+        setButton(
+                SLOT_CLOSE,
+                "close",
+                Material.BARRIER,
+                "&c&l關閉介面",
+                List.of()
+        );
     }
 
     private void setButton(int slot, String action, Material material, String name, List<String> loreLines) {
@@ -247,6 +256,10 @@ public class ChunkLoaderMenu extends BaseMenu {
         }
 
         switch (action) {
+            case "close" -> {
+                playClickSound(viewer);
+                viewer.closeInventory();
+            }
             case "toggle_enabled" -> {
                 record.setEnabled(!record.isEnabled());
                 manager.markModifiedAndReconcile();

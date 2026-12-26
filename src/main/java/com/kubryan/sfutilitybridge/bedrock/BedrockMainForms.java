@@ -590,13 +590,7 @@ final class BedrockMainForms {
                     });
                 }
 
-                if (plugin.getTerminalShortcutStore() != null) {
-                    buttons.add("§6§l[捷徑] 自訂終端底部捷徑§r\n§8自由更換 6 格常用快捷按鈕（與 Java 版同步）");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        openShortcutEditorForm(player);
-                    });
-                }
+                // 「自訂終端底部捷徑」已常駐於主選單首頁，設定分頁不再重複擺放
 
                 var curGuiTheme = com.kubryan.sfutilitybridge.gui.GuiTheme.readFor(plugin, player);
                 buttons.add("§d§l[外觀] 選單外觀主題 §7[" + curGuiTheme.plainName() + "§7]§r\n§8自訂箱子介面邊框與分隔線配色（5 套高對比主題）");

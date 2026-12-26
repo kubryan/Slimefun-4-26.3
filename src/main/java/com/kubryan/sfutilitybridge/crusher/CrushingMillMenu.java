@@ -238,11 +238,12 @@ public final class CrushingMillMenu extends BaseMenu {
             }
         }
 
-        // 45..53：底框
+        // 45..53：底框（統一全插件慣例：Slot 49 返回、Slot 53 關閉）
         for (int s = 45; s < 54; s++) {
             inventory.setItem(s, buildPane(Material.BLACK_STAINED_GLASS_PANE, " "));
         }
-        setBtn(49, "close", Material.BARRIER, "&c關閉介面", List.of());
+        setBtn(49, "open_control", Material.ARROW, "&e◀ 返回主控制台", List.of("&7切換模式、主題與升級模組"));
+        setBtn(53, "close", Material.BARRIER, "&c關閉介面", List.of());
     }
 
     private boolean validateAlive() {

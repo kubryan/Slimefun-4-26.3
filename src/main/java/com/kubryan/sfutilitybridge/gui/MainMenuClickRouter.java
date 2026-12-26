@@ -64,6 +64,10 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 final class MainMenuClickRouter {
 
+    private static final long UNLINK_CONFIRM_WINDOW_MS = 3000L;
+    private static final Map<UUID, Long> CONFIRM_RESEARCH_UNLINK_UNTIL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> CONFIRM_DISCORD_UNLINK_UNTIL = new ConcurrentHashMap<>();
+
     private final MainMenu menu;
     private final SFUtilityBridge plugin;
 
@@ -915,9 +919,21 @@ final class MainMenuClickRouter {
     private void handleFallbackResearchSyncClick(Player player, ResearchSyncManager syncManager, boolean rightClick) {
         if (syncManager.isLinked(player.getUniqueId())) {
             if (rightClick) {
+                long now = System.currentTimeMillis();
+                Long until = CONFIRM_RESEARCH_UNLINK_UNTIL.get(player.getUniqueId());
+                if (until == null || now > until) {
+                    CONFIRM_RESEARCH_UNLINK_UNTIL.put(player.getUniqueId(), now + UNLINK_CONFIRM_WINDOW_MS);
+                    playClickSound(player);
+                    player.sendMessage(BaseMenu.colorizeItemText(
+                            "&c⚠ 確定要解除跨帳號研究與背包綁定？請於 &e3 秒內&c再次「右鍵」確認解除。"
+                    ));
+                    return;
+                }
+                CONFIRM_RESEARCH_UNLINK_UNTIL.remove(player.getUniqueId());
                 syncManager.unlinkAccount(player);
                 reopenCurrentTab(player);
             } else {
+                CONFIRM_RESEARCH_UNLINK_UNTIL.remove(player.getUniqueId());
                 player.closeInventory();
                 syncManager.syncBidirectional(player, true);
             }
@@ -1032,6 +1048,17 @@ final class MainMenuClickRouter {
         if (linkedOpt.isPresent()) {
             DiscordLinkRepository.DiscordLinkRecord rec = linkedOpt.get();
             if (rightClick) {
+                long now = System.currentTimeMillis();
+                Long until = CONFIRM_DISCORD_UNLINK_UNTIL.get(player.getUniqueId());
+                if (until == null || now > until) {
+                    CONFIRM_DISCORD_UNLINK_UNTIL.put(player.getUniqueId(), now + UNLINK_CONFIRM_WINDOW_MS);
+                    playClickSound(player);
+                    player.sendMessage(BaseMenu.colorizeItemText(
+                            "&c⚠ 確定要解除與 Discord 帳號 &b" + rec.discordName() + " &c的綁定？請於 &e3 秒內&c再次「右鍵」確認解除。"
+                    ));
+                    return;
+                }
+                CONFIRM_DISCORD_UNLINK_UNTIL.remove(player.getUniqueId());
                 linkManager.unlinkByMcUuid(player.getUniqueId()).whenComplete((outcome, err) ->
                         Bukkit.getScheduler().runTask(plugin, () -> {
                             if (!player.isOnline()) {

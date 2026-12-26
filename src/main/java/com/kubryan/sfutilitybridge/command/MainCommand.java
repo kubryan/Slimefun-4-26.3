@@ -737,6 +737,11 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             if ("shortcuts".startsWith(prefix)) {
                 suggestions.add("shortcuts");
             }
+            for (String extra : List.of("prefs", "wp", "tutorial", "planner", "multiblock", "bp")) {
+                if (extra.startsWith(prefix)) {
+                    suggestions.add(extra);
+                }
+            }
             if (sender.hasPermission(PERMISSION_ADMIN) && "reload".startsWith(prefix)) {
                 suggestions.add("reload");
             }
@@ -744,6 +749,20 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 suggestions.add("rollback");
             }
             return suggestions;
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("reload") && sender.hasPermission(PERMISSION_ADMIN)) {
+            String prefix = args[1].toLowerCase(Locale.ROOT);
+            var registry = plugin.getModuleRegistry();
+            if (registry == null) {
+                return Collections.emptyList();
+            }
+            List<String> out = new ArrayList<>();
+            for (String id : registry.listIds()) {
+                if (id.toLowerCase(Locale.ROOT).startsWith(prefix)) {
+                    out.add(id);
+                }
+            }
+            return out;
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("pack")) {
             String prefix = args[1].toLowerCase(Locale.ROOT);
