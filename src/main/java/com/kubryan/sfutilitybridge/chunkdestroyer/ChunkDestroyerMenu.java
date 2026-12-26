@@ -286,7 +286,9 @@ public final class ChunkDestroyerMenu extends BaseMenu {
                     "&d&l自訂過濾名單 &7(" + m.customFilterMaterials().size() + "/" + ChunkDestroyerModels.MAX_CUSTOM_FILTER_ENTRIES + ")",
                     List.of(
                             "&7模式：&f" + m.filterMode().displayName(),
-                            "&7精準採礦模式下清單內方塊亦會視為額外採集目標",
+                            m.filterMode() == FilterMode.KEEP_ONLY
+                                    ? "&a✦ 精準採礦＋白名單保留：清單內方塊亦視為額外採集目標"
+                                    : "&7黑名單銷毀模式下僅銷毀掉落物，不會額外去挖清單方塊",
                             "",
                             "&e▸ 點擊開啟自訂過濾名單編輯器"
                     ),

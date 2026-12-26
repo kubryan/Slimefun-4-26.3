@@ -95,11 +95,15 @@ class ChunkDestroyerLogicTest {
 
     @Test
     void oreModeTargetsAndDimensionReplacementStoneWorkCorrectly() {
-        assertTrue(ChunkDestroyerModels.isOreModeTarget(Material.DEEPSLATE_DIAMOND_ORE, ChunkDestroyerTier.T2, Set.of()));
-        assertTrue(ChunkDestroyerModels.isOreModeTarget(Material.ANCIENT_DEBRIS, ChunkDestroyerTier.T2, Set.of()));
-        assertFalse(ChunkDestroyerModels.isOreModeTarget(Material.OBSIDIAN, ChunkDestroyerTier.T2, Set.of(Material.OBSIDIAN)));
-        assertTrue(ChunkDestroyerModels.isOreModeTarget(Material.OBSIDIAN, ChunkDestroyerTier.T4, Set.of(Material.OBSIDIAN)));
-        assertFalse(ChunkDestroyerModels.isOreModeTarget(Material.BEDROCK, ChunkDestroyerTier.T5, Set.of(Material.BEDROCK)));
+        assertTrue(ChunkDestroyerModels.isOreModeTarget(Material.DEEPSLATE_DIAMOND_ORE, ChunkDestroyerTier.T2, FilterMode.VOID_LIST, Set.of()));
+        assertTrue(ChunkDestroyerModels.isOreModeTarget(Material.ANCIENT_DEBRIS, ChunkDestroyerTier.T2, FilterMode.VOID_LIST, Set.of()));
+        assertFalse(ChunkDestroyerModels.isOreModeTarget(Material.OBSIDIAN, ChunkDestroyerTier.T2, FilterMode.KEEP_ONLY, Set.of(Material.OBSIDIAN)));
+        // T4+ 白名單保留模式：自訂清單方塊視為額外採集目標
+        assertTrue(ChunkDestroyerModels.isOreModeTarget(Material.OBSIDIAN, ChunkDestroyerTier.T4, FilterMode.KEEP_ONLY, Set.of(Material.OBSIDIAN)));
+        // T4+ 黑名單虛空銷毀模式：絕不可將欲銷毀的黑名單方塊當作額外目標去挖（避免挖完立刻銷毀白耗電）
+        assertFalse(ChunkDestroyerModels.isOreModeTarget(Material.COBBLESTONE, ChunkDestroyerTier.T4, FilterMode.VOID_LIST, Set.of(Material.COBBLESTONE)));
+        assertFalse(ChunkDestroyerModels.isOreModeTarget(Material.OBSIDIAN, ChunkDestroyerTier.T5, FilterMode.VOID_LIST, Set.of(Material.OBSIDIAN)));
+        assertFalse(ChunkDestroyerModels.isOreModeTarget(Material.BEDROCK, ChunkDestroyerTier.T5, FilterMode.KEEP_ONLY, Set.of(Material.BEDROCK)));
 
         assertEquals(Material.STONE, ChunkDestroyerModels.replacementStoneFor(World.Environment.NORMAL, 12));
         assertEquals(Material.DEEPSLATE, ChunkDestroyerModels.replacementStoneFor(World.Environment.NORMAL, -1));

@@ -345,13 +345,17 @@ public final class CardboardBoxModule implements BridgeModule, Listener {
             player.sendMessage(BaseMenu.colorizeItemText("&c[打包箱] 嚴禁打包 Slimefun 機器或方塊！"));
             return;
         }
-        if (block.getType() == Material.HOPPER) {
+        if (com.kubryan.sfutilitybridge.logistics.HopperFilterManager.isSupportedFilterMaterial(block.getType())) {
             var hf = plugin.getHopperFilterManager();
             var hc = plugin.getHopperCounterManager();
             boolean hasFilter = hf != null && hf.readLiveFilter(block) != null;
-            boolean hasCounter = hc != null && (hc.getOrEmptyForMenu(block).isActive() || hc.getOrEmptyForMenu(block).isEverStarted());
+            boolean hasCounter = block.getType() == Material.HOPPER
+                    && hc != null
+                    && (hc.getOrEmptyForMenu(block).isActive() || hc.getOrEmptyForMenu(block).isEverStarted());
             if (hasFilter || hasCounter) {
-                player.sendMessage(BaseMenu.colorizeItemText("&c[打包箱] 此漏斗已啟用 SFU 過濾／計數器設定，請直接破壞或先關閉設定後再搬移。"));
+                player.sendMessage(BaseMenu.colorizeItemText(
+                        "&c[打包箱] 此容器已啟用 SFU 過濾／計數器設定，請直接破壞（無損退還升級）或先關閉設定後再搬移。"
+                ));
                 return;
             }
         }

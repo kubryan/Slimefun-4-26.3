@@ -99,7 +99,7 @@ public final class FishingSlimefunRegistry {
             );
             rareBaitItem.setItemMeta(baitMeta);
         }
-        new SlimefunItem(group, rareBaitItem, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
+        new com.kubryan.sfutilitybridge.slimefun.NotPlaceableSlimefunItem(group, rareBaitItem, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
                 scalesItem, new ItemStack(Material.GLOW_INK_SAC), scalesItem,
                 oilItem, new ItemStack(Material.GLOW_BERRIES), oilItem,
                 SlimefunItems.MAGIC_LUMP_2, new ItemStack(Material.TROPICAL_FISH), SlimefunItems.MAGIC_LUMP_2

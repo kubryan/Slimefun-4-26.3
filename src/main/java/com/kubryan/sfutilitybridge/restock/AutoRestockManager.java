@@ -60,6 +60,7 @@ public class AutoRestockManager implements Listener {
     public boolean toggleRestock(Player player) {
         boolean next = !isRestockEnabledFor(player);
         player.getPersistentDataContainer().set(toggleKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 

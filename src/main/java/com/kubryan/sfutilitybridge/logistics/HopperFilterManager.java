@@ -190,7 +190,9 @@ public final class HopperFilterManager implements Listener, BridgeModule {
                 new ItemStack(Material.REDSTONE), new ItemStack(Material.HOPPER), new ItemStack(Material.REDSTONE),
                 new ItemStack(Material.IRON_INGOT), new ItemStack(Material.REDSTONE), new ItemStack(Material.IRON_INGOT)
         };
-        new SlimefunItem(group, upgradeItem, RecipeType.ENHANCED_CRAFTING_TABLE, upgradeRecipe).register(plugin);
+        new com.kubryan.sfutilitybridge.slimefun.NotPlaceableSlimefunItem(
+                group, upgradeItem, RecipeType.ENHANCED_CRAFTING_TABLE, upgradeRecipe
+        ).register(plugin);
         this.upgradeDropTemplate = upgradeItem.clone();
         this.upgradeDropTemplate.setAmount(1);
 
@@ -992,7 +994,7 @@ public final class HopperFilterManager implements Listener, BridgeModule {
         return null;
     }
 
-    private static boolean isSupportedFilterMaterial(Material mat) {
+    public static boolean isSupportedFilterMaterial(Material mat) {
         return mat == Material.HOPPER || mat == Material.DISPENSER || mat == Material.DROPPER;
     }
 

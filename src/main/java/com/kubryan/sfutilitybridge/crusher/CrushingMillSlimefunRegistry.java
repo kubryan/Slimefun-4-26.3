@@ -5,6 +5,7 @@ import com.kubryan.sfutilitybridge.crusher.CrushingMillModels.CrushingUpgradeTyp
 import com.kubryan.sfutilitybridge.multiblock.AbstractSFUMultiblock;
 import com.kubryan.sfutilitybridge.multiblock.MultiblockStructure;
 import com.kubryan.sfutilitybridge.multiblock.MultiblockValidator;
+import com.kubryan.sfutilitybridge.slimefun.NotPlaceableSlimefunItem;
 import com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
@@ -101,7 +102,7 @@ public final class CrushingMillSlimefunRegistry {
                 "&c▪ 耗電倍率：×2.0",
                 "&8拆機或卸下時 100% 無損退還"
         );
-        new SlimefunItem(group, overclockStack, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
+        new NotPlaceableSlimefunItem(group, overclockStack, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
                 SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ELECTRIC_MOTOR, SlimefunItems.REINFORCED_ALLOY_INGOT,
                 SlimefunItems.ADVANCED_CIRCUIT_BOARD, new ItemStack(Material.PISTON), SlimefunItems.ADVANCED_CIRCUIT_BOARD,
                 SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ELECTRIC_MOTOR, SlimefunItems.REINFORCED_ALLOY_INGOT
@@ -117,7 +118,7 @@ public final class CrushingMillSlimefunRegistry {
                 "&c▪ 耗電倍率：×1.25",
                 "&8拆機或卸下時 100% 無損退還"
         );
-        new SlimefunItem(group, fortuneStack, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
+        new NotPlaceableSlimefunItem(group, fortuneStack, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
                 SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ELECTRO_MAGNET, SlimefunItems.REINFORCED_ALLOY_INGOT,
                 SlimefunItems.CARBON_CHUNK, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.CARBON_CHUNK,
                 SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ELECTRO_MAGNET, SlimefunItems.REINFORCED_ALLOY_INGOT
@@ -133,7 +134,7 @@ public final class CrushingMillSlimefunRegistry {
                 "&c▪ 耗電倍率：×1.40",
                 "&8拆機或卸下時 100% 無損退還"
         );
-        new SlimefunItem(group, smelterStack, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
+        new NotPlaceableSlimefunItem(group, smelterStack, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
                 SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.HEATING_COIL, SlimefunItems.REINFORCED_ALLOY_INGOT,
                 SlimefunItems.HEATING_COIL, new ItemStack(Material.BLAST_FURNACE), SlimefunItems.HEATING_COIL,
                 SlimefunItems.CARBON_CHUNK, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.CARBON_CHUNK

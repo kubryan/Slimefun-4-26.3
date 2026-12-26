@@ -102,6 +102,7 @@ public final class DoubleDoorSyncManager implements BridgeModule, Listener {
         }
         boolean next = !isEnabledFor(player);
         player.getPersistentDataContainer().set(playerToggleKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 

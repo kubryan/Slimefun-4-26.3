@@ -68,6 +68,7 @@ public final class AutoBestToolManager implements Listener {
     public boolean toggle(Player player) {
         boolean next = !isEnabledFor(player);
         player.getPersistentDataContainer().set(toggleKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 

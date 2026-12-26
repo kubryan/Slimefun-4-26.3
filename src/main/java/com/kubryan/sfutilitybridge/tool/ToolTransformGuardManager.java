@@ -112,6 +112,7 @@ public final class ToolTransformGuardManager implements BridgeModule, Listener {
         }
         boolean next = !isEnabledFor(player);
         player.getPersistentDataContainer().set(playerToggleKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 
@@ -233,7 +234,18 @@ public final class ToolTransformGuardManager implements BridgeModule, Listener {
             return true;
         }
         var state = block.getState(false);
-        return state instanceof Container || state instanceof Sign;
+        if (state instanceof Container || state instanceof Sign) {
+            return true;
+        }
+        // 豁免所有 Slimefun 方塊（含風車／水車／通量節點／灑水器等銅系機器），交由 Slimefun 與 CopperOxidationManager 處理
+        try {
+            if (org.bukkit.Bukkit.getPluginManager().isPluginEnabled("Slimefun")
+                    && me.mrCookieSlime.Slimefun.api.BlockStorage.hasBlockInfo(block)) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
     }
 
     private void sendThrottledHint(Player player, TransformAction action) {

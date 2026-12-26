@@ -185,15 +185,31 @@ public final class ChunkDestroyerModels {
 
     /**
      * 判斷該方塊在「精準採礦模式」下是否應被採集。
+     * <p>
+     * 僅當 T4+ 處於「{@link FilterMode#KEEP_ONLY} 白名單保留模式」時，自訂清單內的方塊才會被視為額外採集目標；
+     * 若處於「{@link FilterMode#VOID_LIST} 黑名單虛空銷毀模式」，清單代表欲丟棄的雜物，不會被當成額外目標挖掘（避免挖完立刻銷毀白耗電）。
      */
-    public static boolean isOreModeTarget(Material mat, ChunkDestroyerTier tier, Set<Material> customFilter) {
+    public static boolean isOreModeTarget(
+            Material mat,
+            ChunkDestroyerTier tier,
+            FilterMode filterMode,
+            Set<Material> customFilter
+    ) {
         if (mat == null || isUnbreakableVanilla(mat) || isLiquid(mat)) {
             return false;
         }
         if (DEFAULT_ORE_MATERIALS.contains(mat)) {
             return true;
         }
-        return tier.supportsCustomFilter() && customFilter != null && customFilter.contains(mat);
+        return tier.supportsCustomFilter()
+                && filterMode == FilterMode.KEEP_ONLY
+                && customFilter != null
+                && customFilter.contains(mat);
+    }
+
+    /** 相容既有呼叫端：未指定模式時視為白名單保留模式。 */
+    public static boolean isOreModeTarget(Material mat, ChunkDestroyerTier tier, Set<Material> customFilter) {
+        return isOreModeTarget(mat, tier, FilterMode.KEEP_ONLY, customFilter);
     }
 
     /**

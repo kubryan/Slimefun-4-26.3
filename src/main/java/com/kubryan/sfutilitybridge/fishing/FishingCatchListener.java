@@ -99,6 +99,7 @@ public final class FishingCatchListener implements Listener {
     public boolean toggleEcology(Player player) {
         boolean next = !isEcologyEnabledFor(player);
         player.getPersistentDataContainer().set(ecologyToggleKey, PersistentDataType.BYTE, (byte) (next ? 1 : 0));
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 
@@ -111,6 +112,7 @@ public final class FishingCatchListener implements Listener {
     public boolean toggleLegendaryMute(Player player) {
         boolean next = !isLegendaryMutedFor(player);
         player.getPersistentDataContainer().set(legendaryMuteKey, PersistentDataType.BYTE, (byte) (next ? 1 : 0));
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 

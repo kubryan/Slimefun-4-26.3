@@ -7,24 +7,29 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 個人功能總控管理器：
- * - 整合全部 14 項個人功能開關並持久化至資料庫。
+ * - 整合全部個人功能開關並持久化至資料庫。
  * - 首次開啟時自動同步玩家既有的 PDC／個人設定（零重置無痛遷移）。
+ * - 支援外部指令／獨立選單切換時即時回寫快取與資料庫，並於登出／關服時保底同步，避免重登回朔。
  */
 public final class PlayerPreferencesManager implements Listener {
 
     private final SFUtilityBridge plugin;
     private final PreferencesRepository repository;
     private final Map<UUID, EnumMap<PreferenceKey, Boolean>> cache = new ConcurrentHashMap<>();
+    private final Set<UUID> applyingPlayers = ConcurrentHashMap.newKeySet();
 
     public PlayerPreferencesManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
@@ -38,7 +43,43 @@ public final class PlayerPreferencesManager implements Listener {
     }
 
     public void shutdown() {
+        // 關服前對已納入偏好快取的線上玩家再同步一次最新 PDC 狀態，確保 0 回朔
+        try {
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                UUID uuid = online.getUniqueId();
+                if (cache.containsKey(uuid)) {
+                    cache.put(uuid, captureLiveSnapshot(online));
+                }
+            }
+        } catch (Throwable ignored) {
+        }
         repository.saveAllSync(cache);
+    }
+
+    public static void notifyIfReady(@Nullable SFUtilityBridge plugin, @Nullable Player player) {
+        if (plugin == null || player == null) {
+            return;
+        }
+        PlayerPreferencesManager mgr = plugin.getPlayerPreferencesManager();
+        if (mgr != null) {
+            mgr.notifyLiveChanged(player);
+        }
+    }
+
+    /**
+     * 供各獨立功能模組在直接切換 PDC／個人設定後即時回寫，避免重登時被舊快取覆寫回朔。
+     */
+    public void notifyLiveChanged(@Nullable Player player) {
+        if (player == null || !player.isOnline()) {
+            return;
+        }
+        UUID uuid = player.getUniqueId();
+        if (applyingPlayers.contains(uuid)) {
+            return;
+        }
+        EnumMap<PreferenceKey, Boolean> snapshot = captureLiveSnapshot(player);
+        cache.put(uuid, snapshot);
+        repository.savePlayerAsync(uuid, new EnumMap<>(snapshot));
     }
 
     public List<PreferenceKey> getAvailableKeys() {
@@ -62,19 +103,31 @@ public final class PlayerPreferencesManager implements Listener {
     }
 
     public void set(Player player, PreferenceKey key, boolean value) {
-        key.applyValue(plugin, player, value);
+        UUID uuid = player.getUniqueId();
+        applyingPlayers.add(uuid);
+        try {
+            key.applyValue(plugin, player, value);
+        } finally {
+            applyingPlayers.remove(uuid);
+        }
         EnumMap<PreferenceKey, Boolean> snapshot = captureLiveSnapshot(player);
-        cache.put(player.getUniqueId(), snapshot);
-        repository.savePlayerAsync(player.getUniqueId(), new EnumMap<>(snapshot));
+        cache.put(uuid, snapshot);
+        repository.savePlayerAsync(uuid, new EnumMap<>(snapshot));
     }
 
     public void applyBatch(Player player, Map<PreferenceKey, Boolean> updates) {
-        for (Map.Entry<PreferenceKey, Boolean> e : updates.entrySet()) {
-            e.getKey().applyValue(plugin, player, Boolean.TRUE.equals(e.getValue()));
+        UUID uuid = player.getUniqueId();
+        applyingPlayers.add(uuid);
+        try {
+            for (Map.Entry<PreferenceKey, Boolean> e : updates.entrySet()) {
+                e.getKey().applyValue(plugin, player, Boolean.TRUE.equals(e.getValue()));
+            }
+        } finally {
+            applyingPlayers.remove(uuid);
         }
         EnumMap<PreferenceKey, Boolean> snapshot = captureLiveSnapshot(player);
-        cache.put(player.getUniqueId(), snapshot);
-        repository.savePlayerAsync(player.getUniqueId(), new EnumMap<>(snapshot));
+        cache.put(uuid, snapshot);
+        repository.savePlayerAsync(uuid, new EnumMap<>(snapshot));
     }
 
     private EnumMap<PreferenceKey, Boolean> captureLiveSnapshot(Player player) {
@@ -90,18 +143,38 @@ public final class PlayerPreferencesManager implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        EnumMap<PreferenceKey, Boolean> stored = cache.get(player.getUniqueId());
+        UUID uuid = player.getUniqueId();
+        EnumMap<PreferenceKey, Boolean> stored = cache.get(uuid);
         if (stored == null || stored.isEmpty()) {
             return;
         }
         // 延遲 2 ticks 待各模組初始化完成後還原資料庫儲存的個人開關
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!player.isOnline()) return;
-            for (Map.Entry<PreferenceKey, Boolean> e : stored.entrySet()) {
-                if (e.getKey().isFeatureAvailable(plugin)) {
-                    e.getKey().applyValue(plugin, player, Boolean.TRUE.equals(e.getValue()));
+            EnumMap<PreferenceKey, Boolean> latest = cache.get(uuid);
+            if (latest == null || latest.isEmpty()) return;
+            applyingPlayers.add(uuid);
+            try {
+                for (Map.Entry<PreferenceKey, Boolean> e : latest.entrySet()) {
+                    if (e.getKey().isFeatureAvailable(plugin)) {
+                        e.getKey().applyValue(plugin, player, Boolean.TRUE.equals(e.getValue()));
+                    }
                 }
+            } finally {
+                applyingPlayers.remove(uuid);
             }
         }, 2L);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
+        if (!cache.containsKey(uuid)) {
+            return;
+        }
+        EnumMap<PreferenceKey, Boolean> snapshot = captureLiveSnapshot(player);
+        cache.put(uuid, snapshot);
+        repository.savePlayerAsync(uuid, new EnumMap<>(snapshot));
     }
 }

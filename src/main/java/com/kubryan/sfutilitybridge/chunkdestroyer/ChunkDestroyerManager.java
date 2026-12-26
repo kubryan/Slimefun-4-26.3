@@ -666,7 +666,7 @@ public final class ChunkDestroyerManager implements Listener, BridgeModule {
 
             // 6. 精準採礦模式篩選
             if (m.mode() == MiningMode.ORE_ONLY
-                    && !ChunkDestroyerModels.isOreModeTarget(mat, m.tier(), m.customFilterMaterials())) {
+                    && !ChunkDestroyerModels.isOreModeTarget(mat, m.tier(), m.filterMode(), m.customFilterMaterials())) {
                 cursor = cursor.next(m.yMin());
                 scannedEmpty++;
                 continue;

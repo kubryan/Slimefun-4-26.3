@@ -243,6 +243,7 @@ public class SidebarInfoManager implements Listener {
 
         prefsCache.put(player.getUniqueId(), new PlayerSidebarPrefs(next, current.moduleOverrides()));
         refreshPlayerBoard(player);
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 

@@ -243,6 +243,7 @@ public class HomeTeleportAnimationManager implements Listener {
         var pdc = player.getPersistentDataContainer();
         pdc.set(themeKey, PersistentDataType.STRING, theme.id());
         pdc.set(playerToggleKey, PersistentDataType.BYTE, theme == TeleportAnimationTheme.NONE ? (byte) 0 : (byte) 1);
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
     }
 
     public RiftColorPreset getRiftColor(Player player) {
@@ -297,6 +298,7 @@ public class HomeTeleportAnimationManager implements Listener {
         } else {
             setTheme(player, TeleportAnimationTheme.NONE);
         }
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 

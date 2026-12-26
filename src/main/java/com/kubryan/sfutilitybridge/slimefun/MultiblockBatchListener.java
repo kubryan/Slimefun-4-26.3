@@ -66,6 +66,7 @@ public class MultiblockBatchListener implements Listener {
         }
         boolean next = !isBatchEnabledFor(player);
         player.getPersistentDataContainer().set(playerToggleKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 

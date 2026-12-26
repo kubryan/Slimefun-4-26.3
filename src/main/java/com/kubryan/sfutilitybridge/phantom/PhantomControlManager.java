@@ -63,6 +63,7 @@ public final class PhantomControlManager implements Listener {
     public boolean togglePhantomSpawn(Player player) {
         boolean next = !isPhantomSpawnEnabledFor(player);
         player.getPersistentDataContainer().set(spawnEnabledKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 

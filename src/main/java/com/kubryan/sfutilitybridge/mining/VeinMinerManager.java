@@ -93,6 +93,7 @@ public class VeinMinerManager implements Listener {
     public boolean toggleVeinMiner(Player player) {
         boolean next = !isVeinMinerEnabledFor(player);
         player.getPersistentDataContainer().set(toggleKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 

@@ -161,6 +161,7 @@ public class JadeHudManager implements Listener {
             miningSessions.remove(player.getUniqueId());
             hideBar(player);
         }
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return nextState;
     }
 

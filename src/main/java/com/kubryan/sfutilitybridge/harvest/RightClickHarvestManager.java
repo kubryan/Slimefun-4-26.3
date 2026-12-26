@@ -124,6 +124,7 @@ public class RightClickHarvestManager implements Listener {
         }
         boolean next = !isHarvestEnabledFor(player);
         player.getPersistentDataContainer().set(playerToggleKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 
@@ -144,6 +145,7 @@ public class RightClickHarvestManager implements Listener {
         }
         boolean next = !isSkipSeedsEnabledFor(player);
         player.getPersistentDataContainer().set(skipSeedsKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 

@@ -108,6 +108,7 @@ public class DurabilityGuardManager implements Listener {
                 PersistentDataType.BYTE,
                 (byte) (nextState ? 1 : 0)
         );
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return nextState;
     }
 

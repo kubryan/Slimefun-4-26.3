@@ -97,6 +97,7 @@ public class TrashFilterManager implements Listener {
                 next ? (byte) 1 : (byte) 0
         );
         playerCache.put(player.getUniqueId(), new FilterSnapshot(next, current.tokens()));
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 

@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.cableway;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.slimefun.NotPlaceableSlimefunItem;
 import com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
@@ -12,6 +13,7 @@ import io.github.thebusybiscuit.slimefun4.core.handlers.BlockUseHandler;
 import io.github.thebusybiscuit.slimefun4.core.handlers.ItemUseHandler;
 import io.github.thebusybiscuit.slimefun4.core.networks.energy.EnergyNetComponentType;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
+import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.event.block.BlockBreakEvent;
@@ -152,7 +154,7 @@ public final class CablewaySlimefunRegistry {
                 SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.BASIC_CIRCUIT_BOARD, SlimefunItems.HARDENED_METAL_INGOT,
                 new ItemStack(Material.REDSTONE), null, new ItemStack(Material.REDSTONE)
         };
-        SlimefunItem linkerSf = new SlimefunItem(group, linkerItem, RecipeType.ENHANCED_CRAFTING_TABLE, linkerRecipe);
+        SlimefunItem linkerSf = new NotPlaceableSlimefunItem(group, linkerItem, RecipeType.ENHANCED_CRAFTING_TABLE, linkerRecipe);
         linkerSf.addItemHandler((ItemUseHandler) e -> {
             if (e.getClickedBlock().isEmpty() && e.getPlayer().isSneaking()) {
                 e.cancel();
@@ -174,7 +176,7 @@ public final class CablewaySlimefunRegistry {
                 new ItemStack(chainMat), SlimefunItems.STEEL_INGOT, new ItemStack(chainMat),
                 new ItemStack(Material.IRON_INGOT), new ItemStack(chainMat), new ItemStack(Material.IRON_INGOT)
         };
-        new SlimefunItem(group, coilStack, RecipeType.ENHANCED_CRAFTING_TABLE, coilRecipe, new SlimefunItemStack(coilStack, 4))
+        new NotPlaceableSlimefunItem(group, coilStack, RecipeType.ENHANCED_CRAFTING_TABLE, coilRecipe, new SlimefunItemStack(coilStack, 4))
                 .register(plugin);
 
         // 6. 觀光纜車車廂
@@ -191,8 +193,9 @@ public final class CablewaySlimefunRegistry {
                 SlimefunItems.DAMASCUS_STEEL_INGOT, new ItemStack(Material.OAK_BOAT), SlimefunItems.DAMASCUS_STEEL_INGOT,
                 new ItemStack(Material.GLASS), new ItemStack(chainMat), new ItemStack(Material.GLASS)
         };
-        new SlimefunItem(group, gondolaStack, RecipeType.ENHANCED_CRAFTING_TABLE, gondolaRecipe)
-                .register(plugin);
+        SlimefunItem gondolaSf = new NotPlaceableSlimefunItem(group, gondolaStack, RecipeType.ENHANCED_CRAFTING_TABLE, gondolaRecipe);
+        gondolaSf.addItemHandler(buildPreventVanillaVehiclePlaceHandler());
+        gondolaSf.register(plugin);
 
         // 7. 貨運吊籃車廂
         this.cargoBasketStack = new SlimefunItemStack(
@@ -208,8 +211,9 @@ public final class CablewaySlimefunRegistry {
                 SlimefunItems.DAMASCUS_STEEL_INGOT, SlimefunItems.BASIC_CIRCUIT_BOARD, SlimefunItems.DAMASCUS_STEEL_INGOT,
                 new ItemStack(Material.HOPPER), new ItemStack(chainMat), new ItemStack(Material.HOPPER)
         };
-        new SlimefunItem(group, cargoBasketStack, RecipeType.ENHANCED_CRAFTING_TABLE, cargoRecipe)
-                .register(plugin);
+        SlimefunItem cargoSf = new NotPlaceableSlimefunItem(group, cargoBasketStack, RecipeType.ENHANCED_CRAFTING_TABLE, cargoRecipe);
+        cargoSf.addItemHandler(buildPreventVanillaVehiclePlaceHandler());
+        cargoSf.register(plugin);
 
         registered = true;
     }
@@ -281,6 +285,15 @@ public final class CablewaySlimefunRegistry {
                 manager.handleStationOrPanelInteract(e.getPlayer(), clicked.get());
             });
         }
+    }
+
+    private static ItemUseHandler buildPreventVanillaVehiclePlaceHandler() {
+        return e -> {
+            // 若右鍵的不是 Slimefun 方塊（如原版鐵軌、地面），直接攔截防止礦車車廂被當成原版礦車放出去
+            if (e.getClickedBlock().map(b -> !BlockStorage.hasBlockInfo(b)).orElse(true)) {
+                e.cancel();
+            }
+        };
     }
 
     private static boolean isHoldingLinker(org.bukkit.entity.Player player) {

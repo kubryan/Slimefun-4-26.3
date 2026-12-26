@@ -170,18 +170,27 @@ public final class CopperOxidationManager implements Listener {
         if (!isSlimefunBlock(block)) {
             return;
         }
-        // 未蹲下且方塊為通量節點時，保留 Slimefun BlockUseHandler 開啟 GUI（其內部已 cancel 原版事件不刮蠟）；
-        // 其餘情況（蹲下右鍵或無互動 GUI 的銅線纜）一律攔截，防止原版斧頭刮蠟
+        // 未蹲下且方塊具備 BlockUseHandler（如通量節點、風車／水車核心、灑水器等互動機器）時，
+        // 放行給 Slimefun 開啟 GUI（其 handler 內部會 cancel 原版事件不刮蠟）；其餘情況一律攔截防刮蠟
         if (!event.getPlayer().isSneaking()) {
             try {
                 SlimefunItem sf = BlockStorage.check(block);
-                if (sf != null && ("SFU_FLUX_PLUG".equals(sf.getId()) || "SFU_FLUX_POINT".equals(sf.getId()))) {
+                if (sf != null && hasBlockUseHandler(sf)) {
                     return;
                 }
             } catch (Throwable ignored) {
             }
         }
         event.setCancelled(true);
+    }
+
+    private static boolean hasBlockUseHandler(SlimefunItem sf) {
+        for (io.github.thebusybiscuit.slimefun4.api.items.ItemHandler handler : sf.getHandlers()) {
+            if (handler instanceof io.github.thebusybiscuit.slimefun4.core.handlers.BlockUseHandler) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean isAnyCopperBlock(Material mat) {
@@ -222,13 +231,26 @@ public final class CopperOxidationManager implements Listener {
 
         Material currentType = block.getType();
 
-        // 已上蠟銅方塊：禁止操作氧還並提示，同時避免誤刮蠟或誤破壞
+        // 已上蠟銅方塊：
+        // 若玩家啟用了工具右鍵改方塊保護（普通右鍵被攔截、必須蹲下+右鍵才去蠟），則蹲下右鍵直接放行原版除蠟以徹底解除死鎖；
+        // 其餘情況（左鍵嘗試氧化，或未開工具保護時的蹲下右鍵）則維持提示。
         if (isWaxedCopperBlock(currentType)) {
+            if (isSlimefunBlock(block)) {
+                return;
+            }
+            boolean toolGuardActive = plugin.getToolTransformGuardManager() != null
+                    && plugin.getToolTransformGuardManager().isEnabledFor(player);
+            if (action == Action.RIGHT_CLICK_BLOCK && toolGuardActive) {
+                return;
+            }
             event.setCancelled(true);
             if (!checkCooldown(player)) {
                 return;
             }
-            player.sendActionBar(BaseMenu.colorizeItemText("&e已上蠟的銅系列方塊無法調整氧化程度（請鬆開蹲下以原版右鍵除蠟）"));
+            String hint = toolGuardActive
+                    ? "&e已上蠟的銅系列方塊無法調整氧化程度（請蹲下 + 右鍵除蠟後再操作）"
+                    : "&e已上蠟的銅系列方塊無法調整氧化程度（請鬆開蹲下以原版右鍵除蠟）";
+            player.sendActionBar(BaseMenu.colorizeItemText(hint));
             player.playSound(block.getLocation(), Sound.BLOCK_DISPENSER_FAIL, 0.5f, 1.3f);
             return;
         }

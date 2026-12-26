@@ -93,17 +93,17 @@ public final class MultiblockWrenchItem {
                 null, new ItemStack(Material.REDSTONE), null
         };
 
-        new SimpleSlimefunItem<ItemUseHandler>(group, wrenchItem, RecipeType.ENHANCED_CRAFTING_TABLE, recipe) {
-            @Override
-            public @NotNull ItemUseHandler getItemHandler() {
-                return e -> {
-                    if (e.getClickedBlock().isEmpty()) {
-                        e.cancel();
-                        new MultiblockBlueprintMenu(plugin, e.getPlayer()).open();
-                    }
-                };
+        com.kubryan.sfutilitybridge.slimefun.NotPlaceableSlimefunItem wrenchSf =
+                new com.kubryan.sfutilitybridge.slimefun.NotPlaceableSlimefunItem(
+                        group, wrenchItem, RecipeType.ENHANCED_CRAFTING_TABLE, recipe
+                );
+        wrenchSf.addItemHandler((ItemUseHandler) e -> {
+            if (e.getClickedBlock().isEmpty()) {
+                e.cancel();
+                new MultiblockBlueprintMenu(plugin, e.getPlayer()).open();
             }
-        }.register(plugin);
+        });
+        wrenchSf.register(plugin);
 
         // 2. MEK 風格：SFU 快速拆卸板手（Shift + 右鍵瞬間安全拆除任意 Slimefun 方塊與頭顱）
         SlimefunItemStack dismantleWrench = new SlimefunItemStack(

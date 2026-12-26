@@ -212,6 +212,7 @@ public class AutoSortManager implements Listener {
         boolean next = !current.inventoryAutoSort();
         player.getPersistentDataContainer().set(invAutoSortKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
         settingsCache.put(player.getUniqueId(), new PlayerSortSettings(next, current.containerAutoSort(), current.quickSort(), current.categoryOrder()));
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 

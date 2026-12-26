@@ -5,6 +5,7 @@ import com.kubryan.sfutilitybridge.kinetic.KineticModels.KineticGeneratorType;
 import com.kubryan.sfutilitybridge.multiblock.AbstractSFUMultiblock;
 import com.kubryan.sfutilitybridge.multiblock.MultiblockStructure;
 import com.kubryan.sfutilitybridge.multiblock.MultiblockValidator;
+import com.kubryan.sfutilitybridge.slimefun.NotPlaceableSlimefunItem;
 import com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
@@ -14,8 +15,10 @@ import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetProvider;
 import io.github.thebusybiscuit.slimefun4.core.handlers.BlockBreakHandler;
 import io.github.thebusybiscuit.slimefun4.core.handlers.BlockPlaceHandler;
 import io.github.thebusybiscuit.slimefun4.core.handlers.BlockUseHandler;
+import io.github.thebusybiscuit.slimefun4.core.handlers.ItemUseHandler;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
 import me.mrCookieSlime.CSCoreLibPlugin.Configuration.Config;
+import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -94,7 +97,7 @@ public final class KineticSlimefunRegistry {
                 "",
                 "&e▸ 手持右鍵風車核心或於控制台內單擊裝配"
         );
-        new SlimefunItem(group, windBladeStack, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
+        new NotPlaceableSlimefunItem(group, windBladeStack, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
                 new ItemStack(Material.WHITE_WOOL), SlimefunItems.STEEL_INGOT, new ItemStack(Material.WHITE_WOOL),
                 new ItemStack(Material.WHITE_WOOL), SlimefunItems.REINFORCED_ALLOY_INGOT, new ItemStack(Material.WHITE_WOOL),
                 new ItemStack(Material.OAK_LOG), SlimefunItems.COPPER_INGOT, new ItemStack(Material.OAK_LOG)
@@ -110,11 +113,18 @@ public final class KineticSlimefunRegistry {
                 "",
                 "&e▸ 手持右鍵水車核心或於控制台內單擊裝配"
         );
-        new SlimefunItem(group, waterBucketStack, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
+        SlimefunItem waterBucketSf = new NotPlaceableSlimefunItem(group, waterBucketStack, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
                 new ItemStack(Material.OAK_PLANKS), SlimefunItems.STEEL_INGOT, new ItemStack(Material.OAK_PLANKS),
                 new ItemStack(Material.BUCKET), SlimefunItems.REINFORCED_ALLOY_INGOT, new ItemStack(Material.BUCKET),
                 new ItemStack(Material.OAK_PLANKS), SlimefunItems.COPPER_INGOT, new ItemStack(Material.OAK_PLANKS)
-        }).register(plugin);
+        });
+        waterBucketSf.addItemHandler((ItemUseHandler) e -> {
+            // 防止水車斗組（基底為橡木船）被誤右鍵放入水中變成原版橡木船
+            if (e.getClickedBlock().map(b -> !BlockStorage.hasBlockInfo(b)).orElse(true)) {
+                e.cancel();
+            }
+        });
+        waterBucketSf.register(plugin);
 
         // 2. 進階升級模組：高速增速齒輪箱 & 暴風水力增幅軸承
         this.gearboxStack = new SlimefunItemStack(
@@ -125,7 +135,7 @@ public final class KineticSlimefunRegistry {
                 "&a✦ +25% 發電出力 &8｜ &b+30% 視覺旋轉角速度",
                 "&8拆機或卸下時全額無損退還"
         );
-        new SlimefunItem(group, gearboxStack, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
+        new NotPlaceableSlimefunItem(group, gearboxStack, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
                 SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ELECTRIC_MOTOR, SlimefunItems.REINFORCED_ALLOY_INGOT,
                 SlimefunItems.ADVANCED_CIRCUIT_BOARD, new ItemStack(Material.REDSTONE_BLOCK), SlimefunItems.ADVANCED_CIRCUIT_BOARD,
                 SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ELECTRIC_MOTOR, SlimefunItems.REINFORCED_ALLOY_INGOT
@@ -140,7 +150,7 @@ public final class KineticSlimefunRegistry {
                 "&3✦ 水車：瀑布落差 1.30× ／ 平流額外 +12% 增幅",
                 "&8拆機或卸下時全額無損退還"
         );
-        new SlimefunItem(group, turboBearingStack, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
+        new NotPlaceableSlimefunItem(group, turboBearingStack, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[]{
                 SlimefunItems.REINFORCED_ALLOY_INGOT, new ItemStack(Material.LIGHTNING_ROD), SlimefunItems.REINFORCED_ALLOY_INGOT,
                 SlimefunItems.CARBON_CHUNK, new ItemStack(Material.HEART_OF_THE_SEA), SlimefunItems.CARBON_CHUNK,
                 SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.REINFORCED_ALLOY_INGOT

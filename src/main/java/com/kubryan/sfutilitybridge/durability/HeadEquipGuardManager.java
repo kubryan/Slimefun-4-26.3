@@ -56,6 +56,7 @@ public class HeadEquipGuardManager implements Listener {
     public boolean toggleGuard(Player player) {
         boolean next = !isGuardEnabledFor(player);
         player.getPersistentDataContainer().set(guardEnabledKey, PersistentDataType.BYTE, (byte) (next ? 1 : 0));
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 

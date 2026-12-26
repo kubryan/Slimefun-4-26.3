@@ -105,6 +105,7 @@ public class TreeChopManager implements Listener {
     public boolean toggleChop(Player player) {
         boolean next = !isChopEnabledFor(player);
         player.getPersistentDataContainer().set(toggleKey, PersistentDataType.BYTE, next ? (byte) 1 : (byte) 0);
+        com.kubryan.sfutilitybridge.preferences.PlayerPreferencesManager.notifyIfReady(plugin, player);
         return next;
     }
 
