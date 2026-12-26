@@ -51,10 +51,10 @@ public final class HopperFilterData {
         }
 
         public static FilterMode fromKey(String raw) {
-            if (raw != null && raw.trim().equalsIgnoreCase("BLACKLIST")) {
-                return BLACKLIST;
+            if (raw != null && raw.trim().equalsIgnoreCase("WHITELIST")) {
+                return WHITELIST;
             }
-            return WHITELIST;
+            return BLACKLIST;
         }
     }
 
@@ -162,7 +162,7 @@ public final class HopperFilterData {
             List<ItemStack> samples
     ) {
         public ClipboardPayload {
-            mode = (mode != null) ? mode : FilterMode.WHITELIST;
+            mode = (mode != null) ? mode : FilterMode.BLACKLIST;
             matchMode = (matchMode != null) ? matchMode : MatchMode.EXACT;
         }
 
@@ -188,7 +188,7 @@ public final class HopperFilterData {
             int upgradeLevel,
             ItemStack[] samples
     ) {
-        this.mode = (mode != null) ? mode : FilterMode.WHITELIST;
+        this.mode = (mode != null) ? mode : FilterMode.BLACKLIST;
         this.matchMode = (matchMode != null) ? matchMode : MatchMode.EXACT;
         this.blockPush = blockPush;
         this.upgradeLevel = clampUpgradeLevel(upgradeLevel);
@@ -207,7 +207,7 @@ public final class HopperFilterData {
     }
 
     public static HopperFilterData createDefault() {
-        return new HopperFilterData(FilterMode.WHITELIST, MatchMode.EXACT, true, 0, new ItemStack[MAX_SLOTS]);
+        return new HopperFilterData(FilterMode.BLACKLIST, MatchMode.EXACT, true, 0, new ItemStack[MAX_SLOTS]);
     }
 
     public FilterMode mode() {

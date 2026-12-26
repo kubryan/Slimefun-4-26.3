@@ -454,7 +454,7 @@ public final class HopperFilterManager implements Listener, BridgeModule {
         player.playSound(player.getLocation(), Sound.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 0.7f, 1.2f);
         if (wasUnconfigured) {
             player.sendActionBar(BaseMenu.colorizeItemText(
-                    "&b📋 已複製預設設定（" + kind.groupLabel() + "｜白名單、完全比對、空清單）"
+                    "&b📋 已複製預設設定（" + kind.groupLabel() + "｜黑名單、完全比對、空清單）"
             ));
         } else {
             player.sendActionBar(BaseMenu.colorizeItemText(

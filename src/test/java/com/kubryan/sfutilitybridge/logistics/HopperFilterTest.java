@@ -27,6 +27,10 @@ class HopperFilterTest {
 
         assertEquals(FilterMode.BLACKLIST, FilterMode.WHITELIST.toggle());
         assertEquals(FilterMode.WHITELIST, FilterMode.BLACKLIST.toggle());
+        assertEquals(FilterMode.BLACKLIST, HopperFilterData.createDefault().mode());
+        assertEquals(FilterMode.WHITELIST, FilterMode.fromKey("WHITELIST"));
+        assertEquals(FilterMode.BLACKLIST, FilterMode.fromKey("BLACKLIST"));
+        assertEquals(FilterMode.BLACKLIST, FilterMode.fromKey(null));
     }
 
     @Test
