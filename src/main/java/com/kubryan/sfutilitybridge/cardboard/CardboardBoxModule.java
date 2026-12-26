@@ -848,6 +848,11 @@ public final class CardboardBoxModule implements BridgeModule, Listener {
         return true;
     }
 
+    /** 供界伏盒防套娃等外部模組直接判斷物品是否為已打包紙箱（同步檢查 PDC，零偽造漏洞）。 */
+    public boolean isPackedCardboardBox(@Nullable ItemStack item) {
+        return readPackedBoxId(item) != null;
+    }
+
     private @Nullable String validateNotNested(ItemStack item) {
         if (CardboardBoxPolicy.isBlockedNestedMaterial(item.getType())) {
             return "界伏盒";
@@ -858,19 +863,26 @@ public final class CardboardBoxModule implements BridgeModule, Listener {
         try {
             SlimefunItem sf = SlimefunItem.getByItem(item);
             if (sf != null) {
+                String addonName = sf.getAddon() != null ? sf.getAddon().getName() : null;
                 if (sf instanceof SlimefunBackpack
-                        || CardboardBoxPolicy.isBlockedNestedSlimefunId(sf.getId(), config.blockedItemIds())) {
-                    return "Slimefun 背包／儲物袋（" + sf.getId() + "）";
+                        || CardboardBoxPolicy.isBlockedNestedSlimefunItem(
+                                sf.getId(), addonName, sf.getClass().getName(), config.blockedItemIds())) {
+                    return "受保護嵌套容器／重型儲存元件（" + sf.getId() + "）";
                 }
             }
         } catch (Throwable ignored) {
         }
-        if (item.hasItemMeta() && item.getItemMeta() instanceof BlockStateMeta bsm && bsm.hasBlockState()) {
-            BlockState inner = bsm.getBlockState();
-            if (inner instanceof InventoryHolder holder && holder.getInventory().getContents() != null) {
-                for (ItemStack sub : holder.getInventory().getContents()) {
-                    if (sub != null && !sub.getType().isAir()) {
-                        return "含物品之內嵌容器方塊";
+        if (item.hasItemMeta()) {
+            if (item.getItemMeta() instanceof org.bukkit.inventory.meta.BundleMeta bundleMeta && bundleMeta.hasItems()) {
+                return "含物品之收納袋";
+            }
+            if (item.getItemMeta() instanceof BlockStateMeta bsm && bsm.hasBlockState()) {
+                BlockState inner = bsm.getBlockState();
+                if (inner instanceof InventoryHolder holder && holder.getInventory().getContents() != null) {
+                    for (ItemStack sub : holder.getInventory().getContents()) {
+                        if (sub != null && !sub.getType().isAir()) {
+                            return "含物品之內嵌容器方塊";
+                        }
                     }
                 }
             }

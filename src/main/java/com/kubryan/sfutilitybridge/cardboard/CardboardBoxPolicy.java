@@ -70,17 +70,81 @@ public final class CardboardBoxPolicy {
     }
 
     public static boolean isBlockedNestedSlimefunId(@Nullable String sfId, Set<String> extraBlocked) {
-        if (sfId == null || sfId.isBlank()) {
+        return isBlockedNestedSlimefunItem(sfId, null, null, extraBlocked);
+    }
+
+    /**
+     * 紙箱打包防套娃檢查（涵蓋原版背包／儲物袋／保冷箱／已打包紙箱，以及 51 插件重型 NBT 與攜帶容器：
+     * {@code SlimeAEPlugin} ME 儲存元件、{@code DynaTech} 野餐籃／維度之家、{@code FluffyMachines} 攜帶容器）。
+     */
+    public static boolean isBlockedNestedSlimefunItem(
+            @Nullable String sfId,
+            @Nullable String addonName,
+            @Nullable String className,
+            @Nullable Set<String> extraBlocked
+    ) {
+        if (sfId != null && !sfId.isBlank()) {
+            String norm = sfId.trim().toUpperCase(Locale.ROOT);
+            if (extraBlocked != null && extraBlocked.contains(norm)) {
+                return true;
+            }
+            if (norm.contains("BACKPACK")
+                    || norm.contains("STORAGE_POUCH")
+                    || norm.contains("COOLER")
+                    || isBlockedHeavyOrPortableAddonId(norm)) {
+                return true;
+            }
+        }
+        return isBlockedHeavyOrPortableAddonClass(addonName, className);
+    }
+
+    /**
+     * 界伏盒（手持免放置開啟＆已放置界伏盒）防套娃與防 NBT 爆表檢查：
+     * 封鎖已打包紙箱（{@code SFU_PACKED_CARDBOARD_BOX}）、{@code SlimeAEPlugin} ME 儲存元件／攜帶元件、
+     * {@code DynaTech} 野餐籃／維度之家與 {@code FluffyMachines} 攜帶式容器（Slimefun 一般背包維持原有放行策略）。
+     */
+    public static boolean isBlockedInShulkerSlimefunItem(
+            @Nullable String sfId,
+            @Nullable String addonName,
+            @Nullable String className
+    ) {
+        if (sfId != null && !sfId.isBlank()) {
+            String norm = sfId.trim().toUpperCase(Locale.ROOT);
+            if (isBlockedHeavyOrPortableAddonId(norm)) {
+                return true;
+            }
+        }
+        return isBlockedHeavyOrPortableAddonClass(addonName, className);
+    }
+
+    private static boolean isBlockedHeavyOrPortableAddonId(String upperId) {
+        return upperId.equals("SFU_PACKED_CARDBOARD_BOX")
+                || upperId.contains("STORAGE_CELL")
+                || upperId.contains("PORTABLE_CELL")
+                || upperId.contains("SPATIAL_CELL")
+                || upperId.contains("PICNIC_BASKET")
+                || upperId.contains("DIMENSIONAL_HOME")
+                || upperId.contains("PORTABLE_CHEST")
+                || upperId.contains("PORTABLE_STORAGE")
+                || upperId.contains("CARGO_STORAGE_UNIT");
+    }
+
+    private static boolean isBlockedHeavyOrPortableAddonClass(@Nullable String addonName, @Nullable String className) {
+        String lowerCls = className != null ? className.toLowerCase(Locale.ROOT) : "";
+        if (lowerCls.isEmpty()) {
             return false;
         }
-        String norm = sfId.trim().toUpperCase(Locale.ROOT);
-        if (extraBlocked != null && extraBlocked.contains(norm)) {
+        if (lowerCls.contains("storagecell") || lowerCls.contains("portablecell") || lowerCls.contains("mecell")) {
             return true;
         }
-        return norm.contains("BACKPACK")
-                || norm.contains("STORAGE_POUCH")
-                || norm.contains("COOLER")
-                || norm.equals("SFU_PACKED_CARDBOARD_BOX");
+        if (lowerCls.contains("picnicbasket") || lowerCls.contains("dimensionalhome")) {
+            return true;
+        }
+        String normAddon = addonName != null
+                ? addonName.trim().toLowerCase(Locale.ROOT).replace("-", "").replace("_", "").replace(" ", "")
+                : "";
+        return (normAddon.equals("fluffymachines") || lowerCls.contains("fluffymachines"))
+                && (lowerCls.contains("portablechest") || lowerCls.contains("portablestorage"));
     }
 
     /**

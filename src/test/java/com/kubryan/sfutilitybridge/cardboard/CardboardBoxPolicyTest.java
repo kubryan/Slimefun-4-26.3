@@ -55,6 +55,20 @@ class CardboardBoxPolicyTest {
         assertTrue(CardboardBoxPolicy.isBlockedNestedSlimefunId("SFU_PACKED_CARDBOARD_BOX", extra));
         assertTrue(CardboardBoxPolicy.isBlockedNestedSlimefunId("CUSTOM_BAG", extra));
         assertFalse(CardboardBoxPolicy.isBlockedNestedSlimefunId("IRON_INGOT", extra));
+
+        // 51 插件重型 NBT 與攜帶容器防套娃（SlimeAEPlugin ME 儲存元件、DynaTech 野餐籃／維度之家、FluffyMachines 攜帶容器）
+        assertTrue(CardboardBoxPolicy.isBlockedNestedSlimefunItem("ME_ITEM_STORAGE_CELL_64K", "SlimeAEPlugin", "me.ddggdd135.slimeae.core.items.MEStorageCell", Set.of()));
+        assertTrue(CardboardBoxPolicy.isBlockedNestedSlimefunItem("PICNIC_BASKET", "DynaTech", "me.profelements.dynatech.items.backpacks.PicnicBasket", Set.of()));
+        assertTrue(CardboardBoxPolicy.isBlockedNestedSlimefunItem("DIMENSIONAL_HOME", "DynaTech", "me.profelements.dynatech.items.misc.DimensionalHome", Set.of()));
+        assertTrue(CardboardBoxPolicy.isBlockedNestedSlimefunItem("PORTABLE_CHEST", "FluffyMachines", "io.ncbpfluffybear.fluffymachines.items.PortableChest", Set.of()));
+
+        // 界伏盒防套娃：攔截已打包紙箱／ME 元件／野餐籃／維度之家，但不誤攔一般 Slimefun 背包與一般素材
+        assertTrue(CardboardBoxPolicy.isBlockedInShulkerSlimefunItem("SFU_PACKED_CARDBOARD_BOX", "SFUtilityBridge", "com.kubryan.CardboardBox"));
+        assertTrue(CardboardBoxPolicy.isBlockedInShulkerSlimefunItem("ME_ITEM_STORAGE_CELL_16K", "SlimeAEPlugin", "me.ddggdd135.slimeae.MEStorageCell"));
+        assertTrue(CardboardBoxPolicy.isBlockedInShulkerSlimefunItem("PICNIC_BASKET", "DynaTech", "me.profelements.dynatech.PicnicBasket"));
+        assertTrue(CardboardBoxPolicy.isBlockedInShulkerSlimefunItem("DIMENSIONAL_HOME", "DynaTech", "me.profelements.dynatech.DimensionalHome"));
+        assertFalse(CardboardBoxPolicy.isBlockedInShulkerSlimefunItem("GOLD_BACKPACK", "Slimefun", "io.github.SlimefunBackpack"));
+        assertFalse(CardboardBoxPolicy.isBlockedInShulkerSlimefunItem("REINFORCED_ALLOY_INGOT", "Slimefun", "io.github.SlimefunItem"));
     }
 
     @Test

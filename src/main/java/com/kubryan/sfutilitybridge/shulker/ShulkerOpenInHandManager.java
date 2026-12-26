@@ -1,8 +1,10 @@
 package com.kubryan.sfutilitybridge.shulker;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.cardboard.CardboardBoxPolicy;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.module.BridgeModule;
+import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -24,6 +26,8 @@ import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
@@ -383,53 +387,59 @@ public final class ShulkerOpenInHandManager implements BridgeModule, Listener, C
         if (!(event.getWhoClicked() instanceof Player player)) {
             return;
         }
-        ShulkerSession session = activeSessions.get(player.getUniqueId());
-        if (session == null) {
-            return;
-        }
-
         Inventory top = event.getView().getTopInventory();
-        if (!top.equals(session.inventory())) {
+        ShulkerSession session = activeSessions.get(player.getUniqueId());
+        boolean isHandheldSession = session != null && top.equals(session.inventory());
+        boolean isPlacedShulker = !isHandheldSession && top.getType() == InventoryType.SHULKER_BOX;
+
+        if (!isHandheldSession && !isPlacedShulker) {
             return;
         }
 
         Inventory clicked = event.getClickedInventory();
-        int lockedSlot = session.lockedHotbarSlot();
 
-        // 1. 鎖定主手界伏盒槽位（點擊、數字鍵、換副手、雙擊收集）
-        if (clicked != null && clicked.equals(player.getInventory()) && event.getSlot() == lockedSlot) {
-            event.setCancelled(true);
-            return;
-        }
-        if (event.getClick() == ClickType.NUMBER_KEY && event.getHotbarButton() == lockedSlot) {
-            event.setCancelled(true);
-            return;
-        }
-        if (event.getAction() == InventoryAction.COLLECT_TO_CURSOR && isShulkerBox(event.getCursor())) {
-            event.setCancelled(true);
-            return;
+        // 1. 手持模式：鎖定主手界伏盒槽位（點擊、數字鍵、換副手、雙擊收集）
+        if (isHandheldSession) {
+            int lockedSlot = session.lockedHotbarSlot();
+            if (clicked != null && clicked.equals(player.getInventory()) && event.getSlot() == lockedSlot) {
+                event.setCancelled(true);
+                return;
+            }
+            if (event.getClick() == ClickType.NUMBER_KEY && event.getHotbarButton() == lockedSlot) {
+                event.setCancelled(true);
+                return;
+            }
+            if (event.getAction() == InventoryAction.COLLECT_TO_CURSOR && isBlockedInsideShulker(event.getCursor())) {
+                event.setCancelled(true);
+                return;
+            }
         }
 
-        // 2. 嚴格禁止把任何界伏盒放入 27 格界伏盒 GUI（防套娃；Slimefun 背包照常可放）
+        // 2. 嚴格禁止把界伏盒、已打包紙箱、ME 儲存元件、野餐籃／維度之家等重型嵌套容器放入界伏盒（涵蓋手持與放置式界伏盒）
+        ItemStack attemptedInsert = null;
         if (clicked != null && clicked.equals(top)) {
-            if (isShulkerBox(event.getCursor())) {
-                event.setCancelled(true);
-                return;
-            }
-            if (event.getClick() == ClickType.NUMBER_KEY) {
+            if (isBlockedInsideShulker(event.getCursor())) {
+                attemptedInsert = event.getCursor();
+            } else if (event.getClick() == ClickType.NUMBER_KEY) {
                 ItemStack hotbarItem = player.getInventory().getItem(event.getHotbarButton());
-                if (isShulkerBox(hotbarItem)) {
-                    event.setCancelled(true);
-                    return;
+                if (isBlockedInsideShulker(hotbarItem)) {
+                    attemptedInsert = hotbarItem;
                 }
-            }
-            if (event.getClick() == ClickType.SWAP_OFFHAND && isShulkerBox(player.getInventory().getItemInOffHand())) {
-                event.setCancelled(true);
-                return;
+            } else if (event.getClick() == ClickType.SWAP_OFFHAND
+                    && isBlockedInsideShulker(player.getInventory().getItemInOffHand())) {
+                attemptedInsert = player.getInventory().getItemInOffHand();
             }
         } else if (clicked != null && clicked.equals(player.getInventory())) {
-            if (event.isShiftClick() && isShulkerBox(event.getCurrentItem())) {
-                event.setCancelled(true);
+            if (event.isShiftClick() && isBlockedInsideShulker(event.getCurrentItem())) {
+                attemptedInsert = event.getCurrentItem();
+            }
+        }
+
+        if (attemptedInsert != null) {
+            event.setCancelled(true);
+            if (!isShulkerBox(attemptedInsert)) {
+                player.sendActionBar(BaseMenu.colorizeItemText("&c🛡 防套娃保護：禁止將已打包紙箱、ME 儲存元件或攜帶式容器放入界伏盒！"));
+                player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.6f, 1.2f);
             }
         }
     }
@@ -439,24 +449,72 @@ public final class ShulkerOpenInHandManager implements BridgeModule, Listener, C
         if (!(event.getWhoClicked() instanceof Player player)) {
             return;
         }
+        Inventory top = event.getView().getTopInventory();
         ShulkerSession session = activeSessions.get(player.getUniqueId());
-        if (session == null || !event.getView().getTopInventory().equals(session.inventory())) {
+        boolean isHandheldSession = session != null && top.equals(session.inventory());
+        boolean isPlacedShulker = !isHandheldSession && top.getType() == InventoryType.SHULKER_BOX;
+
+        if (!isHandheldSession && !isPlacedShulker) {
             return;
         }
 
-        boolean draggingShulker = isShulkerBox(event.getOldCursor());
+        boolean draggingBlocked = isBlockedInsideShulker(event.getOldCursor());
         for (int rawSlot : event.getRawSlots()) {
-            if (draggingShulker && rawSlot < SHULKER_SIZE) {
+            if (draggingBlocked && rawSlot < SHULKER_SIZE) {
                 event.setCancelled(true);
+                if (!isShulkerBox(event.getOldCursor())) {
+                    player.sendActionBar(BaseMenu.colorizeItemText("&c🛡 防套娃保護：禁止將已打包紙箱、ME 儲存元件或攜帶式容器放入界伏盒！"));
+                }
                 return;
             }
-            Inventory slotInv = event.getView().getInventory(rawSlot);
-            if (slotInv != null && slotInv.equals(player.getInventory())
-                    && event.getView().convertSlot(rawSlot) == session.lockedHotbarSlot()) {
-                event.setCancelled(true);
-                return;
+            if (isHandheldSession) {
+                Inventory slotInv = event.getView().getInventory(rawSlot);
+                if (slotInv != null && slotInv.equals(player.getInventory())
+                        && event.getView().convertSlot(rawSlot) == session.lockedHotbarSlot()) {
+                    event.setCancelled(true);
+                    return;
+                }
             }
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInventoryMoveIntoShulker(InventoryMoveItemEvent event) {
+        if (event.getDestination().getType() == InventoryType.SHULKER_BOX
+                && isBlockedInsideShulker(event.getItem())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * 判斷物品是否禁止放入界伏盒（防套娃與防重型 NBT 爆表）：
+     * 界伏盒本體、已打包紙箱（PDC + ID）、SlimeAEPlugin ME 儲存元件、DynaTech 野餐籃／維度之家與 FluffyMachines 攜帶容器。
+     */
+    private boolean isBlockedInsideShulker(@Nullable ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return false;
+        }
+        if (isShulkerBox(item)) {
+            return true;
+        }
+        var cardboard = plugin.getCardboardBoxModule();
+        if (cardboard != null && cardboard.isPackedCardboardBox(item)) {
+            return true;
+        }
+        if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+            try {
+                SlimefunItem sf = SlimefunItem.getByItem(item);
+                if (sf != null) {
+                    String addonName = sf.getAddon() != null ? sf.getAddon().getName() : null;
+                    if (CardboardBoxPolicy.isBlockedInShulkerSlimefunItem(
+                            sf.getId(), addonName, sf.getClass().getName())) {
+                        return true;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
