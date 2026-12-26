@@ -31,8 +31,9 @@ public final class FluxModels {
 
     /**
      * 單擊輪替限流檔位（J / sf-tick；0 代表不額外限流、使用伺服器封頂上限）。
+     * 支援最高 131,072 J/sf-tick（≈ 262K J/s），直接涵蓋 InfinityExpansion 無盡反應爐（120K J/sf-tick）與 SlimeAE 巨型基地。
      */
-    public static final int[] TRANSFER_LIMIT_PRESETS = {512, 2048, 4096, 8192, 16384, 0};
+    public static final int[] TRANSFER_LIMIT_PRESETS = {512, 2048, 8192, 32768, 65536, 131072, 0};
 
     private FluxModels() {
     }

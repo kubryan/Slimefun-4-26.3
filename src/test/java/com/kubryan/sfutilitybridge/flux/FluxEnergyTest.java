@@ -161,5 +161,22 @@ class FluxEnergyTest {
         point.setLoopWarning(true);
         String loopHud = JadeHudManager.formatFluxHudSuffix(point, net, NetworkRuntimeState.ACTIVE, 500_000L);
         assertTrue(loopHud.contains("同網迴路"));
+
+        // Plug 單機 6 面直抽 HUD 標記與終局高通量檔位（適配 InfinityExpansion 120K J/sf-tick 反應爐）
+        FluxNode plug = new FluxNode("world:10,64,10", "world", 10, 64, 10,
+                FluxNodeType.PLUG, owner, netId, "無盡反應爐直抽", true, 50, 0);
+        plug.setDirectChargeMode(true);
+        plug.recordTickTransfer(120_000, 2.0);
+        String plugHud = JadeHudManager.formatFluxHudSuffix(plug, net, NetworkRuntimeState.ACTIVE, 5_000_000L);
+        assertTrue(plugHud.contains("直抽"));
+        assertTrue(plugHud.contains("240.0K J/s"));
+
+        // 驗證終局 131,072 檔位存在且單節點可完整承接 120K J/sf-tick
+        assertTrue(java.util.Arrays.stream(FluxModels.TRANSFER_LIMIT_PRESETS).anyMatch(v -> v == 131072));
+        Map<String, Integer> reactorAlloc = FluxAllocationEngine.allocateByPriority(
+                List.of(new NodeRequest("w:reactor", 100, 120_000, FluxAllocationEngine.resolveEffectiveLimit(0, 131_072))),
+                5_000_000L
+        );
+        assertEquals(120_000, reactorAlloc.get("w:reactor"));
     }
 }

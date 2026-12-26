@@ -79,6 +79,7 @@ public final class FluxSlimefunRegistry {
                 manager.getPlugMaterial(),
                 "&a&l通量輸入點",
                 "&7接入發電端 Slimefun 能源網，將電力抽入無線網路",
+                "&7無能源調節器時自動啟用 &f6 面鄰接直抽發電機／電容",
                 "&7單節點上限 &b" + maxRateLabel + " &7｜ 支援優先級與限流",
                 "&7運作收電時自動點亮指示燈；拆下還原為可堆疊方塊",
                 "",

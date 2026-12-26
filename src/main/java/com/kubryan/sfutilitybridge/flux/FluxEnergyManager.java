@@ -95,8 +95,8 @@ public final class FluxEnergyManager implements BridgeModule, Listener {
     private boolean enabled = true;
     private int maxNetworksPerPlayer = 5;
     private int maxNodesPerNetwork = 64;
-    private long networkBufferCapacity = 500_000L;
-    private int maxTransferPerTick = 16_384;
+    private long networkBufferCapacity = 5_000_000L;
+    private int maxTransferPerTick = 131_072;
     private boolean requireControllerChunkLoaded = false;
     private boolean allowAdjacentDirectCharge = true;
     private Material controllerMaterial = Material.SCULK_CATALYST;
@@ -164,8 +164,8 @@ public final class FluxEnergyManager implements BridgeModule, Listener {
             enabled = true;
             maxNetworksPerPlayer = 5;
             maxNodesPerNetwork = 64;
-            networkBufferCapacity = 500_000L;
-            maxTransferPerTick = 16_384;
+            networkBufferCapacity = 5_000_000L;
+            maxTransferPerTick = 131_072;
             requireControllerChunkLoaded = false;
             allowAdjacentDirectCharge = true;
             controllerMaterial = Material.SCULK_CATALYST;
@@ -176,8 +176,8 @@ public final class FluxEnergyManager implements BridgeModule, Listener {
         enabled = sec.getBoolean("enabled", true);
         maxNetworksPerPlayer = Math.max(1, sec.getInt("max-networks-per-player", 5));
         maxNodesPerNetwork = Math.max(2, sec.getInt("max-nodes-per-network", 64));
-        networkBufferCapacity = Math.max(10_000L, sec.getLong("network-buffer-capacity", 500_000L));
-        maxTransferPerTick = Math.max(64, sec.getInt("max-transfer-per-tick", 16_384));
+        networkBufferCapacity = Math.max(10_000L, sec.getLong("network-buffer-capacity", 5_000_000L));
+        maxTransferPerTick = Math.max(64, sec.getInt("max-transfer-per-tick", 131_072));
         requireControllerChunkLoaded = sec.getBoolean("require-controller-chunk-loaded", false);
         allowAdjacentDirectCharge = sec.getBoolean("allow-adjacent-direct-charge", true);
 
@@ -1044,6 +1044,8 @@ public final class FluxEnergyManager implements BridgeModule, Listener {
 
         // 先清除上個 tick 未被 EnergyNet 領走的殘餘預配額（不扣池，零損耗）
         pendingEnergyNetGrants.clear();
+        // 防刷電守衛：每座無能源網之獨立發電機每個 sf-tick 最多被直抽呼叫 getGeneratedOutput 一次
+        Set<String> polledStandaloneGenerators = new HashSet<>();
 
         // 2. 逐條網路執行收電（Plug）與分電（Point）
         for (FluxNetwork net : networksById.values()) {
@@ -1075,9 +1077,10 @@ public final class FluxEnergyManager implements BridgeModule, Listener {
             Set<EnergyNet> plugEnergyNets = Collections.newSetFromMap(new IdentityHashMap<>());
             Map<EnergyNet, List<FluxNode>> sameNetPlugsInEnergyNet = new IdentityHashMap<>();
 
-            // --- Phase A: Plug 收電 ---
+            // --- Phase A: Plug 收電（模式 A：能源網收電 / 模式 B：無調節器時 6 面直抽旁邊發電機＆電容） ---
             List<NodeRequest> plugOffers = new ArrayList<>();
             Map<String, LoadedPlugContext> loadedPlugMap = new HashMap<>();
+            List<LoadedPlugContext> directPullPlugs = new ArrayList<>();
 
             for (FluxNode plug : plugs) {
                 plug.setLoopWarning(false);
@@ -1094,31 +1097,78 @@ public final class FluxEnergyManager implements BridgeModule, Listener {
                     continue;
                 }
                 EnergyNet eNet = EnergyNet.getNetworkFromLocation(loc);
+                int effLimit = FluxAllocationEngine.resolveEffectiveLimit(plug.getTransferLimit(), maxTransferPerTick);
                 if (eNet != null) {
                     plugEnergyNets.add(eNet);
                     sameNetPlugsInEnergyNet.computeIfAbsent(eNet, k -> new ArrayList<>()).add(plug);
-                }
-
-                int charge = plugComp.getCharge(loc);
-                int effLimit = FluxAllocationEngine.resolveEffectiveLimit(plug.getTransferLimit(), maxTransferPerTick);
-                loadedPlugMap.put(plug.getBlockKey(), new LoadedPlugContext(plug, loc, plugComp));
-                if (charge > 0 && effLimit > 0) {
-                    plugOffers.add(new NodeRequest(plug.getBlockKey(), plug.getPriority(), charge, effLimit));
+                    plug.setDirectChargeMode(false);
+                    int charge = plugComp.getCharge(loc);
+                    loadedPlugMap.put(plug.getBlockKey(), new LoadedPlugContext(plug, loc, plugComp, false, effLimit));
+                    if (charge > 0 && effLimit > 0) {
+                        plugOffers.add(new NodeRequest(plug.getBlockKey(), plug.getPriority(), charge, effLimit));
+                    }
+                } else if (allowAdjacentDirectCharge && effLimit > 0) {
+                    plug.setDirectChargeMode(true);
+                    LoadedPlugContext dCtx = new LoadedPlugContext(plug, loc, plugComp, true, effLimit);
+                    directPullPlugs.add(dCtx);
+                    // 若 Plug 自身快取尚有殘餘電量也納入優先收電
+                    int selfCharge = plugComp.getCharge(loc);
+                    if (selfCharge > 0) {
+                        loadedPlugMap.put(plug.getBlockKey(), dCtx);
+                        plugOffers.add(new NodeRequest(plug.getBlockKey(), plug.getPriority(), selfCharge, effLimit));
+                    }
+                } else {
+                    plug.setDirectChargeMode(false);
+                    plug.recordTickTransfer(0, sfTicksPerSec);
+                    updateBulbLitState(loc.getBlock(), false);
                 }
             }
 
             long remainingSpace = Math.max(0L, networkBufferCapacity - net.getBufferEnergy());
             Map<String, Integer> plugTakes = FluxAllocationEngine.allocateByPriority(plugOffers, remainingSpace);
             long tickInputTotal = 0L;
+            Map<String, Integer> plugTransferredMap = new HashMap<>();
             for (LoadedPlugContext ctx : loadedPlugMap.values()) {
                 int take = plugTakes.getOrDefault(ctx.node().getBlockKey(), 0);
                 if (take > 0) {
                     ctx.component().removeCharge(ctx.location(), take);
                     net.setBufferEnergy(Math.min(networkBufferCapacity, net.getBufferEnergy() + take));
                     tickInputTotal += take;
+                    plugTransferredMap.merge(ctx.node().getBlockKey(), take, Integer::sum);
                 }
-                ctx.node().recordTickTransfer(take, sfTicksPerSec);
-                updateBulbLitState(ctx.location().getBlock(), take > 0);
+                if (!ctx.directMode()) {
+                    ctx.node().recordTickTransfer(take, sfTicksPerSec);
+                    updateBulbLitState(ctx.location().getBlock(), take > 0);
+                }
+            }
+
+            // 模式 B：對無能源網之 Plug 按優先級 6 面直抽相鄰發電機（風車／水車／EcoPower／無盡太陽能＆反應爐）與電容
+            if (!directPullPlugs.isEmpty()) {
+                directPullPlugs.sort((a, b) -> Integer.compare(b.node().getPriority(), a.node().getPriority()));
+                for (LoadedPlugContext ctx : directPullPlugs) {
+                    int alreadyPulled = plugTransferredMap.getOrDefault(ctx.node().getBlockKey(), 0);
+                    int nodeBudget = Math.max(0, ctx.effectiveLimit() - alreadyPulled);
+                    long netSpace = Math.max(0L, networkBufferCapacity - net.getBufferEnergy());
+                    int maxTake = (int) Math.min(nodeBudget, netSpace);
+                    int directPulled = 0;
+                    if (maxTake > 0) {
+                        directPulled = pullFromAdjacentGenerators(
+                                ctx.location().getBlock(),
+                                maxTake,
+                                polledStandaloneGenerators,
+                                plugEnergyNets,
+                                sameNetPlugsInEnergyNet,
+                                ctx.node()
+                        );
+                        if (directPulled > 0) {
+                            net.setBufferEnergy(Math.min(networkBufferCapacity, net.getBufferEnergy() + directPulled));
+                            tickInputTotal += directPulled;
+                        }
+                    }
+                    int totalNodePulled = alreadyPulled + directPulled;
+                    ctx.node().recordTickTransfer(totalNodePulled, sfTicksPerSec);
+                    updateBulbLitState(ctx.location().getBlock(), totalNodePulled > 0);
+                }
             }
 
             // --- Phase B: Point 需求蒐集（模式 A：能源網 / 模式 B：單機 6 面直充） ---
@@ -1325,6 +1375,94 @@ public final class FluxEnergyManager implements BridgeModule, Listener {
         return demand;
     }
 
+    /**
+     * 通量輸入點（Plug）無能源調節器時之 6 面鄰接直抽邏輯：
+     * <ul>
+     *     <li>支援本服風車／水車（{@code SFU_WINDMILL_CORE} / {@code SFU_WATERWHEEL_CORE}）、EcoPower、InfinityExpansion 等所有 {@link EnergyNetProvider} 發電機與獨立電容。</li>
+     *     <li>嚴格防刷電：僅於目標發電機本身無能源網（{@code EnergyNet == null}）且尚未於本 tick 被輪詢過（{@code polledStandaloneGenerators}）時呼叫 {@code getGeneratedOutput}，絕不雙倍發電。</li>
+     *     <li>嚴格防空燒燃料：僅於外層確認無線網路緩衝尚有餘量（{@code maxTake > 0}）時才進入直抽，超出本 tick 上限之餘電回存至發電機自身電容。</li>
+     * </ul>
+     */
+    private int pullFromAdjacentGenerators(
+            Block plugBlock,
+            int maxTake,
+            Set<String> polledStandaloneGenerators,
+            Set<EnergyNet> plugEnergyNets,
+            Map<EnergyNet, List<FluxNode>> sameNetPlugsInEnergyNet,
+            FluxNode plugNode
+    ) {
+        int remaining = maxTake;
+        int totalPulled = 0;
+        for (BlockFace face : SIX_FACES) {
+            if (remaining <= 0) {
+                break;
+            }
+            Block adj = plugBlock.getRelative(face);
+            SlimefunItem sf = BlockStorage.check(adj);
+            if (sf == null) {
+                continue;
+            }
+            String id = sf.getId();
+            if (FluxModels.PLUG_ID.equals(id) || FluxModels.POINT_ID.equals(id) || FluxModels.CONTROLLER_ID.equals(id)) {
+                continue;
+            }
+            Location adjLoc = adj.getLocation();
+            EnergyNet adjNet = EnergyNet.getNetworkFromLocation(adjLoc);
+            if (adjNet != null) {
+                // 若相鄰發電機／電容隸屬於某個 Slimefun 能源網，納入迴路檢查集合防跨一格回流
+                plugEnergyNets.add(adjNet);
+                sameNetPlugsInEnergyNet.computeIfAbsent(adjNet, k -> new ArrayList<>()).add(plugNode);
+            }
+
+            if (sf instanceof EnergyNetProvider provider) {
+                // 1. 先抽取發電機自身快取電量
+                if (provider.getCapacity() > 0) {
+                    int stored = Math.max(0, provider.getCharge(adjLoc));
+                    int takeStored = Math.min(remaining, stored);
+                    if (takeStored > 0) {
+                        provider.removeCharge(adjLoc, takeStored);
+                        remaining -= takeStored;
+                        totalPulled += takeStored;
+                    }
+                }
+                // 2. 若該發電機未接能源調節器，且本 tick 尚未被其他 Plug 輪詢，安全直抽其即時發電輸出
+                if (remaining > 0 && adjNet == null) {
+                    String adjKey = FluxModels.makeBlockKey(adjLoc);
+                    if (polledStandaloneGenerators.add(adjKey)) {
+                        try {
+                            me.mrCookieSlime.CSCoreLibPlugin.Configuration.Config data = BlockStorage.getLocationInfo(adjLoc);
+                            if (data != null) {
+                                int generated = Math.max(0, provider.getGeneratedOutput(adjLoc, data));
+                                if (generated > 0) {
+                                    int takeGen = Math.min(remaining, generated);
+                                    remaining -= takeGen;
+                                    totalPulled += takeGen;
+                                    int leftover = generated - takeGen;
+                                    if (leftover > 0 && provider.getCapacity() > 0) {
+                                        provider.addCharge(adjLoc, leftover);
+                                    }
+                                }
+                            }
+                        } catch (Throwable ignored) {
+                            // 防呆：個別擴充發電機若於獨立模式拋例外不中斷整體排程
+                        }
+                    }
+                }
+            } else if (sf instanceof EnergyNetComponent comp
+                    && comp.getEnergyComponentType() == EnergyNetComponentType.CAPACITOR
+                    && comp.getCapacity() > 0) {
+                int stored = Math.max(0, comp.getCharge(adjLoc));
+                int takeStored = Math.min(remaining, stored);
+                if (takeStored > 0) {
+                    comp.removeCharge(adjLoc, takeStored);
+                    remaining -= takeStored;
+                    totalPulled += takeStored;
+                }
+            }
+        }
+        return totalPulled;
+    }
+
     private List<AdjacentTarget> scanAdjacentDirectChargeTargets(Block pointBlock) {
         List<AdjacentTarget> list = new ArrayList<>();
         for (BlockFace face : SIX_FACES) {
@@ -1480,7 +1618,13 @@ public final class FluxEnergyManager implements BridgeModule, Listener {
 
     // ==================== 內部 Context Record ====================
 
-    private record LoadedPlugContext(FluxNode node, Location location, EnergyNetComponent component) {
+    private record LoadedPlugContext(
+            FluxNode node,
+            Location location,
+            EnergyNetComponent component,
+            boolean directMode,
+            int effectiveLimit
+    ) {
     }
 
     private record AdjacentTarget(Location location, EnergyNetComponent component, int deficit) {

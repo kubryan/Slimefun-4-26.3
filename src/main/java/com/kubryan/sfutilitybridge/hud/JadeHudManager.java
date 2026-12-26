@@ -1503,8 +1503,10 @@ public class JadeHudManager implements Listener {
             return netTag + " &8| &7節點已停用";
         }
         if (node.getNodeType() == com.kubryan.sfutilitybridge.flux.FluxModels.FluxNodeType.PLUG) {
+            String pullTag = node.isDirectChargeMode() ? " &8(&b直抽&8)" : "";
             return netTag
                     + " &8| &a輸入 +" + com.kubryan.sfutilitybridge.flux.FluxModels.formatRate(node.getTransferJPerSec())
+                    + pullTag
                     + " &8| &7優先 &e" + node.getPriority();
         }
         String modeTag = node.isDirectChargeMode() ? " &8(&b直充&8)" : "";

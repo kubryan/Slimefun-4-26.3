@@ -82,20 +82,20 @@ chunk-loader:
     GOLDEN_APPLE: 1200
     ENCHANTED_GOLDEN_APPLE: 7200
 
-# 通量無線電力網路（仿 Flux Networks，跨世界 0% 損耗、強制總控制台、支援能源網＋單機 6 面直充）
+# 通量無線電力網路（仿 Flux Networks，跨世界 0% 損耗、強制總控制台、支援能源網＋單機 6 面直抽／直充）
 flux-energy:
   enabled: true
   # 每位玩家最多可建立幾條無線電力網路
   max-networks-per-player: 5
   # 單一網路最多可綁定的輸入點（Plug）與輸出點（Point）總數
   max-nodes-per-network: 64
-  # 單網路內建緩衝電量池上限（J，預設 500,000 J 原版平衡）
-  network-buffer-capacity: 500000
-  # 單節點每 Slimefun tick（約 0.5 秒）最高傳輸上限（J，預設 16,384 ≈ 32.7K J/s）
-  max-transfer-per-tick: 16384
+  # 單網路內建緩衝電量池上限（J，預設 5,000,000 J，適配 InfinityExpansion 無盡反應爐與 SlimeAE 巨型基地）
+  network-buffer-capacity: 5000000
+  # 單節點每 Slimefun tick（約 0.5 秒）最高傳輸上限（J，預設 131,072 ≈ 262.1K J/s）
+  max-transfer-per-tick: 131072
   # 是否強制總控制台所在區塊必須保持載入才運作（false = 只要總控制台存在且開啟即運作）
   require-controller-chunk-loaded: false
-  # 是否允許 Point 在周圍沒有能源調節器時自動 6 面鄰接直充單台機器
+  # 是否允許 Plug／Point 在周圍沒有能源調節器時自動 6 面鄰接直抽發電機／直充機器
   allow-adjacent-direct-charge: true
   # 原版完整方塊外觀材質（零爆炸風險、與儲物／傳送門／區塊加載器零撞塊，可自訂覆寫）
   materials:

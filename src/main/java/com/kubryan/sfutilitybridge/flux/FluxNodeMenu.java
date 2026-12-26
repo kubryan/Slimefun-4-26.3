@@ -109,6 +109,8 @@ public final class FluxNodeMenu extends BaseMenu {
         statusLore.add("&7即時流量：" + ratePrefix + FluxModels.formatRate(node.getTransferJPerSec()));
         if (node.getNodeType() == FluxNodeType.POINT) {
             statusLore.add("&7供電模式：" + (node.isDirectChargeMode() ? "&b單機 6 面直充" : "&a能源網自動供電"));
+        } else if (node.getNodeType() == FluxNodeType.PLUG) {
+            statusLore.add("&7收電模式：" + (node.isDirectChargeMode() ? "&b單機 6 面直抽發電機／電容" : "&a能源網自動收電"));
         }
         if (node.isLoopWarning()) {
             statusLore.add("");
