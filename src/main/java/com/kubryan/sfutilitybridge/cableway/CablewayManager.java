@@ -1467,50 +1467,83 @@ public final class CablewayManager implements Listener, BridgeModule {
     }
 
     private void pullCargoFromStation(CablewayLine line, Block stationBlock, CargoRuntime cr) {
-        // 優先從緊鄰的箱子／木桶拉取最多 27 格（驗證路線主人於該箱子處具領地 CONTAINER 權限，防跨界偷箱！）
+        // 從緊鄰的原版箱／木桶／蓬鬆大木桶／無盡儲存單元／Networks 量子儲存／黏液多格箱無損裝貨至 27 格吊籃（驗證領地 CONTAINER 權限）
         for (BlockFace face : ALL_FACES) {
+            if (!hasCargoFreeCapacity(cr.slots())) {
+                return;
+            }
             Block adj = stationBlock.getRelative(face);
-            if (!isVanillaCargoContainer(adj)) continue;
             if (!canOwnerAccessContainer(line.ownerUuid(), adj.getLocation())) continue;
-            Container container = (Container) adj.getState();
-            Inventory inv = container.getInventory();
-            for (int i = 0; i < inv.getSize(); i++) {
-                ItemStack st = inv.getItem(i);
-                if (st == null || st.getType().isAir() || st.getAmount() <= 0) continue;
-                int left = mergeIntoCargoSlots(cr.slots(), st.clone());
-                if (left == 0) {
-                    inv.setItem(i, null);
-                } else if (left < st.getAmount()) {
-                    st.setAmount(left);
-                    inv.setItem(i, st);
-                    return;
-                }
+            com.kubryan.sfutilitybridge.storage.AdjacentStorageBridge.pullFromBlock(
+                    plugin,
+                    adj,
+                    template -> computeCargoCapacityFor(cr.slots(), template),
+                    pulled -> {
+                        int left = mergeIntoCargoSlots(cr.slots(), pulled.clone());
+                        if (left <= 0) return null;
+                        ItemStack rem = pulled.clone();
+                        rem.setAmount(left);
+                        return rem;
+                    }
+            );
+        }
+    }
+
+    private static boolean hasCargoFreeCapacity(ItemStack[] slots) {
+        for (ItemStack s : slots) {
+            if (s == null || s.getType().isAir() || s.getAmount() < Math.max(1, s.getMaxStackSize())) {
+                return true;
             }
         }
+        return false;
+    }
+
+    private static int computeCargoCapacityFor(ItemStack[] slots, ItemStack template) {
+        int maxStack = Math.max(1, template.getMaxStackSize());
+        int cap = 0;
+        for (ItemStack s : slots) {
+            if (s == null || s.getType().isAir()) {
+                cap += maxStack;
+            } else if (s.isSimilar(template) && s.getAmount() < maxStack) {
+                cap += (maxStack - s.getAmount());
+            }
+        }
+        return cap;
     }
 
     private void pushCargoToStation(CablewayLine line, Block stationBlock, CargoRuntime cr) {
         StorageNetworkManager storageMgr = plugin.getStorageNetworkManager();
+        List<Block> directStorageBlocks = new ArrayList<>(ALL_FACES.length);
+        List<Block> networkConductors = new ArrayList<>(2);
+        for (BlockFace face : ALL_FACES) {
+            Block adj = stationBlock.getRelative(face);
+            if (!canOwnerAccessContainer(line.ownerUuid(), adj.getLocation())) continue;
+            if (storageMgr != null && storageMgr.isEnabled() && isStorageConductor(adj)) {
+                networkConductors.add(adj);
+            } else {
+                directStorageBlocks.add(adj);
+            }
+        }
+
         ItemStack[] slots = cr.slots();
         for (int i = 0; i < slots.length; i++) {
             ItemStack st = slots[i];
             if (st == null || st.getType().isAir() || st.getAmount() <= 0) continue;
             ItemStack remaining = st.clone();
 
-            for (BlockFace face : ALL_FACES) {
+            // 1. 優先推入緊鄰之簡易儲物網路
+            for (Block cond : networkConductors) {
                 if (remaining == null || remaining.getType().isAir() || remaining.getAmount() <= 0) break;
-                Block adj = stationBlock.getRelative(face);
-                if (!canOwnerAccessContainer(line.ownerUuid(), adj.getLocation())) continue;
-                if (storageMgr != null && storageMgr.isEnabled() && isStorageConductor(adj)) {
-                    var net = storageMgr.scanNetwork(adj);
-                    if (net != null) {
-                        remaining = storageMgr.insertItem(net, remaining);
-                    }
-                } else if (isVanillaCargoContainer(adj)) {
-                    Container container = (Container) adj.getState();
-                    Map<Integer, ItemStack> overflow = container.getInventory().addItem(remaining);
-                    remaining = overflow.isEmpty() ? null : overflow.values().iterator().next();
+                var net = storageMgr.scanNetwork(cond);
+                if (net != null) {
+                    remaining = storageMgr.insertItem(net, remaining);
                 }
+            }
+            // 2. 其次四階段安全推入原版箱／蓬鬆大木桶／無盡儲存／Networks 量子儲存／黏液多格箱
+            if (remaining != null && !remaining.getType().isAir() && remaining.getAmount() > 0 && !directStorageBlocks.isEmpty()) {
+                remaining = com.kubryan.sfutilitybridge.storage.AdjacentStorageBridge.pushToBlocks(
+                        plugin, directStorageBlocks, remaining, null, true
+                );
             }
             slots[i] = (remaining != null && !remaining.getType().isAir() && remaining.getAmount() > 0) ? remaining : null;
         }

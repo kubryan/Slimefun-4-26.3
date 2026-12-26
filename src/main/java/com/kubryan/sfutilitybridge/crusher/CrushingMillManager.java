@@ -816,46 +816,53 @@ public final class CrushingMillManager implements Listener, BridgeModule {
     }
 
     /**
-     * 從頂部進料口上方（Y+2 與 Y+3）的箱子／木桶自動吸取合法原料（兼容 Networks / SlimeAE / FluffyMachines）。
+     * 從頂部進料口上方（Y+2 與 Y+3）的箱子／木桶／蓬鬆大木桶／無盡儲存單元／Networks 量子儲存／黏液多格箱自動吸取合法原料。
      */
     private void pullInputsFromTopContainers(CrushingMillRecord rec, Block core) {
-        int pullBudget = rec.hasUpgrade(CrushingUpgradeType.OVERCLOCK) ? 24 : 8;
+        final int[] pullBudget = {rec.hasUpgrade(CrushingUpgradeType.OVERCLOCK) ? 24 : 8};
         for (int dy : new int[]{2, 3}) {
+            if (pullBudget[0] <= 0) break;
             Block top = core.getRelative(0, dy, 0);
-            if (!isVanillaStorageBlock(top.getType())) continue;
             if (!canAccessContainer(rec, top)) continue;
-            if (!(top.getState(false) instanceof Container container)) continue;
 
-            Inventory inv = container.getInventory();
-            for (int i = 0; i < inv.getSize() && pullBudget > 0; i++) {
-                ItemStack s = inv.getItem(i);
-                if (s == null || s.getType().isAir() || s.getAmount() <= 0) continue;
-                if (!isAcceptedInput(s, rec.mode())) continue;
-
-                int compMult = getCompressedMultiplier(s);
-                if (compMult > 0) {
-                    // 每次最多拆 1 顆壓縮圓石進佇列（僅當佇列 < 50,000 時才繼續吸）
-                    if (rec.pendingCobbleQueue() < 50_000L) {
-                        s.setAmount(s.getAmount() - 1);
-                        inv.setItem(i, s.getAmount() > 0 ? s : null);
-                        rec.addPendingCobble(compMult);
-                        pullBudget = 0;
+            com.kubryan.sfutilitybridge.storage.AdjacentStorageBridge.pullFromBlock(
+                    plugin,
+                    top,
+                    template -> {
+                        if (pullBudget[0] <= 0 || !isAcceptedInput(template, rec.mode())) {
+                            return 0;
+                        }
+                        int compMult = getCompressedMultiplier(template);
+                        if (compMult > 0) {
+                            return rec.pendingCobbleQueue() < 50_000L ? 1 : 0;
+                        }
+                        return pullBudget[0];
+                    },
+                    pulled -> {
+                        int compMult = getCompressedMultiplier(pulled);
+                        if (compMult > 0) {
+                            if (rec.pendingCobbleQueue() < 50_000L) {
+                                rec.addPendingCobble(compMult);
+                                pullBudget[0] = 0;
+                                rec.markDirty();
+                                if (pulled.getAmount() > 1) {
+                                    ItemStack rem = pulled.clone();
+                                    rem.setAmount(pulled.getAmount() - 1);
+                                    return rem;
+                                }
+                                return null;
+                            }
+                            return pulled;
+                        }
+                        ItemStack leftover = AgroMachineService.insertIntoSlotArray(rec.inputSlots(), pulled);
+                        int taken = pulled.getAmount() - (leftover != null ? leftover.getAmount() : 0);
+                        if (taken > 0) {
+                            pullBudget[0] = Math.max(0, pullBudget[0] - taken);
+                            rec.markDirty();
+                        }
+                        return leftover;
                     }
-                    continue;
-                }
-
-                int take = Math.min(pullBudget, s.getAmount());
-                ItemStack piece = s.clone();
-                piece.setAmount(take);
-                ItemStack leftover = AgroMachineService.insertIntoSlotArray(rec.inputSlots(), piece);
-                int taken = take - (leftover != null ? leftover.getAmount() : 0);
-                if (taken > 0) {
-                    s.setAmount(s.getAmount() - taken);
-                    inv.setItem(i, s.getAmount() > 0 ? s : null);
-                    pullBudget -= taken;
-                    rec.markDirty();
-                }
-            }
+            );
         }
     }
 
@@ -876,28 +883,26 @@ public final class CrushingMillManager implements Listener, BridgeModule {
     }
 
     /**
-     * 優先推送成品至「正下方（Y-2）」以及「底盤四周緊貼（Y-1 外側，dx=±3 或 dz=±3）」的箱子／木桶，絕不碰頂部進料箱。
+     * 優先推送成品至「正下方（Y-2）」以及「底盤四周緊貼（Y-1 外側，dx=±3 或 dz=±3）」的
+     * 原版箱／木桶／蓬鬆大木桶／無盡儲存單元／Networks 量子儲存／黏液多格箱，絕不碰頂部進料箱。
      */
     private @Nullable ItemStack pushToOutputContainers(CrushingMillRecord rec, Block core, ItemStack item) {
-        ItemStack remaining = item.clone();
         int[][] offsets = {
                 {0, -2, 0},
                 {0, -1, 3}, {0, -1, -3}, {3, -1, 0}, {-3, -1, 0},
                 {0, 0, 1}, {0, 0, -1}, {1, 0, 0}, {-1, 0, 0}
         };
+        List<Block> candidates = new ArrayList<>(offsets.length);
         for (int[] off : offsets) {
-            Block target = core.getRelative(off[0], off[1], off[2]);
-            if (!isVanillaStorageBlock(target.getType())) continue;
-            if (!canAccessContainer(rec, target)) continue;
-            if (target.getState(false) instanceof Container container) {
-                HashMap<Integer, ItemStack> overflow = container.getInventory().addItem(remaining);
-                if (overflow.isEmpty()) {
-                    return null;
-                }
-                remaining = overflow.values().iterator().next();
-            }
+            candidates.add(core.getRelative(off[0], off[1], off[2]));
         }
-        return remaining;
+        return com.kubryan.sfutilitybridge.storage.AdjacentStorageBridge.pushToBlocks(
+                plugin,
+                candidates,
+                item,
+                b -> canAccessContainer(rec, b),
+                true
+        );
     }
 
     private boolean canAccessContainer(CrushingMillRecord rec, Block containerBlock) {

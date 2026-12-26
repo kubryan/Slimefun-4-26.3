@@ -1619,29 +1619,23 @@ public final class AgroMachineService implements Listener {
         if (item == null || item.getType().isAir() || item.getAmount() <= 0) {
             return;
         }
-        ItemStack remaining = item.clone();
-
-        // 1. 優先輸出至相鄰箱子／木桶（驗證領地 CONTAINER 權限防跨界塞箱）
+        // 1. 優先輸出至相鄰原版箱／木桶／界伏盒與黏液擴充儲物（蓬鬆桶／無盡儲存／量子儲存／黏液多格箱），驗證領地 CONTAINER 權限
+        List<Block> neighbors = new ArrayList<>(ALL_FACES.length);
         for (BlockFace face : ALL_FACES) {
-            Block nb = center.getRelative(face);
-            Material mat = nb.getType();
-            if (mat == Material.CHEST || mat == Material.TRAPPED_CHEST || mat == Material.BARREL) {
-                if (!canAffectLocation(rec, nb.getLocation(), LandFlag.CONTAINER)) {
-                    continue;
-                }
-                if (nb.getState() instanceof Container container) {
-                    Inventory inv = container.getInventory();
-                    HashMap<Integer, ItemStack> overflow = inv.addItem(remaining);
-                    if (overflow.isEmpty()) {
-                        return;
-                    }
-                    remaining = overflow.values().iterator().next();
-                }
-            }
+            neighbors.add(center.getRelative(face));
         }
+        ItemStack remaining = com.kubryan.sfutilitybridge.storage.AdjacentStorageBridge.pushToBlocks(
+                plugin,
+                neighbors,
+                item,
+                nb -> canAffectLocation(rec, nb.getLocation(), LandFlag.CONTAINER),
+                true
+        );
 
-        // 2. 沒有相鄰箱子或箱子滿，放入內建 9 格輸出槽
-        insertIntoSlotArray(rec.getOutputSlots(), remaining);
+        // 2. 沒有相鄰容器或容器皆滿，放入內建 9 格輸出槽
+        if (remaining != null && !remaining.getType().isAir() && remaining.getAmount() > 0) {
+            insertIntoSlotArray(rec.getOutputSlots(), remaining);
+        }
     }
 
     public static ItemStack insertIntoSlotArray(ItemStack[] slots, ItemStack toInsert) {

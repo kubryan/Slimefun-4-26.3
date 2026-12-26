@@ -815,7 +815,7 @@ public final class ChunkDestroyerManager implements Listener, BridgeModule {
     }
 
     private boolean canAcceptDrops(DestroyerMachine m, Block coreBlock, List<ItemStack> drops) {
-        // 模擬檢查內建 27 格輸出槽是否放得下，或 T3+ 外接容器／儲物網路有空位
+        // 模擬檢查內建 27 格輸出槽是否放得下，或 T3+ 外接原版容器／黏液大桶／儲物網路有空位
         if (canFitAllInSlots(m.outputSlots(), drops)) {
             return true;
         }
@@ -825,17 +825,15 @@ public final class ChunkDestroyerManager implements Listener, BridgeModule {
                 if (!canAccessExternalContainer(m.ownerUuid(), neighbor.getLocation())) {
                     continue;
                 }
-                if (isPushableVanillaChest(neighbor)) {
-                    Container c = (Container) neighbor.getState();
-                    if (c.getInventory().firstEmpty() >= 0) {
+                if (storageMgr != null && storageMgr.isEnabled() && isStorageNetworkConductor(neighbor)) {
+                    StorageNetworkManager.StorageNetwork net = storageMgr.scanNetwork(neighbor);
+                    if (net != null && (net.usedSlots() < net.totalSlots()
+                            || com.kubryan.sfutilitybridge.storage.AdjacentStorageBridge.canAnyEndpointAccept(net.endpoints(), drops, true))) {
                         return true;
                     }
                 }
-                if (storageMgr != null && storageMgr.isEnabled() && isStorageNetworkConductor(neighbor)) {
-                    StorageNetworkManager.StorageNetwork net = storageMgr.scanNetwork(neighbor);
-                    if (net != null && net.usedSlots() < net.totalSlots()) {
-                        return true;
-                    }
+                if (com.kubryan.sfutilitybridge.storage.AdjacentStorageBridge.canBlockAcceptAny(plugin, neighbor, drops, true)) {
+                    return true;
                 }
             }
         }
@@ -845,9 +843,10 @@ public final class ChunkDestroyerManager implements Listener, BridgeModule {
     private void routeDrop(DestroyerMachine m, Block coreBlock, ItemStack drop) {
         ItemStack remaining = drop.clone();
 
-        // T3+ 優先推入緊鄰之簡易儲物網路或原版箱子／木桶（驗證領地 CONTAINER 權限防止跨界塞箱）
+        // T3+ 優先推入緊鄰之簡易儲物網路，其次四階段安全寫入原版箱／蓬鬆大木桶／無盡儲存／Networks 量子儲存／黏液多格箱
         if (m.tier().supportsExternalPush()) {
             StorageNetworkManager storageMgr = plugin.getStorageNetworkManager();
+            List<Block> directStorageBlocks = new ArrayList<>();
             for (Block neighbor : ChunkDestroyerStructure.getExternalNeighborBlocks(coreBlock)) {
                 if (remaining == null || remaining.getType().isAir() || remaining.getAmount() <= 0) {
                     return;
@@ -860,12 +859,14 @@ public final class ChunkDestroyerManager implements Listener, BridgeModule {
                     if (net != null) {
                         remaining = storageMgr.insertItem(net, remaining);
                     }
-                } else if (isPushableVanillaChest(neighbor)) {
-                    Container c = (Container) neighbor.getState();
-                    Inventory inv = c.getInventory();
-                    Map<Integer, ItemStack> left = inv.addItem(remaining);
-                    remaining = left.isEmpty() ? null : left.values().iterator().next();
+                } else {
+                    directStorageBlocks.add(neighbor);
                 }
+            }
+            if (remaining != null && !remaining.getType().isAir() && remaining.getAmount() > 0 && !directStorageBlocks.isEmpty()) {
+                remaining = com.kubryan.sfutilitybridge.storage.AdjacentStorageBridge.pushToBlocks(
+                        plugin, directStorageBlocks, remaining, null, true
+                );
             }
         }
 

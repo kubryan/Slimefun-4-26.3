@@ -680,32 +680,29 @@ public final class FarmManagerService implements Listener {
     }
 
     /**
-     * 優先將戰利品輸出至緊鄰管理器的原版儲物箱／木桶（可直連簡易儲物網路），剩餘存入內建 9 格戰利品槽。
+     * 優先將戰利品輸出至緊鄰管理器的原版儲物箱／木桶／界伏盒與黏液擴充儲物（蓬鬆桶／無盡儲存／量子儲存／黏液多格箱），
+     * 剩餘存入內建 9 格戰利品槽。
      */
     private void storeLoot(FarmManagerRecord record, Block managerBlock, ItemStack stack) {
         if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) {
             return;
         }
-        ItemStack remaining = stack.clone();
 
-        // 1. 優先輸出至緊鄰箱子／木桶／界伏盒（驗證領地 CONTAINER 權限防跨界塞箱）
+        // 1. 優先四階段安全輸出至相鄰原版容器與黏液擴充大桶（驗證領地 CONTAINER 權限防跨界塞箱）
+        List<Block> neighbors = new ArrayList<>(ALL_FACES.length);
         for (BlockFace face : ALL_FACES) {
-            if (remaining == null || remaining.getAmount() <= 0) return;
-            Block nb = managerBlock.getRelative(face);
-            if (!VanillaContainerAdapter.isSupportedVanillaStorageMaterial(nb.getType())) {
-                continue;
-            }
-            if (!canOwnerAffectLocation(record, nb.getLocation(), LandFlag.CONTAINER)) {
-                continue;
-            }
-            if (nb.getState() instanceof Container container) {
-                HashMap<Integer, ItemStack> overflow = container.getInventory().addItem(remaining);
-                remaining = overflow.isEmpty() ? null : overflow.values().iterator().next();
-            }
+            neighbors.add(managerBlock.getRelative(face));
         }
+        ItemStack remaining = com.kubryan.sfutilitybridge.storage.AdjacentStorageBridge.pushToBlocks(
+                plugin,
+                neighbors,
+                stack,
+                nb -> canOwnerAffectLocation(record, nb.getLocation(), LandFlag.CONTAINER),
+                true
+        );
 
         // 2. 存入內建 9 格戰利品槽
-        if (remaining != null && remaining.getAmount() > 0) {
+        if (remaining != null && !remaining.getType().isAir() && remaining.getAmount() > 0) {
             insertIntoSlotArray(record.getLootSlots(), remaining);
         }
     }
