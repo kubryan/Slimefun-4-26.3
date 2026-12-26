@@ -523,8 +523,48 @@ public final class ModularModels {
     }
 
     /**
-     * 判斷指定 Slimefun 電動機器（{@code AContainer}）是否為可安全納入自動組裝線之確定性加工核心，
-     * 嚴格排除附魔／去魔／鐵砧／自動合成／發電機／核電／刷怪籠／儲物／隨機抽獎型機器。
+     * 解析非 {@code AContainer} 擴充電動機器之最終 1× 耗電（優先序：服主手動覆寫 ＞ 原機反射偵測 ＞ 統一擴充基底）。
+     */
+    public static int resolveAddonElectricEnergyPerSec(
+            int overrideEnergyPerSec,
+            int detectedEnergyPerSfTick,
+            double overheadMultiplier,
+            int defaultBaselineEnergyPerSec
+    ) {
+        if (overrideEnergyPerSec > 0) {
+            return Math.max(64, overrideEnergyPerSec);
+        }
+        if (detectedEnergyPerSfTick > 0) {
+            return computeElectricContainerEnergyPerSec(detectedEnergyPerSfTick, overheadMultiplier);
+        }
+        return Math.max(64, defaultBaselineEnergyPerSec);
+    }
+
+    /**
+     * 解析非 {@code AContainer} 擴充電動機器之最終 1× 工時秒數（優先序：服主手動覆寫 ＞ 原機速度推算 ＞ 統一擴充基底）。
+     */
+    public static int resolveAddonElectricDurationSeconds(
+            int overrideCraftSeconds,
+            int detectedMachineRecipeTicks,
+            int detectedSpeed,
+            int defaultBaselineCraftSeconds
+    ) {
+        if (overrideCraftSeconds > 0) {
+            return Math.max(1, overrideCraftSeconds);
+        }
+        if (detectedMachineRecipeTicks >= 0) {
+            return computeElectricContainerDurationSeconds(detectedMachineRecipeTicks);
+        }
+        int base = Math.max(1, defaultBaselineCraftSeconds);
+        if (detectedSpeed > 1) {
+            return Math.max(1, (int) Math.ceil((double) base / detectedSpeed));
+        }
+        return base;
+    }
+
+    /**
+     * 判斷指定 Slimefun 電動機器（{@code AContainer} 或 51 插件擴充電動加工機）是否為可安全納入自動組裝線之確定性加工核心，
+     * 嚴格排除附魔／去魔／鐵砧／自動合成／發電機／核電／刷怪籠／儲物／隨機抽獎與無中生有產出型機器。
      */
     public static boolean isSafeElectricCoreCandidate(@Nullable String slimefunId, @Nullable String className) {
         if (slimefunId == null || slimefunId.isBlank()) return false;
@@ -534,13 +574,20 @@ public final class ModularModels {
         String[] blockedKeywords = {
                 "ENCHANTER", "DISENCHANTER", "AUTO_ANVIL", "AUTO_BREWER",
                 "AUTO_CRAFTER", "VANILLA_AUTO_CRAFTER", "ENHANCED_AUTO_CRAFTER",
-                "ARMOR_AUTO_CRAFTER", "MAGIC_AUTO_CRAFTER",
-                "SPAWNER", "GENERATOR", "REACTOR", "SOLAR", "TURBINE",
+                "ARMOR_AUTO_CRAFTER", "MAGIC_AUTO_CRAFTER", "SMART_FACTORY",
+                "SPAWNER", "GENERATOR", "NUCLEAR_REACTOR", "BIO_REACTOR", "NETHER_STAR_REACTOR", "SOLAR", "TURBINE",
                 "CHARGING", "CAPACITOR", "CARGO", "TRASH", "STORAGE",
                 "BARREL", "NETWORK", "ANDROID", "QUARRY", "MINER",
                 "GEO_MINER", "OIL_PUMP", "DUST_WASHER", "GOLD_PAN",
                 "LUCKY", "HOLOGRAM", "EXP_COLLECTOR", "BOOK_BINDER",
-                "FLUID_PUMP", "TELEPORTER", "ELEVATOR"
+                "FLUID_PUMP", "TELEPORTER", "ELEVATOR", "BACKPACK",
+                // 51 擴充常見無中生有／隨機模擬／環境功能機（非確定性雙向加工機）
+                "VOID_HARVESTER", "SINGULARITY", "VIRTUAL_FARM", "TREE_GROWER",
+                "GROWTH_CHAMBER", "SEED_PLANTER", "MOB_SIMULATION", "MOB_DATA",
+                "STONEWORKS", "COBBLE_GEN", "COBBLESTONE_GEN", "MATERIAL_GEN",
+                "DUST_EXTRACTOR", "RESOURCE_SYNTHESIZER", "MATERIAL_HIVE",
+                "ATMOSPHERIC_HARVESTER", "OXYGEN_SEALER", "METEOR_ATTRACTOR",
+                "WEATHER_CONTROLLER", "ANTIGRAVITY", "STIMULATOR"
         };
         for (String kw : blockedKeywords) {
             if (id.contains(kw) || cls.contains(kw)) {

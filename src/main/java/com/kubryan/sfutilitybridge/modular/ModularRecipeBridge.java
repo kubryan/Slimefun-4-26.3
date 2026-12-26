@@ -10,11 +10,15 @@ import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.player.PlayerProfile;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.api.researches.Research;
+import io.github.thebusybiscuit.slimefun4.core.attributes.EnergyNetComponent;
+import io.github.thebusybiscuit.slimefun4.core.attributes.RecipeDisplayItem;
+import io.github.thebusybiscuit.slimefun4.core.networks.energy.EnergyNetComponentType;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.AContainer;
 import me.mrCookieSlime.Slimefun.Objects.SlimefunItem.abstractItems.MachineRecipe;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
@@ -365,7 +369,23 @@ public final class ModularRecipeBridge {
         boolean allowVanilla = cfg.getBoolean("modular-machinery.assembly.allow-vanilla-workbench", true);
         boolean allowAddonCore = cfg.getBoolean("modular-machinery.assembly.allow-addon-single-block-cores", true);
         boolean allowElectricCore = cfg.getBoolean("modular-machinery.assembly.allow-electric-machine-cores", true);
+        boolean allowRecipeDisplayAddonCore = cfg.getBoolean("modular-machinery.assembly.allow-recipe-display-addon-cores", true);
         double electricOverhead = Math.clamp(cfg.getDouble("modular-machinery.assembly.electric-core-energy-overhead", 1.25), 1.0, 4.0);
+        int addonElectricBaseEnergy = Math.clamp(cfg.getInt("modular-machinery.assembly.addon-electric-defaults.base-energy-per-sec", 1200), 64, 50_000);
+        int addonElectricBaseSeconds = Math.clamp(cfg.getInt("modular-machinery.assembly.addon-electric-defaults.base-craft-seconds", 4), 1, 120);
+
+        Map<String, int[]> coreOverrides = new HashMap<>();
+        ConfigurationSection ovSec = cfg.getConfigurationSection("modular-machinery.assembly.electric-core-overrides");
+        if (ovSec != null) {
+            for (String key : ovSec.getKeys(false)) {
+                ConfigurationSection sub = ovSec.getConfigurationSection(key);
+                if (sub != null) {
+                    int ovE = sub.getInt("energy-per-sec", 0);
+                    int ovS = sub.getInt("craft-seconds", 0);
+                    coreOverrides.put(key.trim().toUpperCase(Locale.ROOT), new int[]{ovE, ovS});
+                }
+            }
+        }
 
         int alchemyBaseEnergy = Math.clamp(cfg.getInt("modular-machinery.alchemy.base-energy-per-sec", 1600), 64, 50_000);
         int brewerySeconds = Math.clamp(cfg.getInt("modular-machinery.alchemy.brewery-ferment-seconds", 60), 10, 600);
@@ -479,15 +499,28 @@ public final class ModularRecipeBridge {
 
                 // 1C. 黏液科技原版／全擴充 AContainer 電動加工機核心（如電力碎礦機 I～III、碳壓機、電動冶煉爐、電動鑄錠機等）
                 if (allowElectricCore
-                        && item instanceof AContainer ac
                         && !disabledElectricCores.contains(sfId)
                         && !asmDisabledIds.contains(sfId)
                         && !asmDisabledAddons.contains(addonLower)
-                        && ModularModels.isSafeElectricCoreCandidate(sfId, ac.getClass().getSimpleName())) {
-                    indexElectricContainerCore(
-                            ac, sfId, cleanName, addonName, electricOverhead,
-                            asmDisabledIds, allMap, asmMap, electricCores, addonsSeen
-                    );
+                        && ModularModels.isSafeElectricCoreCandidate(sfId, item.getClass().getSimpleName())) {
+                    int[] ov = coreOverrides.get(sfId);
+                    int ovEnergy = ov != null ? ov[0] : 0;
+                    int ovSeconds = ov != null ? ov[1] : 0;
+                    if (item instanceof AContainer ac) {
+                        indexElectricContainerCore(
+                                ac, sfId, cleanName, addonName, electricOverhead, ovEnergy, ovSeconds,
+                                asmDisabledIds, allMap, asmMap, electricCores, addonsSeen
+                        );
+                    } else if (allowRecipeDisplayAddonCore
+                            && item.getItem().getType().isBlock()
+                            && item instanceof EnergyNetComponent enc
+                            && enc.getEnergyComponentType() == EnergyNetComponentType.CONSUMER) {
+                        indexGenericAddonElectricCore(
+                                item, sfId, cleanName, addonName, electricOverhead,
+                                addonElectricBaseEnergy, addonElectricBaseSeconds, ovEnergy, ovSeconds,
+                                asmDisabledIds, allMap, asmMap, electricCores, addonsSeen
+                        );
+                    }
                 }
             }
         }
@@ -581,6 +614,8 @@ public final class ModularRecipeBridge {
             String cleanMachineName,
             String addonName,
             double energyOverhead,
+            int overrideEnergyPerSec,
+            int overrideCraftSeconds,
             Set<String> asmDisabledIds,
             Map<String, ModularRecipe> allMap,
             Map<String, List<ModularRecipe>> asmMap,
@@ -597,8 +632,106 @@ public final class ModularRecipeBridge {
 
         int speed = Math.max(1, container.getSpeed());
         int rawJPerSec = Math.max(1, container.getEnergyConsumption()) * 2;
-        int modularEnergyPerSec = ModularModels.computeElectricContainerEnergyPerSec(
-                container.getEnergyConsumption(), energyOverhead);
+        int modularEnergyPerSec = ModularModels.resolveAddonElectricEnergyPerSec(
+                overrideEnergyPerSec, container.getEnergyConsumption(), energyOverhead, rawJPerSec);
+        String coreLabel = cleanMachineName + " [速度 " + speed + "× · " + rawJPerSec + " J/s]";
+        registerElectricMachineRecipes(
+                rawRecipes, machineSfId, cleanMachineName, coreLabel, addonName,
+                modularEnergyPerSec, overrideCraftSeconds, -1, speed,
+                asmDisabledIds, allMap, asmMap, electricCores, addonsSeen
+        );
+    }
+
+    /**
+     * 深度解析非 {@link AContainer} 的 51 插件擴充電動機器（如 InfinityExpansion、Galactifun、DynaTech、
+     * SlimefunWarfare、TranscEndence、Gastronomicon 等）：
+     * 優先透過安全反射讀取 {@code getMachineRecipes()}，否則嚴格解析 {@link RecipeDisplayItem#getDisplayRecipes()}
+     * 成對真實物品配方（強制過濾非註冊假展示道具），並以「覆寫 ＞ 原機反射偵測 ＞ 統一擴充基底」決定工時與電費。
+     */
+    private void indexGenericAddonElectricCore(
+            SlimefunItem item,
+            String machineSfId,
+            String cleanMachineName,
+            String addonName,
+            double energyOverhead,
+            int baselineEnergyPerSec,
+            int baselineCraftSeconds,
+            int overrideEnergyPerSec,
+            int overrideCraftSeconds,
+            Set<String> asmDisabledIds,
+            Map<String, ModularRecipe> allMap,
+            Map<String, List<ModularRecipe>> asmMap,
+            Map<String, String> electricCores,
+            Set<String> addonsSeen
+    ) {
+        int detectedEnergySfTick = probePositiveIntMethod(item,
+                "getEnergyConsumption", "getEnergyPerTick", "energyPerTick");
+        int detectedSpeed = Math.max(1, probePositiveIntMethod(item,
+                "getSpeed", "getProcessingSpeed", "speed"));
+        int modularEnergyPerSec = ModularModels.resolveAddonElectricEnergyPerSec(
+                overrideEnergyPerSec, detectedEnergySfTick, energyOverhead, baselineEnergyPerSec);
+
+        // 路徑 A：反射嘗試讀取自訂擴充機器的 getMachineRecipes()（支援多輸入／多產物）
+        List<MachineRecipe> reflectedRecipes = probeMachineRecipes(item);
+        if (!reflectedRecipes.isEmpty()) {
+            String badge = detectedEnergySfTick > 0
+                    ? ("[速度 " + detectedSpeed + "× · " + (detectedEnergySfTick * 2) + " J/s]")
+                    : ("[擴充基底 · " + modularEnergyPerSec + " J/s]");
+            registerElectricMachineRecipes(
+                    reflectedRecipes, machineSfId, cleanMachineName, cleanMachineName + " " + badge, addonName,
+                    modularEnergyPerSec, overrideCraftSeconds, baselineCraftSeconds, detectedSpeed,
+                    asmDisabledIds, allMap, asmMap, electricCores, addonsSeen
+            );
+            return;
+        }
+
+        // 路徑 B：嚴格解析 RecipeDisplayItem.getDisplayRecipes() 成對 [輸入, 輸出]
+        if (!(item instanceof RecipeDisplayItem rdi)) return;
+        List<ItemStack> display;
+        try {
+            display = rdi.getDisplayRecipes();
+        } catch (Throwable ignored) {
+            return;
+        }
+        if (display == null || display.size() < 2 || (display.size() % 2) != 0) return;
+
+        int durationSec = ModularModels.resolveAddonElectricDurationSeconds(
+                overrideCraftSeconds, -1, detectedSpeed, baselineCraftSeconds);
+        List<MachineRecipe> pairs = new ArrayList<>();
+        for (int i = 0; i < display.size(); i += 2) {
+            ItemStack in = display.get(i);
+            ItemStack out = display.get(i + 1);
+            if (!isGenuineObtainableItem(in) || !isGenuineObtainableItem(out)) continue;
+            pairs.add(new MachineRecipe(Math.max(0, durationSec * 2 - 1), new ItemStack[]{in.clone()}, new ItemStack[]{out.clone()}));
+        }
+        if (pairs.isEmpty()) return;
+
+        String badge = detectedEnergySfTick > 0
+                ? ("[擴充核心 · " + (detectedEnergySfTick * 2) + " J/s]")
+                : ("[擴充基底 · " + modularEnergyPerSec + " J/s]");
+        registerElectricMachineRecipes(
+                pairs, machineSfId, cleanMachineName, cleanMachineName + " " + badge, addonName,
+                modularEnergyPerSec, overrideCraftSeconds, baselineCraftSeconds, detectedSpeed,
+                asmDisabledIds, allMap, asmMap, electricCores, addonsSeen
+        );
+    }
+
+    private void registerElectricMachineRecipes(
+            List<MachineRecipe> rawRecipes,
+            String machineSfId,
+            String cleanMachineName,
+            String coreLabel,
+            String addonName,
+            int modularEnergyPerSec,
+            int overrideCraftSeconds,
+            int fallbackCraftSeconds,
+            int detectedSpeed,
+            Set<String> asmDisabledIds,
+            Map<String, ModularRecipe> allMap,
+            Map<String, List<ModularRecipe>> asmMap,
+            Map<String, String> electricCores,
+            Set<String> addonsSeen
+    ) {
         String scope = "ELECTRIC:" + machineSfId;
 
         record PendingElectricRecipe(
@@ -641,7 +774,11 @@ public final class ModularRecipeBridge {
             if (outSfId != null && asmDisabledIds.contains(outSfId)) continue;
             if (outSfId == null && asmDisabledIds.contains(outputs.get(0).getType().name())) continue;
 
-            int durationSec = ModularModels.computeElectricContainerDurationSeconds(mr.getTicks());
+            int durationSec = (overrideCraftSeconds > 0)
+                    ? overrideCraftSeconds
+                    : (fallbackCraftSeconds > 0 && mr.getTicks() < 0
+                    ? ModularModels.resolveAddonElectricDurationSeconds(0, -1, detectedSpeed, fallbackCraftSeconds)
+                    : ModularModels.computeElectricContainerDurationSeconds(mr.getTicks()));
             String primaryOutName = friendlyItemName(outputs.get(0));
             if (outputs.get(0).getAmount() > 1) {
                 primaryOutName = primaryOutName + " ×" + outputs.get(0).getAmount();
@@ -655,7 +792,6 @@ public final class ModularRecipeBridge {
 
         if (validList.isEmpty()) return;
 
-        String coreLabel = cleanMachineName + " [速度 " + speed + "× · " + rawJPerSec + " J/s]";
         electricCores.put(machineSfId, coreLabel);
         List<ModularRecipe> scopeList = asmMap.computeIfAbsent(scope, k -> new ArrayList<>());
 
@@ -679,6 +815,62 @@ public final class ModularRecipeBridge {
             scopeList.add(built);
         }
         addonsSeen.add(addonName);
+    }
+
+    /**
+     * 嚴格驗證 {@link RecipeDisplayItem} 展示項是否為真實可取得物品（阻擋 CustomItemStack 純文字說明牌／玻璃板／空屏障）。
+     */
+    private static boolean isGenuineObtainableItem(@Nullable ItemStack item) {
+        if (item == null || item.getType().isAir() || item.getAmount() <= 0) return false;
+        Material mat = item.getType();
+        if (mat == Material.BARRIER || mat == Material.STRUCTURE_VOID || mat.name().endsWith("_STAINED_GLASS_PANE")) {
+            return false;
+        }
+        try {
+            if (SlimefunItem.getByItem(item) != null) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        if (item.getItemMeta() instanceof PotionMeta) {
+            return true;
+        }
+        // 非 Slimefun 註冊品卻帶有自訂名稱或 Lore → 高度可能是擴充用來寫說明的假圖示（CustomItemStack），直接過濾
+        ItemMeta meta = item.getItemMeta();
+        return meta == null || (!meta.hasDisplayName() && !meta.hasLore());
+    }
+
+    private static int probePositiveIntMethod(Object target, String... methodNames) {
+        for (String name : methodNames) {
+            try {
+                var m = target.getClass().getMethod(name);
+                if (m.getParameterCount() == 0 && (m.getReturnType() == int.class || m.getReturnType() == Integer.class)) {
+                    Object val = m.invoke(target);
+                    if (val instanceof Integer iv && iv > 0) return iv;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return -1;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<MachineRecipe> probeMachineRecipes(Object target) {
+        try {
+            var m = target.getClass().getMethod("getMachineRecipes");
+            if (m.getParameterCount() == 0) {
+                Object val = m.invoke(target);
+                if (val instanceof List<?> raw && !raw.isEmpty()) {
+                    List<MachineRecipe> out = new ArrayList<>();
+                    for (Object o : raw) {
+                        if (o instanceof MachineRecipe mr) out.add(mr);
+                    }
+                    return out;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return List.of();
     }
 
     private static List<ItemStack> extractValidOutputs(ItemStack[] rawOut) {

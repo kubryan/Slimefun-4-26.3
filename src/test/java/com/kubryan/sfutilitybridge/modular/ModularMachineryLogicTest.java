@@ -183,5 +183,28 @@ final class ModularMachineryLogicTest {
         assertFalse(ModularModels.isSafeElectricCoreCandidate("ELECTRIC_GOLD_PAN_3", "ElectricGoldPan"));
         assertFalse(ModularModels.isSafeElectricCoreCandidate("NUCLEAR_REACTOR", "NuclearReactor"));
         assertFalse(ModularModels.isSafeElectricCoreCandidate("ELECTRIC_SPAWNER_ZOMBIE", "ElectricSpawner"));
+
+        // 51 擴充常見無中生有／模擬型機器攔截，確定性擴充加工機放行
+        assertFalse(ModularModels.isSafeElectricCoreCandidate("VOID_HARVESTER", "VoidHarvester"));
+        assertFalse(ModularModels.isSafeElectricCoreCandidate("SINGULARITY_CONSTRUCTOR", "SingularityConstructor"));
+        assertFalse(ModularModels.isSafeElectricCoreCandidate("STONEWORKS_FACTORY", "StoneworksFactory"));
+        assertFalse(ModularModels.isSafeElectricCoreCandidate("DUST_EXTRACTOR", "DustExtractor"));
+        assertFalse(ModularModels.isSafeElectricCoreCandidate("VIRTUAL_FARM", "VirtualFarm"));
+        assertFalse(ModularModels.isSafeElectricCoreCandidate("MOB_SIMULATION_CHAMBER", "MobSimulationChamber"));
+        assertFalse(ModularModels.isSafeElectricCoreCandidate("SMART_FACTORY", "SmartFactory"));
+        assertTrue(ModularModels.isSafeElectricCoreCandidate("CIRCUIT_PRESS", "CircuitPress"));
+        assertTrue(ModularModels.isSafeElectricCoreCandidate("CHEMICAL_REACTOR_GF", "ChemicalReactor"));
+        assertTrue(ModularModels.isSafeElectricCoreCandidate("BULLET_PRESS", "BulletPress"));
+        assertTrue(ModularModels.isSafeElectricCoreCandidate("GEAR_TRANSFORMER", "GearTransformer"));
+        assertTrue(ModularModels.isSafeElectricCoreCandidate("INGOT_FORMER", "IngotFormer"));
+
+        // 統一擴充基底與手動覆寫優先序（覆寫 > 反射偵測 > 統一基底）
+        assertEquals(1200, ModularModels.resolveAddonElectricEnergyPerSec(0, -1, 1.25, 1200));
+        assertEquals(250, ModularModels.resolveAddonElectricEnergyPerSec(0, 100, 1.25, 1200));
+        assertEquals(3000, ModularModels.resolveAddonElectricEnergyPerSec(3000, 100, 1.25, 1200));
+
+        assertEquals(4, ModularModels.resolveAddonElectricDurationSeconds(0, -1, 1, 4));
+        assertEquals(2, ModularModels.resolveAddonElectricDurationSeconds(0, -1, 2, 4));
+        assertEquals(6, ModularModels.resolveAddonElectricDurationSeconds(6, 0, 10, 4));
     }
 }

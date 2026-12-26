@@ -32,9 +32,17 @@ modular-machinery:
     # 是否允許中央腔室直接擺入黏液原版／全擴充 AContainer 電動機器作為核心（如電力碎礦機 I～III、碳壓機、電動冶煉爐等）
     # 將自動繼承該階級機器真實速度與耗電基準，絕不跳階白嫖
     allow-electric-machine-cores: true
+    # 是否進一步掃描「未繼承 AContainer」的 51 擴充電動機器（透過反射讀取 getMachineRecipes 或嚴格驗證的 RecipeDisplayItem 成對真實配方）
+    allow-recipe-display-addon-cores: true
     # 電動機器核心放入模塊化工廠運轉時的自動化電費溢價倍率（1.25 = 原機 J/s × 1.25，再乘以並行倉非線性係數）
     electric-core-energy-overhead: 1.25
-    # 禁止當作電動核心擺入組裝線的特定機器 Slimefun ID 黑名單（系統已內建排除附魔機／去魔機／自動鐵砧／核電／發電機）
+    # 統一基底設定：當某款擴充插件的電動機器無法讀出原機速度或耗電時，自動套用此統一安全基底
+    addon-electric-defaults:
+      base-energy-per-sec: 1200
+      base-craft-seconds: 4
+    # 個別電動核心手動覆寫表（選填，格式：<SLIMEFUN_ID>: { energy-per-sec: 2000, craft-seconds: 3 }）
+    electric-core-overrides: {}
+    # 禁止當作電動核心擺入組裝線的特定機器 Slimefun ID 黑名單（系統已內建排除附魔機／去魔機／自動鐵砧／核電／發電機／無中生有型產出機）
     disabled-electric-core-ids: []
     # 禁止自動化的 Slimefun ID 或原版材質黑名單
     disabled-recipe-ids: []
