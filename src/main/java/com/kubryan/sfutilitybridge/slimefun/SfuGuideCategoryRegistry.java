@@ -165,6 +165,17 @@ public final class SfuGuideCategoryRegistry {
                         "&7大型 3D 旋轉風力風車（5m～15m）＆水力水車（4m～10m）",
                         "&73×3×3 工業機座（附 Ponder）、1～8 枚模組化轉子、4 套免費外觀與升級模組"
                 )
+        ),
+        HEAVY_INDUSTRY(
+                "sfu_sub_heavy_industry",
+                13,
+                Material.WAXED_CHISELED_COPPER,
+                null,
+                "&6&l重工實景工廠",
+                List.of(
+                        "&75×5×4 巨型雙齒輪粉碎磨坊（3.5m 反向咬合旋轉巨輪＋Ponder）",
+                        "&7動態整合全服擴充 ORE_CRUSHER／GRIND_STONE、1×～5×壓縮圓石與 3 款升級模組"
+                )
         );
 
         private final String keyName;
@@ -240,9 +251,9 @@ public final class SfuGuideCategoryRegistry {
                 name,
                 List.of(
                         "&7集中收納所有 SFUtilityBridge 自訂物品與機器",
-                        "&7內含 12 大細分子分類：儲物／通量電力／漏斗搬家／",
+                        "&7內含 13 大細分子分類：儲物／通量電力／漏斗搬家／",
                         "&7區塊傳送門／鑄魂工坊／工具／農牧／釣魚／鮮魚料理／",
-                        "&7重型採礦工坊／空中交通工坊／動能綠能工坊",
+                        "&7重型採礦工坊／空中交通工坊／動能綠能工坊／重工實景工廠",
                         "",
                         "&e▸ 點擊展開子分類"
                 )

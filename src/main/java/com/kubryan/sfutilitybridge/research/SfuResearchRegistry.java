@@ -2,6 +2,7 @@ package com.kubryan.sfutilitybridge.research;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.cableway.CablewayModels;
+import com.kubryan.sfutilitybridge.crusher.CrushingMillModels;
 import com.kubryan.sfutilitybridge.kinetic.KineticModels;
 import com.kubryan.sfutilitybridge.chunkdestroyer.ChunkDestroyerTier;
 import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager;
@@ -243,6 +244,19 @@ public final class SfuResearchRegistry {
                                 KineticModels.WATER_BUCKET_ID,
                                 KineticModels.GEARBOX_UPGRADE_ID,
                                 KineticModels.TURBO_BEARING_UPGRADE_ID
+                        )
+                ),
+                new ResearchSpec(
+                        "heavy_crushing_mill",
+                        850023,
+                        "重工實景工廠（巨型雙齒輪粉碎磨坊）",
+                        30,
+                        List.of(
+                                CrushingMillModels.CORE_ID,
+                                CrushingMillModels.RIG_ID,
+                                CrushingMillModels.UPGRADE_OVERCLOCK_ID,
+                                CrushingMillModels.UPGRADE_FORTUNE_ID,
+                                CrushingMillModels.UPGRADE_SMELTER_ID
                         )
                 )
         );

@@ -17,6 +17,7 @@
 #   - gameplay/logistics.yml         熔爐原料守衛、漏斗過濾器、漏斗計數器
 #   - gameplay/cableway.yml          空中纜車與觀光交通網
 #   - gameplay/kinetic-energy.yml    動能綠能工坊（大型旋轉風力風車＆水力水車）
+#   - gameplay/crushing-mill.yml     巨型雙齒輪粉碎磨坊（51 插件深度整合重工實景工廠）
 #   - gameplay/land.yml              領地保護系統設定
 #   - gameplay/squad.yml             統一小隊系統
 #   - gameplay/music.yml             音樂與情境 BGM 系統

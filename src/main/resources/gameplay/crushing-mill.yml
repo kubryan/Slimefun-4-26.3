@@ -1,0 +1,42 @@
+# ==============================================================================
+# SFUtilityBridge 巨型雙齒輪粉碎磨坊（Giant Crushing Mill × 51 插件深度整合）
+# ==============================================================================
+crushing-mill:
+  # 總開關
+  enabled: true
+  # 每名玩家最多可架設幾座巨型雙齒輪粉碎磨坊（OP 或具備 sfutilitybridge.crusher.bypass 權限者不受限）
+  max-per-player: 4
+  # 全域耗電倍率（1.0 = 標準：單步 48 J/個、一條龍直出礦粉 120 J/個、綜合精工 56 J/個）
+  energy-multiplier: 1.0
+  # 是否允許玩家直接把合法原料丟（Q）進 3D 雙齒輪夾縫（嚴格白名單配方，絕不誤吞武器工具）
+  allow-drop-intake: true
+  # 玩家誤跳進運作中雙齒輪夾縫時，是否觸發趣味安全彈飛（0 傷害、0 損裝、1.5 秒冷卻）
+  allow-gear-bounce: true
+  # 玩家可視半徑（格）：超過此距離自動收起 3D BlockDisplay／ItemDisplay，背景仍照常吸箱、耗電、粉碎與推箱
+  visual-active-radius: 48.0
+  # 是否顯示火花／主題粒子與可靜音低沉機械研磨聲
+  ambient-effects: true
+
+  # 全服 51 插件動態 Slimefun Registry 橋接設定（零硬依賴，無對應插件自動略過）
+  addons:
+    # 自動匯入全服已安裝擴充註冊於 ORE_CRUSHER 的單格安全配方（如 SlimefunOreChunks、Galactifun、DynaTech、InfinityExpansion 等）
+    import-ore-crusher: true
+    # 於 ALL_IN_ONE（綜合精工模式）自動匯入全服擴充註冊於 GRIND_STONE 的單格安全研磨配方（如 ExoticGarden、Gastronomicon、AlchimiaVitae、FlowerPower 等）
+    import-grind-stone: true
+    # 供「🔥 高溫電弧燒結模塊」額外自動收錄擴充單格 1:1 金屬粉→金屬錠（*_DUST/*_POWDER → *_INGOT）配方
+    import-addon-smelting: true
+    # 黑名單（填入想禁止磨坊接管的 Slimefun ID 或原版材質名稱，雙向循環配方會自動斬斷不需手動填寫）
+    disabled-recipe-ids: []
+
+  # 支援的壓縮圓石 ID 與真實圓石倍率（啟動時僅啟用伺服器確實存在的 ID；進入持久化分批佇列按真實倍率計電消化，拆機貪婪退還）
+  compressed-cobblestone:
+    COMPRESSED_COBBLESTONE_1: 9
+    COMPRESSED_COBBLESTONE_2: 81
+    COMPRESSED_COBBLESTONE_3: 729
+    COMPRESSED_COBBLESTONE_4: 6561
+    COMPRESSED_COBBLESTONE_5: 59049
+    COBBLESTONE_1: 9
+    COBBLESTONE_2: 81
+    COBBLESTONE_3: 729
+    COBBLESTONE_4: 6561
+    COBBLESTONE_5: 59049

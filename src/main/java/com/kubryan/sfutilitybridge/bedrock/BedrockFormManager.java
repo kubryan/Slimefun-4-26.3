@@ -46,6 +46,7 @@ public class BedrockFormManager {
     private final BedrockChunkDestroyerForms chunkDestroyerForms;
     private final BedrockCablewayForms cablewayForms;
     private final BedrockKineticForms kineticForms;
+    private final BedrockCrushingMillForms crushingMillForms;
 
     public BedrockFormManager(SFUtilityBridge plugin) {
         this.support = new BedrockFormSupport(plugin);
@@ -69,6 +70,7 @@ public class BedrockFormManager {
         this.chunkDestroyerForms = new BedrockChunkDestroyerForms(support);
         this.cablewayForms = new BedrockCablewayForms(support);
         this.kineticForms = new BedrockKineticForms(support);
+        this.crushingMillForms = new BedrockCrushingMillForms(plugin, support);
     }
 
     // ==================== 生命週期與可用性 ====================
@@ -217,6 +219,16 @@ public class BedrockFormManager {
 
     public boolean openKineticOverviewForm(Player player) {
         return kineticForms.openKineticOverviewForm(player);
+    }
+
+    // ==================== 巨型雙齒輪粉碎磨坊（Giant Crushing Mill） ====================
+
+    public boolean openCrushingMillConsoleForm(Player player, String blockKey) {
+        return crushingMillForms.openConsoleForm(player, blockKey);
+    }
+
+    public boolean openCrushingMillOverviewForm(Player player) {
+        return crushingMillForms.openOverviewForm(player);
     }
 
     // ==================== 領地管理 ====================

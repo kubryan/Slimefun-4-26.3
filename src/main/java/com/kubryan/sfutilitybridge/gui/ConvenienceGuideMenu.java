@@ -373,6 +373,7 @@ public final class ConvenienceGuideMenu extends BaseMenu {
         boolean forgeOn = plugin.getSoulInscriptionManager() != null && plugin.getSoulInscriptionManager().isFeatureEnabled();
         boolean quarryOn = plugin.getChunkDestroyerManager() != null && plugin.getChunkDestroyerManager().isFeatureEnabled();
         boolean kineticOn = plugin.getKineticEnergyManager() != null && plugin.getKineticEnergyManager().isFeatureEnabled();
+        boolean crusherOn = plugin.getCrushingMillManager() != null && plugin.getCrushingMillManager().isFeatureEnabled();
 
         return List.of(
                 new GuideCard(Material.BLAST_FURNACE, "&6&l熔爐原料格守衛", furnaceOn, List.of(
@@ -445,6 +446,12 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                         "&f▪ &7裝配 1～8 枚葉片／水車斗成長至 &b5m→15m &7大型實景旋轉輪體",
                         "&f▪ &724H 免燃料寫實綠能（風車 &e64～384 J/s&7、水車 &b96～512 J/s&7）",
                         "&84 款免費風格主題、智慧淨空與尾流／水流偵測，支援能源網＆通量電力"
+                ), "open:ponder", true),
+                new GuideCard(Material.WAXED_CHISELED_COPPER, "&6&l巨型雙齒輪粉碎磨坊 &7(5×5×4)", crusherOn, List.of(
+                        "&7於黏液指南「&6重工實景工廠&7」合成核心並依 &f/ponder &7建造 5×5×4 機座：",
+                        "&f▪ &7兩顆 3.5m 反向咬合巨齒輪，支援直接丟料＋頂部吸箱／底部推箱",
+                        "&f▪ &7動態整合全服擴充 ORE_CRUSHER／GRIND_STONE 與 1×～5× 壓縮圓石分批連破",
+                        "&84 套免費風格、超頻／磁力時運／電弧直燒金屬錠 3 款無損升級模組"
                 ), "open:ponder", true)
         );
     }
