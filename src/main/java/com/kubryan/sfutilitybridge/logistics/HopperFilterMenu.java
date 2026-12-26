@@ -150,24 +150,49 @@ public final class HopperFilterMenu extends BaseMenu {
     }
 
     private void renderMatchModeButton(HopperFilterData data) {
-        boolean isFuzzy = data.matchMode() == MatchMode.MATERIAL_ONLY;
-        Material icon = isFuzzy ? Material.AMETHYST_SHARD : Material.SPYGLASS;
-        String title = isFuzzy ? "&d&l比對：僅比對材質" : "&f&l比對：完全比對";
-        List<String> lore = isFuzzy
-                ? List.of(
-                "&7原版物品將&d忽略耐久、附魔與改名",
-                "&7適合刷怪塔回收各式弓、防具與工具",
-                "&8※ Slimefun 自訂物品仍維持嚴格完全比對",
-                "",
-                "&e▸ 左鍵點擊切換為 &f完全比對"
-        )
-                : List.of(
-                "&7完全相符才算命中（含耐久、附魔與 NBT）",
-                "&7適合精準分類附魔書或特定道具",
-                "",
-                "&e▸ 左鍵點擊切換為 &d僅比對材質（模糊）"
-        );
-        inventory.setItem(SLOT_MATCH_MODE, buildIcon(icon, title, lore, isFuzzy));
+        MatchMode mm = data.matchMode();
+        Material icon;
+        String title;
+        List<String> lore;
+        boolean glint;
+        switch (mm) {
+            case MATERIAL_ONLY -> {
+                icon = Material.AMETHYST_SHARD;
+                title = "&d&l比對：僅比對材質";
+                lore = List.of(
+                        "&7原版物品將&d忽略耐久、附魔與改名",
+                        "&7適合刷怪塔回收各式弓、防具與工具",
+                        "&8※ Slimefun 自訂物品仍維持嚴格完全比對",
+                        "",
+                        "&e▸ 左鍵點擊切換為 &a依黏液 ID 比對"
+                );
+                glint = true;
+            }
+            case SLIMEFUN_ID -> {
+                icon = Material.SLIME_BALL;
+                title = "&a&l比對：依黏液 ID 比對";
+                lore = List.of(
+                        "&7Slimefun 物品只要 &aID 相同&7即命中",
+                        "&7自動忽略電池充能、靈魂瓶進度、美食家品質與匠魂耐久",
+                        "&8※ 原版物品維持精準比對，絕不誤吸原版素材",
+                        "",
+                        "&e▸ 左鍵點擊切換為 &f完全比對"
+                );
+                glint = true;
+            }
+            default -> {
+                icon = Material.SPYGLASS;
+                title = "&f&l比對：完全比對";
+                lore = List.of(
+                        "&7完全相符才算命中（含耐久、附魔與 NBT）",
+                        "&7適合精準分類附魔書或特定道具",
+                        "",
+                        "&e▸ 左鍵點擊切換為 &d僅比對材質（模糊）"
+                );
+                glint = false;
+            }
+        }
+        inventory.setItem(SLOT_MATCH_MODE, buildIcon(icon, title, lore, glint));
         slotActions.put(SLOT_MATCH_MODE, "toggle_match_mode");
     }
 

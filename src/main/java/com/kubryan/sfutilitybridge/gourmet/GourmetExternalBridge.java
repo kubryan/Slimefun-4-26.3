@@ -12,12 +12,16 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.File;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -76,7 +80,57 @@ public final class GourmetExternalBridge {
             }
         }
 
+        // 自動掃描 BreweryMenu / Brewery 已註冊飲品配方（僅讀公開 YAML 設定檔，避免分頁預設為空）
+        if (availablePlugins.contains("BreweryMenu") && config.isSourceEnabled(GourmetSource.BREWERY_MENU)) {
+            scanBreweryMenuCandidates(candidates);
+        }
+
         return buildCatalog(candidates, config, availablePlugins);
+    }
+
+    private static void scanBreweryMenuCandidates(List<Candidate> out) {
+        Plugin brewMenu = Bukkit.getPluginManager().getPlugin("BreweryMenu");
+        Plugin brewery = Bukkit.getPluginManager().getPlugin("Brewery");
+        List<File> yamlCandidates = new ArrayList<>();
+        if (brewMenu != null && brewMenu.getDataFolder() != null) {
+            yamlCandidates.add(new File(brewMenu.getDataFolder(), "recipes.yml"));
+            yamlCandidates.add(new File(brewMenu.getDataFolder(), "config.yml"));
+        }
+        if (brewery != null && brewery.getDataFolder() != null) {
+            yamlCandidates.add(new File(brewery.getDataFolder(), "recipes.yml"));
+            yamlCandidates.add(new File(brewery.getDataFolder(), "config.yml"));
+        }
+        for (File file : yamlCandidates) {
+            if (!file.isFile()) {
+                continue;
+            }
+            try {
+                YamlConfiguration yml = YamlConfiguration.loadConfiguration(file);
+                ConfigurationSection recipes = yml.getConfigurationSection("recipes");
+                if (recipes == null) {
+                    recipes = yml.getConfigurationSection("drinks");
+                }
+                if (recipes == null) {
+                    continue;
+                }
+                for (String key : recipes.getKeys(false)) {
+                    ConfigurationSection entry = recipes.getConfigurationSection(key);
+                    String rawName = (entry != null) ? entry.getString("name", key) : key;
+                    if (rawName == null || rawName.isBlank()) {
+                        rawName = key;
+                    }
+                    // Brewery 常見格式 "劣質名/普通名/極品名"，取中間普通名或第一段
+                    String[] tiers = rawName.split("/");
+                    String picked = tiers.length >= 2 ? tiers[1] : tiers[0];
+                    String cleanName = org.bukkit.ChatColor.stripColor(picked.replace('&', '§')).trim();
+                    if (cleanName.isEmpty()) {
+                        cleanName = key;
+                    }
+                    out.add(new Candidate(GourmetSource.BREWERY_MENU, normalizeToken(key), cleanName, Material.POTION));
+                }
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     /**
@@ -171,27 +225,48 @@ public final class GourmetExternalBridge {
         return newly;
     }
 
+    private static final Set<String> EXTRA_FOOD_ADDON_NAMES = Set.of(
+            "wildernether",
+            "galactifun",
+            "alchimiavitae",
+            "potionexpansion"
+    );
+
     private static @Nullable GourmetSource classifySlimefunItem(SlimefunItem sfItem, Set<String> availablePlugins) {
-        // 1. 自家生態魚料理
-        if (sfItem instanceof FishingSlimefunRegistry.EcologyFishDish) {
-            return GourmetSource.FISHING;
-        }
-        // 判斷是否確實為食物
-        if (!isEdibleSlimefunItem(sfItem)) {
-            return null;
-        }
-        // 2. 外部擴充（僅依公開 Addon 名稱判斷，不碰外部原始碼）
+        boolean isEcoFish = sfItem instanceof FishingSlimefunRegistry.EcologyFishDish;
         String addonName = (sfItem.getAddon() != null && sfItem.getAddon().getName() != null)
                 ? sfItem.getAddon().getName().trim()
                 : "";
-        if (addonName.equalsIgnoreCase("ExoticGarden") && availablePlugins.contains("ExoticGarden")) {
+        boolean edible = isEcoFish || isEdibleSlimefunItem(sfItem, addonName);
+        return classifyAddonFoodSource(addonName, isEcoFish, edible, isBuiltinSlimefunFoodClass(sfItem), availablePlugins);
+    }
+
+    /**
+     * 純邏輯來源分類（供 JUnit 5 離線測試驗證 Wildernether／Galactifun／AlchimiaVitae／PotionExpansion 納入）。
+     */
+    public static @Nullable GourmetSource classifyAddonFoodSource(
+            @Nullable String addonName,
+            boolean isEcologyFish,
+            boolean isEdible,
+            boolean isBuiltinSlimefunFood,
+            Set<String> availablePlugins
+    ) {
+        if (isEcologyFish) {
+            return GourmetSource.FISHING;
+        }
+        if (!isEdible) {
+            return null;
+        }
+        String cleanAddon = addonName != null ? addonName.trim() : "";
+        if (cleanAddon.equalsIgnoreCase("ExoticGarden") && availablePlugins.contains("ExoticGarden")) {
             return GourmetSource.EXOTIC_GARDEN;
         }
-        if (addonName.equalsIgnoreCase("Gastronomicon") && availablePlugins.contains("Gastronomicon")) {
+        if (cleanAddon.equalsIgnoreCase("Gastronomicon") && availablePlugins.contains("Gastronomicon")) {
             return GourmetSource.GASTRONOMICON;
         }
-        // 3. Slimefun 本體內建食物
-        if (addonName.equalsIgnoreCase("Slimefun") || isBuiltinSlimefunFoodClass(sfItem)) {
+        if (cleanAddon.equalsIgnoreCase("Slimefun")
+                || isBuiltinSlimefunFood
+                || EXTRA_FOOD_ADDON_NAMES.contains(cleanAddon.toLowerCase(Locale.ROOT))) {
             return GourmetSource.SLIMEFUN;
         }
         return null;
@@ -205,7 +280,7 @@ public final class GourmetExternalBridge {
                 || sfItem instanceof FortuneCookie;
     }
 
-    private static boolean isEdibleSlimefunItem(SlimefunItem sfItem) {
+    private static boolean isEdibleSlimefunItem(SlimefunItem sfItem, String addonName) {
         if (isBuiltinSlimefunFoodClass(sfItem)) {
             return true;
         }
@@ -217,6 +292,18 @@ public final class GourmetExternalBridge {
                     return true;
                 }
             } catch (Throwable ignored) {
+            }
+        }
+        // Wildernether / Galactifun / AlchimiaVitae / PotionExpansion 之可食用／可飲用擴充料理與藥劑
+        if (EXTRA_FOOD_ADDON_NAMES.contains(addonName.toLowerCase(Locale.ROOT))
+                && sfItem.getItem() != null && !sfItem.getItem().getType().isAir()) {
+            Material mat = sfItem.getItem().getType();
+            if (mat.isEdible() || mat == Material.HONEY_BOTTLE || mat == Material.MILK_BUCKET) {
+                return true;
+            }
+            if ((addonName.equalsIgnoreCase("PotionExpansion") || addonName.equalsIgnoreCase("AlchimiaVitae"))
+                    && mat == Material.POTION) {
+                return true;
             }
         }
         return false;

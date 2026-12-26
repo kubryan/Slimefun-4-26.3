@@ -106,8 +106,10 @@ class HopperFilterTest {
     void materialOnlyMatchModeIgnoresVanillaNbtButProtectsSlimefunItems() {
         assertEquals(MatchMode.EXACT, MatchMode.fromKey(null));
         assertEquals(MatchMode.MATERIAL_ONLY, MatchMode.fromKey("material_only"));
+        assertEquals(MatchMode.SLIMEFUN_ID, MatchMode.fromKey("slimefun_id"));
         assertEquals(MatchMode.MATERIAL_ONLY, MatchMode.EXACT.toggle());
-        assertEquals(MatchMode.EXACT, MatchMode.MATERIAL_ONLY.toggle());
+        assertEquals(MatchMode.SLIMEFUN_ID, MatchMode.MATERIAL_ONLY.toggle());
+        assertEquals(MatchMode.EXACT, MatchMode.SLIMEFUN_ID.toggle());
 
         // EXACT mode requires exactSimilar
         assertFalse(HopperFilterData.evaluateMatch(MatchMode.EXACT, false, true, false, false));
@@ -117,10 +119,21 @@ class HopperFilterTest {
         assertTrue(HopperFilterData.evaluateMatch(MatchMode.MATERIAL_ONLY, false, true, false, false));
         assertFalse(HopperFilterData.evaluateMatch(MatchMode.MATERIAL_ONLY, false, false, false, false));
 
-        // Slimefun items NEVER fuzzy-match vanilla or other Slimefun items
+        // Slimefun items NEVER fuzzy-match vanilla or other Slimefun items in MATERIAL_ONLY
         assertFalse(HopperFilterData.evaluateMatch(MatchMode.MATERIAL_ONLY, false, true, true, false));
         assertFalse(HopperFilterData.evaluateMatch(MatchMode.MATERIAL_ONLY, false, true, false, true));
         assertFalse(HopperFilterData.evaluateMatch(MatchMode.MATERIAL_ONLY, false, true, true, true));
         assertTrue(HopperFilterData.evaluateMatch(MatchMode.MATERIAL_ONLY, true, true, true, true));
+
+        // SLIMEFUN_ID mode: same Slimefun ID matches even when charge / durability / quality Lore differs!
+        assertTrue(HopperFilterData.evaluateMatch(MatchMode.SLIMEFUN_ID, false, true, "FILLED_SOUL_JAR", "FILLED_SOUL_JAR"));
+        assertTrue(HopperFilterData.evaluateMatch(MatchMode.SLIMEFUN_ID, false, true, "GN_RAMEN", "gn_ramen"));
+        assertFalse(HopperFilterData.evaluateMatch(MatchMode.SLIMEFUN_ID, false, true, "SMALL_CAPACITOR", "LARGE_CAPACITOR"));
+        // Never cross-matches vanilla vs Slimefun
+        assertFalse(HopperFilterData.evaluateMatch(MatchMode.SLIMEFUN_ID, false, true, "COPPER_INGOT", null));
+        assertFalse(HopperFilterData.evaluateMatch(MatchMode.SLIMEFUN_ID, false, true, null, "COPPER_INGOT"));
+        // Two vanilla items fall back to exactSimilar
+        assertTrue(HopperFilterData.evaluateMatch(MatchMode.SLIMEFUN_ID, true, true, null, null));
+        assertFalse(HopperFilterData.evaluateMatch(MatchMode.SLIMEFUN_ID, false, true, null, null));
     }
 }

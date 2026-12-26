@@ -63,11 +63,13 @@ public final class HopperFilterData {
      * <ul>
      *     <li>{@link #EXACT}：完全比對（含附魔、耐久、命名與 Slimefun ID）。</li>
      *     <li>{@link #MATERIAL_ONLY}：僅比對原版材質（忽略耐久／附魔／命名），但涉及 Slimefun 自訂物品時仍強制退回完全比對，避免誤吸機器產物。</li>
+     *     <li>{@link #SLIMEFUN_ID}：依 Slimefun ID 比對（同 Slimefun ID 即命中，忽略電池充能、靈魂瓶擊殺數、Gastronomicon 品質與 SlimeTinker 耐久經驗）。</li>
      * </ul>
      */
     public enum MatchMode {
         EXACT("EXACT", "完全比對"),
-        MATERIAL_ONLY("MATERIAL_ONLY", "僅比對材質");
+        MATERIAL_ONLY("MATERIAL_ONLY", "僅比對材質"),
+        SLIMEFUN_ID("SLIMEFUN_ID", "依黏液 ID 比對");
 
         private final String key;
         private final String displayName;
@@ -86,12 +88,22 @@ public final class HopperFilterData {
         }
 
         public MatchMode toggle() {
-            return this == EXACT ? MATERIAL_ONLY : EXACT;
+            return switch (this) {
+                case EXACT -> MATERIAL_ONLY;
+                case MATERIAL_ONLY -> SLIMEFUN_ID;
+                case SLIMEFUN_ID -> EXACT;
+            };
         }
 
         public static MatchMode fromKey(String raw) {
-            if (raw != null && raw.trim().equalsIgnoreCase("MATERIAL_ONLY")) {
-                return MATERIAL_ONLY;
+            if (raw != null) {
+                String trimmed = raw.trim();
+                if (trimmed.equalsIgnoreCase("MATERIAL_ONLY")) {
+                    return MATERIAL_ONLY;
+                }
+                if (trimmed.equalsIgnoreCase("SLIMEFUN_ID")) {
+                    return SLIMEFUN_ID;
+                }
             }
             return EXACT;
         }
@@ -281,7 +293,7 @@ public final class HopperFilterData {
         if (matchMode == MatchMode.EXACT) {
             return containsSimilar(candidate);
         }
-        boolean candidateSlimefun = isSlimefunCustomItem(candidate);
+        String candidateSfId = resolveSlimefunId(candidate);
         int limit = unlockedSlots();
         for (int i = 0; i < limit; i++) {
             ItemStack s = samples[i];
@@ -290,22 +302,24 @@ public final class HopperFilterData {
             }
             boolean exactSimilar = s.isSimilar(candidate);
             boolean sameMaterial = s.getType() == candidate.getType();
-            boolean sampleSlimefun = isSlimefunCustomItem(s);
-            if (evaluateMatch(matchMode, exactSimilar, sameMaterial, sampleSlimefun, candidateSlimefun)) {
+            String sampleSfId = resolveSlimefunId(s);
+            if (evaluateMatch(matchMode, exactSimilar, sameMaterial, sampleSfId, candidateSfId)) {
                 return true;
             }
         }
         return false;
     }
 
-    private static boolean isSlimefunCustomItem(ItemStack item) {
+    private static String resolveSlimefunId(ItemStack item) {
         if (item == null || item.getType().isAir()) {
-            return false;
+            return null;
         }
         try {
-            return io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem.getByItem(item) != null;
+            io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem sf =
+                    io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem.getByItem(item);
+            return sf != null ? sf.getId() : null;
         } catch (Throwable ignored) {
-            return false;
+            return null;
         }
     }
 
@@ -588,10 +602,11 @@ public final class HopperFilterData {
     }
 
     /**
-     * 純邏輯樣本比對規則：
+     * 純邏輯樣本比對規則（向下相容 5 參數重載）：
      * <ul>
      *     <li>{@link MatchMode#EXACT}：僅在 {@code exactSimilar} 為真時成立。</li>
      *     <li>{@link MatchMode#MATERIAL_ONLY}：若任一方為 Slimefun 自訂物品仍強制退回 {@code exactSimilar}，否則同原版材質即成立。</li>
+     *     <li>{@link MatchMode#SLIMEFUN_ID}：請使用 6 參數重載傳入 Slimefun ID；此重載下退回 {@code exactSimilar}。</li>
      * </ul>
      */
     public static boolean evaluateMatch(
@@ -602,10 +617,40 @@ public final class HopperFilterData {
             boolean candidateIsSlimefun
     ) {
         MatchMode mm = (matchMode != null) ? matchMode : MatchMode.EXACT;
-        if (mm == MatchMode.EXACT || sampleIsSlimefun || candidateIsSlimefun) {
+        if (mm == MatchMode.MATERIAL_ONLY && !sampleIsSlimefun && !candidateIsSlimefun) {
+            return sameMaterial;
+        }
+        return exactSimilar;
+    }
+
+    /**
+     * 完整樣本比對規則（支援第 3 種 {@link MatchMode#SLIMEFUN_ID} 忽略動態 Lore／充能／耐久／品質比對）：
+     * <ul>
+     *     <li>{@link MatchMode#EXACT}：嚴格 {@code exactSimilar}。</li>
+     *     <li>{@link MatchMode#MATERIAL_ONLY}：純原版同材質即命中；任一方為 Slimefun 退回 {@code exactSimilar}。</li>
+     *     <li>{@link MatchMode#SLIMEFUN_ID}：雙方皆為 Slimefun 且 ID 相同即命中（忽略充能／耐久／品質）；雙方皆為原版退回 {@code exactSimilar}；一原版一黏液永不命中。</li>
+     * </ul>
+     */
+    public static boolean evaluateMatch(
+            MatchMode matchMode,
+            boolean exactSimilar,
+            boolean sameMaterial,
+            String sampleSlimefunId,
+            String candidateSlimefunId
+    ) {
+        MatchMode mm = (matchMode != null) ? matchMode : MatchMode.EXACT;
+        boolean sampleIsSf = sampleSlimefunId != null && !sampleSlimefunId.isBlank();
+        boolean candidateIsSf = candidateSlimefunId != null && !candidateSlimefunId.isBlank();
+        if (mm == MatchMode.SLIMEFUN_ID) {
+            if (sampleIsSf && candidateIsSf) {
+                return sampleSlimefunId.equalsIgnoreCase(candidateSlimefunId);
+            }
+            if (sampleIsSf != candidateIsSf) {
+                return false;
+            }
             return exactSimilar;
         }
-        return sameMaterial;
+        return evaluateMatch(mm, exactSimilar, sameMaterial, sampleIsSf, candidateIsSf);
     }
 
     /**

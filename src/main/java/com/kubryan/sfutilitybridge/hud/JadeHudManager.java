@@ -1436,9 +1436,11 @@ public class JadeHudManager implements Listener {
         String modeTag = (mode == com.kubryan.sfutilitybridge.logistics.HopperFilterData.FilterMode.BLACKLIST)
                 ? "&c黑名單"
                 : "&a白名單";
-        String matchTag = (matchMode == com.kubryan.sfutilitybridge.logistics.HopperFilterData.MatchMode.MATERIAL_ONLY)
-                ? "&7·&d模糊"
-                : "";
+        String matchTag = switch (matchMode) {
+            case MATERIAL_ONLY -> "&7·&d模糊";
+            case SLIMEFUN_ID -> "&7·&aSF-ID";
+            default -> "";
+        };
         String pushTag = blockPush ? "" : " &8(放推入)";
         return " &8| &b過濾: " + modeTag + matchTag + " &f" + sampleCount + "&7/" + unlockedSlots + pushTag;
     }

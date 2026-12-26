@@ -622,6 +622,13 @@ public class AutoSortManager implements Listener {
             if (isToolOrWeaponMaterial(mat)) {
                 return SortCategory.TOOLS_WEAPONS;
             }
+            String addonName = (sfItem.getAddon() != null) ? sfItem.getAddon().getName() : null;
+            SortCategory addonOverride = classifySlimefunAddonFoodOrPotion(
+                    sfItem.getId(), addonName, sfItem.getClass().getName(), mat, hasSlimefunFoodValue(sfItem)
+            );
+            if (addonOverride != null) {
+                return addonOverride;
+            }
             if (mat.isEdible() && !POTION_AND_ENCHANT_ITEMS.contains(mat)) {
                 return SortCategory.FOOD;
             }
@@ -657,6 +664,78 @@ public class AutoSortManager implements Listener {
             return SortCategory.MATERIALS;
         }
         return SortCategory.BLOCKS;
+    }
+
+    /**
+     * 純邏輯分類 Slimefun 擴充食物（ExoticGarden／Gastronomicon 頭顱美食、Slimefun 果汁與肉乾）與
+     * 擴充藥水（PotionExpansion／AlchimiaVitae），使其歸位至「食物」或「藥水」而非雜項黏液物。
+     */
+    public static @org.jetbrains.annotations.Nullable SortCategory classifySlimefunAddonFoodOrPotion(
+            @org.jetbrains.annotations.Nullable String sfId,
+            @org.jetbrains.annotations.Nullable String addonName,
+            @org.jetbrains.annotations.Nullable String className,
+            @org.jetbrains.annotations.Nullable Material mat,
+            boolean hasFoodValueMethod
+    ) {
+        String id = sfId != null ? sfId.trim().toUpperCase(Locale.ROOT) : "";
+        String addon = addonName != null ? addonName.trim().toLowerCase(Locale.ROOT) : "";
+        String cls = className != null ? className.toLowerCase(Locale.ROOT) : "";
+
+        // 1. 具明確食物數值（ExoticGarden CustomFood / Gastronomicon 料理 / Slimefun Juice & Jerky）
+        if (hasFoodValueMethod
+                || cls.contains("customfood")
+                || cls.contains("gastrofood")
+                || cls.contains("ecologyfishdish")
+                || cls.endsWith(".juice")
+                || cls.contains("meatjerky")
+                || cls.contains("monsterjerky")) {
+            return SortCategory.FOOD;
+        }
+
+        // 2. ExoticGarden / Gastronomicon 頭顱類料理（排除灌木、樹苗與機器方塊）
+        if ((addon.equals("exoticgarden") || addon.equals("gastronomicon"))
+                && mat == Material.PLAYER_HEAD
+                && !id.contains("BUSH")
+                && !id.contains("PLANT")
+                && !id.contains("SAPLING")
+                && !id.contains("TREE")
+                && !id.contains("SEED")
+                && !id.contains("MACHINE")
+                && !id.contains("KITCHEN")
+                && !id.contains("OVEN")
+                && !id.contains("STATION")) {
+            return SortCategory.FOOD;
+        }
+
+        // 3. PotionExpansion / AlchimiaVitae 或藥水瓶材質黏液藥劑歸進「藥水」分類
+        boolean isPotionMat = mat == Material.POTION
+                || mat == Material.SPLASH_POTION
+                || mat == Material.LINGERING_POTION;
+        if (isPotionMat) {
+            return SortCategory.POTIONS;
+        }
+        if ((addon.equals("potionexpansion") || addon.equals("alchimiavitae"))
+                && (mat == Material.HONEY_BOTTLE || id.contains("POTION") || id.contains("ELIXIR") || id.contains("BREW"))) {
+            return SortCategory.POTIONS;
+        }
+
+        return null;
+    }
+
+    private static boolean hasSlimefunFoodValue(SlimefunItem sfItem) {
+        if (sfItem == null) {
+            return false;
+        }
+        for (String methodName : new String[]{"getFoodValue", "getHunger", "getFoodLevel"}) {
+            try {
+                java.lang.reflect.Method m = sfItem.getClass().getMethod(methodName);
+                if (m.getParameterCount() == 0 && m.invoke(sfItem) instanceof Number n && n.intValue() > 0) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
     }
 
     private static boolean isSlimefunMachine(SlimefunItem sfItem, Material mat) {
