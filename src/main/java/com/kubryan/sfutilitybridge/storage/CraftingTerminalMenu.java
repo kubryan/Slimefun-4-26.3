@@ -80,6 +80,7 @@ public class CraftingTerminalMenu extends BaseMenu {
 
     private StorageNetworkManager.StorageNetwork currentNetwork;
     private List<StorageNetworkManager.AggregatedItem> currentItems = List.of();
+    private List<ItemStack> lockedOrderTemplates = null;
     private int totalPages = 1;
     private boolean gridReturned = false;
 
@@ -140,8 +141,9 @@ public class CraftingTerminalMenu extends BaseMenu {
         List<StorageNetworkManager.AggregatedItem> allMatching =
                 networkManager.aggregateItems(currentNetwork, searchQuery, sortMode, StorageNetworkManager.CategoryFilter.ALL);
         Map<StorageNetworkManager.CategoryFilter, Integer> categoryCounts = networkManager.countCategories(allMatching);
+        List<StorageNetworkManager.AggregatedItem> freshItems;
         if (activeCategory == StorageNetworkManager.CategoryFilter.ALL) {
-            currentItems = allMatching;
+            freshItems = allMatching;
         } else {
             List<StorageNetworkManager.AggregatedItem> filtered = new ArrayList<>();
             for (StorageNetworkManager.AggregatedItem entry : allMatching) {
@@ -149,7 +151,22 @@ public class CraftingTerminalMenu extends BaseMenu {
                     filtered.add(entry);
                 }
             }
-            currentItems = filtered;
+            freshItems = filtered;
+        }
+
+        if (lockedOrderTemplates == null) {
+            lockedOrderTemplates = new ArrayList<>(freshItems.size());
+            for (StorageNetworkManager.AggregatedItem item : freshItems) {
+                lockedOrderTemplates.add(item.template().clone());
+            }
+            currentItems = freshItems;
+        } else {
+            currentItems = StorageNetworkManager.applyLockedDisplayOrder(
+                    lockedOrderTemplates,
+                    freshItems,
+                    StorageNetworkManager.AggregatedItem::template,
+                    ItemStack::isSimilar
+            );
         }
 
         int pageSize = STORAGE_SLOTS.length;
@@ -165,6 +182,9 @@ public class CraftingTerminalMenu extends BaseMenu {
         for (int i = start; i < end; i++) {
             int slot = STORAGE_SLOTS[i - start];
             StorageNetworkManager.AggregatedItem entry = currentItems.get(i);
+            if (entry == null) {
+                continue;
+            }
             ItemStack display = entry.template().clone();
             display.setAmount((int) Math.min(64L, Math.max(1L, entry.totalAmount())));
             ItemMeta meta = display.getItemMeta();
@@ -317,7 +337,7 @@ public class CraftingTerminalMenu extends BaseMenu {
                 ));
 
         setControlButton(SLOT_SORT, "sort", Material.HOPPER, "&a&l排序方式",
-                List.of("&7目前：&f" + sortMode.getLabel(), "", "&e▸ 點擊切換"));
+                List.of("&7目前：&f" + sortMode.getLabel(), "&8開啟期間鎖定格位不跳動", "", "&e▸ 點擊切換並重新排序"));
 
         setControlButton(SLOT_DEPOSIT_MATCHING, "deposit_matching", Material.LIME_SHULKER_BOX, "&a&l一鍵存入同類",
                 List.of("&7將主背包中網路已有同類物品存入", "", "&e▸ 點擊存入"));
@@ -400,6 +420,10 @@ public class CraftingTerminalMenu extends BaseMenu {
                 return;
             }
             StorageNetworkManager.AggregatedItem entry = currentItems.get(idx);
+            if (entry == null) {
+                refresh();
+                return;
+            }
 
             // 放入合成格模式 或 Shift+左鍵：從網路取出 1 個放進 3x3 合成格
             if (placeToGridMode || click == ClickType.SHIFT_LEFT) {
@@ -535,6 +559,7 @@ public class CraftingTerminalMenu extends BaseMenu {
             }
             case "sort" -> {
                 networkManager.cycleSortMode(viewer);
+                lockedOrderTemplates = null;
                 playClickSound(viewer);
                 refresh();
             }
@@ -563,11 +588,13 @@ public class CraftingTerminalMenu extends BaseMenu {
                 refresh();
             }
             case "refresh" -> {
+                lockedOrderTemplates = null;
                 playClickSound(viewer);
                 refresh();
             }
             case "clear_search" -> {
                 searchQuery = "";
+                lockedOrderTemplates = null;
                 page = 0;
                 playClickSound(viewer);
                 refresh();
@@ -587,6 +614,7 @@ public class CraftingTerminalMenu extends BaseMenu {
                 } else {
                     networkManager.cycleCategoryFilter(viewer);
                 }
+                lockedOrderTemplates = null;
                 page = 0;
                 playClickSound(viewer);
                 refresh();

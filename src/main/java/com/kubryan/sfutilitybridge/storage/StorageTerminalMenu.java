@@ -52,6 +52,7 @@ public class StorageTerminalMenu extends BaseMenu {
 
     private StorageNetworkManager.StorageNetwork currentNetwork;
     private List<StorageNetworkManager.AggregatedItem> currentItems = List.of();
+    private List<ItemStack> lockedOrderTemplates = null;
     private int totalPages = 1;
 
     public StorageTerminalMenu(
@@ -111,8 +112,9 @@ public class StorageTerminalMenu extends BaseMenu {
                 networkManager.aggregateItems(currentNetwork, searchQuery, sortMode, StorageNetworkManager.CategoryFilter.ALL);
         Map<StorageNetworkManager.CategoryFilter, Integer> categoryCounts = networkManager.countCategories(allMatching);
 
+        List<StorageNetworkManager.AggregatedItem> freshItems;
         if (activeCategory == StorageNetworkManager.CategoryFilter.ALL) {
-            currentItems = allMatching;
+            freshItems = allMatching;
         } else {
             List<StorageNetworkManager.AggregatedItem> filtered = new ArrayList<>();
             for (StorageNetworkManager.AggregatedItem entry : allMatching) {
@@ -120,7 +122,23 @@ public class StorageTerminalMenu extends BaseMenu {
                     filtered.add(entry);
                 }
             }
-            currentItems = filtered;
+            freshItems = filtered;
+        }
+
+        // 開啟期間鎖定格位順序：僅於初次開啟、手動點擊刷新／切換排序／切換分類／搜尋時重算序列
+        if (lockedOrderTemplates == null) {
+            lockedOrderTemplates = new ArrayList<>(freshItems.size());
+            for (StorageNetworkManager.AggregatedItem item : freshItems) {
+                lockedOrderTemplates.add(item.template().clone());
+            }
+            currentItems = freshItems;
+        } else {
+            currentItems = StorageNetworkManager.applyLockedDisplayOrder(
+                    lockedOrderTemplates,
+                    freshItems,
+                    StorageNetworkManager.AggregatedItem::template,
+                    ItemStack::isSimilar
+            );
         }
 
         renderCategoryTabs(activeCategory, categoryCounts);
@@ -137,6 +155,9 @@ public class StorageTerminalMenu extends BaseMenu {
         for (int i = start; i < end; i++) {
             int slot = ITEM_START_SLOT + (i - start);
             StorageNetworkManager.AggregatedItem entry = currentItems.get(i);
+            if (entry == null) {
+                continue;
+            }
             ItemStack display = entry.template().clone();
             display.setAmount((int) Math.min(64L, Math.max(1L, entry.totalAmount())));
             ItemMeta meta = display.getItemMeta();
@@ -230,8 +251,9 @@ public class StorageTerminalMenu extends BaseMenu {
         setControlButton(SLOT_SORT, "sort", Material.HOPPER, "&a&l排序方式",
                 List.of(
                         "&7目前排序：&f" + sortMode.getLabel(),
+                        "&8開啟期間自動鎖定格位不跳動，方便連續領取",
                         "",
-                        "&e▸ 點擊切換排序方式"
+                        "&e▸ 點擊切換並立即重新排序"
                 ));
 
         // 領取模式（對基岩版單點超友善）
@@ -274,7 +296,8 @@ public class StorageTerminalMenu extends BaseMenu {
                     + currentNetwork.slimefunChestCount() + " &7黏液多格箱");
         }
         infoLore.add("&7容量使用：&f" + currentNetwork.usedSlots() + " &7/ &f" + currentNetwork.totalSlots() + " &7格 (" + pct + "%)");
-        infoLore.add("&7符合種類：&e" + currentItems.size() + " &7種");
+        long activeItemKinds = currentItems.stream().filter(java.util.Objects::nonNull).count();
+        infoLore.add("&7符合種類：&e" + activeItemKinds + " &7種");
         infoLore.add("&8提示：點擊下方背包物品即可快速存入（優先回填同類大桶）");
         infoLore.add("");
         infoLore.add("&e▸ 點擊重新掃描並刷新");
@@ -334,6 +357,7 @@ public class StorageTerminalMenu extends BaseMenu {
                         StorageNetworkManager.CategoryFilter.valueOf(action.substring("category:".length()));
                 if (next != networkManager.getCategoryFilter(viewer)) {
                     networkManager.setCategoryFilter(viewer, next);
+                    lockedOrderTemplates = null;
                     page = 0;
                     playClickSound(viewer);
                     refresh();
@@ -359,6 +383,10 @@ public class StorageTerminalMenu extends BaseMenu {
                 return;
             }
             StorageNetworkManager.AggregatedItem entry = currentItems.get(idx);
+            if (entry == null) {
+                refresh();
+                return;
+            }
             int maxStack = Math.max(1, entry.template().getMaxStackSize());
             int requested = resolveWithdrawAmount(click, maxStack);
             int availableSpace = StorageNetworkManager.computePlayerInventorySpace(viewer, entry.template());
@@ -407,6 +435,7 @@ public class StorageTerminalMenu extends BaseMenu {
             }
             case "sort" -> {
                 networkManager.cycleSortMode(viewer);
+                lockedOrderTemplates = null;
                 playClickSound(viewer);
                 refresh();
             }
@@ -444,11 +473,13 @@ public class StorageTerminalMenu extends BaseMenu {
                 refresh();
             }
             case "refresh" -> {
+                lockedOrderTemplates = null;
                 playClickSound(viewer);
                 refresh();
             }
             case "clear_search" -> {
                 searchQuery = "";
+                lockedOrderTemplates = null;
                 page = 0;
                 playClickSound(viewer);
                 refresh();

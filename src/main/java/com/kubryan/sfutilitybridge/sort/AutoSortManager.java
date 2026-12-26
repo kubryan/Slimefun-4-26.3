@@ -587,19 +587,30 @@ public class AutoSortManager implements Listener {
         if (inv == null) {
             return true;
         }
+        InventoryType type = inv.getType();
         InventoryHolder holder = inv.getHolder();
         if (holder instanceof BaseMenu) {
             return true;
         }
-        if (holder != null) {
-            String pkg = holder.getClass().getPackageName();
-            if (pkg.startsWith("com.kubryan.sfutilitybridge")
-                    || pkg.startsWith("io.github.thebusybiscuit.slimefun4")
-                    || pkg.startsWith("me.mrCookieSlime")) {
-                return true;
-            }
+        // 終界箱在 Bukkit 中 holder 固定為 null，屬於合法原版儲物容器
+        if (type == InventoryType.ENDER_CHEST) {
+            return false;
         }
-        return false;
+        // 原版儲物容器白名單（其餘所有 holder == null 的虛擬箱子介面，如 Networks／SlimeAE／SimpleStorage／各擴充無線終端，皆視為插件自訂選單，開啟時絕不觸發自動排序）
+        if (holder == null) {
+            return type == InventoryType.CHEST || type == InventoryType.BARREL || type == InventoryType.HOPPER
+                    || type == InventoryType.DISPENSER || type == InventoryType.DROPPER;
+        }
+        if (holder instanceof Chest
+                || holder instanceof DoubleChest
+                || holder instanceof Barrel
+                || holder instanceof ShulkerBox
+                || holder instanceof StorageMinecart
+                || holder instanceof ChestBoat
+                || holder instanceof Player) {
+            return false;
+        }
+        return true;
     }
 
     // =========================================================================

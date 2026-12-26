@@ -72,6 +72,7 @@ public class StorageNetworkManager {
     private boolean allowEmptyBulkFallback;
 
     public enum SortMode {
+        NONE("不自動排序（原始順序）"),
         COUNT_DESC("數量由多到少"),
         COUNT_ASC("數量由少到多"),
         NAME_ASC("名稱 A-Z");
@@ -239,7 +240,7 @@ public class StorageNetworkManager {
     }
 
     public SortMode getSortMode(Player player) {
-        return playerSortModes.getOrDefault(player.getUniqueId(), SortMode.COUNT_DESC);
+        return playerSortModes.getOrDefault(player.getUniqueId(), SortMode.NONE);
     }
 
     public SortMode cycleSortMode(Player player) {
@@ -558,16 +559,57 @@ public class StorageNetworkManager {
             results.add(new AggregatedItem(template, count, displayName, searchText));
         }
 
-        Comparator<AggregatedItem> comparator = switch (sortMode) {
-            case COUNT_DESC -> Comparator.comparingLong(AggregatedItem::totalAmount).reversed()
-                    .thenComparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER);
-            case COUNT_ASC -> Comparator.comparingLong(AggregatedItem::totalAmount)
-                    .thenComparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER);
-            case NAME_ASC -> Comparator.comparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER)
-                    .thenComparing(Comparator.comparingLong(AggregatedItem::totalAmount).reversed());
-        };
-        results.sort(comparator);
+        if (sortMode != null && sortMode != SortMode.NONE) {
+            Comparator<AggregatedItem> comparator = switch (sortMode) {
+                case COUNT_DESC -> Comparator.comparingLong(AggregatedItem::totalAmount).reversed()
+                        .thenComparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER);
+                case COUNT_ASC -> Comparator.comparingLong(AggregatedItem::totalAmount)
+                        .thenComparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER);
+                case NAME_ASC -> Comparator.comparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(Comparator.comparingLong(AggregatedItem::totalAmount).reversed());
+                case NONE -> null;
+            };
+            if (comparator != null) {
+                results.sort(comparator);
+            }
+        }
         return results;
+    }
+
+    /**
+     * 開啟終端期間維持既有物品格位穩定（避免每拿一組就自動重排跳位，造成連續領取誤抓鄰格物品）：
+     * <ul>
+     *     <li>原本已鎖定於某格的物品只更新即時庫存數量，絕不因數量變化而移動格位。</li>
+     *     <li>領空歸零的格位保留為 {@code null} 空位，不將後方物品左移塞到游標底下（點「刷新」或重開即自動補齊）。</li>
+     *     <li>開啟期間新存入的新品項附加於尾端，並同步納入射鎖序列。</li>
+     * </ul>
+     */
+    public static <K, E> List<E> applyLockedDisplayOrder(
+            List<K> lockedKeys,
+            List<E> freshItems,
+            java.util.function.Function<E, K> keyExtractor,
+            java.util.function.BiPredicate<K, K> keyEquals
+    ) {
+        List<E> remaining = new ArrayList<>(freshItems);
+        List<E> ordered = new ArrayList<>(Math.max(lockedKeys.size(), freshItems.size()));
+
+        for (K lockedKey : lockedKeys) {
+            E matched = null;
+            for (int i = 0; i < remaining.size(); i++) {
+                E candidate = remaining.get(i);
+                if (keyEquals.test(lockedKey, keyExtractor.apply(candidate))) {
+                    matched = remaining.remove(i);
+                    break;
+                }
+            }
+            ordered.add(matched);
+        }
+
+        for (E newlyAdded : remaining) {
+            ordered.add(newlyAdded);
+            lockedKeys.add(keyExtractor.apply(newlyAdded));
+        }
+        return ordered;
     }
 
     /**
