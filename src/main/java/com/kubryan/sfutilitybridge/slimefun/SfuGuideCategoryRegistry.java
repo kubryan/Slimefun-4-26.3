@@ -154,6 +154,17 @@ public final class SfuGuideCategoryRegistry {
                         "&7空中纜車與觀光交通網（1～4 人共乘＋27 格自動貨運）",
                         "&7車站核心、纜柱、月台終端、連接器、鋼索捲軸與雙車廂"
                 )
+        ),
+        KINETIC_ENERGY(
+                "sfu_sub_kinetic_energy",
+                12,
+                Material.WAXED_COPPER_BULB,
+                null,
+                "&a&l動能綠能工坊",
+                List.of(
+                        "&7大型 3D 旋轉風力風車（5m～15m）＆水力水車（4m～10m）",
+                        "&73×3×3 工業機座（附 Ponder）、1～8 枚模組化轉子、4 套免費外觀與升級模組"
+                )
         );
 
         private final String keyName;
@@ -229,9 +240,9 @@ public final class SfuGuideCategoryRegistry {
                 name,
                 List.of(
                         "&7集中收納所有 SFUtilityBridge 自訂物品與機器",
-                        "&7內含 11 大細分子分類：儲物／通量電力／漏斗搬家／",
+                        "&7內含 12 大細分子分類：儲物／通量電力／漏斗搬家／",
                         "&7區塊傳送門／鑄魂工坊／工具／農牧／釣魚／鮮魚料理／",
-                        "&7重型採礦工坊／空中交通工坊",
+                        "&7重型採礦工坊／空中交通工坊／動能綠能工坊",
                         "",
                         "&e▸ 點擊展開子分類"
                 )

@@ -55,6 +55,7 @@ public final class ConfigManager {
     public static final String DECOR_BUILDING_PATH = "gameplay/decor-and-building.yml";
     public static final String LOGISTICS_PATH = "gameplay/logistics.yml";
     public static final String CABLEWAY_PATH = "gameplay/cableway.yml";
+    public static final String KINETIC_ENERGY_PATH = "gameplay/kinetic-energy.yml";
 
     /** 舊版根目錄檔案 -> 新版分類子路徑 */
     private static final Map<String, String> LEGACY_FILE_MOVES = new LinkedHashMap<>();
@@ -111,6 +112,7 @@ public final class ConfigManager {
                 "furnace-ingredient-guard", "hopper-filter", "hopper-counter"
         ));
         MODULE_SECTIONS.put(CABLEWAY_PATH, List.of("cableway"));
+        MODULE_SECTIONS.put(KINETIC_ENERGY_PATH, List.of("kinetic-energy"));
     }
 
     private final SFUtilityBridge plugin;

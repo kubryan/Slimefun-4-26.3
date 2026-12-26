@@ -121,6 +121,11 @@ commands:
     usage: /cableway [help|list|cleanup]
     aliases: [ cw, 纜車 ]
     permission: sfutilitybridge.use
+  kinetic:
+    description: 動能綠能工坊輔助指令（個人旋轉風車／水車發電總覽、教學與管理員清理）
+    usage: /kinetic [list|help|cleanup]
+    aliases: [ ke, windmill, waterwheel ]
+    permission: sfutilitybridge.use
 
 permissions:
   sfutilitybridge.use:
@@ -185,6 +190,9 @@ permissions:
     default: op
   sfutilitybridge.farmmanager.bypass:
     description: 繞過個人農場管理器放置數量上限
+    default: op
+  sfutilitybridge.kinetic.bypass:
+    description: 繞過個人動能綠能發電機組（風車／水車）放置數量上限
     default: op
   sfutilitybridge.land.use:
     description: 允許使用領地保護系統相關功能

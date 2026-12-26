@@ -1,0 +1,23 @@
+# ==============================================================================
+# 動能綠能工坊（Kinetic Green Power — 大型旋轉風力風車＆水力水車）
+# 修改後輸入 /sfbridge reload kinetic-energy 即可熱重載
+# ==============================================================================
+
+kinetic-energy:
+  enabled: true
+  # 每名玩家可放置之風車＋水車合計上限（OP 與 sfutilitybridge.kinetic.bypass 豁免）
+  max-per-player: 6
+  # 3D 旋轉巨輪可視距離（格）：超過此距離無在線玩家時自動休眠實體，背景持續穩定發電
+  visual-active-radius: 48.0
+  # 是否啟用風流／櫻花／水花粒子與柔和環境音（單機可再於控制台獨立靜音）
+  ambient-effects: true
+
+  windmill:
+    # 風力風車每秒最高發電上限（J/s，24 小時全天候運轉，Slimefun 單 tick = J/s ÷ 2）
+    max-output-per-sec: 384
+    # 相鄰運作中風車軸心小於此距離（格）將觸發尾流干擾（每座 0.85×，最低 0.40×）
+    wake-radius-blocks: 12.0
+
+  waterwheel:
+    # 水力水車每秒最高發電上限（J/s，24 小時全天候運轉，沿河並排不扣尾流）
+    max-output-per-sec: 512

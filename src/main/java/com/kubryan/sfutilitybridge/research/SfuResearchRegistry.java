@@ -2,6 +2,7 @@ package com.kubryan.sfutilitybridge.research;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.cableway.CablewayModels;
+import com.kubryan.sfutilitybridge.kinetic.KineticModels;
 import com.kubryan.sfutilitybridge.chunkdestroyer.ChunkDestroyerTier;
 import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager;
 import com.kubryan.sfutilitybridge.debugstick.DebugStickManager;
@@ -226,6 +227,22 @@ public final class SfuResearchRegistry {
                                 CablewayModels.CABLE_COIL_ID,
                                 CablewayModels.GONDOLA_ITEM_ID,
                                 CablewayModels.CARGO_BASKET_ITEM_ID
+                        )
+                ),
+                new ResearchSpec(
+                        "kinetic_green_power",
+                        850022,
+                        "動能綠能工坊（旋轉風車＆水車電廠）",
+                        28,
+                        List.of(
+                                KineticModels.WINDMILL_CORE_ID,
+                                KineticModels.WINDMILL_RIG_ID,
+                                KineticModels.WATERWHEEL_CORE_ID,
+                                KineticModels.WATERWHEEL_RIG_ID,
+                                KineticModels.WIND_BLADE_ID,
+                                KineticModels.WATER_BUCKET_ID,
+                                KineticModels.GEARBOX_UPGRADE_ID,
+                                KineticModels.TURBO_BEARING_UPGRADE_ID
                         )
                 )
         );

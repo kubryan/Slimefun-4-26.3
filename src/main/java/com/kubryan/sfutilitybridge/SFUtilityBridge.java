@@ -14,6 +14,7 @@ import com.kubryan.sfutilitybridge.beehive.BeehiveInfoManager;
 import com.kubryan.sfutilitybridge.chat.ChatItemShowcaseManager;
 import com.kubryan.sfutilitybridge.chop.TreeChopManager;
 import com.kubryan.sfutilitybridge.cableway.CablewayManager;
+import com.kubryan.sfutilitybridge.kinetic.KineticEnergyManager;
 import com.kubryan.sfutilitybridge.chunkdestroyer.ChunkDestroyerManager;
 import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager;
 import com.kubryan.sfutilitybridge.config.ConfigManager;
@@ -198,6 +199,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     SignWaypointManager signWaypointManager;
     ChunkDestroyerManager chunkDestroyerManager;
     CablewayManager cablewayManager;
+    KineticEnergyManager kineticEnergyManager;
 
     @Override
     public void onEnable() {
@@ -331,6 +333,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public SignWaypointManager getSignWaypointManager() { return signWaypointManager; }
     public ChunkDestroyerManager getChunkDestroyerManager() { return chunkDestroyerManager; }
     public CablewayManager getCablewayManager() { return cablewayManager; }
+    public KineticEnergyManager getKineticEnergyManager() { return kineticEnergyManager; }
 
     @Override
     public @NotNull JavaPlugin getJavaPlugin() { return this; }

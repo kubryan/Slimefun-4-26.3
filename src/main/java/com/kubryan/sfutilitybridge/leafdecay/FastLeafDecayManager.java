@@ -293,9 +293,6 @@ public final class FastLeafDecayManager {
                 if (!isEligibleLeafCandidate(block, isSlimefunSchematicTree)) {
                     continue;
                 }
-                if (!isSlimefunSchematicTree && isSlimefunTreeLeafBlock(block)) {
-                    isSlimefunSchematicTree = true;
-                }
 
                 LeafCoord coord = new LeafCoord(worldId, nx, ny, nz);
                 if (queuedCoords.add(coord)) {
@@ -317,23 +314,28 @@ public final class FastLeafDecayManager {
     private boolean detectSlimefunTreeAroundLogs(World world, List<IntPos> logPositions) {
         int minY = world.getMinHeight();
         int maxY = world.getMaxHeight();
+        int sfDirect = 0;
+        int vanillaDirect = 0;
+        Set<IntPos> seen = new HashSet<>();
         for (IntPos pos : logPositions) {
-            for (int dx = -2; dx <= 2; dx++) {
-                for (int dy = -1; dy <= 2; dy++) {
-                    int ny = pos.y() + dy;
-                    if (ny < minY || ny >= maxY) continue;
-                    for (int dz = -2; dz <= 2; dz++) {
-                        int nx = pos.x() + dx;
-                        int nz = pos.z() + dz;
-                        if (!world.isChunkLoaded(nx >> 4, nz >> 4)) continue;
-                        if (isSlimefunTreeLeafBlock(world.getBlockAt(nx, ny, nz))) {
-                            return true;
-                        }
-                    }
+            for (int[] off : FULL_NEIGHBOR_OFFSETS) {
+                int nx = pos.x() + off[0];
+                int ny = pos.y() + off[1];
+                int nz = pos.z() + off[2];
+                if (ny < minY || ny >= maxY) continue;
+                if (!seen.add(new IntPos(nx, ny, nz))) continue;
+                if (!world.isChunkLoaded(nx >> 4, nz >> 4)) continue;
+                Block nb = world.getBlockAt(nx, ny, nz);
+                if (!Tag.LEAVES.isTagged(nb.getType())) continue;
+                if (hasNearbyLog(nb, 1)) continue;
+                if (isSlimefunTreeLeafBlock(nb)) {
+                    sfDirect++;
+                } else if (nb.getBlockData() instanceof Leaves ld && !ld.isPersistent()) {
+                    vanillaDirect++;
                 }
             }
         }
-        return false;
+        return sfDirect > 0 && sfDirect > vanillaDirect;
     }
 
     private boolean isEligibleLeafCandidate(Block block) {
@@ -349,11 +351,8 @@ public final class FastLeafDecayManager {
         }
         SlimefunItem sfItem = getSlimefunBlock(block);
         if (sfItem != null) {
-            if (!isDecayableSlimefunLeaf(sfItem)) {
-                return false;
-            }
-            // Slimefun／ExoticGarden 果樹結構貼出的樹葉通常帶 persistent=true，於執行腐爛時檢查附近是否已無原木
-            return true;
+            // 原版樹快速凋零絕不誤蝕相鄰的 Slimefun／ExoticGarden 果樹樹葉
+            return allowPersistentForSlimefunTree && isDecayableSlimefunLeaf(sfItem);
         }
         return !leaves.isPersistent() || allowPersistentForSlimefunTree;
     }

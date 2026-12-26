@@ -372,6 +372,7 @@ public final class ConvenienceGuideMenu extends BaseMenu {
         boolean fluxOn = plugin.getFluxEnergyManager() != null && plugin.getFluxEnergyManager().isFeatureEnabled();
         boolean forgeOn = plugin.getSoulInscriptionManager() != null && plugin.getSoulInscriptionManager().isFeatureEnabled();
         boolean quarryOn = plugin.getChunkDestroyerManager() != null && plugin.getChunkDestroyerManager().isFeatureEnabled();
+        boolean kineticOn = plugin.getKineticEnergyManager() != null && plugin.getKineticEnergyManager().isFeatureEnabled();
 
         return List.of(
                 new GuideCard(Material.BLAST_FURNACE, "&6&l熔爐原料格守衛", furnaceOn, List.of(
@@ -438,6 +439,12 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                         "&f▪ &7固定 1×1 區塊（2→32 格/秒），支援「整地挖空／精準採礦原地換石」",
                         "&f▪ &74 顆律動活塞、抽液補玻璃、絲綢切換、儲物直推與 T5 單區塊加載",
                         "&8嚴格跳過他人領地／容器／黏液機器；支援能源網與通量電力直充"
+                ), "open:ponder", true),
+                new GuideCard(Material.WHITE_BANNER, "&a&l動能綠能工坊 &7(大型風車／水車)", kineticOn, List.of(
+                        "&7於黏液指南「&a動能綠能工坊&7」合成核心並依 &f/ponder &7組裝 3×3×3 機座：",
+                        "&f▪ &7裝配 1～8 枚葉片／水車斗成長至 &b5m→15m &7大型實景旋轉輪體",
+                        "&f▪ &724H 免燃料寫實綠能（風車 &e64～384 J/s&7、水車 &b96～512 J/s&7）",
+                        "&84 款免費風格主題、智慧淨空與尾流／水流偵測，支援能源網＆通量電力"
                 ), "open:ponder", true)
         );
     }

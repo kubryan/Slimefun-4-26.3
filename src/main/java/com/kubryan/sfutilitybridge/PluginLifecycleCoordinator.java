@@ -21,6 +21,8 @@ import com.kubryan.sfutilitybridge.chat.ChatItemShowcaseManager;
 import com.kubryan.sfutilitybridge.chop.TreeChopManager;
 import com.kubryan.sfutilitybridge.cableway.CablewayCommand;
 import com.kubryan.sfutilitybridge.cableway.CablewayManager;
+import com.kubryan.sfutilitybridge.kinetic.KineticCommand;
+import com.kubryan.sfutilitybridge.kinetic.KineticEnergyManager;
 import com.kubryan.sfutilitybridge.chunkdestroyer.ChunkDestroyerManager;
 import com.kubryan.sfutilitybridge.chunkloader.ChunkLoaderManager;
 import com.kubryan.sfutilitybridge.command.LandCommand;
@@ -169,6 +171,9 @@ final class PluginLifecycleCoordinator {
         if (plugin.cablewayManager != null) {
             plugin.cablewayManager.registerSlimefunItems();
         }
+        if (plugin.kineticEnergyManager != null) {
+            plugin.kineticEnergyManager.registerSlimefunItems();
+        }
         startScheduledModules();
         // 所有 SFU Slimefun 物品註冊完成後，統一掛載 Slimefun 經驗研究解鎖
         SfuResearchRegistry.registerAll(plugin);
@@ -274,7 +279,9 @@ final class PluginLifecycleCoordinator {
         plugin.chunkDestroyerManager.initializeDatabase();
         plugin.cablewayManager = new CablewayManager(plugin);
         plugin.cablewayManager.initializeDatabase();
-        // 所有核心模組（含 Portal / Flux / SoulForge / ChunkDestroyer / Cableway）已實例化，統一註冊進熱重載表
+        plugin.kineticEnergyManager = new KineticEnergyManager(plugin);
+        plugin.kineticEnergyManager.initializeDatabase();
+        // 所有核心模組（含 Portal / Flux / SoulForge / ChunkDestroyer / Cableway / KineticEnergy）已實例化，統一註冊進熱重載表
         registerManagedModules();
         plugin.squadModule = new com.kubryan.sfutilitybridge.squad.SquadModule(plugin);
         plugin.squadModule.initializeDatabase();
@@ -364,6 +371,7 @@ final class PluginLifecycleCoordinator {
         pm.registerEvents(plugin.soulInscriptionManager.getEffectListener(), plugin);
         pm.registerEvents(plugin.chunkDestroyerManager, plugin);
         pm.registerEvents(plugin.cablewayManager, plugin);
+        pm.registerEvents(plugin.kineticEnergyManager, plugin);
         pm.registerEvents(plugin.tutorialManager, plugin);
         pm.registerEvents(plugin.leashEnhancementManager, plugin);
         pm.registerEvents(plugin.farmManagerService, plugin);
@@ -614,6 +622,12 @@ final class PluginLifecycleCoordinator {
             cablewayCommand.setExecutor(cwc);
             cablewayCommand.setTabCompleter(cwc);
         }
+        PluginCommand kineticCommand = plugin.getCommand("kinetic");
+        if (kineticCommand != null) {
+            var kc = new KineticCommand(plugin);
+            kineticCommand.setExecutor(kc);
+            kineticCommand.setTabCompleter(kc);
+        }
     }
 
     private void startScheduledModules() {
@@ -646,6 +660,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.cablewayManager != null) {
             plugin.cablewayManager.start();
+        }
+        if (plugin.kineticEnergyManager != null) {
+            plugin.kineticEnergyManager.start();
         }
         if (plugin.itemCleanupManager != null) {
             plugin.itemCleanupManager.start();
@@ -689,6 +706,7 @@ final class PluginLifecycleCoordinator {
         plugin.moduleRegistry.register(plugin.soulInscriptionManager);
         plugin.moduleRegistry.register(plugin.chunkDestroyerManager);
         plugin.moduleRegistry.register(plugin.cablewayManager);
+        plugin.moduleRegistry.register(plugin.kineticEnergyManager);
         plugin.moduleRegistry.registerSimple("chat", "聊天物品展示", () -> {
             if (plugin.chatItemShowcaseManager != null) plugin.chatItemShowcaseManager.reload();
         });
@@ -820,6 +838,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.chunkDestroyerManager != null) plugin.chunkDestroyerManager.reload();
         if (plugin.recipeEquivalenceManager != null) plugin.recipeEquivalenceManager.reload();
         if (plugin.cablewayManager != null) plugin.cablewayManager.reload();
+        if (plugin.kineticEnergyManager != null) plugin.kineticEnergyManager.reload();
         if (plugin.squadModule != null) plugin.squadModule.reload();
         if (plugin.itemCleanupManager != null) plugin.itemCleanupManager.reload();
         if (plugin.woolDyeInPlaceManager != null) plugin.woolDyeInPlaceManager.reload();
@@ -979,6 +998,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.cablewayManager != null) {
             runShutdownSafely("CablewayManager", plugin.cablewayManager::shutdown);
+        }
+        if (plugin.kineticEnergyManager != null) {
+            runShutdownSafely("KineticEnergyManager", plugin.kineticEnergyManager::shutdown);
         }
         if (plugin.squadModule != null) {
             runShutdownSafely("SquadModule", plugin.squadModule::shutdown);

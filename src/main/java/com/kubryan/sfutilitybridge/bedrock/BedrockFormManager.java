@@ -45,6 +45,7 @@ public class BedrockFormManager {
     private final BedrockSignWaypointForms signWaypointForms;
     private final BedrockChunkDestroyerForms chunkDestroyerForms;
     private final BedrockCablewayForms cablewayForms;
+    private final BedrockKineticForms kineticForms;
 
     public BedrockFormManager(SFUtilityBridge plugin) {
         this.support = new BedrockFormSupport(plugin);
@@ -67,6 +68,7 @@ public class BedrockFormManager {
         this.signWaypointForms = new BedrockSignWaypointForms(support);
         this.chunkDestroyerForms = new BedrockChunkDestroyerForms(support);
         this.cablewayForms = new BedrockCablewayForms(support);
+        this.kineticForms = new BedrockKineticForms(support);
     }
 
     // ==================== 生命週期與可用性 ====================
@@ -205,6 +207,16 @@ public class BedrockFormManager {
 
     public boolean openCablewayForm(Player player, java.util.UUID lineId, int currentStationIdx) {
         return cablewayForms.openCablewayForm(player, lineId, currentStationIdx);
+    }
+
+    // ==================== 動能綠能工坊（Kinetic Green Power） ====================
+
+    public boolean openKineticConsoleForm(Player player, String blockKey) {
+        return kineticForms.openKineticConsoleForm(player, blockKey);
+    }
+
+    public boolean openKineticOverviewForm(Player player) {
+        return kineticForms.openKineticOverviewForm(player);
     }
 
     // ==================== 領地管理 ====================

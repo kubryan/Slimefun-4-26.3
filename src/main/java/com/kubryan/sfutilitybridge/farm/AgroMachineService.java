@@ -1020,86 +1020,157 @@ public final class AgroMachineService implements Listener {
 
     private boolean fellTreeFromRoot(AgroMachineRecord rec, Block center, Block startRoot, Material logType, int fortune) {
         World world = startRoot.getWorld();
-        int minY = startRoot.getY();
-        int maxY = Math.min(world.getMaxHeight() - 1, minY + maxTreeHeight);
+        int worldMinY = world.getMinHeight();
+        int worldMaxY = world.getMaxHeight() - 1;
+        int minAllowedY = Math.max(worldMinY, startRoot.getY() - 3);
+        int maxY = Math.min(worldMaxY, startRoot.getY() + maxTreeHeight);
         boolean slimefunEnabled = Bukkit.getPluginManager().isPluginEnabled("Slimefun");
+        boolean straightTrunk = ForestryTreeFeller.isStraightTrunkLog(logType);
+        int hardMaxLogs = ForestryTreeFeller.MAX_LOGS_PER_FELL + maxTreeHeight + 16;
 
-        Set<Block> logs = new HashSet<>();
-        ArrayDeque<Block> queue = new ArrayDeque<>();
-        logs.add(startRoot);
-        queue.add(startRoot);
-
-        boolean foundLeaves = false;
-        while (!queue.isEmpty() && logs.size() < 256) {
-            Block cur = queue.poll();
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dy = 0; dy <= 1; dy++) {
-                    for (int dz = -1; dz <= 1; dz++) {
-                        if (dx == 0 && dy == 0 && dz == 0) continue;
-                        int nx = cur.getX() + dx;
-                        int ny = cur.getY() + dy;
-                        int nz = cur.getZ() + dz;
-                        if (ny < minY || ny > maxY || !world.isChunkLoaded(nx >> 4, nz >> 4)) continue;
-                        Block nb = world.getBlockAt(nx, ny, nz);
-                        Material nbMat = nb.getType();
-                        if (nbMat == logType && logs.size() < 256
-                                && (!slimefunEnabled || BlockStorage.check(nb) == null)
-                                && canAffectLocation(rec, nb.getLocation(), LandFlag.DESTROY)
-                                && logs.add(nb)) {
-                            queue.add(nb);
-                        } else if (Tag.LEAVES.isTagged(nbMat)) {
-                            foundLeaves = true;
-                        }
+        ForestryTreeFeller.CollectedTree collected = ForestryTreeFeller.collectConnectedLogs(
+                new ForestryTreeFeller.GridPos(startRoot.getX(), startRoot.getY(), startRoot.getZ()),
+                minAllowedY,
+                maxY,
+                straightTrunk,
+                ForestryTreeFeller.MAX_LOGS_PER_FELL,
+                hardMaxLogs,
+                (x, y, z) -> {
+                    if (y < worldMinY || y > worldMaxY || !world.isChunkLoaded(x >> 4, z >> 4)) {
+                        return false;
                     }
+                    Block b = world.getBlockAt(x, y, z);
+                    return b.getType() == logType
+                            && (!slimefunEnabled || BlockStorage.check(b) == null)
+                            && canAffectLocation(rec, b.getLocation(), LandFlag.DESTROY);
+                },
+                (x, y, z) -> {
+                    if (y < worldMinY || y > worldMaxY || !world.isChunkLoaded(x >> 4, z >> 4)) {
+                        return false;
+                    }
+                    return Tag.LEAVES.isTagged(world.getBlockAt(x, y, z).getType());
                 }
-            }
-        }
+        );
 
-        if (!foundLeaves) {
+        if (!collected.foundLeaves() || collected.logs().isEmpty()) {
             return false;
         }
 
-        // 收集鄰近樹葉（半徑 3 格內，最多 448 格），並偵測是否為 Slimefun／ExoticGarden 果樹
-        Set<Block> leaves = new HashSet<>();
-        SlimefunItem sfTreeSapling = null;
-        boolean isSlimefunTree = false;
+        Set<ForestryTreeFeller.GridPos> felledPositions = collected.logs();
+        List<Block> logs = new ArrayList<>(felledPositions.size());
+        for (ForestryTreeFeller.GridPos pos : felledPositions) {
+            logs.add(world.getBlockAt(pos.x(), pos.y(), pos.z()));
+        }
+
+        ForestryTreeFeller.BlockCoordPredicate isAnyLoadedLog = (x, y, z) -> {
+            if (y < worldMinY || y > worldMaxY || !world.isChunkLoaded(x >> 4, z >> 4)) {
+                return false;
+            }
+            return Tag.LOGS.isTagged(world.getBlockAt(x, y, z).getType());
+        };
+
+        // Pass 1：先檢查緊貼本次原木（距離 1 格、排除緊貼其他活原木的葉片）的直連樹冠，嚴格判定為原版樹或哪一種黏液果樹！
+        // 避免砍伐雲杉等原版樹時誤觸相鄰 ExoticGarden 果樹的一兩片葉子而被劫持補種成橡木黏液苗，也避免反過來剃光黏液果樹的葉子。
+        int directNaturalMatchingLeaves = 0;
+        Map<String, Integer> directSlimefunCounts = new HashMap<>();
+        Map<String, SlimefunItem> directSlimefunItems = new HashMap<>();
+        Map<String, Set<Material>> directSlimefunLeafMats = new HashMap<>();
+        Set<Block> inspectedDirectLeaves = new HashSet<>();
 
         for (Block log : logs) {
-            for (int dx = -3; dx <= 3 && leaves.size() < 448; dx++) {
-                for (int dy = -1; dy <= 2 && leaves.size() < 448; dy++) {
-                    for (int dz = -3; dz <= 3 && leaves.size() < 448; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        if (dx == 0 && dy == 0 && dz == 0) continue;
                         int nx = log.getX() + dx;
                         int ny = log.getY() + dy;
                         int nz = log.getZ() + dz;
-                        if (ny < world.getMinHeight() || ny >= world.getMaxHeight() || !world.isChunkLoaded(nx >> 4, nz >> 4)) {
+                        if (ny < worldMinY || ny > worldMaxY || !world.isChunkLoaded(nx >> 4, nz >> 4)) {
                             continue;
                         }
                         Block nb = world.getBlockAt(nx, ny, nz);
-                        if (!Tag.LEAVES.isTagged(nb.getType())) {
+                        if (!inspectedDirectLeaves.add(nb) || !Tag.LEAVES.isTagged(nb.getType())) {
                             continue;
                         }
-                        if (!canAffectLocation(rec, nb.getLocation(), LandFlag.DESTROY)) {
+                        if (ForestryTreeFeller.hasAdjacentUnfelledLog(nx, ny, nz, felledPositions, isAnyLoadedLog)) {
                             continue;
                         }
                         SlimefunItem sfLeaf = slimefunEnabled ? BlockStorage.check(nb) : null;
                         if (sfLeaf != null) {
                             ItemStack sfItemStack = sfLeaf.getItem();
                             boolean isSaplingMat = sfItemStack != null && Tag.SAPLINGS.isTagged(sfItemStack.getType());
-                            if (!isDecayableSlimefunLeafIdSafe(sfLeaf.getId(), isSaplingMat)) {
-                                // 非樹葉／果樹類的 Slimefun 方塊（如裝飾機件）跳過不破壞
-                                continue;
+                            if (isDecayableSlimefunLeafIdSafe(sfLeaf.getId(), isSaplingMat)) {
+                                String sfId = sfLeaf.getId();
+                                directSlimefunCounts.merge(sfId, 1, Integer::sum);
+                                if (isSaplingTaggedSlimefunLeafIdSafe(sfId, isSaplingMat)) {
+                                    directSlimefunItems.putIfAbsent(sfId, sfLeaf);
+                                }
+                                directSlimefunLeafMats.computeIfAbsent(sfId, k -> new HashSet<>()).add(nb.getType());
                             }
-                            if (sfTreeSapling != null && !sfTreeSapling.getId().equals(sfLeaf.getId())) {
-                                // 相鄰另一種不同 ExoticGarden 果樹的樹葉，跳過避免跨樹誤清或混種
-                                continue;
+                        } else if (ForestryTreeFeller.matchesLogLeafMaterial(logType, nb.getType())) {
+                            boolean persistent = nb.getBlockData() instanceof org.bukkit.block.data.type.Leaves ld && ld.isPersistent();
+                            if (!persistent) {
+                                directNaturalMatchingLeaves++;
                             }
-                            isSlimefunTree = true;
-                            if (sfTreeSapling == null && isSaplingTaggedSlimefunLeafIdSafe(sfLeaf.getId(), isSaplingMat)) {
-                                sfTreeSapling = sfLeaf;
-                            }
-                        } else if (!isSlimefunTree && nb.getBlockData() instanceof org.bukkit.block.data.type.Leaves leafData && leafData.isPersistent()) {
-                            // 保護玩家手擺的裝飾樹葉（非黏液果樹時）
+                        }
+                    }
+                }
+            }
+        }
+
+        String classifiedSfId = ForestryTreeFeller.classifyTreeSpecies(directNaturalMatchingLeaves, directSlimefunCounts);
+        boolean isSlimefunTree = (classifiedSfId != null);
+        SlimefunItem sfTreeSapling = isSlimefunTree ? directSlimefunItems.get(classifiedSfId) : null;
+        Set<Material> allowedSfLeafMats = isSlimefunTree
+                ? directSlimefunLeafMats.getOrDefault(classifiedSfId, Set.of())
+                : Set.of();
+
+        // Pass 2：嚴格隔離清葉（原版樹只清同樹種原版自然葉、絕不碰黏液葉；黏液樹只清同 ID 黏液葉與其同材質結構葉、絕不碰原版自然葉）
+        Set<Block> leaves = new HashSet<>();
+        for (Block log : logs) {
+            for (int dx = -3; dx <= 3 && leaves.size() < ForestryTreeFeller.MAX_LEAVES_PER_FELL; dx++) {
+                for (int dy = -1; dy <= 3 && leaves.size() < ForestryTreeFeller.MAX_LEAVES_PER_FELL; dy++) {
+                    for (int dz = -3; dz <= 3 && leaves.size() < ForestryTreeFeller.MAX_LEAVES_PER_FELL; dz++) {
+                        int nx = log.getX() + dx;
+                        int ny = log.getY() + dy;
+                        int nz = log.getZ() + dz;
+                        if (ny < worldMinY || ny > worldMaxY || !world.isChunkLoaded(nx >> 4, nz >> 4)) {
                             continue;
+                        }
+                        Block nb = world.getBlockAt(nx, ny, nz);
+                        if (leaves.contains(nb) || !Tag.LEAVES.isTagged(nb.getType())) {
+                            continue;
+                        }
+                        if (!canAffectLocation(rec, nb.getLocation(), LandFlag.DESTROY)) {
+                            continue;
+                        }
+                        if (ForestryTreeFeller.hasAdjacentUnfelledLog(nx, ny, nz, felledPositions, isAnyLoadedLog)) {
+                            continue;
+                        }
+                        SlimefunItem sfLeaf = slimefunEnabled ? BlockStorage.check(nb) : null;
+                        if (!isSlimefunTree) {
+                            // 原版樹：絕不破壞任何 Slimefun 樹葉、異種樹葉或玩家手擺 persistent 樹葉
+                            if (sfLeaf != null) {
+                                continue;
+                            }
+                            if (!ForestryTreeFeller.matchesLogLeafMaterial(logType, nb.getType())) {
+                                continue;
+                            }
+                            if (nb.getBlockData() instanceof org.bukkit.block.data.type.Leaves leafData && leafData.isPersistent()) {
+                                continue;
+                            }
+                        } else {
+                            // 黏液果樹：只清理同 ID 黏液樹葉，或同材質之結構貼附 persistent 葉（絕不誤清鄰樹原版自然葉或其他種果樹）
+                            if (sfLeaf != null) {
+                                if (!classifiedSfId.equals(sfLeaf.getId())) {
+                                    continue;
+                                }
+                            } else {
+                                boolean persistent = nb.getBlockData() instanceof org.bukkit.block.data.type.Leaves leafData && leafData.isPersistent();
+                                if (!persistent || !allowedSfLeafMats.contains(nb.getType())) {
+                                    continue;
+                                }
+                            }
                         }
                         leaves.add(nb);
                     }
@@ -1107,12 +1178,15 @@ public final class AgroMachineService implements Listener {
             }
         }
 
-        // 記錄所有位在土壤上的樹根位置（支援 2×2 大雲杉／大叢林木全部補種！）
+        // 記錄所有位在土壤上的真正樹根位置（支援高低差地形與 2×2 大雲杉／大叢林木全部補種！）
         List<Block> rootPositions = new ArrayList<>();
         for (Block log : logs) {
-            if (log.getY() == minY && isTreeSoil(log.getRelative(BlockFace.DOWN).getType())) {
+            ForestryTreeFeller.GridPos belowPos = new ForestryTreeFeller.GridPos(log.getX(), log.getY() - 1, log.getZ());
+            if (!felledPositions.contains(belowPos) && isTreeSoil(log.getRelative(BlockFace.DOWN).getType())) {
                 rootPositions.add(log);
             }
+        }
+        for (Block log : logs) {
             log.setType(Material.AIR, false);
         }
 
@@ -1185,6 +1259,9 @@ public final class AgroMachineService implements Listener {
         } else if (vanillaSaplingMat != null) {
             for (Block rootPos : rootPositions) {
                 if (rootPos.getType().isAir() && isTreeSoil(rootPos.getRelative(BlockFace.DOWN).getType())) {
+                    if (slimefunEnabled && BlockStorage.check(rootPos) != null) {
+                        BlockStorage.clearBlockInfo(rootPos);
+                    }
                     rootPos.setType(vanillaSaplingMat, false);
                 }
             }
@@ -1606,7 +1683,8 @@ public final class AgroMachineService implements Listener {
     private static boolean isTreeSoil(Material mat) {
         return mat == Material.DIRT || mat == Material.GRASS_BLOCK || mat == Material.PODZOL
                 || mat == Material.COARSE_DIRT || mat == Material.ROOTED_DIRT || mat == Material.MOSS_BLOCK
-                || mat == Material.MUD || mat == Material.MUDDY_MANGROVE_ROOTS;
+                || mat == Material.MUD || mat == Material.MUDDY_MANGROVE_ROOTS
+                || "PALE_MOSS_BLOCK".equals(mat.name());
     }
 
     private static Material logToSapling(Material log) {
