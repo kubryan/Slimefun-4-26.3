@@ -28,10 +28,23 @@ public final class ModularModels {
     public static final String ASSEMBLY_CONTROLLER_ID = "SFU_MM_ASSEMBLY_CONTROLLER";
     public static final String ALCHEMY_CONTROLLER_ID = "SFU_MM_ALCHEMY_CONTROLLER";
     public static final String BLAST_FURNACE_CONTROLLER_ID = "SFU_MM_BLAST_FURNACE_CONTROLLER";
+    public static final String WASHER_CONTROLLER_ID = "SFU_MM_WASHER_CONTROLLER";
+    public static final String GREENHOUSE_CONTROLLER_ID = "SFU_MM_GREENHOUSE_CONTROLLER";
+    public static final String SOUL_SIMULATOR_CONTROLLER_ID = "SFU_MM_SOUL_SIMULATOR_CONTROLLER";
+
     public static final String ASSEMBLY_RIG_ID = "SFU_MM_ASSEMBLY_RIG";
     public static final String ALCHEMY_RIG_ID = "SFU_MM_ALCHEMY_RIG";
     public static final String BLAST_FURNACE_RIG_ID = "SFU_MM_BLAST_FURNACE_RIG";
+    public static final String WASHER_RIG_ID = "SFU_MM_WASHER_RIG";
+    public static final String GREENHOUSE_RIG_ID = "SFU_MM_GREENHOUSE_RIG";
+    public static final String SOUL_SIMULATOR_RIG_ID = "SFU_MM_SOUL_SIMULATOR_RIG";
+
     public static final int DEFAULT_LAVA_BOOST_MB_PER_BATCH = 100;
+    public static final int DEFAULT_WASHER_WATER_MB_PER_BATCH = 50;
+    public static final int DEFAULT_GREENHOUSE_WATER_MB_PER_PLANT = 100;
+    public static final int GREENHOUSE_MOTHER_SLOTS = 4;
+    public static final int SOUL_CORE_SLOTS = 1;
+    public static final int MODULE_ITEM_SLOTS = 4;
 
     public static final String INPUT_BUS_T1 = "SFU_MM_INPUT_BUS_T1";
     public static final String INPUT_BUS_T2 = "SFU_MM_INPUT_BUS_T2";
@@ -73,7 +86,10 @@ public final class ModularModels {
     public enum MachineType {
         ASSEMBLY_LINE("多擴充自動組裝線", ASSEMBLY_CONTROLLER_ID, Material.CRAFTING_TABLE),
         ALCHEMY_VAT("工業煉金與發酵蒸餾槽", ALCHEMY_CONTROLLER_ID, Material.BREWING_STAND),
-        BLAST_FURNACE("工業電弧高爐", BLAST_FURNACE_CONTROLLER_ID, Material.BLAST_FURNACE);
+        BLAST_FURNACE("工業電弧高爐", BLAST_FURNACE_CONTROLLER_ID, Material.BLAST_FURNACE),
+        ORE_WASHER("工業離心洗礦廠", WASHER_CONTROLLER_ID, Material.CAULDRON),
+        HYDROPONIC_GREENHOUSE("巨型無塵水培溫室", GREENHOUSE_CONTROLLER_ID, Material.MOSS_BLOCK),
+        SOUL_SIMULATOR("電磁靈魂模擬塔", SOUL_SIMULATOR_CONTROLLER_ID, Material.SOUL_LANTERN);
 
         private final String displayName;
         private final String controllerId;
@@ -89,6 +105,26 @@ public final class ModularModels {
         public String controllerId() { return controllerId; }
         public Material icon() { return icon; }
 
+        public boolean usesRecipeMemorySlots() {
+            return this == ASSEMBLY_LINE || this == ALCHEMY_VAT || this == BLAST_FURNACE;
+        }
+
+        public boolean requiresInputBus() {
+            return this == ASSEMBLY_LINE || this == ALCHEMY_VAT || this == BLAST_FURNACE || this == ORE_WASHER;
+        }
+
+        public boolean requiresFluidHatch() {
+            return this == ALCHEMY_VAT || this == ORE_WASHER || this == HYDROPONIC_GREENHOUSE;
+        }
+
+        public boolean isFiveTall() {
+            return this == BLAST_FURNACE || this == HYDROPONIC_GREENHOUSE || this == SOUL_SIMULATOR;
+        }
+
+        public String dimensionsLabel() {
+            return isFiveTall() ? "5×5×5" : "5×5×4";
+        }
+
         public static @Nullable MachineType fromName(@Nullable String raw) {
             if (raw == null || raw.isBlank()) return null;
             try {
@@ -97,6 +133,27 @@ public final class ModularModels {
                 return null;
             }
         }
+    }
+
+    public enum SoulMobTier {
+        T1_COMMON(220, 6, "T1 低階生物"),
+        T2_HOSTILE(420, 7, "T2 常見敵對"),
+        T3_NETHER_END(780, 8, "T3 異界中階"),
+        T4_ELITE(1600, 10, "T4 終局菁英");
+
+        private final int baseEnergyPerSec;
+        private final int baseDurationSeconds;
+        private final String label;
+
+        SoulMobTier(int baseEnergyPerSec, int baseDurationSeconds, String label) {
+            this.baseEnergyPerSec = baseEnergyPerSec;
+            this.baseDurationSeconds = baseDurationSeconds;
+            this.label = label;
+        }
+
+        public int baseEnergyPerSec() { return baseEnergyPerSec; }
+        public int baseDurationSeconds() { return baseDurationSeconds; }
+        public String label() { return label; }
     }
 
     public enum HatchKind {
@@ -493,9 +550,111 @@ public final class ModularModels {
             return "至少需要安裝 1 個「能源輸入倉」";
         }
         if (requireFluidHatch && fluidHatches < 1) {
-            return "煉金與發酵蒸餾槽至少需要安裝 1 個「流體／觸媒倉」";
+            return "此機台至少需要安裝 1 個「流體／觸媒倉」";
         }
         return null;
+    }
+
+    /**
+     * 依機台類型驗證倉室需求（水培溫室與靈魂模擬塔使用控制器內建母株／核心槽，不強制輸入倉）。
+     */
+    public static @Nullable String validateHatchRulesForMachine(
+            MachineType type,
+            int inputBuses,
+            int outputBuses,
+            int energyHatches,
+            int parallelHatches,
+            int fluidHatches,
+            boolean hasHatchOwnershipConflict
+    ) {
+        if (hasHatchOwnershipConflict) {
+            return "偵測到倉室已被另一座機台獨占綁定（禁止多機共用倉室防刷物）";
+        }
+        if (parallelHatches > MAX_PARALLEL_HATCHES) {
+            return "並行控制倉最多僅限安裝 " + MAX_PARALLEL_HATCHES + " 個（目前裝了 " + parallelHatches + " 個）";
+        }
+        if (type.requiresInputBus() && inputBuses < 1) {
+            return "至少需要安裝 1 個「物品輸入倉」";
+        }
+        if (outputBuses < 1) {
+            return "至少需要安裝 1 個「物品輸出倉」";
+        }
+        if (energyHatches < 1) {
+            return "至少需要安裝 1 個「能源輸入倉」";
+        }
+        if (type.requiresFluidHatch() && fluidHatches < 1) {
+            return type.displayName() + "至少需要安裝 1 個「流體／觸媒倉」";
+        }
+        return null;
+    }
+
+    /**
+     * 工業離心洗礦廠耗電計算：啟用礫石直洗兩段合一模式時，按原版複合工段收取 2× 電費。
+     */
+    public static int computeWasherEnergyPerSec(int baseEnergyPerSec, boolean directGravelWash) {
+        int base = Math.max(64, baseEnergyPerSec);
+        return directGravelWash ? base * 2 : base;
+    }
+
+    /**
+     * 工業離心洗礦廠耗水計算（mB）：直洗模式耗 2× 水，並依並行倍數線性倍增。
+     */
+    public static int computeWasherWaterMb(int baseWaterMb, boolean directGravelWash, int parallel) {
+        int base = Math.max(10, baseWaterMb);
+        return (directGravelWash ? base * 2 : base) * Math.max(1, parallel);
+    }
+
+    /**
+     * 無塵水培溫室週期工時：流體倉觸媒槽備有骨粉時啟用 1.5× 生長加速。
+     */
+    public static int computeGreenhouseDuration(int baseSeconds, boolean boneMealBoosted) {
+        int base = Math.max(1, baseSeconds);
+        if (!boneMealBoosted) return base;
+        return Math.max(1, (int) Math.ceil(base / 1.5));
+    }
+
+    /**
+     * 無塵水培溫室多母株同時收成耗水量（mB）：裝幾株母株即按比例消耗幾倍水量。
+     */
+    public static int computeGreenhouseWaterMb(int waterPerPlantMb, int activePlantCount, int parallel) {
+        if (activePlantCount <= 0) return 0;
+        return Math.max(10, waterPerPlantMb) * activePlantCount * Math.max(1, parallel);
+    }
+
+    private static final Set<String> DEFAULT_BANNED_SOUL_ENTITIES = Set.of(
+            "ENDER_DRAGON", "WITHER", "WARDEN", "ELDER_GUARDIAN",
+            "GIANT", "ILLUSIONER", "PLAYER", "IRON_GOLEM",
+            "VILLAGER", "WANDERING_TRADER", "ALLAY", "SNIFFER",
+            "ARMOR_STAND", "MARKER", "INTERACTION"
+    );
+
+    public static boolean isBannedSoulEntity(@Nullable String entityTypeName, @Nullable Set<String> extraBlacklist) {
+        if (entityTypeName == null || entityTypeName.isBlank()) return true;
+        String norm = entityTypeName.trim().toUpperCase(Locale.ROOT);
+        if (DEFAULT_BANNED_SOUL_ENTITIES.contains(norm)) return true;
+        if (extraBlacklist != null) {
+            for (String b : extraBlacklist) {
+                if (b != null && norm.equals(b.trim().toUpperCase(Locale.ROOT))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static SoulMobTier classifySoulMobTier(@Nullable String entityTypeName) {
+        if (entityTypeName == null || entityTypeName.isBlank()) return SoulMobTier.T2_HOSTILE;
+        return switch (entityTypeName.trim().toUpperCase(Locale.ROOT)) {
+            case "WITHER_SKELETON", "SHULKER", "EVOKER", "RAVAGER", "GHAST", "BREEZE", "VINDICATOR", "PIGLIN_BRUTE" ->
+                    SoulMobTier.T4_ELITE;
+            case "BLAZE", "ENDERMAN", "MAGMA_CUBE", "WITCH", "PIGLIN", "ZOMBIFIED_PIGLIN", "HOGLIN",
+                    "GUARDIAN", "PHANTOM", "VEX", "STRIDER", "PILLAGER", "BOGGED" ->
+                    SoulMobTier.T3_NETHER_END;
+            case "COW", "PIG", "SHEEP", "CHICKEN", "RABBIT", "SQUID", "GLOW_SQUID",
+                    "MOOSHROOM", "HORSE", "DONKEY", "LLAMA", "TURTLE", "FROG", "COD", "SALMON", "TROPICAL_FISH", "PUFFERFISH", "GOAT" ->
+                    SoulMobTier.T1_COMMON;
+            default -> SoulMobTier.T2_HOSTILE;
+        };
     }
 
     /**
@@ -642,6 +801,8 @@ public final class ModularModels {
         private boolean enabled;
         private boolean soundEnabled;
         private final RecipeMemorySlot[] recipeSlots = new RecipeMemorySlot[RECIPE_MEMORY_SLOTS];
+        private final ItemStack[] moduleItems = new ItemStack[MODULE_ITEM_SLOTS];
+        private boolean directGravelWash = false;
         private long totalCrafted;
 
         // 進行中作業（原位持久化防重啟吞料／刷物）
@@ -672,6 +833,9 @@ public final class ModularModels {
         private volatile int recipeRoundRobinCursor = 0;
         private volatile float animPhase = 0.0f;
         private volatile boolean activeLavaBoosted = false;
+        private volatile boolean activeBoneMealBoosted = false;
+        private volatile @Nullable String activeSoulEntityName;
+        private volatile int activeGreenhouseColorRgb = 0x4ADE80;
         private volatile boolean formedLastScan = false;
         private volatile boolean dirty = false;
 
@@ -735,6 +899,51 @@ public final class ModularModels {
             }
             return c;
         }
+
+        public ItemStack[] moduleItems() { return moduleItems; }
+
+        public @Nullable ItemStack getModuleItem(int idx) {
+            if (idx < 0 || idx >= moduleItems.length) return null;
+            return moduleItems[idx];
+        }
+
+        public void setModuleItem(int idx, @Nullable ItemStack item) {
+            if (idx < 0 || idx >= moduleItems.length) return;
+            moduleItems[idx] = (item == null || item.getType().isAir() || item.getAmount() <= 0) ? null : item.clone();
+            markDirty();
+        }
+
+        public int countModuleItems() {
+            int c = 0;
+            for (ItemStack s : moduleItems) {
+                if (s != null && !s.getType().isAir() && s.getAmount() > 0) c++;
+            }
+            return c;
+        }
+
+        public boolean isDirectGravelWash() { return directGravelWash; }
+
+        public void setDirectGravelWash(boolean directGravelWash) {
+            this.directGravelWash = directGravelWash;
+            markDirty();
+        }
+
+        public String encodeExtraFlags() {
+            return directGravelWash ? "direct_wash=1" : "";
+        }
+
+        public void decodeExtraFlags(@Nullable String raw) {
+            this.directGravelWash = raw != null && raw.contains("direct_wash=1");
+        }
+
+        public boolean isActiveBoneMealBoosted() { return activeBoneMealBoosted; }
+        public void setActiveBoneMealBoosted(boolean boosted) { this.activeBoneMealBoosted = boosted; }
+
+        public @Nullable String activeSoulEntityName() { return activeSoulEntityName; }
+        public void setActiveSoulEntityName(@Nullable String name) { this.activeSoulEntityName = name; }
+
+        public int activeGreenhouseColorRgb() { return activeGreenhouseColorRgb; }
+        public void setActiveGreenhouseColorRgb(int rgb) { this.activeGreenhouseColorRgb = rgb; }
 
         public long totalCrafted() { return totalCrafted; }
         public void setTotalCrafted(long totalCrafted) { this.totalCrafted = Math.max(0L, totalCrafted); }

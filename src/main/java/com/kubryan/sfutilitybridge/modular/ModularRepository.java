@@ -110,8 +110,40 @@ public final class ModularRepository extends AbstractRepository {
                                         + ")"
                         );
                     }
+                },
+                new DatabaseMigration() {
+                    @Override
+                    public String moduleId() { return MODULE_ID; }
+
+                    @Override
+                    public int version() { return 2; }
+
+                    @Override
+                    public String description() { return "Add module_items_b64 and extra_flags columns for phase 2 modular machines"; }
+
+                    @Override
+                    public void migrate(MigrationContext context) throws SQLException {
+                        addColumnIfMissing(context, "modular_machines", "module_items_b64", "TEXT");
+                        addColumnIfMissing(context, "modular_machines", "extra_flags", "VARCHAR(128)");
+                    }
                 }
         );
+    }
+
+    private static void addColumnIfMissing(
+            DatabaseMigration.MigrationContext context,
+            String tableBase,
+            String columnName,
+            String columnDef
+    ) throws SQLException {
+        try {
+            context.execute("ALTER TABLE " + context.table(tableBase) + " ADD COLUMN " + columnName + " " + columnDef);
+        } catch (SQLException ex) {
+            String msg = ex.getMessage() == null ? "" : ex.getMessage().toLowerCase();
+            if (!msg.contains("duplicate") && !msg.contains("already exists")) {
+                throw ex;
+            }
+        }
     }
 
     public LoadedData loadAllSync() {
@@ -168,7 +200,7 @@ public final class ModularRepository extends AbstractRepository {
         String mSql = "SELECT block_key, world_name, x, y, z, machine_type, facing, owner_uuid, owner_name, "
                 + "theme, enabled, sound_enabled, total_crafted, recipe_slots_raw, "
                 + "active_recipe_id, active_recipe_name, active_parallel, progress_seconds, target_seconds, "
-                + "active_color_rgb, pending_outputs_b64 FROM " + table("modular_machines");
+                + "active_color_rgb, pending_outputs_b64, module_items_b64, extra_flags FROM " + table("modular_machines");
         try (PreparedStatement ps = conn.prepareStatement(mSql); ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 MachineType type = MachineType.fromName(rs.getString("machine_type"));
@@ -198,6 +230,8 @@ public final class ModularRepository extends AbstractRepository {
                         rs.getInt("active_color_rgb")
                 );
                 decodeItemList(rs.getString("pending_outputs_b64"), rec.pendingOutputs());
+                decodeArray(rs.getString("module_items_b64"), rec.moduleItems());
+                rec.decodeExtraFlags(rs.getString("extra_flags"));
                 rec.clearDirty();
                 machines.add(rec);
             }
@@ -242,8 +276,8 @@ public final class ModularRepository extends AbstractRepository {
                     + " (block_key, world_name, x, y, z, machine_type, facing, owner_uuid, owner_name, "
                     + "theme, enabled, sound_enabled, total_crafted, recipe_slots_raw, "
                     + "active_recipe_id, active_recipe_name, active_parallel, progress_seconds, target_seconds, "
-                    + "active_color_rgb, pending_outputs_b64) "
-                    + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+                    + "active_color_rgb, pending_outputs_b64, module_items_b64, extra_flags) "
+                    + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
             try (PreparedStatement ps = conn.prepareStatement(insM)) {
                 for (MachineRow r : machines) {
                     ps.setString(1, r.blockKey);
@@ -267,6 +301,8 @@ public final class ModularRepository extends AbstractRepository {
                     ps.setInt(19, r.targetSeconds);
                     ps.setInt(20, r.activeColorRgb);
                     ps.setString(21, r.pendingOutputsB64);
+                    ps.setString(22, r.moduleItemsB64);
+                    ps.setString(23, r.extraFlags);
                     ps.addBatch();
                 }
                 ps.executeBatch();
@@ -341,6 +377,8 @@ public final class ModularRepository extends AbstractRepository {
                         c.getInt("active-color-rgb", 0x3F76E4)
                 );
                 decodeItemList(c.getString("pending-outputs"), rec.pendingOutputs());
+                decodeArray(c.getString("module-items"), rec.moduleItems());
+                rec.decodeExtraFlags(c.getString("extra-flags"));
                 rec.clearDirty();
                 machines.add(rec);
             }
@@ -398,6 +436,8 @@ public final class ModularRepository extends AbstractRepository {
             yaml.set(p + ".target-seconds", r.targetSeconds);
             yaml.set(p + ".active-color-rgb", r.activeColorRgb);
             yaml.set(p + ".pending-outputs", r.pendingOutputsB64);
+            yaml.set(p + ".module-items", r.moduleItemsB64);
+            yaml.set(p + ".extra-flags", r.extraFlags);
         }
         int hIdx = 0;
         for (HatchRow r : hatches) {
@@ -432,7 +472,7 @@ public final class ModularRepository extends AbstractRepository {
             String theme, boolean enabled, boolean soundEnabled, long totalCrafted,
             String recipeSlotsRaw, String activeRecipeId, String activeRecipeName,
             int activeParallel, int progressSeconds, int targetSeconds, int activeColorRgb,
-            String pendingOutputsB64
+            String pendingOutputsB64, String moduleItemsB64, String extraFlags
     ) {
     }
 
@@ -454,7 +494,9 @@ public final class ModularRepository extends AbstractRepository {
                     encodeRecipeSlots(r.recipeSlots()),
                     r.activeRecipeId(), r.activeRecipeName(),
                     r.activeParallel(), r.progressSeconds(), r.targetSeconds(), r.activeColorRgb(),
-                    encodeItemList(r.pendingOutputs())
+                    encodeItemList(r.pendingOutputs()),
+                    encodeArray(r.moduleItems()),
+                    r.encodeExtraFlags()
             ));
         }
         return list;

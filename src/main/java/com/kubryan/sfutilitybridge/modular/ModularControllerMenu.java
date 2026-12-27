@@ -32,6 +32,9 @@ import java.util.Map;
 public final class ModularControllerMenu extends BaseMenu {
 
     private static final int[] MEMORY_SLOTS = {18, 19, 20, 21, 22, 23, 24, 25, 26};
+    private static final int[] GREENHOUSE_SLOTS = {20, 21, 23, 24};
+    private static final int SOUL_CORE_GUI_SLOT = 22;
+    private static final int WASHER_DIRECT_TOGGLE_SLOT = 22;
 
     private final ModularMachineryManager manager;
     private final ModularMachineRecord record;
@@ -51,6 +54,9 @@ public final class ModularControllerMenu extends BaseMenu {
                     case ASSEMBLY_LINE -> "&8&l「&b🤖 自動組裝線&8&l」 &8▸ &f模塊化主控台";
                     case ALCHEMY_VAT -> "&8&l「&d⚗ 工業煉金發酵槽&8&l」 &8▸ &f模塊化主控台";
                     case BLAST_FURNACE -> "&8&l「&6🔥 工業電弧高爐&8&l」 &8▸ &f模塊化主控台";
+                    case ORE_WASHER -> "&8&l「&3🌊 工業離心洗礦廠&8&l」 &8▸ &f模塊化主控台";
+                    case HYDROPONIC_GREENHOUSE -> "&8&l「&a🌱 無塵水培溫室&8&l」 &8▸ &f模塊化主控台";
+                    case SOUL_SIMULATOR -> "&8&l「&5👻 電磁靈魂模擬塔&8&l」 &8▸ &f模塊化主控台";
                 },
                 54
         );
@@ -82,6 +88,9 @@ public final class ModularControllerMenu extends BaseMenu {
             case ASSEMBLY_LINE -> Material.CYAN_STAINED_GLASS_PANE;
             case ALCHEMY_VAT -> Material.PURPLE_STAINED_GLASS_PANE;
             case BLAST_FURNACE -> Material.ORANGE_STAINED_GLASS_PANE;
+            case ORE_WASHER -> Material.LIGHT_BLUE_STAINED_GLASS_PANE;
+            case HYDROPONIC_GREENHOUSE -> Material.LIME_STAINED_GLASS_PANE;
+            case SOUL_SIMULATOR -> Material.MAGENTA_STAINED_GLASS_PANE;
         };
         ItemStack accent = buildPane(accentMat, " ");
         for (int i = 0; i < 54; i++) {
@@ -98,11 +107,29 @@ public final class ModularControllerMenu extends BaseMenu {
             dash.add("&7熱源模式：" + (record.isActiveLavaBoosted()
                     ? "&6&l🔥 岩漿高溫助燃（1.5× 加速中）"
                     : "&e⚡ 純電電弧熔煉（1.0×，可選裝流體倉灌岩漿提速）"));
+        } else if (record.machineType() == MachineType.ORE_WASHER) {
+            dash.add("&7離心模式：" + (record.isDirectGravelWash()
+                    ? "&b🌊 礫石直洗兩段合一（2× 水電，原版複合機率）"
+                    : "&3🌊 標準原版濕洗（1× 水電，嚴格忠於原版機率）"));
+            dash.add("&7儲水餘量：&b" + manager.getBoundWaterMb(record) + " mB");
+        } else if (record.machineType() == MachineType.HYDROPONIC_GREENHOUSE) {
+            var plants = manager.collectGreenhousePlants(record);
+            dash.add("&7栽培母株：&a" + plants.size() + " / " + ModularModels.GREENHOUSE_MOTHER_SLOTS
+                    + " 株 &8｜ &7儲水：&b" + manager.getBoundWaterMb(record) + " mB");
+            if (record.isActiveBoneMealBoosted()) {
+                dash.add("&7催化狀態：&e✨ 骨粉 1.5× 生長加速中");
+            }
+        } else if (record.machineType() == MachineType.SOUL_SIMULATOR) {
+            var val = ModularPhase2Bridge.validateSoulCoreItem(record.getModuleItem(0), manager.getSoulSimulatorExtraBannedMobs());
+            dash.add("&7靈魂核心：" + (val.valid() && val.profile() != null
+                    ? "&d" + val.profile().displayName() + " &8[" + val.profile().tier().label() + " · " + val.profile().tier().baseEnergyPerSec() + " J/s]"
+                    : "&7尚未裝入滿階 SoulJar 或電動刷怪籠"));
         }
-        dash.add("&7綁定倉室：&a輸入 " + record.cachedInputBusCount()
-                + " &8｜ &6輸出 " + record.cachedOutputBusCount()
+        dash.add("&7綁定倉室："
+                + (record.machineType().requiresInputBus() ? "&a輸入 " + record.cachedInputBusCount() + " &8｜ " : "")
+                + "&6輸出 " + record.cachedOutputBusCount()
                 + " &8｜ &e能源 " + record.cachedEnergyHatchCount()
-                + (record.machineType() == MachineType.ALCHEMY_VAT || record.cachedFluidHatchCount() > 0
+                + (record.machineType().requiresFluidHatch() || record.cachedFluidHatchCount() > 0
                 ? " &8｜ &9流體 " + record.cachedFluidHatchCount() : ""));
         dash.add("&7電網蓄電：&e" + record.cachedEnergyStored() + " &8/ &7" + record.cachedEnergyCapacity()
                 + " J &8（上限 " + (record.cachedEnergyMaxInputPerSec() / 20) + " J/t）");
@@ -137,13 +164,13 @@ public final class ModularControllerMenu extends BaseMenu {
 
         setBtn(12, "rotate_facing", Material.COMPASS, "&b&l旋轉廠房朝向 90°", List.of(
                 "&7目前：" + record.facing().displayName(),
-                "&7廠房 5×5×4 結構需朝該方向延伸",
+                "&7廠房 " + record.machineType().dimensionsLabel() + " 結構需朝該方向延伸",
                 "",
                 "&e▸ 點擊順時針旋轉 90° 並重新掃描結構"
         ));
 
-        setBtn(14, "diagnose", Material.REDSTONE_TORCH, "&c&l診斷 5×5×4 模塊化結構", List.of(
-                "&7即時驗證骨架、倉室歸屬衝突與中央核心",
+        setBtn(14, "diagnose", Material.REDSTONE_TORCH, "&c&l診斷 " + record.machineType().dimensionsLabel() + " 模塊化結構", List.of(
+                "&7即時驗證骨架、倉室歸屬衝突與中央腔室",
                 "&7若有缺塊將以 &c紅色粒子 &7標記精準座標",
                 "",
                 "&e▸ 點擊執行結構診斷"
@@ -161,22 +188,139 @@ public final class ModularControllerMenu extends BaseMenu {
                 record.hasPendingOutputs() ? "&e▸ 點擊直接領取緩衝產物至背包" : "&8目前緩衝區為空"
         ));
 
-        // 第三排（18..26）：9 格配方記憶槽
-        for (int i = 0; i < ModularModels.RECIPE_MEMORY_SLOTS; i++) {
-            renderMemorySlot(MEMORY_SLOTS[i], i);
+        // 第三排（18..26）：依機型呈現「9 格配方記憶槽」或二期專業面板
+        if (record.machineType().usesRecipeMemorySlots()) {
+            for (int i = 0; i < ModularModels.RECIPE_MEMORY_SLOTS; i++) {
+                renderMemorySlot(MEMORY_SLOTS[i], i);
+            }
+            setBtn(31, "noop", Material.BOOK, "&e&l📖 配方記憶槽使用說明", List.of(
+                    "&f▪ 左鍵任一記憶槽 &7→ 開啟圖鑑挑選合法配方",
+                    "&f▪ 點擊背包內任一成品 &7→ 快速錄製進第一個空格",
+                    "&f▪ 右鍵已設定記憶槽 &7→ 個別啟用／停用該產線",
+                    "&f▪ Shift+右鍵記憶槽 &7→ 清除該格配方",
+                    "",
+                    "&8系統會嚴格驗證核心類型、Slimefun 研究解鎖與等價原料"
+            ));
+        } else if (record.machineType() == MachineType.ORE_WASHER) {
+            renderOreWasherPanel();
+        } else if (record.machineType() == MachineType.HYDROPONIC_GREENHOUSE) {
+            renderGreenhousePanel();
+        } else if (record.machineType() == MachineType.SOUL_SIMULATOR) {
+            renderSoulSimulatorPanel();
         }
 
-        // 第四排提示列
-        setBtn(31, "noop", Material.BOOK, "&e&l📖 配方記憶槽使用說明", List.of(
-                "&f▪ 左鍵任一記憶槽 &7→ 開啟圖鑑挑選合法配方",
-                "&f▪ 點擊背包內任一成品 &7→ 快速錄製進第一個空格",
-                "&f▪ 右鍵已設定記憶槽 &7→ 個別啟用／停用該產線",
-                "&f▪ Shift+右鍵記憶槽 &7→ 清除該格配方",
-                "",
-                "&8系統會嚴格驗證核心類型、Slimefun 研究解鎖與等價原料"
-        ));
-
         setBtn(49, "close", Material.BARRIER, "&c&l關閉介面", List.of("&7點擊關閉主控台"));
+    }
+
+    private void renderOreWasherPanel() {
+        boolean direct = record.isDirectGravelWash();
+        setBtn(WASHER_DIRECT_TOGGLE_SLOT, "toggle_direct_wash",
+                direct ? Material.WATER_BUCKET : Material.BUCKET,
+                direct ? "&b&l🌊 礫石直洗模式：已開啟" : "&7&l🌊 礫石直洗模式：關閉（單步原版）",
+                List.of(
+                        "&7關閉：礫石依原版淘金盤機率產出篩礦／燧石／黏土／鐵粒",
+                        "&7開啟：礫石命中篩礦時直接接續洗礦出 9 種金屬粉＋石塊",
+                        "&e▪ 直洗模式按原版兩段合計收取 &f2× 水量 &e與 &f2× 電費",
+                        "",
+                        "&a▸ 點擊切換模式"
+                ));
+        setBtn(31, "noop", Material.BOOK, "&3&l📖 離心洗礦廠運作說明", List.of(
+                "&7不需手動設配方！把原料送進「物品輸入倉」並於流體倉灌水即可自動開洗：",
+                "&f▪ 篩礦（Sifted Ore） &7→ 隨機 9 種金屬粉 ＋ 石塊（原版機率）",
+                "&f▪ 礫石（Gravel） &7→ 原版淘金盤全表（或啟用直洗出粉）",
+                "&f▪ 靈魂沙／靈魂土 &7→ 原版地獄淘金盤全表",
+                "&8單批基礎耗水 " + manager.getWasherWaterMbPerBatch() + " mB ｜ 基礎電費 "
+                        + manager.getWasherBaseEnergyPerSec() + " J/s（支援並行倉擴產）"
+        ));
+    }
+
+    private void renderGreenhousePanel() {
+        for (int i = 0; i < ModularModels.GREENHOUSE_MOTHER_SLOTS; i++) {
+            int guiSlot = GREENHOUSE_SLOTS[i];
+            ItemStack locked = record.getModuleItem(i);
+            if (locked == null || locked.getType().isAir()) {
+                setBtn(guiSlot, "noop", Material.LIME_STAINED_GLASS_PANE,
+                        "&a栽培母株槽 #" + (i + 1) + " &8[空槽]",
+                        List.of(
+                                "&7點擊背包內的樹苗、花朵或作物樣品即可鎖定（不消耗母株）",
+                                "&a✦ 支援 ExoticGarden／Gastronomicon／FlowerPower／SlimyTreeTaps／原版作物"
+                        ));
+            } else {
+                ModularPhase2Bridge.PlantProfile p = ModularPhase2Bridge.resolvePlantProfile(locked);
+                ItemStack icon = locked.clone();
+                icon.setAmount(1);
+                ItemMeta meta = icon.getItemMeta();
+                if (meta != null) {
+                    meta.displayName(colorizeItemText("&a✔ 母株 #" + (i + 1) + " &f" + (p != null ? p.displayName() : locked.getType().name())));
+                    List<String> lore = new ArrayList<>();
+                    if (p != null) {
+                        lore.add("&7來源：&f" + p.sourceAddon());
+                        lore.add("&7基礎工時：&b" + p.durationSeconds() + "s &8｜ &7單株耗電：&e" + p.energyPerSec() + " J/s");
+                        lore.add("&7單批收成：&a" + p.minYield() + "～" + p.maxYield() + " 個"
+                                + (p.yieldsSapBonus() ? " &6＋ 順產黏液樹液！" : ""));
+                    }
+                    lore.add("");
+                    lore.add("&e▸ 點擊無損取出母株至背包");
+                    meta.lore(lore.stream().map(BaseMenu::colorizeItemText).toList());
+                    icon.setItemMeta(meta);
+                }
+                inventory.setItem(guiSlot, icon);
+                slotActions.put(guiSlot, "take_module:" + i);
+            }
+        }
+        setBtn(31, "noop", Material.BOOK, "&a&l📖 無塵水培溫室使用說明", List.of(
+                "&f▪ 點擊背包內植物樣品 &7→ 鎖入空母株槽（最多 4 株，不消耗）",
+                "&f▪ 同時收成所有已裝母株 &7→ 裝幾株按比例耗幾倍水與電",
+                "&f▪ 流體倉必備灌水 &7→ 每株每批耗 " + manager.getGreenhouseWaterMbPerPlant() + " mB 清水",
+                "&f▪ 流體倉觸媒槽放骨粉 &7→ 每株耗 1 骨粉享 &e1.5× 生長加速"
+        ));
+    }
+
+    private void renderSoulSimulatorPanel() {
+        ItemStack locked = record.getModuleItem(0);
+        if (locked == null || locked.getType().isAir()) {
+            setBtn(SOUL_CORE_GUI_SLOT, "noop", Material.PURPLE_STAINED_GLASS_PANE,
+                    "&d靈魂核心鎖定槽 &8[尚未裝入]",
+                    List.of(
+                            "&7點擊背包內的「已集滿 SoulJar 靈魂罐」",
+                            "&7或「ElectricSpawners 電動刷怪籠／修復刷怪籠」即可鎖定",
+                            "&c▪ 嚴格禁止空罐、破損刷怪籠與 Boss 類生物"
+                    ));
+        } else {
+            var val = ModularPhase2Bridge.validateSoulCoreItem(locked, manager.getSoulSimulatorExtraBannedMobs());
+            ItemStack icon = locked.clone();
+            icon.setAmount(1);
+            ItemMeta meta = icon.getItemMeta();
+            if (meta != null) {
+                if (val.valid() && val.profile() != null) {
+                    var prof = val.profile();
+                    meta.displayName(colorizeItemText("&d✔ 已鎖定靈魂核心：&f" + prof.displayName()));
+                    meta.lore(List.of(
+                            "&7核心類型：&f" + prof.sourceLabel(),
+                            "&7危險階級：&e" + prof.tier().label(),
+                            "&7基礎電費：&c" + prof.tier().baseEnergyPerSec() + " J/s &8｜ &7基礎週期：&b" + prof.tier().baseDurationSeconds() + "s",
+                            "&7模擬產出：&a原版忠實掉落表 ＋ 35% 附產經驗瓶（不吃掠奪加成）",
+                            "",
+                            "&e▸ 點擊無損取出核心至背包"
+                    ).stream().map(BaseMenu::colorizeItemText).toList());
+                } else {
+                    meta.displayName(colorizeItemText("&c⚠ 無效靈魂核心"));
+                    meta.lore(List.of(
+                            "&c" + (val.errorMessage() != null ? val.errorMessage() : "無法識別"),
+                            "&e▸ 點擊取出至背包"
+                    ).stream().map(BaseMenu::colorizeItemText).toList());
+                }
+                icon.setItemMeta(meta);
+            }
+            inventory.setItem(SOUL_CORE_GUI_SLOT, icon);
+            slotActions.put(SOUL_CORE_GUI_SLOT, "take_module:0");
+        }
+        setBtn(31, "noop", Material.BOOK, "&5&l📖 電磁靈魂模擬塔使用說明", List.of(
+                "&f▪ 點擊背包滿階 SoulJar 或電動刷怪籠 &7→ 鎖入中央模擬槽（不消耗）",
+                "&f▪ 按生物危險度分級收高壓電費 &7→ T1 220 / T2 420 / T3 780 / T4 1600 J/s",
+                "&f▪ 支援並行控制倉擴產 &7→ 零實體、零卡服、不吃武器掠奪加成",
+                "&8拆毀控制器時將 100% 無損退還核心"
+        ));
     }
 
     private void renderMemorySlot(int invSlot, int memIdx) {
@@ -312,11 +456,25 @@ public final class ModularControllerMenu extends BaseMenu {
                 }
                 refresh();
             }
+            case "toggle_direct_wash" -> {
+                record.setDirectGravelWash(!record.isDirectGravelWash());
+                manager.saveAllAsync();
+                playClickSound(viewer);
+                refresh();
+            }
             case "close" -> viewer.closeInventory();
             default -> {
                 if (action.startsWith("memory:")) {
                     int idx = Integer.parseInt(action.substring("memory:".length()));
                     handleMemorySlotClick(idx, event.getClick());
+                } else if (action.startsWith("take_module:")) {
+                    int idx = Integer.parseInt(action.substring("take_module:".length()));
+                    if (manager.retrieveModuleItemToPlayer(viewer, record, idx)) {
+                        playSuccessSound(viewer);
+                        refresh();
+                    } else {
+                        playErrorSound(viewer);
+                    }
                 }
             }
         }
@@ -347,6 +505,20 @@ public final class ModularControllerMenu extends BaseMenu {
         if (!validateAlive()) return;
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || clicked.getType().isAir()) return;
+
+        if (record.machineType() == MachineType.HYDROPONIC_GREENHOUSE
+                || record.machineType() == MachineType.SOUL_SIMULATOR) {
+            if (manager.tryLockModuleItemFromPlayer(viewer, record, clicked)) {
+                playSuccessSound(viewer);
+                refresh();
+            } else {
+                playErrorSound(viewer);
+            }
+            return;
+        }
+        if (!record.machineType().usesRecipeMemorySlots()) {
+            return;
+        }
 
         int emptyIdx = -1;
         for (int i = 0; i < ModularModels.RECIPE_MEMORY_SLOTS; i++) {

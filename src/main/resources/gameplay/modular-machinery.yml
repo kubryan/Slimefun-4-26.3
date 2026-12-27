@@ -90,6 +90,27 @@ modular-machinery:
     disabled-addons:
       - SlimefunLuckyBlocks
 
+  # 旗艦 5：5×5×4 工業離心洗礦廠設定（嚴格忠於 Slimefun 原版洗礦／淘金機率，選配礫石直洗兩段合一）
+  ore-washer:
+    # 單批耗水量（mB；礫石直洗兩段合一為 2×）
+    water-mb-per-batch: 50
+    # 1× 基礎每秒耗電（J/s；礫石直洗兩段合一為 2×）
+    base-energy-per-sec: 120
+    # 1× 單批洗礦秒數
+    base-seconds: 3
+
+  # 旗艦 6：5×5×5 巨型無塵水培溫室設定（4 格母株同步收成，流體倉骨粉 1.5× 加速）
+  hydroponic-greenhouse:
+    # 每株母株每批耗水量（mB；裝 N 株即消耗 N × 此值）
+    water-mb-per-plant: 100
+    # 是否允許放入原版作物／原版樹苗（原版刻意較慢 10s 與高電 180 J/s，確保前期戶外農林仍有優勢）
+    allow-vanilla-crops: true
+
+  # 旗艦 7：5×5×5 電磁靈魂模擬塔設定（滿階 SoulJar／電動刷怪籠鎖定核心，分級重電、禁用 Boss、不吃掠奪）
+  soul-simulator:
+    # 額外禁止模擬的實體類型黑名單（系統已內建永久封鎖終界龍、凋零、伏守者、遠古守護者、鐵魔像、村民等）
+    banned-mobs: []
+
   # Mekanism 風格成型整體化 ＋ 附加材質包混合 3D 工業裝甲覆膜
   resourcepack-shell:
     # 成型後是否啟用附加材質包 3D 無縫裝甲框、動態狀態燈條與倉室 I/O 面板貼皮

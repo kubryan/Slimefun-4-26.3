@@ -45,24 +45,35 @@ final class BedrockModularForms {
             content.append("§7中央核心：§b").append(mgr.formatCoreDisplay(rec)).append("\n");
         } else if (rec.machineType() == MachineType.BLAST_FURNACE) {
             content.append("§7熱源：").append(rec.isActiveLavaBoosted() ? "§6🔥 岩漿助燃 (1.5×)" : "§e⚡ 純電熔煉 (1.0×)").append("\n");
+        } else if (rec.machineType() == MachineType.ORE_WASHER) {
+            content.append("§7模式：").append(rec.isDirectGravelWash() ? "§b🌊 礫石直洗 (2×水電)" : "§3🌊 原版濕洗").append(" §8｜ §7水：§b")
+                    .append(mgr.getBoundWaterMb(rec)).append(" mB\n");
+        } else if (rec.machineType() == MachineType.HYDROPONIC_GREENHOUSE) {
+            content.append("§7母株：§a").append(mgr.collectGreenhousePlants(rec).size()).append("/4 §8｜ §7水：§b")
+                    .append(mgr.getBoundWaterMb(rec)).append(" mB\n");
+        } else if (rec.machineType() == MachineType.SOUL_SIMULATOR) {
+            content.append("§7模擬生物：§d").append(rec.activeSoulEntityName() != null ? rec.activeSoulEntityName() : "未裝入核心").append("\n");
         }
-        content.append("§7倉室：§a進 ").append(rec.cachedInputBusCount())
-                .append(" §8｜ §6出 ").append(rec.cachedOutputBusCount())
+        content.append("§7倉室：")
+                .append(rec.machineType().requiresInputBus() ? "§a進 " + rec.cachedInputBusCount() + " §8｜ " : "")
+                .append("§6出 ").append(rec.cachedOutputBusCount())
                 .append(" §8｜ §e電 ").append(rec.cachedEnergyHatchCount());
-        if (rec.machineType() == MachineType.ALCHEMY_VAT || rec.cachedFluidHatchCount() > 0) {
+        if (rec.machineType().requiresFluidHatch() || rec.cachedFluidHatchCount() > 0) {
             content.append(" §8｜ §9流 ").append(rec.cachedFluidHatchCount());
         }
         content.append("\n§7電量：§e").append(rec.cachedEnergyStored()).append(" / ").append(rec.cachedEnergyCapacity())
                 .append(" J §8｜ §7並行：§d").append(rec.cachedParallelMultiplier()).append("×\n")
-                .append("§7已設配方：§f").append(rec.countConfiguredRecipes()).append(" / ").append(ModularModels.RECIPE_MEMORY_SLOTS)
-                .append(" §8｜ §7累計產出：§a").append(rec.totalCrafted());
+                .append("§7累計產出：§a").append(rec.totalCrafted());
         if (rec.structureError() != null) {
             content.append("\n§c⚠ 異常：").append(rec.structureError());
         }
 
+        String primaryBtn = rec.machineType().usesRecipeMemorySlots()
+                ? "§e§l管理 9 格配方記憶槽§r\n§8開啟完整箱子介面挑選或錄製配方"
+                : "§e§l開啟主控面板（母株／核心／模式）§r\n§8開啟完整箱子介面進行操作";
         List<String> buttons = List.of(
-                "§e§l管理 9 格配方記憶槽§r\n§8開啟完整箱子介面挑選或錄製配方",
-                "§c§l診斷 5×5×4 結構§r\n§8重新掃描外殼、倉室與中央核心",
+                primaryBtn,
+                "§c§l診斷 " + rec.machineType().dimensionsLabel() + " 結構§r\n§8重新掃描外殼、倉室與中央腔室",
                 "§d§l切換 4 套免費主題§r\n§8" + toSection(rec.theme().displayName()),
                 "§b§l旋轉廠房朝向 90°§r\n§8" + rec.facing().displayName(),
                 rec.isSoundEnabled() ? "§e§l音效：開啟§r\n§8點擊靜音" : "§7§l音效：靜音§r\n§8點擊開啟",

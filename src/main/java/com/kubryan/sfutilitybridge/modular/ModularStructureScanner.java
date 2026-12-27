@@ -130,7 +130,7 @@ public final class ModularStructureScanner {
         boolean isPressureChamberCore = (machineType == MachineType.ASSEMBLY_LINE)
                 && matchesPressureChamber(controllerBlock, facing);
 
-        int maxDy = (machineType == MachineType.BLAST_FURNACE) ? 3 : 2;
+        int maxDy = machineType.isFiveTall() ? 3 : 2;
         for (int dy = -1; dy <= maxDy; dy++) {
             for (int d = 0; d <= 4; d++) {
                 for (int r = -2; r <= 2; r++) {
@@ -143,7 +143,7 @@ public final class ModularStructureScanner {
                     }
 
                     // 電弧高爐 Y+3 專屬排氣煙囪層（中央 3×3 十字煙囪罩，正中 (0,3,2) 淨空）
-                    if (dy == 3) {
+                    if (dy == 3 && machineType == MachineType.BLAST_FURNACE) {
                         boolean isChimneyWall = (Math.abs(r) == 1 && d == 2) || (r == 0 && (d == 1 || d == 3));
                         boolean isChimneyCore = (r == 0 && d == 2);
                         if (isChimneyWall) {
@@ -164,28 +164,33 @@ public final class ModularStructureScanner {
 
                     boolean isCorner = Math.abs(r) == 2 && (d == 0 || d == 4);
                     boolean isOuterRing = Math.abs(r) == 2 || d == 0 || d == 4;
+                    boolean isRoofLayer = (machineType == MachineType.HYDROPONIC_GREENHOUSE || machineType == MachineType.SOUL_SIMULATOR)
+                            ? (dy == 3)
+                            : (dy == 2);
 
                     if (isCorner) {
-                        if (machineType == MachineType.ASSEMBLY_LINE || machineType == MachineType.BLAST_FURNACE) {
-                            if (dy == 2) {
-                                if (!KineticStructure.isAnyCopperBlock(b.getType())) {
-                                    return ScanResult.fail("Y+2 四角柱頂缺少銅塊", pos, false);
-                                }
-                            } else if (b.getType() != Material.DEEPSLATE_BRICKS
-                                    && !(machineType == MachineType.BLAST_FURNACE && b.getType() == Material.POLISHED_BLACKSTONE_BRICKS)) {
-                                return ScanResult.fail("Y" + (dy >= 0 ? "+" : "") + dy + " 四角承重柱缺少深板岩磚"
-                                        + (machineType == MachineType.BLAST_FURNACE ? "／黑石磚" : ""), pos, false);
-                            }
-                        } else {
+                        if (machineType == MachineType.ALCHEMY_VAT) {
                             if (!KineticStructure.isAnyCopperBlock(b.getType())) {
                                 return ScanResult.fail("Y" + (dy >= 0 ? "+" : "") + dy + " 四角銅柱缺少銅塊", pos, false);
+                            }
+                        } else if (isRoofLayer) {
+                            if (!KineticStructure.isAnyCopperBlock(b.getType())
+                                    && !(machineType == MachineType.SOUL_SIMULATOR && b.getType() == Material.POLISHED_BLACKSTONE_BRICKS)) {
+                                return ScanResult.fail("Y+" + dy + " 四角柱頂缺少銅塊", pos, false);
+                            }
+                        } else {
+                            boolean pillarOk = b.getType() == Material.DEEPSLATE_BRICKS
+                                    || b.getType() == Material.POLISHED_BLACKSTONE_BRICKS
+                                    || KineticStructure.isAnyCopperBlock(b.getType());
+                            if (!pillarOk) {
+                                return ScanResult.fail("Y" + (dy >= 0 ? "+" : "") + dy + " 四角承重柱缺少深板岩磚／黑石磚／銅塊", pos, false);
                             }
                         }
                         continue;
                     }
 
                     if (isOuterRing) {
-                        // 外牆槽位：接受機械外殼、強化觀察玻璃（Y+0/+1/+2）或任意已註冊倉室
+                        // 外牆槽位：接受機械外殼、強化觀察玻璃（Y+0 及以上）或任意已註冊倉室
                         String sfId = getSlimefunBlockId(b);
                         HatchSpec spec = ModularModels.resolveHatchSpec(sfId);
                         if (spec != null) {
@@ -224,19 +229,34 @@ public final class ModularStructureScanner {
 
                     // 內圈 3×3 檢查（|r| <= 1 且 d ∈ [1..3]）
                     if (dy == -1) {
-                        boolean validFloor = (machineType == MachineType.ASSEMBLY_LINE)
-                                ? (b.getType() == Material.IRON_BLOCK || b.getType() == Material.SMOOTH_STONE || isModularCasing(b))
-                                : (b.getType() == Material.DEEPSLATE_BRICKS || b.getType() == Material.MAGMA_BLOCK || isModularCasing(b));
+                        boolean validFloor = switch (machineType) {
+                            case ASSEMBLY_LINE, ORE_WASHER ->
+                                    b.getType() == Material.IRON_BLOCK || b.getType() == Material.SMOOTH_STONE
+                                            || b.getType() == Material.DEEPSLATE_BRICKS || isModularCasing(b);
+                            case HYDROPONIC_GREENHOUSE ->
+                                    b.getType() == Material.DIRT || b.getType() == Material.GRASS_BLOCK
+                                            || b.getType() == Material.FARMLAND || b.getType() == Material.MOSS_BLOCK
+                                            || b.getType() == Material.MUD || b.getType() == Material.PODZOL
+                                            || b.getType() == Material.DEEPSLATE_BRICKS || isModularCasing(b);
+                            case SOUL_SIMULATOR ->
+                                    b.getType() == Material.SOUL_SAND || b.getType() == Material.SOUL_SOIL
+                                            || b.getType() == Material.CRYING_OBSIDIAN || b.getType() == Material.POLISHED_BLACKSTONE_BRICKS
+                                            || b.getType() == Material.DEEPSLATE_BRICKS || isModularCasing(b);
+                            default ->
+                                    b.getType() == Material.DEEPSLATE_BRICKS || b.getType() == Material.MAGMA_BLOCK || isModularCasing(b);
+                        };
                         if (!validFloor) {
-                            String need = (machineType == MachineType.ASSEMBLY_LINE)
-                                    ? "鐵塊／平滑石／機械外殼"
-                                    : "深板岩磚／岩漿塊／機械外殼";
+                            String need = switch (machineType) {
+                                case ASSEMBLY_LINE, ORE_WASHER -> "鐵塊／平滑石／深板岩磚／機械外殼";
+                                case HYDROPONIC_GREENHOUSE -> "泥土／草地／苔蘚塊／耕地／機械外殼";
+                                case SOUL_SIMULATOR -> "靈魂土／靈魂沙／哭泣黑曜石／黑石磚／機械外殼";
+                                default -> "深板岩磚／岩漿塊／機械外殼";
+                            };
                             return ScanResult.fail("Y-1 內部承重底板缺少" + need, pos, false);
                         }
-                    } else if (dy == 2) {
+                    } else if (isRoofLayer) {
                         if (machineType == MachineType.ASSEMBLY_LINE) {
                             if (isPressureChamberCore && d == 2) {
-                                // 高壓艙頂排已於 matchesPressureChamber 驗證通過
                                 continue;
                             }
                             if (!isModularGlass(b) && !isModularCasing(b)) {
@@ -253,7 +273,7 @@ public final class ModularStructureScanner {
                             } else if (!KineticStructure.isAnyCopperBlock(b.getType()) && !isModularCasing(b) && !isModularGlass(b)) {
                                 return ScanResult.fail("Y+2 高爐頂蓋缺少銅塊／機械外殼／強化玻璃", pos, false);
                             }
-                        } else {
+                        } else if (machineType == MachineType.ALCHEMY_VAT) {
                             if (r == 0 && d == 2) {
                                 boolean capOk = b.getType() == Material.LIGHTNING_ROD
                                         || b.getType() == Material.IRON_BARS
@@ -265,11 +285,25 @@ public final class ModularStructureScanner {
                             } else if (!isModularGlass(b) && !isModularCasing(b) && !KineticStructure.isAnyCopperBlock(b.getType())) {
                                 return ScanResult.fail("Y+2 頂蓋缺少強化觀察玻璃、銅塊或機械外殼", pos, false);
                             }
+                        } else if (machineType == MachineType.ORE_WASHER) {
+                            if (!isModularGlass(b) && !isModularCasing(b) && !KineticStructure.isAnyCopperBlock(b.getType()) && b.getType() != Material.IRON_BARS) {
+                                return ScanResult.fail("Y+2 洗礦廠頂蓋缺少強化玻璃／機械外殼／銅塊", pos, false);
+                            }
+                        } else if (machineType == MachineType.HYDROPONIC_GREENHOUSE) {
+                            if (!isModularGlass(b) && !isModularCasing(b) && b.getType() != Material.SEA_LANTERN && b.getType() != Material.GLOWSTONE) {
+                                return ScanResult.fail("Y+3 溫室採光天窗缺少強化工業觀察玻璃／海燈籠／機械外殼", pos, false);
+                            }
+                        } else {
+                            // SOUL_SIMULATOR Y+3 電磁頂蓋
+                            if (!isModularGlass(b) && !isModularCasing(b) && !KineticStructure.isAnyCopperBlock(b.getType())
+                                    && b.getType() != Material.AMETHYST_BLOCK && b.getType() != Material.CRYING_OBSIDIAN) {
+                                return ScanResult.fail("Y+3 電磁拘束頂蓋缺少強化玻璃／機械外殼／銅塊／紫水晶塊", pos, false);
+                            }
                         }
-                    } else if (machineType == MachineType.ALCHEMY_VAT || machineType == MachineType.BLAST_FURNACE) {
-                        // 煉金槽與電弧高爐中央 3×3×2 必須淨空（供 3D 液體反應腔／熔融鐵水池與電弧電極使用）
+                    } else if (machineType != MachineType.ASSEMBLY_LINE) {
+                        // 除組裝線外，中央腔室（3×3×2 或 3×3×3）必須淨空供 3D 實景動畫使用
                         if (!b.getType().isAir() && b.getType().isSolid()) {
-                            return ScanResult.fail("中央 3×3×2 爐膛／反應腔必須保持淨空（遭到方塊阻擋）", pos, false);
+                            return ScanResult.fail("中央反應／模擬腔室必須保持淨空（遭到方塊阻擋）", pos, false);
                         }
                     }
                 }
@@ -277,9 +311,9 @@ public final class ModularStructureScanner {
         }
 
         // 倉室規則與單主獨占衝突檢查
-        String hatchError = ModularModels.validateHatchRules(
+        String hatchError = ModularModels.validateHatchRulesForMachine(
+                machineType,
                 inputBuses, outputBuses, energyHatches, parallelHatches, fluidHatches,
-                machineType == MachineType.ALCHEMY_VAT,
                 hasConflict
         );
         if (hatchError != null) {
@@ -644,6 +678,181 @@ public final class ModularStructureScanner {
                 .key('B', outBus)
                 .key('E', energy)
                 .key('I', bars)
+                .trigger('C')
+                .build();
+    }
+
+    public static MultiblockStructure buildWasherMultiblockStructure() {
+        BlockMatcher deepBrick = BlockMatcher.material(Material.DEEPSLATE_BRICKS, "深板岩磚（四角承重柱）");
+        BlockMatcher copper = buildAnyCopperMatcher("銅塊（四角柱頂）");
+        BlockMatcher iron = BlockMatcher.material(Material.IRON_BLOCK, "鐵塊（防鏽排污底板）");
+        BlockMatcher casing = BlockMatcher.slimefun(ModularModels.CASING_ID, "工業機械外殼（可自由替換為倉室）", Material.DEEPSLATE_TILES);
+        BlockMatcher glass = BlockMatcher.slimefun(ModularModels.GLASS_ID, "強化工業觀察玻璃", Material.LIGHT_GRAY_STAINED_GLASS);
+        BlockMatcher controller = BlockMatcher.slimefun(ModularModels.WASHER_CONTROLLER_ID, "工業離心洗礦廠控制器", Material.CAULDRON);
+        BlockMatcher inBus = BlockMatcher.slimefun(ModularModels.INPUT_BUS_T1, "物品輸入倉（示範位置）", Material.CHEST);
+        BlockMatcher outBus = BlockMatcher.slimefun(ModularModels.OUTPUT_BUS_T1, "物品輸出倉（示範位置）", Material.BARREL);
+        BlockMatcher energy = BlockMatcher.slimefun(ModularModels.ENERGY_HATCH_T1, "能源輸入倉（示範位置）", Material.WAXED_COPPER_BULB);
+        BlockMatcher fluid = BlockMatcher.slimefun(ModularModels.FLUID_HATCH_T1, "流體／觸媒倉（必裝：灌清水）", Material.CAULDRON);
+
+        return MultiblockStructure.builder()
+                .layer(
+                        "DMEFD",
+                        "MIIIM",
+                        "AIIIB",
+                        "MIIIM",
+                        "DMMMD"
+                )
+                .layer(
+                        "DGGGD",
+                        "G___G",
+                        "G___G",
+                        "G___G",
+                        "DGCGD"
+                )
+                .layer(
+                        "DGGGD",
+                        "G___G",
+                        "G___G",
+                        "G___G",
+                        "DGGGD"
+                )
+                .layer(
+                        "KMMMK",
+                        "MGGGM",
+                        "MGGGM",
+                        "MGGGM",
+                        "KMMMK"
+                )
+                .key('D', deepBrick)
+                .key('K', copper)
+                .key('I', iron)
+                .key('M', casing)
+                .key('G', glass)
+                .key('C', controller)
+                .key('A', inBus)
+                .key('B', outBus)
+                .key('E', energy)
+                .key('F', fluid)
+                .trigger('C')
+                .build();
+    }
+
+    public static MultiblockStructure buildGreenhouseMultiblockStructure() {
+        BlockMatcher deepBrick = BlockMatcher.material(Material.DEEPSLATE_BRICKS, "深板岩磚（四角立柱）");
+        BlockMatcher copper = buildAnyCopperMatcher("銅塊（頂層護角）");
+        BlockMatcher moss = BlockMatcher.material(Material.MOSS_BLOCK, "苔蘚塊／泥土（水培基床）");
+        BlockMatcher casing = BlockMatcher.slimefun(ModularModels.CASING_ID, "工業機械外殼（可自由替換為倉室）", Material.DEEPSLATE_TILES);
+        BlockMatcher glass = BlockMatcher.slimefun(ModularModels.GLASS_ID, "強化工業觀察玻璃（採光天窗）", Material.LIGHT_GRAY_STAINED_GLASS);
+        BlockMatcher controller = BlockMatcher.slimefun(ModularModels.GREENHOUSE_CONTROLLER_ID, "巨型無塵水培溫室控制器", Material.MOSS_BLOCK);
+        BlockMatcher outBus = BlockMatcher.slimefun(ModularModels.OUTPUT_BUS_T1, "物品輸出倉（示範位置）", Material.BARREL);
+        BlockMatcher energy = BlockMatcher.slimefun(ModularModels.ENERGY_HATCH_T1, "能源輸入倉（示範位置）", Material.WAXED_COPPER_BULB);
+        BlockMatcher fluid = BlockMatcher.slimefun(ModularModels.FLUID_HATCH_T1, "流體／觸媒倉（必裝：灌水＋選配骨粉）", Material.CAULDRON);
+
+        return MultiblockStructure.builder()
+                .layer(
+                        "DMEFD",
+                        "MSSSM",
+                        "MSSSB",
+                        "MSSSM",
+                        "DMMMD"
+                )
+                .layer(
+                        "DGGGD",
+                        "G___G",
+                        "G___G",
+                        "G___G",
+                        "DGCGD"
+                )
+                .layer(
+                        "DGGGD",
+                        "G___G",
+                        "G___G",
+                        "G___G",
+                        "DGGGD"
+                )
+                .layer(
+                        "DGGGD",
+                        "G___G",
+                        "G___G",
+                        "G___G",
+                        "DGGGD"
+                )
+                .layer(
+                        "KMMMK",
+                        "MGGGM",
+                        "MGGGM",
+                        "MGGGM",
+                        "KMMMK"
+                )
+                .key('D', deepBrick)
+                .key('K', copper)
+                .key('S', moss)
+                .key('M', casing)
+                .key('G', glass)
+                .key('C', controller)
+                .key('B', outBus)
+                .key('E', energy)
+                .key('F', fluid)
+                .trigger('C')
+                .build();
+    }
+
+    public static MultiblockStructure buildSoulSimulatorMultiblockStructure() {
+        BlockMatcher blackstone = BlockMatcher.material(Material.POLISHED_BLACKSTONE_BRICKS, "拋光黑石磚／深板岩磚（高壓立柱）");
+        BlockMatcher copper = buildAnyCopperMatcher("銅塊（電磁頂角）");
+        BlockMatcher soulSoil = BlockMatcher.material(Material.SOUL_SOIL, "靈魂土／哭泣黑曜石（拘束底座）");
+        BlockMatcher amethyst = BlockMatcher.material(Material.AMETHYST_BLOCK, "紫水晶塊／銅塊（電磁共振頂蓋）");
+        BlockMatcher casing = BlockMatcher.slimefun(ModularModels.CASING_ID, "工業機械外殼（可自由替換為倉室）", Material.DEEPSLATE_TILES);
+        BlockMatcher glass = BlockMatcher.slimefun(ModularModels.GLASS_ID, "強化工業觀察玻璃", Material.LIGHT_GRAY_STAINED_GLASS);
+        BlockMatcher controller = BlockMatcher.slimefun(ModularModels.SOUL_SIMULATOR_CONTROLLER_ID, "電磁靈魂模擬塔控制器", Material.SOUL_LANTERN);
+        BlockMatcher outBus = BlockMatcher.slimefun(ModularModels.OUTPUT_BUS_T1, "物品輸出倉（示範位置）", Material.BARREL);
+        BlockMatcher energy = BlockMatcher.slimefun(ModularModels.ENERGY_HATCH_T1, "能源輸入倉（建議高壓並聯）", Material.WAXED_COPPER_BULB);
+
+        return MultiblockStructure.builder()
+                .layer(
+                        "DMEMD",
+                        "MNNNM",
+                        "MNNNB",
+                        "MNNNM",
+                        "DMMMD"
+                )
+                .layer(
+                        "DGGGD",
+                        "G___G",
+                        "G___G",
+                        "G___G",
+                        "DGCGD"
+                )
+                .layer(
+                        "DGGGD",
+                        "G___G",
+                        "G___G",
+                        "G___G",
+                        "DGGGD"
+                )
+                .layer(
+                        "DGGGD",
+                        "G___G",
+                        "G___G",
+                        "G___G",
+                        "DGGGD"
+                )
+                .layer(
+                        "KMMMK",
+                        "MGGGM",
+                        "MGAGM",
+                        "MGGGM",
+                        "KMMMK"
+                )
+                .key('D', blackstone)
+                .key('K', copper)
+                .key('N', soulSoil)
+                .key('A', amethyst)
+                .key('M', casing)
+                .key('G', glass)
+                .key('C', controller)
+                .key('B', outBus)
+                .key('E', energy)
                 .trigger('C')
                 .build();
     }

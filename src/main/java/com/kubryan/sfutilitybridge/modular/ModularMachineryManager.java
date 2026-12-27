@@ -47,11 +47,15 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * SFU 模塊化工業機械系統總控（{@link BridgeModule} id = {@code "modular-machinery"}）：
@@ -94,6 +98,12 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
     private volatile boolean alchemyEnforceResearch = true;
     private volatile boolean blastEnforceResearch = true;
     private volatile int blastLavaBoostMbPerBatch = ModularModels.DEFAULT_LAVA_BOOST_MB_PER_BATCH;
+    private volatile int washerWaterMbPerBatch = ModularModels.DEFAULT_WASHER_WATER_MB_PER_BATCH;
+    private volatile int washerBaseEnergyPerSec = 120;
+    private volatile int washerBaseSeconds = 3;
+    private volatile int greenhouseWaterMbPerPlant = ModularModels.DEFAULT_GREENHOUSE_WATER_MB_PER_PLANT;
+    private volatile boolean greenhouseAllowVanilla = true;
+    private volatile Set<String> soulSimulatorExtraBannedMobs = Set.of();
     private volatile boolean resourcePackShellEnabled = true;
     private volatile boolean resourcePackShellForceJava = false;
     private volatile boolean resourcePackFormationFx = true;
@@ -125,11 +135,18 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
     public boolean isAlchemyEnforceResearch() { return alchemyEnforceResearch; }
     public boolean isBlastEnforceResearch() { return blastEnforceResearch; }
     public int getBlastLavaBoostMbPerBatch() { return blastLavaBoostMbPerBatch; }
+    public int getWasherWaterMbPerBatch() { return washerWaterMbPerBatch; }
+    public int getWasherBaseEnergyPerSec() { return washerBaseEnergyPerSec; }
+    public int getWasherBaseSeconds() { return washerBaseSeconds; }
+    public int getGreenhouseWaterMbPerPlant() { return greenhouseWaterMbPerPlant; }
+    public boolean isGreenhouseAllowVanilla() { return greenhouseAllowVanilla; }
+    public Set<String> getSoulSimulatorExtraBannedMobs() { return soulSimulatorExtraBannedMobs; }
     public boolean isEnforceResearchFor(MachineType type) {
         return switch (type) {
             case ASSEMBLY_LINE -> assemblyEnforceResearch;
             case ALCHEMY_VAT -> alchemyEnforceResearch;
             case BLAST_FURNACE -> blastEnforceResearch;
+            case ORE_WASHER, HYDROPONIC_GREENHOUSE, SOUL_SIMULATOR -> false;
         };
     }
     public ModularRecipeBridge recipeBridge() { return recipeBridge; }
@@ -183,6 +200,16 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
         this.alchemyEnforceResearch = cfg.getBoolean("modular-machinery.alchemy.enforce-research", true);
         this.blastEnforceResearch = cfg.getBoolean("modular-machinery.blast-furnace.enforce-research", true);
         this.blastLavaBoostMbPerBatch = Math.clamp(cfg.getInt("modular-machinery.blast-furnace.lava-boost-mb-per-batch", ModularModels.DEFAULT_LAVA_BOOST_MB_PER_BATCH), 10, 2000);
+        this.washerWaterMbPerBatch = Math.clamp(cfg.getInt("modular-machinery.ore-washer.water-mb-per-batch", ModularModels.DEFAULT_WASHER_WATER_MB_PER_BATCH), 10, 1000);
+        this.washerBaseEnergyPerSec = Math.clamp(cfg.getInt("modular-machinery.ore-washer.base-energy-per-sec", 120), 64, 5000);
+        this.washerBaseSeconds = Math.clamp(cfg.getInt("modular-machinery.ore-washer.base-seconds", 3), 1, 30);
+        this.greenhouseWaterMbPerPlant = Math.clamp(cfg.getInt("modular-machinery.hydroponic-greenhouse.water-mb-per-plant", ModularModels.DEFAULT_GREENHOUSE_WATER_MB_PER_PLANT), 10, 2000);
+        this.greenhouseAllowVanilla = cfg.getBoolean("modular-machinery.hydroponic-greenhouse.allow-vanilla-crops", true);
+        Set<String> banned = new HashSet<>();
+        for (String mob : cfg.getStringList("modular-machinery.soul-simulator.banned-mobs")) {
+            if (mob != null && !mob.isBlank()) banned.add(mob.trim().toUpperCase(Locale.ROOT));
+        }
+        this.soulSimulatorExtraBannedMobs = Set.copyOf(banned);
         this.resourcePackShellEnabled = cfg.getBoolean("modular-machinery.resourcepack-shell.enabled", true);
         this.resourcePackShellForceJava = cfg.getBoolean("modular-machinery.resourcepack-shell.force-show-java", false);
         this.resourcePackFormationFx = cfg.getBoolean("modular-machinery.resourcepack-shell.formation-fx", true);
@@ -286,7 +313,7 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
         revalidateMachine(rec, block);
         saveAllAsync();
         player.sendMessage(BaseMenu.colorizeItemText("&a[模塊化工廠] 已放置「&f" + type.displayName()
-                + "&a」（" + facing.displayName() + "），右鍵控制器開啟主控台並診斷 5×5×4 結構！"));
+                + "&a」（" + facing.displayName() + "），右鍵控制器開啟主控台並診斷 " + type.dimensionsLabel() + " 結構！"));
     }
 
     public boolean canBreakController(Player player, Block block) {
@@ -312,6 +339,14 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
         Location dropLoc = block.getLocation().add(0.5, 0.5, 0.5);
         List<ItemStack> toDrop = new ArrayList<>(removed.pendingOutputs());
         removed.pendingOutputs().clear();
+        // 無損退還水培溫室母株槽／靈魂模擬塔鎖定核心
+        ItemStack[] modSlots = removed.moduleItems();
+        for (int i = 0; i < modSlots.length; i++) {
+            if (modSlots[i] != null && !modSlots[i].getType().isAir() && modSlots[i].getAmount() > 0) {
+                toDrop.add(modSlots[i].clone());
+            }
+            modSlots[i] = null;
+        }
         if (breaker == null || breaker.getGameMode() != GameMode.CREATIVE) {
             for (ItemStack item : toDrop) {
                 if (item != null && !item.getType().isAir() && item.getAmount() > 0) {
@@ -578,7 +613,7 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
         Block ctrl = w.getBlockAt(rec.x(), rec.y(), rec.z());
         revalidateMachine(rec, ctrl);
         if (rec.structureError() == null) {
-            player.sendMessage(BaseMenu.colorizeItemText("&a✓ [模塊化工廠] 5×5×4 結構完整！"
+            player.sendMessage(BaseMenu.colorizeItemText("&a✓ [模塊化工廠] " + rec.machineType().dimensionsLabel() + " 結構完整！"
                     + "已綁定 &f" + rec.boundHatchKeys().size() + " &a座倉室"
                     + (rec.machineType() == MachineType.ASSEMBLY_LINE
                     ? " &8｜ &b核心：" + formatCoreDisplay(rec) : "")
@@ -808,7 +843,9 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
     }
 
     private FluidVisualInfo summarizePrimaryFluid(ModularMachineRecord rec) {
-        if (rec.machineType() != MachineType.ALCHEMY_VAT) {
+        if (rec.machineType() != MachineType.ALCHEMY_VAT
+                && rec.machineType() != MachineType.ORE_WASHER
+                && rec.machineType() != MachineType.HYDROPONIC_GREENHOUSE) {
             return new FluidVisualInfo(FluidType.EMPTY, 0.0);
         }
         int totalCap = 0;
@@ -878,6 +915,20 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
                 rec.setStatus(MachineStatus.OUTPUT_FULL);
                 return;
             }
+        }
+
+        // 二期專業機台分流（離心洗礦廠／無塵水培溫室／電磁靈魂模擬塔）
+        if (rec.machineType() == MachineType.ORE_WASHER) {
+            tickOreWasherLogic(rec, world, inputBuses, outputBuses, energyHatches, fluidHatches, totalStored, totalMaxIn);
+            return;
+        }
+        if (rec.machineType() == MachineType.HYDROPONIC_GREENHOUSE) {
+            tickGreenhouseLogic(rec, world, outputBuses, energyHatches, fluidHatches, totalStored, totalMaxIn);
+            return;
+        }
+        if (rec.machineType() == MachineType.SOUL_SIMULATOR) {
+            tickSoulSimulatorLogic(rec, world, outputBuses, energyHatches, totalStored, totalMaxIn);
+            return;
         }
 
         // 3. 若已有進行中作業，扣電推進進度
@@ -1049,6 +1100,538 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
             total += totalAmt;
         }
         return total;
+    }
+
+    // ===== 二期三座專業廠房加工引擎 =====
+
+    private void tickOreWasherLogic(
+            ModularMachineRecord rec,
+            World world,
+            List<ModularHatchRecord> inputBuses,
+            List<ModularHatchRecord> outputBuses,
+            List<ModularHatchRecord> energyHatches,
+            List<ModularHatchRecord> fluidHatches,
+            int totalStored,
+            int totalMaxIn
+    ) {
+        if (rec.hasActiveJob()) {
+            String activeId = rec.activeRecipeId();
+            if (activeId == null || !activeId.startsWith("WASHER:")) {
+                rec.clearActiveJob();
+                rec.setStatus(MachineStatus.IDLE);
+                return;
+            }
+            String[] parts = activeId.split(":");
+            ModularPhase2Bridge.WasherInputKind kind;
+            try {
+                kind = ModularPhase2Bridge.WasherInputKind.valueOf(parts[1]);
+            } catch (Exception ignored) {
+                rec.clearActiveJob();
+                rec.setStatus(MachineStatus.IDLE);
+                return;
+            }
+            boolean direct = parts.length >= 3 && "DIRECT".equals(parts[2]);
+            int baseEn = ModularModels.computeWasherEnergyPerSec(washerBaseEnergyPerSec, direct);
+            int costPerSec = ModularModels.computeEnergyPerSec(baseEn, rec.activeParallel(), energyMultiplier);
+            if (drawEnergyFromHatches(energyHatches, costPerSec) < costPerSec) {
+                rec.setStatus(MachineStatus.NO_POWER);
+                return;
+            }
+            rec.advanceProgressSeconds(1);
+            rec.setStatus(MachineStatus.RUNNING);
+            if (rec.progressSeconds() >= rec.targetSeconds()) {
+                completeWasherJob(rec, world, outputBuses, kind, direct);
+            }
+            return;
+        }
+
+        if (!hasAnyOutputSpace(outputBuses)) {
+            rec.setStatus(MachineStatus.OUTPUT_FULL);
+            return;
+        }
+
+        // 掃描輸入倉尋找篩礦／礫石／靈魂沙
+        ModularPhase2Bridge.WasherInputKind chosenKind = null;
+        int totalMatching = 0;
+        for (ModularHatchRecord ib : inputBuses) {
+            for (ItemStack s : ib.itemSlots()) {
+                ModularPhase2Bridge.WasherInputKind k = ModularPhase2Bridge.classifyWasherInput(s);
+                if (k == null) continue;
+                if (chosenKind == null) chosenKind = k;
+                if (k == chosenKind) totalMatching += s.getAmount();
+            }
+        }
+        if (chosenKind == null || totalMatching <= 0) {
+            rec.setStatus(MachineStatus.IDLE);
+            return;
+        }
+
+        boolean direct = (chosenKind == ModularPhase2Bridge.WasherInputKind.GRAVEL) && rec.isDirectGravelWash();
+        int waterPerBatch = ModularModels.computeWasherWaterMb(washerWaterMbPerBatch, direct, 1);
+        int totalWater = recipeBridge.getTotalFluidMb(fluidHatches, FluidType.WATER);
+        int waterBatches = totalWater / waterPerBatch;
+        if (waterBatches <= 0) {
+            rec.setStatus(MachineStatus.MISSING_FLUID);
+            return;
+        }
+
+        int maxPar = rec.cachedParallelMultiplier();
+        int availBatches = Math.min(totalMatching, waterBatches);
+        int baseEn = ModularModels.computeWasherEnergyPerSec(washerBaseEnergyPerSec, direct);
+        int effParallel = ModularModels.computeEffectiveParallel(
+                maxPar, availBatches, baseEn, Math.min(totalStored, totalMaxIn), energyMultiplier
+        );
+        if (effParallel <= 0) {
+            rec.setStatus(MachineStatus.NO_POWER);
+            return;
+        }
+        int costFirstSec = ModularModels.computeEnergyPerSec(baseEn, effParallel, energyMultiplier);
+        if (drawEnergyFromHatches(energyHatches, costFirstSec) < costFirstSec) {
+            rec.setStatus(MachineStatus.NO_POWER);
+            return;
+        }
+        if (!consumeWasherInputAtomic(inputBuses, chosenKind, effParallel)) {
+            rec.setStatus(MachineStatus.IDLE);
+            return;
+        }
+        recipeBridge.consumeFluidAtomic(fluidHatches, FluidType.WATER, waterPerBatch * effParallel);
+
+        int dur = Math.max(1, (int) Math.round(washerBaseSeconds * durationMultiplier));
+        String jobId = "WASHER:" + chosenKind.name() + (direct ? ":DIRECT" : "");
+        String label = direct ? "礫石直洗礦粉（兩段合一）" : chosenKind.displayName();
+        rec.startJob(jobId, label, effParallel, dur, chosenKind.colorRgb());
+        rec.advanceProgressSeconds(1);
+        rec.setStatus(MachineStatus.RUNNING);
+        if (rec.progressSeconds() >= rec.targetSeconds()) {
+            completeWasherJob(rec, world, outputBuses, chosenKind, direct);
+        }
+    }
+
+    private void completeWasherJob(
+            ModularMachineRecord rec,
+            World world,
+            List<ModularHatchRecord> outputBuses,
+            ModularPhase2Bridge.WasherInputKind kind,
+            boolean direct
+    ) {
+        Random rng = ThreadLocalRandom.current();
+        int batches = Math.max(1, rec.activeParallel());
+        long produced = 0L;
+        for (int b = 0; b < batches; b++) {
+            for (ModularPhase2Bridge.DropToken tok : ModularPhase2Bridge.rollWasherDrops(kind, direct, rng)) {
+                ItemStack stack = ModularPhase2Bridge.materializeDropToken(tok);
+                if (stack != null && !stack.getType().isAir()) {
+                    enqueueSingleOutput(rec, stack);
+                    produced += stack.getAmount();
+                }
+            }
+        }
+        rec.addTotalCrafted(produced);
+        rec.clearActiveJob();
+        if (!flushPendingOutputs(rec, outputBuses)) {
+            rec.setStatus(MachineStatus.OUTPUT_FULL);
+        } else {
+            for (ModularHatchRecord ob : outputBuses) {
+                pushBusToAdjacentStorage(ob, world);
+            }
+        }
+    }
+
+    private static boolean consumeWasherInputAtomic(
+            List<ModularHatchRecord> inputBuses,
+            ModularPhase2Bridge.WasherInputKind kind,
+            int amount
+    ) {
+        int have = 0;
+        for (ModularHatchRecord ib : inputBuses) {
+            for (ItemStack s : ib.itemSlots()) {
+                if (ModularPhase2Bridge.classifyWasherInput(s) == kind) {
+                    have += s.getAmount();
+                }
+            }
+        }
+        if (have < amount) return false;
+        int left = amount;
+        for (ModularHatchRecord ib : inputBuses) {
+            ItemStack[] slots = ib.itemSlots();
+            for (int i = 0; i < slots.length && left > 0; i++) {
+                ItemStack s = slots[i];
+                if (ModularPhase2Bridge.classifyWasherInput(s) != kind) continue;
+                int take = Math.min(s.getAmount(), left);
+                if (take >= s.getAmount()) {
+                    slots[i] = null;
+                } else {
+                    s.setAmount(s.getAmount() - take);
+                }
+                ib.markDirty();
+                left -= take;
+            }
+        }
+        return left == 0;
+    }
+
+    private void tickGreenhouseLogic(
+            ModularMachineRecord rec,
+            World world,
+            List<ModularHatchRecord> outputBuses,
+            List<ModularHatchRecord> energyHatches,
+            List<ModularHatchRecord> fluidHatches,
+            int totalStored,
+            int totalMaxIn
+    ) {
+        List<ModularPhase2Bridge.PlantProfile> activePlants = collectGreenhousePlants(rec);
+        if (activePlants.isEmpty()) {
+            rec.clearActiveJob();
+            rec.setActiveBoneMealBoosted(false);
+            rec.setStatus(MachineStatus.NO_RECIPE);
+            return;
+        }
+        rec.setActiveGreenhouseColorRgb(activePlants.get(0).accentColorRgb());
+
+        if (rec.hasActiveJob()) {
+            int totalBaseEn = 0;
+            for (ModularPhase2Bridge.PlantProfile p : activePlants) totalBaseEn += p.energyPerSec();
+            int costPerSec = ModularModels.computeEnergyPerSec(Math.max(64, totalBaseEn), rec.activeParallel(), energyMultiplier);
+            if (drawEnergyFromHatches(energyHatches, costPerSec) < costPerSec) {
+                rec.setStatus(MachineStatus.NO_POWER);
+                return;
+            }
+            rec.advanceProgressSeconds(1);
+            rec.setStatus(MachineStatus.RUNNING);
+            if (rec.progressSeconds() >= rec.targetSeconds()) {
+                completeGreenhouseJob(rec, world, outputBuses, activePlants);
+            }
+            return;
+        }
+
+        if (!hasAnyOutputSpace(outputBuses)) {
+            rec.setStatus(MachineStatus.OUTPUT_FULL);
+            return;
+        }
+
+        int plantCount = activePlants.size();
+        int waterPerBatch = ModularModels.computeGreenhouseWaterMb(greenhouseWaterMbPerPlant, plantCount, 1);
+        int totalWater = recipeBridge.getTotalFluidMb(fluidHatches, FluidType.WATER);
+        int waterBatches = totalWater / Math.max(1, waterPerBatch);
+        if (waterBatches <= 0) {
+            rec.setStatus(MachineStatus.MISSING_FLUID);
+            return;
+        }
+
+        int totalBaseEn = 0;
+        int maxBaseDur = 1;
+        for (ModularPhase2Bridge.PlantProfile p : activePlants) {
+            totalBaseEn += p.energyPerSec();
+            maxBaseDur = Math.max(maxBaseDur, p.durationSeconds());
+        }
+        int effParallel = ModularModels.computeEffectiveParallel(
+                rec.cachedParallelMultiplier(), waterBatches,
+                Math.max(64, totalBaseEn), Math.min(totalStored, totalMaxIn), energyMultiplier
+        );
+        if (effParallel <= 0) {
+            rec.setStatus(MachineStatus.NO_POWER);
+            return;
+        }
+        int costFirstSec = ModularModels.computeEnergyPerSec(Math.max(64, totalBaseEn), effParallel, energyMultiplier);
+        if (drawEnergyFromHatches(energyHatches, costFirstSec) < costFirstSec) {
+            rec.setStatus(MachineStatus.NO_POWER);
+            return;
+        }
+        recipeBridge.consumeFluidAtomic(fluidHatches, FluidType.WATER, waterPerBatch * effParallel);
+
+        // 觸媒槽骨粉 1.5× 催化加速（無骨粉則維持 1.0× 不停機）
+        int boneMealNeed = plantCount * effParallel;
+        boolean boosted = consumeCatalystMaterialAtomic(fluidHatches, Material.BONE_MEAL, boneMealNeed);
+        rec.setActiveBoneMealBoosted(boosted);
+
+        int baseDur = Math.max(1, (int) Math.round(maxBaseDur * durationMultiplier));
+        int dur = ModularModels.computeGreenhouseDuration(baseDur, boosted);
+        String label = plantCount == 1
+                ? activePlants.get(0).displayName()
+                : activePlants.get(0).displayName() + " 等 " + plantCount + " 株同步栽培";
+        rec.startJob("GREENHOUSE:" + plantCount, label, effParallel, dur, activePlants.get(0).accentColorRgb());
+        rec.advanceProgressSeconds(1);
+        rec.setStatus(MachineStatus.RUNNING);
+        if (rec.progressSeconds() >= rec.targetSeconds()) {
+            completeGreenhouseJob(rec, world, outputBuses, activePlants);
+        }
+    }
+
+    private void completeGreenhouseJob(
+            ModularMachineRecord rec,
+            World world,
+            List<ModularHatchRecord> outputBuses,
+            List<ModularPhase2Bridge.PlantProfile> activePlants
+    ) {
+        Random rng = ThreadLocalRandom.current();
+        int batches = Math.max(1, rec.activeParallel());
+        long produced = 0L;
+        for (ModularPhase2Bridge.PlantProfile plant : activePlants) {
+            int totalAmt = 0;
+            for (int b = 0; b < batches; b++) {
+                totalAmt += plant.rollYield(rng);
+            }
+            ModularPhase2Bridge.DropToken tok = plant.outputSlimefunId() != null
+                    ? ModularPhase2Bridge.DropToken.sf(plant.outputSlimefunId(), totalAmt)
+                    : ModularPhase2Bridge.DropToken.vanilla(plant.outputMaterial(), totalAmt);
+            ItemStack out = ModularPhase2Bridge.materializeDropToken(tok);
+            if (out != null && !out.getType().isAir()) {
+                enqueueSingleOutput(rec, out);
+                produced += out.getAmount();
+            }
+            if (plant.yieldsSapBonus()) {
+                ItemStack sap = ModularPhase2Bridge.resolveTreeSapBonusItem();
+                sap.setAmount(batches);
+                enqueueSingleOutput(rec, sap);
+                produced += sap.getAmount();
+            }
+        }
+        rec.addTotalCrafted(produced);
+        rec.clearActiveJob();
+        rec.setActiveBoneMealBoosted(false);
+        if (!flushPendingOutputs(rec, outputBuses)) {
+            rec.setStatus(MachineStatus.OUTPUT_FULL);
+        } else {
+            for (ModularHatchRecord ob : outputBuses) {
+                pushBusToAdjacentStorage(ob, world);
+            }
+        }
+    }
+
+    private void tickSoulSimulatorLogic(
+            ModularMachineRecord rec,
+            World world,
+            List<ModularHatchRecord> outputBuses,
+            List<ModularHatchRecord> energyHatches,
+            int totalStored,
+            int totalMaxIn
+    ) {
+        ModularPhase2Bridge.SoulCoreValidation val = ModularPhase2Bridge.validateSoulCoreItem(
+                rec.getModuleItem(0), soulSimulatorExtraBannedMobs
+        );
+        if (!val.valid() || val.profile() == null) {
+            rec.clearActiveJob();
+            rec.setActiveSoulEntityName(null);
+            rec.setStatus(MachineStatus.NO_RECIPE);
+            return;
+        }
+        ModularPhase2Bridge.SoulCoreProfile profile = val.profile();
+        rec.setActiveSoulEntityName(profile.entityTypeName());
+
+        if (rec.hasActiveJob()) {
+            int costPerSec = ModularModels.computeEnergyPerSec(profile.tier().baseEnergyPerSec(), rec.activeParallel(), energyMultiplier);
+            if (drawEnergyFromHatches(energyHatches, costPerSec) < costPerSec) {
+                rec.setStatus(MachineStatus.NO_POWER);
+                return;
+            }
+            rec.advanceProgressSeconds(1);
+            rec.setStatus(MachineStatus.RUNNING);
+            if (rec.progressSeconds() >= rec.targetSeconds()) {
+                completeSoulJob(rec, world, outputBuses, profile);
+            }
+            return;
+        }
+
+        if (!hasAnyOutputSpace(outputBuses)) {
+            rec.setStatus(MachineStatus.OUTPUT_FULL);
+            return;
+        }
+
+        int effParallel = ModularModels.computeEffectiveParallel(
+                rec.cachedParallelMultiplier(),
+                rec.cachedParallelMultiplier(),
+                profile.tier().baseEnergyPerSec(),
+                Math.min(totalStored, totalMaxIn),
+                energyMultiplier
+        );
+        if (effParallel <= 0) {
+            rec.setStatus(MachineStatus.NO_POWER);
+            return;
+        }
+        int costFirstSec = ModularModels.computeEnergyPerSec(profile.tier().baseEnergyPerSec(), effParallel, energyMultiplier);
+        if (drawEnergyFromHatches(energyHatches, costFirstSec) < costFirstSec) {
+            rec.setStatus(MachineStatus.NO_POWER);
+            return;
+        }
+
+        int dur = Math.max(1, (int) Math.round(profile.tier().baseDurationSeconds() * durationMultiplier));
+        rec.startJob("SOUL:" + profile.entityTypeName(),
+                profile.displayName() + " 靈魂模擬 [" + profile.tier().label() + "]",
+                effParallel, dur, profile.hologramColorRgb());
+        rec.advanceProgressSeconds(1);
+        rec.setStatus(MachineStatus.RUNNING);
+        if (rec.progressSeconds() >= rec.targetSeconds()) {
+            completeSoulJob(rec, world, outputBuses, profile);
+        }
+    }
+
+    private void completeSoulJob(
+            ModularMachineRecord rec,
+            World world,
+            List<ModularHatchRecord> outputBuses,
+            ModularPhase2Bridge.SoulCoreProfile profile
+    ) {
+        Random rng = ThreadLocalRandom.current();
+        int batches = Math.max(1, rec.activeParallel());
+        long produced = 0L;
+        for (int b = 0; b < batches; b++) {
+            for (ModularPhase2Bridge.DropToken tok : ModularPhase2Bridge.rollSoulSimulatorDrops(profile.entityTypeName(), rng)) {
+                ItemStack out = ModularPhase2Bridge.materializeDropToken(tok);
+                if (out != null && !out.getType().isAir()) {
+                    enqueueSingleOutput(rec, out);
+                    produced += out.getAmount();
+                }
+            }
+        }
+        rec.addTotalCrafted(produced);
+        rec.clearActiveJob();
+        if (!flushPendingOutputs(rec, outputBuses)) {
+            rec.setStatus(MachineStatus.OUTPUT_FULL);
+        } else {
+            for (ModularHatchRecord ob : outputBuses) {
+                pushBusToAdjacentStorage(ob, world);
+            }
+        }
+    }
+
+    private static void enqueueSingleOutput(ModularMachineRecord rec, ItemStack stack) {
+        if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) return;
+        int maxStack = Math.max(1, stack.getMaxStackSize());
+        int left = stack.getAmount();
+        while (left > 0) {
+            int amt = Math.min(maxStack, left);
+            ItemStack piece = stack.clone();
+            piece.setAmount(amt);
+            rec.pendingOutputs().add(piece);
+            left -= amt;
+        }
+    }
+
+    private static boolean consumeCatalystMaterialAtomic(List<ModularHatchRecord> fluidHatches, Material mat, int amount) {
+        if (amount <= 0) return true;
+        int have = 0;
+        for (ModularHatchRecord fh : fluidHatches) {
+            for (ItemStack s : fh.itemSlots()) {
+                if (s != null && s.getType() == mat) have += s.getAmount();
+            }
+        }
+        if (have < amount) return false;
+        int left = amount;
+        for (ModularHatchRecord fh : fluidHatches) {
+            ItemStack[] slots = fh.itemSlots();
+            for (int i = 0; i < slots.length && left > 0; i++) {
+                ItemStack s = slots[i];
+                if (s == null || s.getType() != mat) continue;
+                int take = Math.min(s.getAmount(), left);
+                if (take >= s.getAmount()) {
+                    slots[i] = null;
+                } else {
+                    s.setAmount(s.getAmount() - take);
+                }
+                fh.markDirty();
+                left -= take;
+            }
+        }
+        return left == 0;
+    }
+
+    public List<ModularPhase2Bridge.PlantProfile> collectGreenhousePlants(ModularMachineRecord rec) {
+        List<ModularPhase2Bridge.PlantProfile> out = new ArrayList<>(ModularModels.GREENHOUSE_MOTHER_SLOTS);
+        for (int i = 0; i < ModularModels.GREENHOUSE_MOTHER_SLOTS; i++) {
+            ItemStack s = rec.getModuleItem(i);
+            if (s == null || s.getType().isAir()) continue;
+            ModularPhase2Bridge.PlantProfile p = ModularPhase2Bridge.resolvePlantProfile(s);
+            if (p == null) continue;
+            if (!greenhouseAllowVanilla && "Minecraft".equals(p.sourceAddon())) continue;
+            out.add(p);
+        }
+        return out;
+    }
+
+    public int getBoundWaterMb(ModularMachineRecord rec) {
+        List<ModularHatchRecord> fl = new ArrayList<>();
+        for (String hk : rec.boundHatchKeys()) {
+            ModularHatchRecord h = hatches.get(hk);
+            if (h != null && h.kind() == HatchKind.FLUID_HATCH) fl.add(h);
+        }
+        return recipeBridge.getTotalFluidMb(fl, FluidType.WATER);
+    }
+
+    public boolean tryLockModuleItemFromPlayer(Player player, ModularMachineRecord rec, ItemStack clickedStack) {
+        if (clickedStack == null || clickedStack.getType().isAir()) return false;
+        if (rec.machineType() == MachineType.HYDROPONIC_GREENHOUSE) {
+            ModularPhase2Bridge.PlantProfile profile = ModularPhase2Bridge.resolvePlantProfile(clickedStack);
+            if (profile == null) {
+                player.sendMessage(BaseMenu.colorizeItemText("&c此物品不是支援的植物母株（支援 ExoticGarden／Gastronomicon／FlowerPower／SlimyTreeTaps／原版作物樹苗）。"));
+                return false;
+            }
+            if (!greenhouseAllowVanilla && "Minecraft".equals(profile.sourceAddon())) {
+                player.sendMessage(BaseMenu.colorizeItemText("&c伺服器已停用水培溫室種植原版作物，請放入黏液擴充植物！"));
+                return false;
+            }
+            int freeSlot = -1;
+            for (int i = 0; i < ModularModels.GREENHOUSE_MOTHER_SLOTS; i++) {
+                if (rec.getModuleItem(i) == null) { freeSlot = i; break; }
+            }
+            if (freeSlot < 0) {
+                player.sendMessage(BaseMenu.colorizeItemText("&e4 格栽培母株槽已滿，請先點擊上方任一母株取出。"));
+                return false;
+            }
+            ItemStack one = clickedStack.clone();
+            one.setAmount(1);
+            if (clickedStack.getAmount() <= 1) {
+                clickedStack.setAmount(0);
+            } else {
+                clickedStack.setAmount(clickedStack.getAmount() - 1);
+            }
+            rec.setModuleItem(freeSlot, one);
+            saveAllAsync();
+            player.sendActionBar(BaseMenu.colorizeItemText("&a✓ 已鎖定母株 #" + (freeSlot + 1) + "：&f" + profile.displayName()
+                    + " &8(" + profile.sourceAddon() + ")"));
+            return true;
+        }
+        if (rec.machineType() == MachineType.SOUL_SIMULATOR) {
+            if (rec.getModuleItem(0) != null) {
+                player.sendMessage(BaseMenu.colorizeItemText("&e靈魂核心槽已裝有核心，請先點擊上方核心取出再更換。"));
+                return false;
+            }
+            ModularPhase2Bridge.SoulCoreValidation val = ModularPhase2Bridge.validateSoulCoreItem(clickedStack, soulSimulatorExtraBannedMobs);
+            if (!val.valid() || val.profile() == null) {
+                player.sendMessage(BaseMenu.colorizeItemText("&c✖ " + val.errorMessage()));
+                return false;
+            }
+            ItemStack one = clickedStack.clone();
+            one.setAmount(1);
+            if (clickedStack.getAmount() <= 1) {
+                clickedStack.setAmount(0);
+            } else {
+                clickedStack.setAmount(clickedStack.getAmount() - 1);
+            }
+            rec.setModuleItem(0, one);
+            rec.setActiveSoulEntityName(val.profile().entityTypeName());
+            saveAllAsync();
+            player.sendActionBar(BaseMenu.colorizeItemText("&d✓ 已載入靈魂核心：&f" + val.profile().displayName()
+                    + " &8[" + val.profile().tier().label() + " · " + val.profile().tier().baseEnergyPerSec() + " J/s]"));
+            return true;
+        }
+        return false;
+    }
+
+    public boolean retrieveModuleItemToPlayer(Player player, ModularMachineRecord rec, int slotIdx) {
+        ItemStack locked = rec.getModuleItem(slotIdx);
+        if (locked == null || locked.getType().isAir()) return false;
+        HashMap<Integer, ItemStack> ov = player.getInventory().addItem(locked.clone());
+        if (!ov.isEmpty()) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c背包空間不足，無法取出鎖定物品！"));
+            return false;
+        }
+        rec.setModuleItem(slotIdx, null);
+        if (rec.machineType() == MachineType.SOUL_SIMULATOR) {
+            rec.setActiveSoulEntityName(null);
+            rec.clearActiveJob();
+        }
+        saveAllAsync();
+        return true;
     }
 
     public boolean isRecipeAllowedOnMachine(ModularMachineRecord rec, ModularRecipe recipe) {

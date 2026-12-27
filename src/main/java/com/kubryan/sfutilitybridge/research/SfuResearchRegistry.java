@@ -263,7 +263,7 @@ public final class SfuResearchRegistry {
                 new ResearchSpec(
                         "modular_industry_basic",
                         850024,
-                        "模塊化工業基礎（外殼、T1 倉室、組裝線、煉金槽與電弧高爐）",
+                        "模塊化工業基礎（外殼、T1 倉室、組裝線、煉金槽、高爐與洗礦廠）",
                         18,
                         List.of(
                                 ModularModels.CASING_ID,
@@ -277,13 +277,15 @@ public final class SfuResearchRegistry {
                                 ModularModels.ALCHEMY_CONTROLLER_ID,
                                 ModularModels.ALCHEMY_RIG_ID,
                                 ModularModels.BLAST_FURNACE_CONTROLLER_ID,
-                                ModularModels.BLAST_FURNACE_RIG_ID
+                                ModularModels.BLAST_FURNACE_RIG_ID,
+                                ModularModels.WASHER_CONTROLLER_ID,
+                                ModularModels.WASHER_RIG_ID
                         )
                 ),
                 new ResearchSpec(
                         "modular_industry_advanced",
                         850025,
-                        "模塊化工業擴建（T2 進階倉室與 2×／4× 並行倉）",
+                        "模塊化工業擴建（T2 進階倉室、2×／4× 並行倉與水培溫室）",
                         26,
                         List.of(
                                 ModularModels.INPUT_BUS_T2,
@@ -291,20 +293,24 @@ public final class SfuResearchRegistry {
                                 ModularModels.ENERGY_HATCH_T2,
                                 ModularModels.FLUID_HATCH_T2,
                                 ModularModels.PARALLEL_HATCH_T1,
-                                ModularModels.PARALLEL_HATCH_T2
+                                ModularModels.PARALLEL_HATCH_T2,
+                                ModularModels.GREENHOUSE_CONTROLLER_ID,
+                                ModularModels.GREENHOUSE_RIG_ID
                         )
                 ),
                 new ResearchSpec(
                         "modular_industry_endgame",
                         850026,
-                        "模塊化終局並行（T3 巨型倉室與 8× 終局並行倉）",
+                        "模塊化終局並行（T3 巨型倉室、8× 並行倉與靈魂模擬塔）",
                         35,
                         List.of(
                                 ModularModels.INPUT_BUS_T3,
                                 ModularModels.OUTPUT_BUS_T3,
                                 ModularModels.ENERGY_HATCH_T3,
                                 ModularModels.FLUID_HATCH_T3,
-                                ModularModels.PARALLEL_HATCH_T3
+                                ModularModels.PARALLEL_HATCH_T3,
+                                ModularModels.SOUL_SIMULATOR_CONTROLLER_ID,
+                                ModularModels.SOUL_SIMULATOR_RIG_ID
                         )
                 )
         );

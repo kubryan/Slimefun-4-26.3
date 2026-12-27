@@ -76,6 +76,7 @@ public final class ModularRecipePickerMenu extends BaseMenu {
             case ASSEMBLY_LINE -> manager.recipeBridge().getRecipesForAssemblyCore(record.detectedCoreKind(), record.detectedAddonCoreId());
             case ALCHEMY_VAT -> manager.recipeBridge().getAlchemyRecipes();
             case BLAST_FURNACE -> manager.recipeBridge().getBlastFurnaceRecipes();
+            case ORE_WASHER, HYDROPONIC_GREENHOUSE, SOUL_SIMULATOR -> List.of();
         };
 
         Set<String> cats = new LinkedHashSet<>();

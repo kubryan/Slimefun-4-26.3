@@ -126,31 +126,36 @@ public final class ModularDisplayRenderer {
             case ASSEMBLY_LINE -> Color.fromRGB(0x38BDF8);
             case ALCHEMY_VAT -> Color.fromRGB(0xC084FC);
             case BLAST_FURNACE -> Color.fromRGB(0xF97316);
+            case ORE_WASHER -> Color.fromRGB(0x06B6D4);
+            case HYDROPONIC_GREENHOUSE -> Color.fromRGB(0x22C55E);
+            case SOUL_SIMULATOR -> Color.fromRGB(0xA855F7);
         };
         Particle.DustOptions dust = new Particle.DustOptions(color, 1.5f);
         MachineFacing f = rec.facing();
-        int topDy = rec.machineType() == MachineType.BLAST_FURNACE ? 3 : 2;
+        boolean fullFiveTall = rec.machineType() == MachineType.HYDROPONIC_GREENHOUSE
+                || rec.machineType() == MachineType.SOUL_SIMULATOR;
+        int roofDy = fullFiveTall ? 3 : 2;
 
         // 掃描頂底外框與四角立柱
         for (int i = -2; i <= 2; i++) {
             spawnEdgeDust(world, rec, f, i, -1, 0, dust);
             spawnEdgeDust(world, rec, f, i, -1, 4, dust);
-            spawnEdgeDust(world, rec, f, i, 2, 0, dust);
-            spawnEdgeDust(world, rec, f, i, 2, 4, dust);
+            spawnEdgeDust(world, rec, f, i, roofDy, 0, dust);
+            spawnEdgeDust(world, rec, f, i, roofDy, 4, dust);
         }
         for (int d = 0; d <= 4; d++) {
             spawnEdgeDust(world, rec, f, -2, -1, d, dust);
             spawnEdgeDust(world, rec, f, 2, -1, d, dust);
-            spawnEdgeDust(world, rec, f, -2, 2, d, dust);
-            spawnEdgeDust(world, rec, f, 2, 2, d, dust);
+            spawnEdgeDust(world, rec, f, -2, roofDy, d, dust);
+            spawnEdgeDust(world, rec, f, 2, roofDy, d, dust);
         }
-        for (int dy = -1; dy <= 2; dy++) {
+        for (int dy = -1; dy <= roofDy; dy++) {
             spawnEdgeDust(world, rec, f, -2, dy, 0, dust);
             spawnEdgeDust(world, rec, f, 2, dy, 0, dust);
             spawnEdgeDust(world, rec, f, -2, dy, 4, dust);
             spawnEdgeDust(world, rec, f, 2, dy, 4, dust);
         }
-        if (topDy == 3) {
+        if (rec.machineType() == MachineType.BLAST_FURNACE) {
             spawnEdgeDust(world, rec, f, 0, 3, 2, new Particle.DustOptions(Color.fromRGB(0xFEF08A), 1.8f));
         }
 
@@ -235,6 +240,9 @@ public final class ModularDisplayRenderer {
             case ASSEMBLY_LINE -> animateAssembly(rec, vis, world, cx, cy, cz, phase, running, allowAmbientEffects, activeOutputPreview);
             case ALCHEMY_VAT -> animateAlchemy(rec, vis, world, cx, cy, cz, phase, running, allowAmbientEffects, primaryFluid, fluidFillRatio);
             case BLAST_FURNACE -> animateBlastFurnace(rec, vis, world, cx, cy, cz, phase, running, allowAmbientEffects);
+            case ORE_WASHER -> animateOreWasher(rec, vis, world, cx, cy, cz, phase, running, allowAmbientEffects, fluidFillRatio);
+            case HYDROPONIC_GREENHOUSE -> animateGreenhouse(rec, vis, world, cx, cy, cz, phase, running, allowAmbientEffects);
+            case SOUL_SIMULATOR -> animateSoulSimulator(rec, vis, world, cx, cy, cz, phase, running, allowAmbientEffects);
         }
     }
 
@@ -477,6 +485,170 @@ public final class ModularDisplayRenderer {
         }
     }
 
+    private void animateOreWasher(
+            ModularMachineRecord rec,
+            ActiveVisual vis,
+            World world,
+            double cx, double cy, double cz,
+            float phase,
+            boolean running,
+            boolean allowAmbientEffects,
+            double waterFillRatio
+    ) {
+        // parts: 0 = 底部旋轉水渦池, 1 = 中央主軸, 2..5 = 4 片高速離心篩網葉片
+        float waterH = running ? 0.36f + (float) Math.sin(phase * 3.0f) * 0.04f
+                : (waterFillRatio > 0 ? 0.20f : 0.05f);
+        if (!vis.parts.isEmpty()) {
+            applyTransform(vis.parts.get(0),
+                    new Vector3f(-1.28f, -0.46f, -1.28f),
+                    new Vector3f(2.56f, waterH, 2.56f),
+                    new Quaternionf(), 2);
+        }
+        float spinAngle = running ? phase * 3.8f : phase * 0.3f;
+        if (vis.parts.size() >= 2) {
+            Quaternionf axisRot = new Quaternionf(new AxisAngle4f(spinAngle, 0f, 1f, 0f));
+            applyTransform(vis.parts.get(1),
+                    new Vector3f(-0.18f, -0.25f, -0.18f),
+                    new Vector3f(0.36f, 1.55f, 0.36f),
+                    axisRot, 2);
+        }
+        for (int i = 2; i < vis.parts.size(); i++) {
+            int idx = i - 2;
+            float angle = spinAngle + idx * (float) (Math.PI * 0.5);
+            float rad = 0.72f;
+            float ox = (float) Math.cos(angle) * rad;
+            float oz = (float) Math.sin(angle) * rad;
+            Quaternionf rot = new Quaternionf(new AxisAngle4f(-angle, 0f, 1f, 0f));
+            applyTransform(vis.parts.get(i),
+                    new Vector3f(ox - 0.14f, 0.05f, oz - 0.14f),
+                    new Vector3f(0.28f, 1.05f, 0.28f),
+                    rot, 2);
+        }
+
+        vis.effectTicks++;
+        if (running && allowAmbientEffects && vis.effectTicks % 3L == 0L) {
+            Location spray = new Location(world, cx, cy + 0.55, cz);
+            world.spawnParticle(Particle.SPLASH, spray, 8, 0.75, 0.35, 0.75, 0.08);
+            world.spawnParticle(Particle.BUBBLE_POP, spray, 4, 0.65, 0.20, 0.65, 0.03);
+            if (rec.isSoundEnabled() && vis.effectTicks % 24L == 0L) {
+                world.playSound(spray, Sound.BLOCK_WATER_AMBIENT, 0.32f, 1.25f);
+            }
+        }
+    }
+
+    private void animateGreenhouse(
+            ModularMachineRecord rec,
+            ActiveVisual vis,
+            World world,
+            double cx, double cy, double cz,
+            float phase,
+            boolean running,
+            boolean allowAmbientEffects
+    ) {
+        // parts: 0..1 = 兩層不鏽鋼水培槽盤, 2..3 = 頂部植物全光譜 LED 燈管, 4..7 = 4 株呼吸律動植物冠層
+        if (vis.parts.size() >= 4) {
+            applyTransform(vis.parts.get(0),
+                    new Vector3f(-1.22f, -0.35f, -1.22f),
+                    new Vector3f(2.44f, 0.18f, 2.44f),
+                    new Quaternionf(), 4);
+            applyTransform(vis.parts.get(1),
+                    new Vector3f(-1.05f, 0.78f, -1.05f),
+                    new Vector3f(2.10f, 0.16f, 2.10f),
+                    new Quaternionf(), 4);
+            applyTransform(vis.parts.get(2),
+                    new Vector3f(-1.15f, 2.18f, -0.55f),
+                    new Vector3f(2.30f, 0.12f, 0.18f),
+                    new Quaternionf(), 4);
+            applyTransform(vis.parts.get(3),
+                    new Vector3f(-1.15f, 2.18f, 0.37f),
+                    new Vector3f(2.30f, 0.12f, 0.18f),
+                    new Quaternionf(), 4);
+        }
+        float[][] plantPos = {{-0.55f, -0.55f}, {0.55f, -0.55f}, {-0.55f, 0.55f}, {0.55f, 0.55f}};
+        float pulse = running ? 0.56f + (float) Math.sin(phase * 1.8f) * 0.10f : 0.42f;
+        for (int i = 4; i < vis.parts.size() && (i - 4) < plantPos.length; i++) {
+            int idx = i - 4;
+            float px = plantPos[idx][0];
+            float pz = plantPos[idx][1];
+            float py = (idx < 2) ? -0.15f : 0.96f;
+            float sz = pulse;
+            applyTransform(vis.parts.get(i),
+                    new Vector3f(px - sz * 0.5f, py, pz - sz * 0.5f),
+                    new Vector3f(sz, sz * 1.15f, sz),
+                    new Quaternionf(), 2);
+        }
+
+        vis.effectTicks++;
+        if (running && allowAmbientEffects && vis.effectTicks % 5L == 0L) {
+            Location center = new Location(world, cx, cy + 1.0, cz);
+            world.spawnParticle(Particle.HAPPY_VILLAGER, center, rec.isActiveBoneMealBoosted() ? 6 : 3, 0.85, 0.75, 0.85, 0.02);
+            world.spawnParticle(Particle.DRIPPING_WATER, new Location(world, cx, cy + 2.1, cz), 3, 0.80, 0.05, 0.80, 0.0);
+        }
+    }
+
+    private void animateSoulSimulator(
+            ModularMachineRecord rec,
+            ActiveVisual vis,
+            World world,
+            double cx, double cy, double cz,
+            float phase,
+            boolean running,
+            boolean allowAmbientEffects
+    ) {
+        // parts: 0 = 全息生物軀幹, 1 = 全息生物頭部, 2..5 = 上下兩組反向旋轉電磁拘束環節點
+        Material desiredMobMat = ModularPhase2Bridge.hologramBlockForMob(rec.activeSoulEntityName());
+        if (!vis.parts.isEmpty() && desiredMobMat != vis.currentLiquidMaterial) {
+            vis.parts.get(0).setBlock(Bukkit.createBlockData(desiredMobMat));
+            if (vis.parts.size() >= 2) {
+                vis.parts.get(1).setBlock(Bukkit.createBlockData(desiredMobMat));
+            }
+            vis.currentLiquidMaterial = desiredMobMat;
+        }
+
+        float hoverY = 0.55f + (float) Math.sin(phase * 2.0f) * 0.14f;
+        float mobYaw = running ? phase * 1.8f : phase * 0.45f;
+        Quaternionf mobRot = new Quaternionf(new AxisAngle4f(mobYaw, 0f, 1f, 0f));
+        boolean hasCore = rec.activeSoulEntityName() != null;
+        float bodyScale = hasCore ? 0.58f : 0.24f;
+        if (vis.parts.size() >= 2) {
+            applyTransform(vis.parts.get(0),
+                    new Vector3f(-bodyScale * 0.5f, hoverY - 0.15f, -bodyScale * 0.5f),
+                    new Vector3f(bodyScale, bodyScale * 1.35f, bodyScale),
+                    mobRot, 2);
+            float headScale = bodyScale * 0.82f;
+            applyTransform(vis.parts.get(1),
+                    new Vector3f(-headScale * 0.5f, hoverY + bodyScale * 1.25f, -headScale * 0.5f),
+                    new Vector3f(headScale, headScale, headScale),
+                    mobRot, 2);
+        }
+
+        for (int i = 2; i < vis.parts.size(); i++) {
+            int idx = i - 2;
+            boolean upper = idx >= 2;
+            float dir = upper ? -1.0f : 1.0f;
+            float angle = phase * (running ? 2.4f : 0.5f) * dir + (idx % 2) * (float) Math.PI;
+            float rad = 1.02f;
+            float ox = (float) Math.cos(angle) * rad;
+            float oz = (float) Math.sin(angle) * rad;
+            float oy = upper ? 1.75f : 0.05f;
+            Quaternionf coilRot = new Quaternionf(new AxisAngle4f(angle * 2f, 0f, 1f, 0f));
+            applyTransform(vis.parts.get(i),
+                    new Vector3f(ox - 0.14f, oy, oz - 0.14f),
+                    new Vector3f(0.28f, 0.28f, 0.28f),
+                    coilRot, 2);
+        }
+
+        vis.effectTicks++;
+        if (running && allowAmbientEffects && vis.effectTicks % 4L == 0L) {
+            Location core = new Location(world, cx, cy + hoverY + 0.35, cz);
+            world.spawnParticle(Particle.SOUL_FIRE_FLAME, core, 4, 0.55, 0.55, 0.55, 0.02);
+            world.spawnParticle(Particle.ELECTRIC_SPARK, core, 5, 0.65, 0.65, 0.65, 0.04);
+            if (rec.isSoundEnabled() && vis.effectTicks % 30L == 0L) {
+                world.playSound(core, Sound.BLOCK_BEACON_AMBIENT, 0.22f, 1.45f);
+            }
+        }
+    }
+
     private @Nullable ActiveVisual spawnVisual(
             ModularMachineRecord rec,
             World world,
@@ -519,11 +691,36 @@ public final class ModularDisplayRenderer {
                 for (int i = 0; i < 4; i++) {
                     parts.add(spawnPart(world, anchor, rec.theme().accentBlock()));
                 }
-            } else {
+            } else if (rec.machineType() == MachineType.BLAST_FURNACE) {
                 // BLAST_FURNACE：熔融鐵水池 + 3 根垂降電弧石墨電極棒
                 parts.add(spawnPart(world, anchor, liquidMat));
                 for (int i = 0; i < 3; i++) {
                     parts.add(spawnPart(world, anchor, rec.theme().frameBlock()));
+                }
+            } else if (rec.machineType() == MachineType.ORE_WASHER) {
+                // ORE_WASHER：水渦池 + 主軸 + 4 片離心篩網
+                parts.add(spawnPart(world, anchor, Material.LIGHT_BLUE_STAINED_GLASS));
+                parts.add(spawnPart(world, anchor, rec.theme().frameBlock()));
+                for (int i = 0; i < 4; i++) {
+                    parts.add(spawnPart(world, anchor, rec.theme().accentBlock()));
+                }
+            } else if (rec.machineType() == MachineType.HYDROPONIC_GREENHOUSE) {
+                // HYDROPONIC_GREENHOUSE：2 層栽培盤 + 2 條植物 LED 燈 + 4 株植物冠層
+                parts.add(spawnPart(world, anchor, rec.theme().frameBlock()));
+                parts.add(spawnPart(world, anchor, rec.theme().frameBlock()));
+                parts.add(spawnPart(world, anchor, Material.MAGENTA_STAINED_GLASS));
+                parts.add(spawnPart(world, anchor, Material.SEA_LANTERN));
+                for (int i = 0; i < 4; i++) {
+                    parts.add(spawnPart(world, anchor, Material.AZALEA_LEAVES));
+                }
+            } else {
+                // SOUL_SIMULATOR：全息生物軀幹＋頭部 + 4 顆電磁拘束線圈節點
+                Material mobMat = ModularPhase2Bridge.hologramBlockForMob(rec.activeSoulEntityName());
+                liquidMat = mobMat;
+                parts.add(spawnPart(world, anchor, mobMat));
+                parts.add(spawnPart(world, anchor, mobMat));
+                for (int i = 0; i < 4; i++) {
+                    parts.add(spawnPart(world, anchor, i < 2 ? Material.AMETHYST_BLOCK : Material.SEA_LANTERN));
                 }
             }
 
@@ -561,15 +758,20 @@ public final class ModularDisplayRenderer {
         ItemStack beamItem = buildModelItem("modular/frame_beam");
         ItemStack ledItem = buildModelItem(statusModel);
 
-        // 1. 四角無縫工業裝甲立柱（單實體覆蓋 Y-1 .. Y+2 四格高，僅 4 個實體）
+        boolean fullFiveTall = rec.machineType() == MachineType.HYDROPONIC_GREENHOUSE
+                || rec.machineType() == MachineType.SOUL_SIMULATOR;
+        float pillarHeight = fullFiveTall ? 5.016f : 4.016f;
+        double pillarCenterOffsetY = fullFiveTall ? 1.5 : 1.0;
+
+        // 1. 四角無縫工業裝甲立柱（單實體覆蓋 Y-1..Y+2 或 Y-1..Y+3，僅 4 個實體）
         int[][] corners = {{-2, 0}, {2, 0}, {-2, 4}, {2, 4}};
         for (int[] c : corners) {
             Location loc = new Location(world,
                     rec.x() + 0.5 + f.worldOffsetX(c[0], c[1]),
-                    rec.y() + 1.0,
+                    rec.y() + pillarCenterOffsetY,
                     rec.z() + 0.5 + f.worldOffsetZ(c[0], c[1]));
             shellOut.add(spawnHiddenShellItem(world, loc, pillarItem,
-                    new Vector3f(1.016f, 4.016f, 1.016f), new Quaternionf()));
+                    new Vector3f(1.016f, pillarHeight, 1.016f), new Quaternionf()));
         }
 
         // 2. 頂部與底部四面無縫裝甲飾條（沿外緣微凸包邊）
@@ -577,7 +779,8 @@ public final class ModularDisplayRenderer {
                 rec.x() + 0.5 + f.worldOffsetX(0, 2),
                 rec.y() + 0.5,
                 rec.z() + 0.5 + f.worldOffsetZ(0, 2));
-        float[] rimYs = {-1.42f, 2.42f};
+        float topRimY = fullFiveTall ? 3.42f : 2.42f;
+        float[] rimYs = {-1.42f, topRimY};
         for (float ry : rimYs) {
             shellOut.add(spawnHiddenShellItem(world, center.clone().add(0, ry, -2.44), beamItem, new Vector3f(5.04f, 0.18f, 0.16f), new Quaternionf()));
             shellOut.add(spawnHiddenShellItem(world, center.clone().add(0, ry, 2.44), beamItem, new Vector3f(5.04f, 0.18f, 0.16f), new Quaternionf()));
@@ -585,11 +788,12 @@ public final class ModularDisplayRenderer {
             shellOut.add(spawnHiddenShellItem(world, center.clone().add(2.44, ry, 0), beamItem, new Vector3f(0.16f, 0.18f, 5.04f), new Quaternionf()));
         }
 
-        // 3. 四面動態發光狀態 LED 燈條（隨運轉／待機／錯誤／岩漿助燃即時換色）
-        ItemDisplay ledN = spawnHiddenShellItem(world, center.clone().add(0, 2.18, -2.51), ledItem, new Vector3f(3.05f, 0.14f, 0.06f), new Quaternionf());
-        ItemDisplay ledS = spawnHiddenShellItem(world, center.clone().add(0, 2.18, 2.51), ledItem, new Vector3f(3.05f, 0.14f, 0.06f), new Quaternionf());
-        ItemDisplay ledW = spawnHiddenShellItem(world, center.clone().add(-2.51, 2.18, 0), ledItem, new Vector3f(0.06f, 0.14f, 3.05f), new Quaternionf());
-        ItemDisplay ledE = spawnHiddenShellItem(world, center.clone().add(2.51, 2.18, 0), ledItem, new Vector3f(0.06f, 0.14f, 3.05f), new Quaternionf());
+        // 3. 四面動態發光狀態 LED 燈條（隨運轉／待機／錯誤／助燃加速即時換色）
+        float ledY = fullFiveTall ? 3.18f : 2.18f;
+        ItemDisplay ledN = spawnHiddenShellItem(world, center.clone().add(0, ledY, -2.51), ledItem, new Vector3f(3.05f, 0.14f, 0.06f), new Quaternionf());
+        ItemDisplay ledS = spawnHiddenShellItem(world, center.clone().add(0, ledY, 2.51), ledItem, new Vector3f(3.05f, 0.14f, 0.06f), new Quaternionf());
+        ItemDisplay ledW = spawnHiddenShellItem(world, center.clone().add(-2.51, ledY, 0), ledItem, new Vector3f(0.06f, 0.14f, 3.05f), new Quaternionf());
+        ItemDisplay ledE = spawnHiddenShellItem(world, center.clone().add(2.51, ledY, 0), ledItem, new Vector3f(0.06f, 0.14f, 3.05f), new Quaternionf());
         for (ItemDisplay led : List.of(ledN, ledS, ledW, ledE)) {
             shellOut.add(led);
             ledOut.add(led);
@@ -600,6 +804,9 @@ public final class ModularDisplayRenderer {
             case ASSEMBLY_LINE -> "modular/controller_assembly";
             case ALCHEMY_VAT -> "modular/controller_alchemy";
             case BLAST_FURNACE -> "modular/controller_blast_furnace";
+            case ORE_WASHER -> "modular/controller_washer";
+            case HYDROPONIC_GREENHOUSE -> "modular/controller_greenhouse";
+            case SOUL_SIMULATOR -> "modular/controller_soul_simulator";
         };
         Quaternionf ctrlRot = facingYawQuaternion(f);
         Location ctrlLoc = new Location(world, rec.x() + 0.5, rec.y() + 0.5, rec.z() + 0.5);
@@ -662,9 +869,9 @@ public final class ModularDisplayRenderer {
     }
 
     private static String resolveStatusModelPath(ModularMachineRecord rec) {
-        if (rec.machineType() == MachineType.BLAST_FURNACE
-                && rec.status() == MachineStatus.RUNNING
-                && rec.isActiveLavaBoosted()) {
+        if (rec.status() == MachineStatus.RUNNING
+                && ((rec.machineType() == MachineType.BLAST_FURNACE && rec.isActiveLavaBoosted())
+                || (rec.machineType() == MachineType.HYDROPONIC_GREENHOUSE && rec.isActiveBoneMealBoosted()))) {
             return "modular/status_boost";
         }
         return switch (rec.status()) {

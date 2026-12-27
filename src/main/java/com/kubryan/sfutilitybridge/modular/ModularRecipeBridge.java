@@ -187,6 +187,7 @@ public final class ModularRecipeBridge {
             case ASSEMBLY_LINE -> getRecipesForAssemblyCore(coreKind, addonCoreId);
             case ALCHEMY_VAT -> getAlchemyRecipes();
             case BLAST_FURNACE -> getBlastFurnaceRecipes();
+            case ORE_WASHER, HYDROPONIC_GREENHOUSE, SOUL_SIMULATOR -> List.of();
         };
         for (ModularRecipe r : pool) {
             if (r.outputToken().equalsIgnoreCase(targetToken)) {

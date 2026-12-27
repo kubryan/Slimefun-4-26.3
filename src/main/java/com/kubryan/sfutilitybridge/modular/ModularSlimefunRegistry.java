@@ -404,6 +404,67 @@ public final class ModularSlimefunRegistry {
                 }
         ).register(plugin);
 
+        // ===== 7b. 二期三座模塊化旗艦控制器（嚴格吃對應黏液原版機器前置！） =====
+        SlimefunItemStack washerCtrl = new SlimefunItemStack(
+                ModularModels.WASHER_CONTROLLER_ID,
+                Material.CAULDRON,
+                "&3&l🌊 工業離心洗礦廠控制器",
+                "&75×5×4 高速水幕離心洗礦廠之主控核心（前置：電動洗礦機 I ＋ 電動淘金機 I）",
+                "&a✦ 3D 高速旋轉銅鋼離心滾筒 ＋ 水霧粒子 ＋ 材質包無縫裝甲覆膜",
+                "&7嚴格忠於 Slimefun 原版機率：篩礦→9種粉＋石塊、礫石→淘金盤、靈魂沙→地獄淘金盤",
+                "&e✦ 須安裝流體倉灌清水（50 mB/批），主控台可選開「礫石直洗礦粉」兩段合一（2×水電）",
+                "&8放置於 5×5×4 前牆正中央（Y+0），右鍵開啟主控台"
+        );
+        applyOptionalItemModel(washerCtrl, "modular/controller_washer");
+        new ControllerBlock(
+                group, washerCtrl, MachineType.ORE_WASHER,
+                new ItemStack[]{
+                        SlimefunItems.STEEL_INGOT, SlimefunItems.FLUID_PUMP, SlimefunItems.STEEL_INGOT,
+                        SlimefunItems.ELECTRIC_DUST_WASHER, SlimefunItems.BASIC_CIRCUIT_BOARD, SlimefunItems.ELECTRIC_GOLD_PAN,
+                        casingStack, SlimefunItems.ELECTRIC_MOTOR, casingStack
+                }
+        ).register(plugin);
+
+        SlimefunItemStack greenhouseCtrl = new SlimefunItemStack(
+                ModularModels.GREENHOUSE_CONTROLLER_ID,
+                Material.MOSS_BLOCK,
+                "&a&l🌱 巨型無塵水培溫室控制器",
+                "&75×5×5 全採光天窗無塵水培溫室之主控核心（前置：作物生長加速器 I ＋ 流體泵）",
+                "&a✦ 內建 4 格「栽培母株鎖定槽」（不消耗母株、同時收成全部已裝品種）",
+                "&7深度整合 ExoticGarden 果樹／Gastronomicon 食材／FlowerPower 花朵／SlimyTreeTaps 樹液",
+                "&e✦ 強制須裝流體倉灌清水（100 mB/株）；觸媒槽放骨粉享 &61.5× 生長加速",
+                "&8放置於 5×5×5 前牆正中央（Y+0），右鍵開啟主控台"
+        );
+        applyOptionalItemModel(greenhouseCtrl, "modular/controller_greenhouse");
+        new ControllerBlock(
+                group, greenhouseCtrl, MachineType.HYDROPONIC_GREENHOUSE,
+                new ItemStack[]{
+                        SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.FLUID_PUMP, SlimefunItems.HARDENED_METAL_INGOT,
+                        glassStack, SlimefunItems.CROP_GROWTH_ACCELERATOR, glassStack,
+                        casingStack, SlimefunItems.ADVANCED_CIRCUIT_BOARD, casingStack
+                }
+        ).register(plugin);
+
+        SlimefunItemStack soulCtrl = new SlimefunItemStack(
+                ModularModels.SOUL_SIMULATOR_CONTROLLER_ID,
+                Material.SOUL_LANTERN,
+                "&5&l👻 電磁靈魂模擬塔控制器",
+                "&75×5×5 零實體高壓電磁拘束模擬塔之主控核心（前置：修復刷怪籠 ＋ 強化合金）",
+                "&a✦ 內建 1 格「靈魂核心鎖定槽」（不消耗，相容滿階 SoulJar 與電動／強化刷怪籠）",
+                "&7中央懸浮 3D 全息怪物投影＋雙向電磁拘束環，零實體零卡服產出原版掉落與經驗瓶",
+                "&c✦ 依怪物危險度分級收高額電費（220～1600 J/s），嚴格禁用 Boss 且不吃掠奪加成",
+                "&8放置於 5×5×5 前牆正中央（Y+0），右鍵開啟主控台"
+        );
+        applyOptionalItemModel(soulCtrl, "modular/controller_soul_simulator");
+        new ControllerBlock(
+                group, soulCtrl, MachineType.SOUL_SIMULATOR,
+                new ItemStack[]{
+                        SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.REINFORCED_ALLOY_INGOT,
+                        SlimefunItems.CARBON_CHUNK, SlimefunItems.REPAIRED_SPAWNER, SlimefunItems.CARBON_CHUNK,
+                        casingStack, SlimefunItems.BIG_CAPACITOR, casingStack
+                }
+        ).register(plugin);
+
         // ===== 8. 三座 /ponder 3D 教學藍圖 =====
         SlimefunItemStack assemblyRigStack = new SlimefunItemStack(
                 ModularModels.ASSEMBLY_RIG_ID,
@@ -445,6 +506,48 @@ public final class ModularSlimefunRegistry {
         new ModularRigMultiblock(
                 plugin, group, blastRigStack,
                 ModularStructureScanner.buildBlastFurnaceMultiblockStructure()
+        ).register(plugin);
+
+        SlimefunItemStack washerRigStack = new SlimefunItemStack(
+                ModularModels.WASHER_RIG_ID,
+                Material.CAULDRON,
+                "&3&l🌊 工業離心洗礦廠 &8(5×5×4 參考藍圖)",
+                "&7點擊展開查看 5×5×4 高速離心洗礦廠逐層建造圖",
+                "&7輸入 &b/ponder &7開啟 3D 逐格動態組裝教學",
+                "&a✦ 必裝流體倉灌清水，外牆非四角柱之機械外殼皆可自由換倉室！"
+        );
+        applyItemModel(washerRigStack, "modular/controller_washer");
+        new ModularRigMultiblock(
+                plugin, group, washerRigStack,
+                ModularStructureScanner.buildWasherMultiblockStructure()
+        ).register(plugin);
+
+        SlimefunItemStack greenhouseRigStack = new SlimefunItemStack(
+                ModularModels.GREENHOUSE_RIG_ID,
+                Material.MOSS_BLOCK,
+                "&a&l🌱 巨型無塵水培溫室 &8(5×5×5 參考藍圖)",
+                "&7點擊展開查看 5×5×5 全採光無塵溫室逐層建造圖",
+                "&7輸入 &b/ponder &7開啟 3D 逐格動態組裝教學",
+                "&a✦ 必裝流體倉灌水（免輸入倉，母株直接放控制器），外殼皆可自由換倉室！"
+        );
+        applyItemModel(greenhouseRigStack, "modular/controller_greenhouse");
+        new ModularRigMultiblock(
+                plugin, group, greenhouseRigStack,
+                ModularStructureScanner.buildGreenhouseMultiblockStructure()
+        ).register(plugin);
+
+        SlimefunItemStack soulRigStack = new SlimefunItemStack(
+                ModularModels.SOUL_SIMULATOR_RIG_ID,
+                Material.SOUL_LANTERN,
+                "&5&l👻 電磁靈魂模擬塔 &8(5×5×5 參考藍圖)",
+                "&7點擊展開查看 5×5×5 高壓電磁拘束塔逐層建造圖",
+                "&7輸入 &b/ponder &7開啟 3D 逐格動態組裝教學",
+                "&a✦ 免輸入倉與流體倉，建議並聯多顆高壓能源倉支撐菁英生物模擬！"
+        );
+        applyItemModel(soulRigStack, "modular/controller_soul_simulator");
+        new ModularRigMultiblock(
+                plugin, group, soulRigStack,
+                ModularStructureScanner.buildSoulSimulatorMultiblockStructure()
         ).register(plugin);
 
         registered = true;
