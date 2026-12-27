@@ -117,6 +117,7 @@ import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
 import com.kubryan.sfutilitybridge.tutorial.TutorialManager;
 import com.kubryan.sfutilitybridge.villager.VillagerInventoryManager;
 import com.kubryan.sfutilitybridge.wool.WoolDyeInPlaceManager;
+import com.kubryan.sfutilitybridge.workbench.PersistentWorkbenchManager;
 import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
 import com.kubryan.sfutilitybridge.xp.XpBankManager;
 import com.kubryan.sfutilitybridge.xp.XpOrbManager;
@@ -338,6 +339,9 @@ final class PluginLifecycleCoordinator {
         plugin.moduleRegistry.register(plugin.decorToolManager);
         plugin.furnaceIngredientGuardManager = new FurnaceIngredientGuardManager(plugin);
         plugin.moduleRegistry.register(plugin.furnaceIngredientGuardManager);
+        plugin.persistentWorkbenchManager = new PersistentWorkbenchManager(plugin);
+        plugin.persistentWorkbenchManager.initializeDatabase();
+        plugin.moduleRegistry.register(plugin.persistentWorkbenchManager);
         plugin.hopperFilterManager = new HopperFilterManager(plugin);
         plugin.moduleRegistry.register(plugin.hopperFilterManager);
         plugin.hopperCounterManager = new HopperCounterManager(plugin);
@@ -458,6 +462,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.furnaceIngredientGuardManager != null) {
             pm.registerEvents(plugin.furnaceIngredientGuardManager, plugin);
+        }
+        if (plugin.persistentWorkbenchManager != null) {
+            pm.registerEvents(plugin.persistentWorkbenchManager, plugin);
         }
         if (plugin.hopperFilterManager != null) {
             pm.registerEvents(plugin.hopperFilterManager, plugin);
@@ -898,6 +905,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.shulkerOpenInHandManager != null) plugin.shulkerOpenInHandManager.reload();
         if (plugin.decorToolManager != null) plugin.decorToolManager.reload();
         if (plugin.furnaceIngredientGuardManager != null) plugin.furnaceIngredientGuardManager.reload();
+        if (plugin.persistentWorkbenchManager != null) plugin.persistentWorkbenchManager.reload();
         if (plugin.hopperFilterManager != null) plugin.hopperFilterManager.reload();
         if (plugin.hopperCounterManager != null) plugin.hopperCounterManager.reload();
         if (plugin.vehicleQoLManager != null) plugin.vehicleQoLManager.reload();
@@ -1087,6 +1095,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.furnaceIngredientGuardManager != null) {
             runShutdownSafely("FurnaceIngredientGuardManager", plugin.furnaceIngredientGuardManager::shutdown);
+        }
+        if (plugin.persistentWorkbenchManager != null) {
+            runShutdownSafely("PersistentWorkbenchManager", plugin.persistentWorkbenchManager::shutdown);
         }
         if (plugin.hopperFilterManager != null) {
             runShutdownSafely("HopperFilterManager", plugin.hopperFilterManager::shutdown);

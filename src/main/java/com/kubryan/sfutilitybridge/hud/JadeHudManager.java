@@ -627,8 +627,25 @@ public class JadeHudManager implements Listener {
         float progress = 1.0f;
         BossBar.Color color = BossBar.Color.GREEN;
 
+        // 0. 留存工作檯材料摘要
+        if (type == Material.CRAFTING_TABLE && plugin.getPersistentWorkbenchManager() != null) {
+            var wb = plugin.getPersistentWorkbenchManager().inspectTable(block);
+            if (wb != null) {
+                if (wb.activeUserName() != null) {
+                    title = title.append(BaseMenu.colorizeItemText(
+                            " &8| &e使用中: &b" + wb.activeUserName()
+                                    + " &8| &7材料 &f" + wb.occupiedSlots() + "&7/9 格"));
+                    color = BossBar.Color.YELLOW;
+                } else {
+                    title = title.append(BaseMenu.colorizeItemText(
+                            " &8| &a留存材料: &f" + wb.occupiedSlots() + "&7/9 格 &8(共 " + wb.totalItems() + " 個)"));
+                    color = BossBar.Color.GREEN;
+                }
+                progress = Math.clamp(wb.occupiedSlots() / 9.0f, 0.0f, 1.0f);
+            }
+        }
         // 1. 農作物與可成長方塊進度
-        if (data instanceof Ageable ageable && isGrowableCrop(type)) {
+        else if (data instanceof Ageable ageable && isGrowableCrop(type)) {
             int age = ageable.getAge();
             int maxAge = Math.max(1, ageable.getMaximumAge());
             progress = (float) age / maxAge;

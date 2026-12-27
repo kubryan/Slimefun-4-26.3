@@ -299,3 +299,8 @@ xp-orb:
 # 界伏盒免放置開啟（主手手持界伏盒右鍵空氣或 /shulker 開啟 27 格介面；鎖格防複製、死亡優先寫回）
 shulker-open-in-hand:
   enabled: true
+
+# 原版工作檯物品留存（關閉工作檯介面時材料保留在 3×3 合成格內不彈回背包，並於桌面顯示 3D 留存預覽）
+persistent-workbench:
+  enabled: true
+  show-tabletop-items: true
