@@ -438,7 +438,7 @@ public final class ModularSlimefunRegistry {
     }
 
     private void applyOptionalItemModel(ItemStack stack, String modelPath) {
-        if (!plugin.getConfig().getBoolean("modular-machinery.resourcepack-shell.apply-item-models", false)) {
+        if (!plugin.getConfig().getBoolean("modular-machinery.resourcepack-shell.apply-item-models", true)) {
             return;
         }
         ItemMeta meta = stack.getItemMeta();

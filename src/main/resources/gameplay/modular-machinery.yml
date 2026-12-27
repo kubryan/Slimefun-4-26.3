@@ -96,8 +96,8 @@ modular-machinery:
     enabled: true
     # 給本機手動套用材質包（未透過伺服器推送）之 Java 玩家強制顯示覆膜（預設 false：僅對伺服器驗證已載入 SFU 材質包的 Java 玩家顯示，零紫黑方塊）
     force-show-java: false
-    # 是否同步於背包與 Slimefun 指南書套用 sfutilitybridge:modular/* 客製像素模型（重新打包並上傳新版 SFUtilityBridge-Pack.zip 後改為 true 即可啟用）
-    apply-item-models: false
+    # 是否同步於背包與 Slimefun 指南書套用 sfutilitybridge:modular/* 客製像素模型（已內建於 pack-v6）
+    apply-item-models: true
     # 成型瞬間是否播放 Mekanism 風格外框粒子掃描與低沉上電音效
     formation-fx: true
 
