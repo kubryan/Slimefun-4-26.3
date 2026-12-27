@@ -304,3 +304,13 @@ shulker-open-in-hand:
 persistent-workbench:
   enabled: true
   show-tabletop-items: true
+
+# Litematica Easy Place（V2 / V3）與 Tweakeroo 精準方塊放置（不碰 servux:*，與 Servux 插件和平共存）
+accurate-block-placement:
+  enabled: true
+  # 主動回應 carpet:hello 握手，讓 Litematica (Auto) 與 Tweakeroo 自動啟用精準放置
+  announce-carpet-hello: true
+  # 預設解碼模式：auto（偵測到 Servux 自動走 V3，否則走 V2）/ v3 / v2
+  default-protocol: auto
+  # 精準放置最大允許距離（格）
+  max-reach: 6.0

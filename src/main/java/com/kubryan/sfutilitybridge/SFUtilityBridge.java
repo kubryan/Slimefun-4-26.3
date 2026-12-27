@@ -80,6 +80,7 @@ import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
 import com.kubryan.sfutilitybridge.tutorial.TutorialManager;
 import com.kubryan.sfutilitybridge.villager.VillagerInventoryManager;
 import com.kubryan.sfutilitybridge.workbench.PersistentWorkbenchManager;
+import com.kubryan.sfutilitybridge.placement.AccurateBlockPlacementManager;
 import com.kubryan.sfutilitybridge.afk.AfkProtectionManager;
 import com.kubryan.sfutilitybridge.gourmet.GourmetCodexManager;
 import com.kubryan.sfutilitybridge.cardboard.CardboardBoxModule;
@@ -208,6 +209,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     CrushingMillManager crushingMillManager;
     ModularMachineryManager modularMachineryManager;
     PersistentWorkbenchManager persistentWorkbenchManager;
+    AccurateBlockPlacementManager accurateBlockPlacementManager;
 
     @Override
     public void onEnable() {
@@ -345,6 +347,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public CrushingMillManager getCrushingMillManager() { return crushingMillManager; }
     public ModularMachineryManager getModularMachineryManager() { return modularMachineryManager; }
     public PersistentWorkbenchManager getPersistentWorkbenchManager() { return persistentWorkbenchManager; }
+    public AccurateBlockPlacementManager getAccurateBlockPlacementManager() { return accurateBlockPlacementManager; }
 
     @Override
     public @NotNull JavaPlugin getJavaPlugin() { return this; }

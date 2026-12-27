@@ -20,6 +20,9 @@ dependencies {
     // Paper 26.3 API
     compileOnly("io.papermc.paper:paper-api:26.3.build.+")
 
+    // Netty（Purpur/Paper 執行期已內建，僅供編譯期精準方塊放置封包攔截使用，不打包進插件）
+    compileOnly("io.netty:netty-transport:4.1.115.Final")
+
     // EssentialsX（關閉傳遞依賴，避免拉進舊版 Paper API）
     compileOnly("net.essentialsx:EssentialsX:2.21.2") {
         isTransitive = false

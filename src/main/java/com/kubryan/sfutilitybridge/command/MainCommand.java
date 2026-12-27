@@ -132,6 +132,20 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args.length > 0 && args[0].equalsIgnoreCase("abp")) {
+            if (sender instanceof Player p && !p.hasPermission(PERMISSION_USE)) {
+                BaseMenu.sendConfigMessage(plugin, p, "messages.no-permission", "&c你沒有使用此功能的權限。");
+                return true;
+            }
+            var abp = plugin.getAccurateBlockPlacementManager();
+            if (abp == null) {
+                sender.sendMessage(BaseMenu.colorizeItemText("&e精準方塊放置模組尚未初始化。"));
+                return true;
+            }
+            abp.handleCommand(sender, args);
+            return true;
+        }
+
         if (args.length > 0 && args[0].equalsIgnoreCase("quiz")) {
             handleQuizSubcommand(sender, args);
             return true;
@@ -737,7 +751,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             if ("shortcuts".startsWith(prefix)) {
                 suggestions.add("shortcuts");
             }
-            for (String extra : List.of("prefs", "wp", "tutorial", "planner", "multiblock", "bp")) {
+            for (String extra : List.of("prefs", "wp", "tutorial", "planner", "multiblock", "bp", "abp")) {
                 if (extra.startsWith(prefix)) {
                     suggestions.add(extra);
                 }
@@ -857,6 +871,22 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             if (sender.hasPermission(PERMISSION_ADMIN)) {
                 if ("givefish".startsWith(prefix)) opts.add("givefish");
                 if ("reload".startsWith(prefix)) opts.add("reload");
+            }
+            return opts;
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("abp")) {
+            String prefix = args[1].toLowerCase(Locale.ROOT);
+            List<String> opts = new ArrayList<>(3);
+            for (String s : List.of("status", "debug", "mode")) {
+                if (s.startsWith(prefix)) opts.add(s);
+            }
+            return opts;
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("abp") && args[1].equalsIgnoreCase("mode")) {
+            String prefix = args[2].toLowerCase(Locale.ROOT);
+            List<String> opts = new ArrayList<>(3);
+            for (String s : List.of("auto", "v3", "v2")) {
+                if (s.startsWith(prefix)) opts.add(s);
             }
             return opts;
         }
