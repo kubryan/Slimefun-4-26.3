@@ -36,11 +36,13 @@ import java.util.logging.Level;
 public final class DatabaseManager {
 
     private static final long SHUTDOWN_AWAIT_SECONDS = 10L;
+    private static final long ERROR_LOG_COOLDOWN_MS = 60_000L;
 
     private final SFUtilityBridge plugin;
     private final MigrationRunner migrationRunner;
     private final List<DatabaseMigration> registeredMigrations = new CopyOnWriteArrayList<>();
     private final Map<String, CompletableFuture<Void>> moduleWriteQueues = new ConcurrentHashMap<>();
+    private final Map<String, Long> lastErrorLogMs = new ConcurrentHashMap<>();
 
     private volatile DatabaseConfig config;
     private volatile DatabaseProvider provider;
@@ -354,7 +356,12 @@ public final class DatabaseManager {
             return base.thenCompose(ignored -> transactionVoidAsync(work))
                     .whenComplete((v, err) -> {
                         if (err != null) {
-                            plugin.getLogger().log(Level.WARNING, "非同步資料庫交易失敗 [" + moduleKey + "]", err);
+                            long now = System.currentTimeMillis();
+                            Long prevLog = lastErrorLogMs.get(moduleKey);
+                            if (prevLog == null || (now - prevLog) >= ERROR_LOG_COOLDOWN_MS) {
+                                lastErrorLogMs.put(moduleKey, now);
+                                plugin.getLogger().log(Level.WARNING, "非同步資料庫交易失敗 [" + moduleKey + "]（同模組錯誤每 60 秒最多記錄一次）", err);
+                            }
                         }
                     });
         });

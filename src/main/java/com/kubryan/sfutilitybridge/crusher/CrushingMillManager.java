@@ -71,7 +71,7 @@ public final class CrushingMillManager implements Listener, BridgeModule {
     private static final long DROP_AND_BOUNCE_DIVISOR = 5L; // 每 10 ticks (0.5 秒)
     private static final long PROCESS_DIVISOR = 10L;        // 每 20 ticks (1.0 秒)
     private static final long RIG_RECHECK_DIVISOR = 25L;    // 每 50 ticks (2.5 秒)
-    private static final long SAVE_DIVISOR = 150L;          // 每 300 ticks (15 秒) 批量落盤 dirty 紀錄
+    private static final long SAVE_DIVISOR = 600L;          // 每 1200 ticks (60 秒) 批量落盤 dirty 紀錄（減少 SSD 寫入放大）
     private static final long BOUNCE_COOLDOWN_MS = 1500L;
 
     private final SFUtilityBridge plugin;

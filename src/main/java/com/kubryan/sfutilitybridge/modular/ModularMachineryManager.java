@@ -74,7 +74,7 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
     private static final long VISUAL_TICK_PERIOD = 2L;
     private static final long LOGIC_DIVISOR = 10L;   // 20 ticks (1s)
     private static final long RESCAN_DIVISOR = 30L;  // 60 ticks (3s)
-    private static final long SAVE_DIVISOR = 150L;   // 300 ticks (15s)
+    private static final long SAVE_DIVISOR = 600L;   // 1200 ticks (60s，減少 SQLite WAL 寫入放大)
 
     private static final BlockFace[] ADJACENT_FACES = {
             BlockFace.UP, BlockFace.DOWN, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST

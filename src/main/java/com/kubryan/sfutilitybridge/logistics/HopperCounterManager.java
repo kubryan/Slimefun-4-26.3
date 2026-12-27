@@ -65,7 +65,7 @@ import java.util.function.BiConsumer;
 public final class HopperCounterManager implements Listener, BridgeModule {
 
     public static final String COUNTER_ITEM_ID = "SFU_HOPPER_COUNTER";
-    private static final long FLUSH_INTERVAL_TICKS = 100L; // 每 5 秒批次寫回異動的 PDC
+    private static final long FLUSH_INTERVAL_TICKS = 600L; // 每 30 秒批次寫回異動的 PDC（減少頻繁標記區塊 dirty）
 
     private final SFUtilityBridge plugin;
     private final PdcKeys pdcKeys;

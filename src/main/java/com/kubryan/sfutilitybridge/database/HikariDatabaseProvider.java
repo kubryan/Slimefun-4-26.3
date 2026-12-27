@@ -127,9 +127,11 @@ final class HikariDatabaseProvider implements DatabaseProvider {
              Statement stmt = conn.createStatement()) {
             stmt.execute("PRAGMA foreign_keys = ON;");
             stmt.execute("PRAGMA busy_timeout = " + config.sqliteBusyTimeoutMs() + ";");
+            stmt.execute("PRAGMA temp_store = MEMORY;");
             if (config.sqliteWalMode()) {
                 stmt.execute("PRAGMA journal_mode = WAL;");
                 stmt.execute("PRAGMA synchronous = NORMAL;");
+                stmt.execute("PRAGMA journal_size_limit = 16777216;");
             }
         }
     }

@@ -583,8 +583,8 @@ public final class ChunkDestroyerManager implements Listener, BridgeModule {
             }
         }
 
-        // 每 10 秒定期非同步落盤所有髒資料
-        if (batchCounter % 20 == 0) {
+        // 每 60 秒定期非同步落盤所有髒資料（減少 SQLite WAL 寫入放大，拆機／關服仍即時落盤）
+        if (batchCounter % 120 == 0) {
             saveDirtyAsync();
         }
     }
