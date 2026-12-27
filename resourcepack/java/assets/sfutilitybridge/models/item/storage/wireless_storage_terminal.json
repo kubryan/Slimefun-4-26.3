@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "sfutilitybridge:item/storage/wireless_storage_terminal"
+  }
+}

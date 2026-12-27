@@ -73,6 +73,7 @@ import com.kubryan.sfutilitybridge.slimefun.RecipeEquivalenceManager;
 import com.kubryan.sfutilitybridge.sort.AutoSortManager;
 import com.kubryan.sfutilitybridge.soul.SoulProjectionManager;
 import com.kubryan.sfutilitybridge.storage.StorageNetworkManager;
+import com.kubryan.sfutilitybridge.storage.StorageTerminalDisplayManager;
 import com.kubryan.sfutilitybridge.system.AutoRestartManager;
 import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
 import com.kubryan.sfutilitybridge.tool.AutoBestToolManager;
@@ -152,6 +153,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     RecipeEquivalenceManager recipeEquivalenceManager;
     SlimeAECrystalGrowthManager slimeAECrystalGrowthManager;
     StorageNetworkManager storageNetworkManager;
+    StorageTerminalDisplayManager storageTerminalDisplayManager;
     ChunkLoaderManager chunkLoaderManager;
     com.kubryan.sfutilitybridge.chunkloader.PluginChunkTicketRegistry chunkTicketRegistry;
     TutorialManager tutorialManager;
@@ -290,6 +292,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public MultiblockBatchListener getMultiblockBatchListener() { return multiblockBatchListener; }
     public RecipeEquivalenceManager getRecipeEquivalenceManager() { return recipeEquivalenceManager; }
     public StorageNetworkManager getStorageNetworkManager() { return storageNetworkManager; }
+    public StorageTerminalDisplayManager getStorageTerminalDisplayManager() { return storageTerminalDisplayManager; }
     public ChunkLoaderManager getChunkLoaderManager() { return chunkLoaderManager; }
     public com.kubryan.sfutilitybridge.chunkloader.PluginChunkTicketRegistry getChunkTicketRegistry() { return chunkTicketRegistry; }
     public TutorialManager getTutorialManager() { return tutorialManager; }

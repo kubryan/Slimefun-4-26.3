@@ -7,8 +7,12 @@ import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
+import io.github.thebusybiscuit.slimefun4.core.handlers.BlockBreakHandler;
+import io.github.thebusybiscuit.slimefun4.core.handlers.BlockPlaceHandler;
 import io.github.thebusybiscuit.slimefun4.core.handlers.BlockUseHandler;
 import io.github.thebusybiscuit.slimefun4.core.handlers.ItemUseHandler;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
 import io.github.thebusybiscuit.slimefun4.implementation.items.SimpleSlimefunItem;
 import org.bukkit.Bukkit;
@@ -94,6 +98,7 @@ public class StorageSlimefunRegistry {
                 "",
                 "&e▸ 右鍵開啟儲存終端（支援 Java 與基岩版）"
         );
+        StorageTerminalDisplayManager.applyItemModel(storageTerminalItem, StorageTerminalDisplayManager.MODEL_STORAGE_TERMINAL);
 
         SlimefunItemStack craftingTerminalItem = new SlimefunItemStack(
                 StorageNodeType.CRAFTING_TERMINAL_ID,
@@ -104,6 +109,7 @@ public class StorageSlimefunRegistry {
                 "",
                 "&e▸ 右鍵開啟合成終端（支援 Java 與基岩版）"
         );
+        StorageTerminalDisplayManager.applyItemModel(craftingTerminalItem, StorageTerminalDisplayManager.MODEL_CRAFTING_TERMINAL);
 
         SlimefunItemStack wirelessStorageItem = new SlimefunItemStack(
                 StorageNodeType.WIRELESS_STORAGE_TERMINAL_ID,
@@ -116,6 +122,7 @@ public class StorageSlimefunRegistry {
                 "&e▸ Shift + 右鍵收發器綁定 &8| &e右鍵遠端開啟"
         );
         addGlint(wirelessStorageItem);
+        StorageTerminalDisplayManager.applyItemModel(wirelessStorageItem, StorageTerminalDisplayManager.MODEL_WIRELESS_STORAGE);
 
         SlimefunItemStack wirelessCraftingItem = new SlimefunItemStack(
                 StorageNodeType.WIRELESS_CRAFTING_TERMINAL_ID,
@@ -128,6 +135,7 @@ public class StorageSlimefunRegistry {
                 "&e▸ Shift + 右鍵收發器綁定 &8| &e右鍵遠端開啟"
         );
         addGlint(wirelessCraftingItem);
+        StorageTerminalDisplayManager.applyItemModel(wirelessCraftingItem, StorageTerminalDisplayManager.MODEL_WIRELESS_CRAFTING);
 
         // 1. 容器連接方塊
         ItemStack[] connectorRecipe = {
@@ -304,6 +312,24 @@ public class StorageSlimefunRegistry {
         ) {
             super(group, item, recipeType, recipe);
             this.craftingMode = craftingMode;
+            addItemHandler(new BlockPlaceHandler(false) {
+                @Override
+                public void onPlayerPlace(@NotNull BlockPlaceEvent e) {
+                    StorageTerminalDisplayManager dm = plugin.getStorageTerminalDisplayManager();
+                    if (dm != null) {
+                        dm.onTerminalPlaced(e.getBlockPlaced(), craftingMode, e.getPlayer().getFacing().getOppositeFace());
+                    }
+                }
+            });
+            addItemHandler(new BlockBreakHandler(false, false) {
+                @Override
+                public void onPlayerBreak(@NotNull BlockBreakEvent e, @NotNull ItemStack itemStack, @NotNull java.util.List<ItemStack> drops) {
+                    StorageTerminalDisplayManager dm = plugin.getStorageTerminalDisplayManager();
+                    if (dm != null) {
+                        dm.removeDisplay(e.getBlock());
+                    }
+                }
+            });
         }
 
         @Override
@@ -318,6 +344,10 @@ public class StorageSlimefunRegistry {
                 Optional<Block> clickedOpt = e.getClickedBlock();
                 if (clickedOpt.isEmpty()) {
                     return;
+                }
+                StorageTerminalDisplayManager dm = plugin.getStorageTerminalDisplayManager();
+                if (dm != null) {
+                    dm.ensureDisplayForBlock(clickedOpt.get(), craftingMode, e.getPlayer());
                 }
                 networkManager.openBlockTerminal(e.getPlayer(), clickedOpt.get(), craftingMode);
             };
@@ -388,6 +418,13 @@ public class StorageSlimefunRegistry {
         public @NotNull ItemUseHandler getItemHandler() {
             return (PlayerRightClickEvent e) -> {
                 e.cancel();
+                // 舊版已合成的無線終端使用時自動補齊專屬手持終端模型
+                StorageTerminalDisplayManager.applyItemModel(
+                        e.getItem(),
+                        craftingMode
+                                ? StorageTerminalDisplayManager.MODEL_WIRELESS_CRAFTING
+                                : StorageTerminalDisplayManager.MODEL_WIRELESS_STORAGE
+                );
                 Player player = e.getPlayer();
                 Optional<Block> clickedOpt = e.getClickedBlock();
                 if (clickedOpt.isPresent()) {

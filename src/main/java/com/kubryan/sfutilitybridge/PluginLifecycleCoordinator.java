@@ -106,6 +106,7 @@ import com.kubryan.sfutilitybridge.slimefun.SlimefunRegistry;
 import com.kubryan.sfutilitybridge.sort.AutoSortManager;
 import com.kubryan.sfutilitybridge.soul.SoulProjectionManager;
 import com.kubryan.sfutilitybridge.storage.StorageNetworkManager;
+import com.kubryan.sfutilitybridge.storage.StorageTerminalDisplayManager;
 import com.kubryan.sfutilitybridge.system.AutoRestartManager;
 import com.kubryan.sfutilitybridge.teleport.HomeTeleportAnimationManager;
 import com.kubryan.sfutilitybridge.tool.AutoBestToolManager;
@@ -252,6 +253,7 @@ final class PluginLifecycleCoordinator {
         plugin.soulProjectionManager = new SoulProjectionManager(plugin);
         plugin.resourcePackManager = new ResourcePackManager(plugin);
         plugin.storageNetworkManager = new StorageNetworkManager(plugin);
+        plugin.storageTerminalDisplayManager = new StorageTerminalDisplayManager(plugin);
         plugin.chunkTicketRegistry = new com.kubryan.sfutilitybridge.chunkloader.PluginChunkTicketRegistry(plugin);
         plugin.chunkLoaderManager = new ChunkLoaderManager(plugin);
         plugin.tutorialManager = new TutorialManager(plugin);
@@ -472,6 +474,10 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.accurateBlockPlacementManager != null) {
             pm.registerEvents(plugin.accurateBlockPlacementManager, plugin);
+        }
+        if (plugin.storageTerminalDisplayManager != null) {
+            pm.registerEvents(plugin.storageTerminalDisplayManager, plugin);
+            plugin.storageTerminalDisplayManager.scheduleInitialWorldScan();
         }
         if (plugin.hopperFilterManager != null) {
             pm.registerEvents(plugin.hopperFilterManager, plugin);
@@ -746,6 +752,7 @@ final class PluginLifecycleCoordinator {
         });
         plugin.moduleRegistry.registerSimple("storage", "簡易儲物網路", () -> {
             if (plugin.storageNetworkManager != null) plugin.storageNetworkManager.reload();
+        if (plugin.storageTerminalDisplayManager != null) plugin.storageTerminalDisplayManager.reload();
         });
         plugin.moduleRegistry.registerSimple("farm", "農場與自動化農牧系統", () -> {
             if (plugin.farmManagerService != null) plugin.farmManagerService.reload();
@@ -865,6 +872,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.bedrockFormManager != null) plugin.bedrockFormManager.reload();
         if (plugin.claimManager != null) plugin.claimManager.reload();
         if (plugin.storageNetworkManager != null) plugin.storageNetworkManager.reload();
+        if (plugin.storageTerminalDisplayManager != null) plugin.storageTerminalDisplayManager.reload();
         if (plugin.chunkLoaderManager != null) plugin.chunkLoaderManager.reload();
         if (plugin.tutorialManager != null) plugin.tutorialManager.reload();
         if (plugin.materialPlannerManager != null) plugin.materialPlannerManager.reload();
@@ -1109,6 +1117,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.accurateBlockPlacementManager != null) {
             runShutdownSafely("AccurateBlockPlacementManager", plugin.accurateBlockPlacementManager::shutdown);
+        }
+        if (plugin.storageTerminalDisplayManager != null) {
+            runShutdownSafely("StorageTerminalDisplayManager", plugin.storageTerminalDisplayManager::shutdown);
         }
         if (plugin.hopperFilterManager != null) {
             runShutdownSafely("HopperFilterManager", plugin.hopperFilterManager::shutdown);
