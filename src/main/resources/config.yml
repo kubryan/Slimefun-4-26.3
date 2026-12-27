@@ -126,7 +126,7 @@ resource-pack:
   pack-id: "7f3c9a10-4b2e-4d8a-9c5f-1e2a3b4c5d6e"
   # 執行 resourcepack/build-pack.bat 打包並上傳至 GitHub Releases 後，將下載網址與 SHA-1 貼在此處
   url: "https://github.com/kubryan/Slimefun-4-26.3/releases/download/pack-v8/SFUtilityBridge-Pack.zip"
-  sha1: "bcfbf0ad5020029041c6009f9e1315764bf59ef0"
+  sha1: "64455e7859b21fa064201db6bc03cf0db391a140"
   required: false
   delay-ticks: 20
   prompt: "&b[SFUtilityBridge] &f套用伺服器專屬附加材質包"
