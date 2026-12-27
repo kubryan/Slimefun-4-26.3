@@ -19,11 +19,13 @@ import io.github.thebusybiscuit.slimefun4.core.networks.energy.EnergyNetComponen
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -153,6 +155,7 @@ public final class CrushingMillSlimefunRegistry {
                 "",
                 "&e▸ 依 /ponder 蓋好 5×5×4 機座後右鍵核心開啟控制台"
         );
+        applyItemModel(coreStack, "modular/controller_crusher");
         this.coreBlock = new CrushingCoreBlock(
                 group,
                 coreStack,
@@ -175,9 +178,18 @@ public final class CrushingMillSlimefunRegistry {
                 "&7亦可輸入 &b/ponder &7開啟 3D 逐格動態組裝教學！",
                 "&8中央 3×3 開放空間將懸浮兩顆 3.5m 反向咬合旋轉巨齒輪"
         );
+        applyItemModel(rigStack, "modular/controller_crusher");
         new CrushingRigMultiblock(plugin, group, rigStack, structure).register(plugin);
 
         registered = true;
+    }
+
+    private static void applyItemModel(ItemStack stack, String modelPath) {
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.setItemModel(new NamespacedKey("sfutilitybridge", modelPath));
+            stack.setItemMeta(meta);
+        }
     }
 
     private final class CrushingCoreBlock extends SlimefunItem implements EnergyNetComponent {

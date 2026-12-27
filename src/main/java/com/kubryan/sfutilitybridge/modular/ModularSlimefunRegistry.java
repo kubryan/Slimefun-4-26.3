@@ -137,6 +137,7 @@ public final class ModularSlimefunRegistry {
                 });
 
         SlimefunItemStack inBusT1Ref = new SlimefunItemStack(ModularModels.INPUT_BUS_T1, Material.CHEST, "&a&l📥 物品輸入倉 &8[T1 基礎]");
+        applyItemModel(inBusT1Ref, "modular/hatch_input");
         registerBusHatch(group, HatchKind.INPUT_BUS, HatchTier.T2, Material.CHEST, "modular/hatch_input",
                 "&b&l📥 物品輸入倉 &8[T2 進階]",
                 new String[]{
@@ -151,6 +152,7 @@ public final class ModularSlimefunRegistry {
                 });
 
         SlimefunItemStack inBusT2Ref = new SlimefunItemStack(ModularModels.INPUT_BUS_T2, Material.CHEST, "&b&l📥 物品輸入倉 &8[T2 進階]");
+        applyItemModel(inBusT2Ref, "modular/hatch_input");
         registerBusHatch(group, HatchKind.INPUT_BUS, HatchTier.T3, Material.ENDER_CHEST, "modular/hatch_input",
                 "&d&l📥 物品輸入倉 &8[T3 終局]",
                 new String[]{
@@ -179,6 +181,7 @@ public final class ModularSlimefunRegistry {
                 });
 
         SlimefunItemStack outBusT1Ref = new SlimefunItemStack(ModularModels.OUTPUT_BUS_T1, Material.BARREL, "&6&l📤 物品輸出倉 &8[T1 基礎]");
+        applyItemModel(outBusT1Ref, "modular/hatch_output");
         registerBusHatch(group, HatchKind.OUTPUT_BUS, HatchTier.T2, Material.BARREL, "modular/hatch_output",
                 "&e&l📤 物品輸出倉 &8[T2 進階]",
                 new String[]{
@@ -193,6 +196,7 @@ public final class ModularSlimefunRegistry {
                 });
 
         SlimefunItemStack outBusT2Ref = new SlimefunItemStack(ModularModels.OUTPUT_BUS_T2, Material.BARREL, "&e&l📤 物品輸出倉 &8[T2 進階]");
+        applyItemModel(outBusT2Ref, "modular/hatch_output");
         registerBusHatch(group, HatchKind.OUTPUT_BUS, HatchTier.T3, Material.SHULKER_BOX, "modular/hatch_output",
                 "&c&l📤 物品輸出倉 &8[T3 終局]",
                 new String[]{
@@ -221,6 +225,7 @@ public final class ModularSlimefunRegistry {
                 });
 
         SlimefunItemStack enT1Ref = new SlimefunItemStack(ModularModels.ENERGY_HATCH_T1, Material.WAXED_COPPER_BULB, "&e&l⚡ 能源輸入倉 &8[T1 低壓]");
+        applyItemModel(enT1Ref, "modular/hatch_energy");
         registerEnergyHatch(group, HatchTier.T2, Material.REDSTONE_LAMP, "modular/hatch_energy",
                 "&6&l⚡ 能源輸入倉 &8[T2 中壓]",
                 new String[]{
@@ -235,6 +240,7 @@ public final class ModularSlimefunRegistry {
                 });
 
         SlimefunItemStack enT2Ref = new SlimefunItemStack(ModularModels.ENERGY_HATCH_T2, Material.REDSTONE_LAMP, "&6&l⚡ 能源輸入倉 &8[T2 中壓]");
+        applyItemModel(enT2Ref, "modular/hatch_energy");
         registerEnergyHatch(group, HatchTier.T3, Material.SEA_LANTERN, "modular/hatch_energy",
                 "&b&l⚡ 能源輸入倉 &8[T3 高壓]",
                 new String[]{
@@ -263,6 +269,7 @@ public final class ModularSlimefunRegistry {
                 });
 
         SlimefunItemStack parT1Ref = new SlimefunItemStack(ModularModels.PARALLEL_HATCH_T1, Material.IRON_BLOCK, "&a&l⚙ 並行控制倉 &8[T1 · 2×]");
+        applyItemModel(parT1Ref, "modular/hatch_parallel");
         registerParallelHatch(group, HatchTier.T2, Material.GOLD_BLOCK, "modular/hatch_parallel",
                 "&e&l⚙ 並行控制倉 &8[T2 · 4×]",
                 new String[]{
@@ -277,6 +284,7 @@ public final class ModularSlimefunRegistry {
                 });
 
         SlimefunItemStack parT2Ref = new SlimefunItemStack(ModularModels.PARALLEL_HATCH_T2, Material.GOLD_BLOCK, "&e&l⚙ 並行控制倉 &8[T2 · 4×]");
+        applyItemModel(parT2Ref, "modular/hatch_parallel");
         registerParallelHatch(group, HatchTier.T3, Material.DIAMOND_BLOCK, "modular/hatch_parallel",
                 "&d&l⚙ 並行控制倉 &8[T3 · 8×]",
                 new String[]{
@@ -305,6 +313,7 @@ public final class ModularSlimefunRegistry {
                 });
 
         SlimefunItemStack flT1Ref = new SlimefunItemStack(ModularModels.FLUID_HATCH_T1, Material.CAULDRON, "&9&l💧 流體／觸媒倉 &8[T1 基礎]");
+        applyItemModel(flT1Ref, "modular/hatch_fluid");
         registerFluidHatch(group, HatchTier.T2, Material.CAULDRON, "modular/hatch_fluid",
                 "&3&l💧 流體／觸媒倉 &8[T2 進階]",
                 new String[]{
@@ -318,6 +327,7 @@ public final class ModularSlimefunRegistry {
                 });
 
         SlimefunItemStack flT2Ref = new SlimefunItemStack(ModularModels.FLUID_HATCH_T2, Material.CAULDRON, "&3&l💧 流體／觸媒倉 &8[T2 進階]");
+        applyItemModel(flT2Ref, "modular/hatch_fluid");
         registerFluidHatch(group, HatchTier.T3, Material.CAULDRON, "modular/hatch_fluid",
                 "&b&l💧 流體／觸媒倉 &8[T3 終局]",
                 new String[]{
@@ -403,6 +413,7 @@ public final class ModularSlimefunRegistry {
                 "&7輸入 &b/ponder &7開啟 3D 逐格動態組裝教學",
                 "&a✦ 外牆非四角柱之機械外殼皆可自由替換為倉室！"
         );
+        applyItemModel(assemblyRigStack, "modular/controller_assembly");
         new ModularRigMultiblock(
                 plugin, group, assemblyRigStack,
                 ModularStructureScanner.buildAssemblyMultiblockStructure()
@@ -416,6 +427,7 @@ public final class ModularSlimefunRegistry {
                 "&7輸入 &b/ponder &7開啟 3D 逐格動態組裝教學",
                 "&a✦ 外牆非四角柱之機械外殼皆可自由替換為倉室！"
         );
+        applyItemModel(alchemyRigStack, "modular/controller_alchemy");
         new ModularRigMultiblock(
                 plugin, group, alchemyRigStack,
                 ModularStructureScanner.buildAlchemyMultiblockStructure()
@@ -429,6 +441,7 @@ public final class ModularSlimefunRegistry {
                 "&7輸入 &b/ponder &7開啟 3D 逐格動態組裝教學",
                 "&a✦ 流體倉選配（灌岩漿啟用 1.5× 高溫助燃），外牆外殼皆可自由換倉室！"
         );
+        applyItemModel(blastRigStack, "modular/controller_blast_furnace");
         new ModularRigMultiblock(
                 plugin, group, blastRigStack,
                 ModularStructureScanner.buildBlastFurnaceMultiblockStructure()
@@ -438,9 +451,10 @@ public final class ModularSlimefunRegistry {
     }
 
     private void applyOptionalItemModel(ItemStack stack, String modelPath) {
-        if (!plugin.getConfig().getBoolean("modular-machinery.resourcepack-shell.apply-item-models", true)) {
-            return;
-        }
+        applyItemModel(stack, modelPath);
+    }
+
+    private static void applyItemModel(ItemStack stack, String modelPath) {
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
             meta.setItemModel(new NamespacedKey("sfutilitybridge", modelPath));

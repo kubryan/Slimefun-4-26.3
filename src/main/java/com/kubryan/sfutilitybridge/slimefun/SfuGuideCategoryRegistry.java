@@ -170,7 +170,7 @@ public final class SfuGuideCategoryRegistry {
                 "sfu_sub_heavy_industry",
                 13,
                 Material.WAXED_CHISELED_COPPER,
-                null,
+                "modular/controller_assembly",
                 "&6&l重工實景工廠（模塊化工業）",
                 List.of(
                         "&7SFU 模塊化工業機械系統：共用外殼＋5 類 15 款自由倉室＋Mek 裝甲覆膜",

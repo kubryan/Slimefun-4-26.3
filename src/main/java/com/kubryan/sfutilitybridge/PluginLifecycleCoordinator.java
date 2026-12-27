@@ -120,11 +120,13 @@ import com.kubryan.sfutilitybridge.waypoint.WaypointManager;
 import com.kubryan.sfutilitybridge.xp.XpBankManager;
 import com.kubryan.sfutilitybridge.xp.XpOrbManager;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.PluginManager;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -1139,15 +1141,78 @@ final class PluginLifecycleCoordinator {
             CommentPreservingYamlMerger.MergeResult result =
                     CommentPreservingYamlMerger.mergeText(existingText, defaultText);
 
-            if (result.addedKeys() > 0) {
+            String finalContent = result.content();
+            String syncedPack = syncOfficialResourcePackConfig(finalContent, defaultText);
+            boolean packUpgraded = syncedPack != null;
+            if (packUpgraded) {
+                finalContent = syncedPack;
+            }
+
+            if (result.addedKeys() > 0 || packUpgraded) {
                 File backupFile = new File(plugin.getDataFolder(), "config.yml.bak");
                 Files.copy(configFile.toPath(), backupFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                Files.writeString(configFile.toPath(), result.content(), StandardCharsets.UTF_8);
+                Files.writeString(configFile.toPath(), finalContent, StandardCharsets.UTF_8);
                 plugin.reloadConfig();
-                plugin.getLogger().info("已自動補齊 " + result.addedKeys() + " 項新版本預設設定至 config.yml（已保留註解，舊設定備份為 config.yml.bak）。");
+                if (result.addedKeys() > 0) {
+                    plugin.getLogger().info("已自動補齊 " + result.addedKeys() + " 項新版本預設設定至 config.yml（已保留註解，舊設定備份為 config.yml.bak）。");
+                }
+                if (packUpgraded) {
+                    plugin.getLogger().info("已自動將 config.yml 內的官方附加材質包 URL 與 SHA-1 同步升級至最新版本。");
+                }
             }
         } catch (IOException e) {
             plugin.getLogger().warning("自動合併新版 config.yml 設定時發生錯誤: " + e.getMessage());
         }
+    }
+
+    private static final String OFFICIAL_PACK_URL_PREFIX =
+            "https://github.com/kubryan/Slimefun-4-26.3/releases/download/pack-v";
+
+    /**
+     * 若舊伺服器 config.yml 仍指向官方舊版 pack-v* 發布（非服主自訂網址），自動同步升級至隨附最新 URL 與 SHA-1，
+     * 避免更新插件後因伺服器仍推舊材質包導致新模型未載入。
+     */
+    static String syncOfficialResourcePackConfig(String existingText, String defaultText) {
+        YamlConfiguration defaultCfg = YamlConfiguration.loadConfiguration(new StringReader(defaultText));
+        YamlConfiguration existingCfg = YamlConfiguration.loadConfiguration(new StringReader(existingText));
+
+        String defaultUrl = defaultCfg.getString("resource-pack.url", "").trim();
+        String defaultSha1 = defaultCfg.getString("resource-pack.sha1", "").trim();
+        String existingUrl = existingCfg.getString("resource-pack.url", "").trim();
+        String existingSha1 = existingCfg.getString("resource-pack.sha1", "").trim();
+
+        if (defaultUrl.isEmpty() || !existingUrl.startsWith(OFFICIAL_PACK_URL_PREFIX)) {
+            return null;
+        }
+        if (existingUrl.equals(defaultUrl) && existingSha1.equalsIgnoreCase(defaultSha1)) {
+            return null;
+        }
+
+        String lineSep = existingText.contains("\r\n") ? "\r\n" : "\n";
+        String[] lines = existingText.split("\\r?\\n", -1);
+        boolean inResourcePack = false;
+        boolean replacedAny = false;
+
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i];
+            String trimmed = line.trim();
+            if (!line.isEmpty() && !Character.isWhitespace(line.charAt(0)) && !trimmed.startsWith("#")) {
+                inResourcePack = trimmed.equals("resource-pack:");
+                continue;
+            }
+            if (!inResourcePack || trimmed.isEmpty() || trimmed.startsWith("#")) {
+                continue;
+            }
+            if (trimmed.startsWith("url:")) {
+                String indent = line.substring(0, line.indexOf('u'));
+                lines[i] = indent + "url: \"" + defaultUrl + "\"";
+                replacedAny = true;
+            } else if (trimmed.startsWith("sha1:")) {
+                String indent = line.substring(0, line.indexOf('s'));
+                lines[i] = indent + "sha1: \"" + defaultSha1 + "\"";
+                replacedAny = true;
+            }
+        }
+        return replacedAny ? String.join(lineSep, lines) : null;
     }
 }
