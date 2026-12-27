@@ -67,6 +67,7 @@ import com.kubryan.sfutilitybridge.research.ResearchSyncManager;
 import com.kubryan.sfutilitybridge.resourcepack.ResourcePackManager;
 import com.kubryan.sfutilitybridge.restock.AutoRestockManager;
 import com.kubryan.sfutilitybridge.service.ServiceManager;
+import com.kubryan.sfutilitybridge.slimeae.SlimeAECrystalGrowthManager;
 import com.kubryan.sfutilitybridge.slimefun.MultiblockBatchListener;
 import com.kubryan.sfutilitybridge.slimefun.RecipeEquivalenceManager;
 import com.kubryan.sfutilitybridge.sort.AutoSortManager;
@@ -147,6 +148,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     LandProtectionListener landProtectionListener;
     MultiblockBatchListener multiblockBatchListener;
     RecipeEquivalenceManager recipeEquivalenceManager;
+    SlimeAECrystalGrowthManager slimeAECrystalGrowthManager;
     StorageNetworkManager storageNetworkManager;
     ChunkLoaderManager chunkLoaderManager;
     com.kubryan.sfutilitybridge.chunkloader.PluginChunkTicketRegistry chunkTicketRegistry;

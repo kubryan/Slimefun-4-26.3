@@ -5,6 +5,8 @@ import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.modular.ModularModels.AssemblyCoreKind;
 import com.kubryan.sfutilitybridge.modular.ModularModels.FluidType;
 import com.kubryan.sfutilitybridge.modular.ModularModels.MachineType;
+import com.kubryan.sfutilitybridge.modular.ModularModels.ModularMachineRecord;
+import com.kubryan.sfutilitybridge.slimeae.SlimeAEBridge;
 import com.kubryan.sfutilitybridge.slimefun.RecipeEquivalenceManager;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.player.PlayerProfile;
@@ -170,6 +172,58 @@ public final class ModularRecipeBridge {
 
     public List<ModularRecipe> getBlastFurnaceRecipes() {
         return blastFurnaceRecipes;
+    }
+
+    public List<ModularRecipe> getAllRecipesForMachine(ModularMachineRecord rec) {
+        if (rec == null) return List.of();
+        return switch (rec.machineType()) {
+            case ASSEMBLY_LINE -> getRecipesForAssemblyCore(rec.detectedCoreKind(), rec.detectedAddonCoreId());
+            case ALCHEMY_VAT -> getAlchemyRecipes();
+            case BLAST_FURNACE -> getBlastFurnaceRecipes();
+            default -> List.of();
+        };
+    }
+
+    /**
+     * 在指定槽位集合內，計算可滿足該配方的最大批次（供 ME 樣板聯動倉即時匹配使用）。
+     */
+    public int computeAvailableBatchesFromSlots(ItemStack[] slots, ModularRecipe recipe, int maxCap) {
+        if (slots == null || recipe == null || recipe.ingredients().isEmpty() || maxCap <= 0) return 0;
+        List<ItemStack> pool = new ArrayList<>();
+        List<Integer> counts = new ArrayList<>();
+        for (ItemStack s : slots) {
+            if (s != null && !s.getType().isAir() && s.getAmount() > 0) {
+                pool.add(s);
+                counts.add(s.getAmount());
+            }
+        }
+        if (pool.isEmpty()) return 0;
+        int batches = 0;
+        while (batches < maxCap) {
+            int[] tempCounts = new int[counts.size()];
+            for (int i = 0; i < counts.size(); i++) tempCounts[i] = counts.get(i);
+            boolean ok = true;
+            for (IngredientReq req : recipe.ingredients()) {
+                int need = req.amount();
+                for (int i = 0; i < pool.size() && need > 0; i++) {
+                    if (tempCounts[i] <= 0) continue;
+                    if (matchesIngredient(pool.get(i), req)) {
+                        int take = Math.min(need, tempCounts[i]);
+                        tempCounts[i] -= take;
+                        need -= take;
+                    }
+                }
+                if (need > 0) { ok = false; break; }
+            }
+            if (!ok) break;
+            for (int i = 0; i < counts.size(); i++) counts.set(i, tempCounts[i]);
+            batches++;
+        }
+        return batches;
+    }
+
+    public boolean matchesIngredientPublic(ItemStack candidate, IngredientReq req) {
+        return matchesIngredient(candidate, req);
     }
 
     /**
@@ -611,6 +665,15 @@ public final class ModularRecipeBridge {
             for (ModularRecipe soul : buildSoulFireBatchRecipes(alchemyBaseEnergy, alcDisabledIds)) {
                 allMap.put(soul.recipeId(), soul);
                 alcList.add(soul);
+            }
+        }
+
+        // 5b. 煉金發酵槽：SlimeAE 正統高壓水培結晶產線（拿到首顆 GEO 水晶後即可穩定培育賽特斯與福魯伊克斯）
+        if (plugin.getConfig().getBoolean("slimeae-integration.alchemy-crystal-growth", true)
+                && SlimeAEBridge.isSlimeAEEnabled()) {
+            for (ModularRecipe cry : buildSlimeAECrystalRecipes(alchemyBaseEnergy, alcDisabledIds)) {
+                allMap.put(cry.recipeId(), cry);
+                alcList.add(cry);
             }
         }
 
@@ -1206,6 +1269,48 @@ public final class ModularRecipeBridge {
                     FluidType.EMPTY, 0, soulCatalysts,
                     6, (int) (baseEnergy * 0.8), 0x22D3EE, null, "SFUtilityBridge"
             ));
+        }
+        return out;
+    }
+
+    private static List<ModularRecipe> buildSlimeAECrystalRecipes(int baseEnergy, Set<String> disabled) {
+        List<ModularRecipe> out = new ArrayList<>();
+        ItemStack chargedCertus = SlimeAEBridge.createSlimeAEItem(SlimeAEBridge.ID_CHARGED_CRYSTAL_CERTUS_QUARTZ, 1);
+        ItemStack certusDust = SlimeAEBridge.createSlimeAEItem(SlimeAEBridge.ID_CERTUS_QUARTZ_DUST, 1);
+        ItemStack certusOut = SlimeAEBridge.createSlimeAEItem(SlimeAEBridge.ID_CRYSTAL_CERTUS_QUARTZ, 2);
+        ItemStack fluixOut = SlimeAEBridge.createSlimeAEItem(SlimeAEBridge.ID_CRYSTAL_FLUIX, 2);
+
+        if (chargedCertus != null && certusDust != null && certusOut != null) {
+            String recId = "ALC:SLIMEAE:CERTUS_GROWTH";
+            if (!disabled.contains(recId) && !disabled.contains(SlimeAEBridge.ID_CRYSTAL_CERTUS_QUARTZ)) {
+                out.add(new ModularRecipe(
+                        recId, MachineType.ALCHEMY_VAT, "ALCHEMY_VAT", "SlimeAE 高壓結晶培育",
+                        "賽特斯石英水晶 ×2（水培複製）", "SF:" + SlimeAEBridge.ID_CRYSTAL_CERTUS_QUARTZ, certusOut,
+                        List.of(
+                                new IngredientReq("SF:" + SlimeAEBridge.ID_CHARGED_CRYSTAL_CERTUS_QUARTZ, "充能賽特斯石英水晶", 1, chargedCertus),
+                                new IngredientReq("SF:" + SlimeAEBridge.ID_CERTUS_QUARTZ_DUST, "賽特斯石英粉", 1, certusDust)
+                        ),
+                        FluidType.WATER, 500, null,
+                        12, baseEnergy, 0x38BDF8, SlimeAEBridge.ID_CRYSTAL_CERTUS_QUARTZ, "SlimeAEPlugin"
+                ));
+            }
+        }
+
+        if (chargedCertus != null && fluixOut != null) {
+            String recId = "ALC:SLIMEAE:FLUIX_GROWTH";
+            if (!disabled.contains(recId) && !disabled.contains(SlimeAEBridge.ID_CRYSTAL_FLUIX)) {
+                out.add(new ModularRecipe(
+                        recId, MachineType.ALCHEMY_VAT, "ALCHEMY_VAT", "SlimeAE 高壓結晶培育",
+                        "福魯伊克斯水晶 ×2（水培催化）", "SF:" + SlimeAEBridge.ID_CRYSTAL_FLUIX, fluixOut,
+                        List.of(
+                                new IngredientReq("SF:" + SlimeAEBridge.ID_CHARGED_CRYSTAL_CERTUS_QUARTZ, "充能賽特斯石英水晶", 1, chargedCertus),
+                                vanillaReq(Material.QUARTZ, "下界石英", 1),
+                                vanillaReq(Material.REDSTONE, "紅石粉", 1)
+                        ),
+                        FluidType.WATER, 500, null,
+                        8, baseEnergy, 0xC084FC, SlimeAEBridge.ID_CRYSTAL_FLUIX, "SlimeAEPlugin"
+                ));
+            }
         }
         return out;
     }

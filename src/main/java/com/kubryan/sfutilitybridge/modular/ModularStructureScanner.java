@@ -204,8 +204,12 @@ public final class ModularStructureScanner {
                             }
                             foundHatches.add(hatch);
                             switch (spec.kind()) {
-                                case INPUT_BUS -> inputBuses++;
-                                case OUTPUT_BUS -> outputBuses++;
+                                case INPUT_BUS, ME_INPUT_HATCH -> inputBuses++;
+                                case OUTPUT_BUS, ME_OUTPUT_HATCH -> outputBuses++;
+                                case ME_PATTERN_HATCH -> {
+                                    inputBuses++;
+                                    outputBuses++;
+                                }
                                 case ENERGY_HATCH -> energyHatches++;
                                 case PARALLEL_HATCH -> {
                                     parallelHatches++;

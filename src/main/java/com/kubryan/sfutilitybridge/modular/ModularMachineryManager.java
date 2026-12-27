@@ -15,11 +15,15 @@ import com.kubryan.sfutilitybridge.modular.ModularModels.MachineStatus;
 import com.kubryan.sfutilitybridge.modular.ModularModels.MachineType;
 import com.kubryan.sfutilitybridge.modular.ModularModels.ModularMachineRecord;
 import com.kubryan.sfutilitybridge.modular.ModularModels.RecipeMemorySlot;
+import com.kubryan.sfutilitybridge.modular.ModularRecipeBridge.IngredientReq;
 import com.kubryan.sfutilitybridge.modular.ModularRecipeBridge.ModularRecipe;
 import com.kubryan.sfutilitybridge.modular.ModularStructureScanner.ScanResult;
 import com.kubryan.sfutilitybridge.module.BridgeModule;
+import com.kubryan.sfutilitybridge.slimeae.SlimeAEBridge;
 import com.kubryan.sfutilitybridge.storage.AdjacentStorageBridge;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import me.mrCookieSlime.Slimefun.api.BlockStorage;
+import me.mrCookieSlime.Slimefun.api.inventory.BlockMenu;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
@@ -84,6 +88,8 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
 
     private final Map<String, ModularMachineRecord> machines = new ConcurrentHashMap<>();
     private final Map<String, ModularHatchRecord> hatches = new ConcurrentHashMap<>();
+    /** 紀錄由 SlimeAE ME 樣板聯動倉觸發的進行中作業目標倉室（完工後優先寫回其 WITHDRAW 槽供 CookingAllocator 回收） */
+    private final Map<String, String> activePatternTargetByMachine = new ConcurrentHashMap<>();
 
     private volatile boolean enabled = true;
     private volatile int maxPerPlayerPerType = 4;
@@ -465,6 +471,10 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
                     + (h.boundControllerKey() != null ? " &8｜ &a已綁定機台" : " &8｜ &7尚未綁定")));
             return;
         }
+        if (h.kind() == HatchKind.ME_PATTERN_HATCH) {
+            // ME 樣板聯動倉使用 Slimefun 原生 BlockMenuPreset（上排 INSERT 進料、下排 WITHDRAW 成品）供 SlimeAE CookingAllocator 直接操作
+            return;
+        }
         if (h.kind() == HatchKind.FLUID_HATCH) {
             // 若玩家手持水桶／岩漿桶／水瓶／樹液直接右鍵流體倉，順手快速灌注並返還空桶／空瓶！
             ItemStack hand = player.getInventory().getItemInMainHand();
@@ -700,7 +710,27 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
     }
 
     public void pushBusToAdjacentStorage(ModularHatchRecord outputBus, World world) {
-        if (outputBus == null || outputBus.kind() != HatchKind.OUTPUT_BUS || !outputBus.isAutoTransfer()) return;
+        if (outputBus == null || !outputBus.isAutoTransfer()) return;
+        if (outputBus.kind() == HatchKind.ME_OUTPUT_HATCH) {
+            Block busBlock = world.getBlockAt(outputBus.x(), outputBus.y(), outputBus.z());
+            SlimeAEBridge.NetworkHandle meNet = SlimeAEBridge.findAdjacentNetworkHandle(busBlock);
+            if (meNet == null) return;
+            ItemStack[] slots = outputBus.itemSlots();
+            for (int i = 0; i < slots.length; i++) {
+                ItemStack cur = slots[i];
+                if (cur == null || cur.getType().isAir() || cur.getAmount() <= 0) continue;
+                ItemStack leftover = meNet.pushItem(cur);
+                if (leftover == null || leftover.getType().isAir() || leftover.getAmount() <= 0) {
+                    slots[i] = null;
+                    outputBus.markDirty();
+                } else if (leftover.getAmount() != cur.getAmount()) {
+                    slots[i] = leftover;
+                    outputBus.markDirty();
+                }
+            }
+            return;
+        }
+        if (outputBus.kind() != HatchKind.OUTPUT_BUS) return;
         Block busBlock = world.getBlockAt(outputBus.x(), outputBus.y(), outputBus.z());
         List<Block> neighbors = findExternalStorageNeighbors(busBlock, outputBus.ownerUuid());
         if (neighbors.isEmpty()) return;
@@ -874,6 +904,8 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
         List<ModularHatchRecord> outputBuses = new ArrayList<>();
         List<ModularHatchRecord> energyHatches = new ArrayList<>();
         List<ModularHatchRecord> fluidHatches = new ArrayList<>();
+        List<ModularHatchRecord> meInputHatches = new ArrayList<>();
+        List<ModularHatchRecord> mePatternHatches = new ArrayList<>();
 
         int totalStored = 0;
         int totalCap = 0;
@@ -883,7 +915,12 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
             if (h == null) continue;
             switch (h.kind()) {
                 case INPUT_BUS -> inputBuses.add(h);
-                case OUTPUT_BUS -> outputBuses.add(h);
+                case ME_INPUT_HATCH -> {
+                    inputBuses.add(h);
+                    meInputHatches.add(h);
+                }
+                case OUTPUT_BUS, ME_OUTPUT_HATCH -> outputBuses.add(h);
+                case ME_PATTERN_HATCH -> mePatternHatches.add(h);
                 case ENERGY_HATCH -> {
                     energyHatches.add(h);
                     totalStored += getEnergyHatchCharge(h);
@@ -896,9 +933,11 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
         }
         rec.setCachedEnergy(totalStored, totalCap, totalMaxIn);
 
-        // 1. 相鄰大儲存自動拉料與推料（含蓬鬆木桶／無盡儲存／量子儲存）
+        // 1. 相鄰大儲存與 SlimeAE ME 輸出倉自動拉料與推料
         for (ModularHatchRecord ib : inputBuses) {
-            pullAdjacentStorageIntoBus(ib, world, 16 * rec.cachedParallelMultiplier());
+            if (ib.kind() == HatchKind.INPUT_BUS) {
+                pullAdjacentStorageIntoBus(ib, world, 16 * rec.cachedParallelMultiplier());
+            }
         }
         for (ModularHatchRecord ob : outputBuses) {
             pushBusToAdjacentStorage(ob, world);
@@ -909,9 +948,9 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
             return;
         }
 
-        // 2. 先消化原子緩衝輸出（防止輸出倉滿時吞料或重吐）
+        // 2. 先消化原子緩衝輸出（若為 ME 樣板聯動倉下單，優先推回該樣板倉 WITHDRAW 槽讓 CookingAllocator 秒收！）
         if (rec.hasPendingOutputs()) {
-            if (!flushPendingOutputs(rec, outputBuses)) {
+            if (!flushPendingOutputs(rec, world, outputBuses, mePatternHatches)) {
                 rec.setStatus(MachineStatus.OUTPUT_FULL);
                 return;
             }
@@ -919,6 +958,7 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
 
         // 二期專業機台分流（離心洗礦廠／無塵水培溫室／電磁靈魂模擬塔）
         if (rec.machineType() == MachineType.ORE_WASHER) {
+            smartPullMeWasherInputs(rec, world, inputBuses, meInputHatches);
             tickOreWasherLogic(rec, world, inputBuses, outputBuses, energyHatches, fluidHatches, totalStored, totalMaxIn);
             return;
         }
@@ -936,6 +976,7 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
             ModularRecipe active = recipeBridge.getRecipeById(rec.activeRecipeId());
             if (active == null) {
                 rec.clearActiveJob();
+                activePatternTargetByMachine.remove(rec.blockKey());
                 rec.setStatus(MachineStatus.IDLE);
                 return;
             }
@@ -953,7 +994,7 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
                 rec.addTotalCrafted(producedItems);
                 rec.clearActiveJob();
                 rec.setActiveLavaBoosted(false);
-                if (!flushPendingOutputs(rec, outputBuses)) {
+                if (!flushPendingOutputs(rec, world, outputBuses, mePatternHatches)) {
                     rec.setStatus(MachineStatus.OUTPUT_FULL);
                 } else {
                     for (ModularHatchRecord ob : outputBuses) {
@@ -964,10 +1005,21 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
             return;
         }
 
-        // 4. 閒置狀態：輪詢 9 個配方記憶槽找下一份可啟動作業
+        // 3b. 優先處理 SlimeAE ME 樣板聯動倉下單（來自 ME 終端自動合成任務 CookingAllocator！）
+        if (!mePatternHatches.isEmpty()) {
+            if (tryStartPatternHatchJob(rec, world, mePatternHatches, outputBuses, energyHatches, fluidHatches, totalStored, totalMaxIn)) {
+                return;
+            }
+        }
+
+        // 4. 閒置狀態：輪詢 9 個配方記憶槽找下一份可啟動作業（支援 ME 輸入倉 GTCEu 智慧按需抽料）
         if (rec.countConfiguredRecipes() == 0) {
-            rec.setStatus(MachineStatus.NO_RECIPE);
+            rec.setStatus(mePatternHatches.isEmpty() ? MachineStatus.NO_RECIPE : MachineStatus.IDLE);
             return;
+        }
+
+        if (!meInputHatches.isEmpty()) {
+            smartPullMeRecipeInputs(rec, world, inputBuses, meInputHatches);
         }
 
         boolean sawMissingFluid = false;
@@ -1646,13 +1698,64 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
     }
 
     private boolean flushPendingOutputs(ModularMachineRecord rec, List<ModularHatchRecord> outputBuses) {
+        World w = Bukkit.getWorld(rec.worldName());
+        return flushPendingOutputs(rec, w, outputBuses, List.of());
+    }
+
+    private boolean flushPendingOutputs(
+            ModularMachineRecord rec,
+            @Nullable World world,
+            List<ModularHatchRecord> outputBuses,
+            List<ModularHatchRecord> mePatternHatches
+    ) {
         List<ItemStack> pending = rec.pendingOutputs();
         if (pending.isEmpty()) return true;
+
+        // 1. 若本次作業由 SlimeAE ME 樣板聯動倉下單，優先寫回該樣板倉 WITHDRAW 槽（18..26）讓 CookingAllocator 秒收
+        String patternKey = activePatternTargetByMachine.get(rec.blockKey());
+        if (patternKey != null && world != null) {
+            ModularHatchRecord targetPattern = hatches.get(patternKey);
+            if (targetPattern != null && targetPattern.kind() == HatchKind.ME_PATTERN_HATCH) {
+                BlockMenu menu = BlockStorage.getInventory(world.getBlockAt(targetPattern.x(), targetPattern.y(), targetPattern.z()));
+                if (menu != null) {
+                    List<ItemStack> remaining = new ArrayList<>();
+                    for (ItemStack item : pending) {
+                        ItemStack cur = item;
+                        for (int slot : ModularSlimefunRegistry.ME_PATTERN_OUTPUT_SLOTS) {
+                            if (cur == null || cur.getType().isAir() || cur.getAmount() <= 0) break;
+                            cur = insertIntoBlockMenuSlot(menu, slot, cur);
+                        }
+                        if (cur != null && !cur.getType().isAir() && cur.getAmount() > 0) {
+                            remaining.add(cur);
+                        }
+                    }
+                    pending.clear();
+                    pending.addAll(remaining);
+                    rec.markDirty();
+                    if (pending.isEmpty()) {
+                        activePatternTargetByMachine.remove(rec.blockKey());
+                        return true;
+                    }
+                    return false;
+                }
+            }
+            activePatternTargetByMachine.remove(rec.blockKey());
+        }
+
+        // 2. 一般輸出：ME 輸出倉優先直寫 SlimeAE 硬碟，滿載時才落入安全緩衝槽
         List<ItemStack> remaining = new ArrayList<>();
         for (ItemStack item : pending) {
             ItemStack cur = item;
             for (ModularHatchRecord ob : outputBuses) {
                 if (cur == null || cur.getType().isAir() || cur.getAmount() <= 0) break;
+                if (ob.kind() == HatchKind.ME_OUTPUT_HATCH && ob.isAutoTransfer() && world != null) {
+                    SlimeAEBridge.NetworkHandle meNet = SlimeAEBridge.findAdjacentNetworkHandle(
+                            world.getBlockAt(ob.x(), ob.y(), ob.z()));
+                    if (meNet != null) {
+                        cur = meNet.pushItem(cur);
+                        if (cur == null || cur.getType().isAir() || cur.getAmount() <= 0) break;
+                    }
+                }
                 cur = AgroMachineService.insertIntoSlotArray(ob.itemSlots(), cur);
                 ob.markDirty();
             }
@@ -1664,6 +1767,262 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
         pending.addAll(remaining);
         rec.markDirty();
         return pending.isEmpty();
+    }
+
+    /**
+     * GTCEu 風格 ME 輸入倉智慧按需抽料：僅抽剛好缺少的原料進倉，不塞爆倉室。
+     */
+    private void smartPullMeRecipeInputs(
+            ModularMachineRecord rec,
+            World world,
+            List<ModularHatchRecord> allInputBuses,
+            List<ModularHatchRecord> meInputHatches
+    ) {
+        int targetBatches = Math.max(1, rec.cachedParallelMultiplier());
+        for (ModularHatchRecord meIn : meInputHatches) {
+            if (!meIn.isAutoTransfer()) continue;
+            SlimeAEBridge.NetworkHandle meNet = SlimeAEBridge.findAdjacentNetworkHandle(
+                    world.getBlockAt(meIn.x(), meIn.y(), meIn.z()));
+            if (meNet == null) continue;
+
+            for (RecipeMemorySlot slot : rec.recipeSlots()) {
+                if (slot == null || !slot.enabled()) continue;
+                ModularRecipe recipe = recipeBridge.getRecipeById(slot.recipeId());
+                if (recipe == null || !isRecipeAllowedOnMachine(rec, recipe)) continue;
+                if (recipeBridge.computeAvailableBatches(allInputBuses, recipe, targetBatches) >= targetBatches) {
+                    continue;
+                }
+                // 逐項把缺少的原料從 ME 硬碟拉進 meIn 緩衝槽
+                for (IngredientReq req : recipe.ingredients()) {
+                    int have = countMatchingInBuses(allInputBuses, req);
+                    int want = req.amount() * targetBatches;
+                    int missing = want - have;
+                    if (missing <= 0) continue;
+                    List<ItemStack> pulled = meNet.takeItem(req.sampleItem(), missing);
+                    for (ItemStack p : pulled) {
+                        ItemStack left = AgroMachineService.insertIntoSlotArray(meIn.itemSlots(), p);
+                        meIn.markDirty();
+                        if (left != null && !left.getType().isAir() && left.getAmount() > 0) {
+                            meNet.pushItem(left);
+                        }
+                    }
+                }
+                if (recipeBridge.computeAvailableBatches(allInputBuses, recipe, 1) > 0) {
+                    return;
+                }
+            }
+        }
+    }
+
+    private void smartPullMeWasherInputs(
+            ModularMachineRecord rec,
+            World world,
+            List<ModularHatchRecord> allInputBuses,
+            List<ModularHatchRecord> meInputHatches
+    ) {
+        if (meInputHatches.isEmpty()) return;
+        // 已有可洗原料就不重複拉料
+        for (ModularHatchRecord ib : allInputBuses) {
+            for (ItemStack s : ib.itemSlots()) {
+                if (ModularPhase2Bridge.classifyWasherInput(s) != null) return;
+            }
+        }
+        int want = Math.max(1, rec.cachedParallelMultiplier());
+        ItemStack siftedTpl = SlimeAEBridge.createSlimeAEItem("SIFTED_ORE", 1);
+        List<ItemStack> candidates = new ArrayList<>();
+        if (siftedTpl != null) candidates.add(siftedTpl);
+        candidates.add(new ItemStack(Material.GRAVEL, 1));
+        candidates.add(new ItemStack(Material.SOUL_SAND, 1));
+
+        for (ModularHatchRecord meIn : meInputHatches) {
+            if (!meIn.isAutoTransfer()) continue;
+            SlimeAEBridge.NetworkHandle meNet = SlimeAEBridge.findAdjacentNetworkHandle(
+                    world.getBlockAt(meIn.x(), meIn.y(), meIn.z()));
+            if (meNet == null) continue;
+            for (ItemStack tpl : candidates) {
+                List<ItemStack> pulled = meNet.takeItem(tpl, want);
+                if (pulled.isEmpty()) continue;
+                for (ItemStack p : pulled) {
+                    ItemStack left = AgroMachineService.insertIntoSlotArray(meIn.itemSlots(), p);
+                    meIn.markDirty();
+                    if (left != null && !left.getType().isAir() && left.getAmount() > 0) {
+                        meNet.pushItem(left);
+                    }
+                }
+                return;
+            }
+        }
+    }
+
+    /**
+     * 檢查綁定的 ME 樣板聯動倉（SlimeAE CookingAllocator 目標）：
+     * 只要其 INSERT 槽（0..8）收到原料，立即自動配對該廠房全部合法配方並啟動加工，完工後回交 WITHDRAW 槽（18..26）。
+     */
+    private boolean tryStartPatternHatchJob(
+            ModularMachineRecord rec,
+            World world,
+            List<ModularHatchRecord> mePatternHatches,
+            List<ModularHatchRecord> outputBuses,
+            List<ModularHatchRecord> energyHatches,
+            List<ModularHatchRecord> fluidHatches,
+            int totalStored,
+            int totalMaxIn
+    ) {
+        List<ModularRecipe> pool = recipeBridge.getAllRecipesForMachine(rec);
+        if (pool.isEmpty()) return false;
+
+        for (ModularHatchRecord ph : mePatternHatches) {
+            BlockMenu menu = BlockStorage.getInventory(world.getBlockAt(ph.x(), ph.y(), ph.z()));
+            if (menu == null) continue;
+
+            ItemStack[] inSlots = new ItemStack[ModularSlimefunRegistry.ME_PATTERN_INPUT_SLOTS.length];
+            boolean anyInput = false;
+            for (int i = 0; i < inSlots.length; i++) {
+                ItemStack s = menu.getItemInSlot(ModularSlimefunRegistry.ME_PATTERN_INPUT_SLOTS[i]);
+                inSlots[i] = s;
+                if (s != null && !s.getType().isAir() && s.getAmount() > 0) anyInput = true;
+            }
+            if (!anyInput) continue;
+
+            // 確認輸出槽尚有空間
+            boolean outSpace = false;
+            for (int os : ModularSlimefunRegistry.ME_PATTERN_OUTPUT_SLOTS) {
+                ItemStack s = menu.getItemInSlot(os);
+                if (s == null || s.getType().isAir() || s.getAmount() < s.getMaxStackSize()) {
+                    outSpace = true;
+                    break;
+                }
+            }
+            if (!outSpace) {
+                rec.setStatus(MachineStatus.OUTPUT_FULL);
+                return true;
+            }
+
+            int maxPar = rec.cachedParallelMultiplier();
+            for (ModularRecipe recipe : pool) {
+                int matBatches = recipeBridge.computeAvailableBatchesFromSlots(inSlots, recipe, maxPar);
+                if (matBatches <= 0) continue;
+
+                if (rec.machineType() == MachineType.ALCHEMY_VAT) {
+                    if (!recipeBridge.hasRequiredCatalyst(fluidHatches, recipe)) continue;
+                    if (recipe.requiredFluid() != FluidType.EMPTY && recipe.requiredFluidMb() > 0) {
+                        int flBatches = recipeBridge.getTotalFluidMb(fluidHatches, recipe.requiredFluid()) / recipe.requiredFluidMb();
+                        matBatches = Math.min(matBatches, flBatches);
+                        if (matBatches <= 0) continue;
+                    }
+                }
+
+                int effParallel = ModularModels.computeEffectiveParallel(
+                        maxPar, matBatches, recipe.energyPerSec(), Math.min(totalStored, totalMaxIn), energyMultiplier
+                );
+                if (effParallel <= 0) {
+                    rec.setStatus(MachineStatus.NO_POWER);
+                    return true;
+                }
+                int costFirstSec = ModularModels.computeEnergyPerSec(recipe.energyPerSec(), effParallel, energyMultiplier);
+                if (drawEnergyFromHatches(energyHatches, costFirstSec) < costFirstSec) {
+                    rec.setStatus(MachineStatus.NO_POWER);
+                    return true;
+                }
+
+                // 原子扣除 BlockMenu INSERT 槽內原料
+                if (!consumeBlockMenuIngredientsAtomic(menu, ModularSlimefunRegistry.ME_PATTERN_INPUT_SLOTS, recipe, effParallel)) {
+                    continue;
+                }
+
+                boolean lavaBoosted = false;
+                if (rec.machineType() == MachineType.ALCHEMY_VAT
+                        && recipe.requiredFluid() != FluidType.EMPTY && recipe.requiredFluidMb() > 0) {
+                    recipeBridge.consumeFluidAtomic(fluidHatches, recipe.requiredFluid(), recipe.requiredFluidMb() * effParallel);
+                } else if (rec.machineType() == MachineType.BLAST_FURNACE && !fluidHatches.isEmpty()) {
+                    int lavaNeed = blastLavaBoostMbPerBatch * effParallel;
+                    if (recipeBridge.getTotalFluidMb(fluidHatches, FluidType.LAVA) >= lavaNeed
+                            && recipeBridge.consumeFluidAtomic(fluidHatches, FluidType.LAVA, lavaNeed)) {
+                        lavaBoosted = true;
+                    }
+                }
+
+                int baseDur = Math.max(1, (int) Math.round(recipe.durationSeconds() * durationMultiplier));
+                int duration = (rec.machineType() == MachineType.BLAST_FURNACE)
+                        ? ModularModels.computeBlastFurnaceDuration(baseDur, lavaBoosted)
+                        : baseDur;
+                activePatternTargetByMachine.put(rec.blockKey(), ph.blockKey());
+                rec.setActiveLavaBoosted(lavaBoosted);
+                rec.startJob(recipe.recipeId(), "[ME樣板] " + recipe.displayName(), effParallel, duration,
+                        lavaBoosted ? 0xFEF08A : recipe.liquidColorRgb());
+                rec.advanceProgressSeconds(1);
+                rec.setStatus(MachineStatus.RUNNING);
+
+                if (rec.progressSeconds() >= rec.targetSeconds()) {
+                    long producedItems = enqueueRecipeOutputs(rec, recipe, effParallel);
+                    rec.addTotalCrafted(producedItems);
+                    rec.clearActiveJob();
+                    rec.setActiveLavaBoosted(false);
+                    if (!flushPendingOutputs(rec, world, outputBuses, mePatternHatches)) {
+                        rec.setStatus(MachineStatus.OUTPUT_FULL);
+                    }
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int countMatchingInBuses(List<ModularHatchRecord> buses, IngredientReq req) {
+        int sum = 0;
+        for (ModularHatchRecord b : buses) {
+            for (ItemStack s : b.itemSlots()) {
+                if (s != null && !s.getType().isAir() && s.getAmount() > 0 && recipeBridge.matchesIngredientPublic(s, req)) {
+                    sum += s.getAmount();
+                }
+            }
+        }
+        return sum;
+    }
+
+    private boolean consumeBlockMenuIngredientsAtomic(BlockMenu menu, int[] slots, ModularRecipe recipe, int batches) {
+        ItemStack[] snap = new ItemStack[slots.length];
+        for (int i = 0; i < slots.length; i++) snap[i] = menu.getItemInSlot(slots[i]);
+        if (recipeBridge.computeAvailableBatchesFromSlots(snap, recipe, batches) < batches) return false;
+
+        for (IngredientReq req : recipe.ingredients()) {
+            int need = req.amount() * batches;
+            for (int slot : slots) {
+                if (need <= 0) break;
+                ItemStack cur = menu.getItemInSlot(slot);
+                if (cur == null || cur.getType().isAir() || cur.getAmount() <= 0) continue;
+                if (recipeBridge.matchesIngredientPublic(cur, req)) {
+                    int take = Math.min(need, cur.getAmount());
+                    int left = cur.getAmount() - take;
+                    menu.replaceExistingItem(slot, left <= 0 ? null : cur.asQuantity(left));
+                    need -= take;
+                }
+            }
+        }
+        menu.markDirty();
+        return true;
+    }
+
+    private static @Nullable ItemStack insertIntoBlockMenuSlot(BlockMenu menu, int slot, ItemStack toInsert) {
+        if (toInsert == null || toInsert.getType().isAir() || toInsert.getAmount() <= 0) return null;
+        ItemStack existing = menu.getItemInSlot(slot);
+        int maxStack = Math.max(1, toInsert.getMaxStackSize());
+        if (existing == null || existing.getType().isAir()) {
+            int put = Math.min(maxStack, toInsert.getAmount());
+            menu.replaceExistingItem(slot, toInsert.asQuantity(put));
+            menu.markDirty();
+            int left = toInsert.getAmount() - put;
+            return left <= 0 ? null : toInsert.asQuantity(left);
+        }
+        if (existing.isSimilar(toInsert) && existing.getAmount() < maxStack) {
+            int space = maxStack - existing.getAmount();
+            int put = Math.min(space, toInsert.getAmount());
+            menu.replaceExistingItem(slot, existing.asQuantity(existing.getAmount() + put));
+            menu.markDirty();
+            int left = toInsert.getAmount() - put;
+            return left <= 0 ? null : toInsert.asQuantity(left);
+        }
+        return toInsert;
     }
 
     private static boolean hasAnyOutputSpace(List<ModularHatchRecord> outputBuses) {

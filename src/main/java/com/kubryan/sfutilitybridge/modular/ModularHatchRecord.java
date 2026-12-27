@@ -58,7 +58,8 @@ public final class ModularHatchRecord {
         int slotCount = switch (kind) {
             case INPUT_BUS, OUTPUT_BUS -> tier.busSlots();
             case FLUID_HATCH -> tier.catalystSlots();
-            case ENERGY_HATCH, PARALLEL_HATCH -> 0;
+            case ME_INPUT_HATCH, ME_OUTPUT_HATCH -> 9;
+            case ENERGY_HATCH, PARALLEL_HATCH, ME_PATTERN_HATCH -> 0;
         };
         this.itemSlots = new ItemStack[slotCount];
     }

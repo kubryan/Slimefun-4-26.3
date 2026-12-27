@@ -4,8 +4,11 @@ import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.farm.AgroMachineService;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.modular.ModularModels.HatchKind;
+import com.kubryan.sfutilitybridge.slimeae.SlimeAEBridge;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
@@ -87,22 +90,44 @@ public final class ModularHatchMenu extends BaseMenu {
             slotActions.put(invSlot, "take:" + i);
         }
 
-        boolean isInput = hatch.kind() == HatchKind.INPUT_BUS;
-        setBtn(4, "noop", isInput ? Material.CHEST : Material.BARREL,
-                (isInput ? "&a&l📥 " : "&6&l📤 ") + hatch.tier().label() + " " + hatch.kind().displayName(),
-                List.of(
-                        "&7容量：&f" + slots.length + " 格",
-                        "&7綁定狀態：" + (hatch.boundControllerKey() != null ? "&a已綁定至工廠" : "&7尚未綁定"),
-                        isInput ? "&e▸ 點擊背包物品可直接放入此輸入倉" : "&e▸ 點擊上方格子或下方按鈕領取成品"
-                ));
+        boolean isInput = hatch.kind() == HatchKind.INPUT_BUS || hatch.kind() == HatchKind.ME_INPUT_HATCH;
+        boolean isMe = hatch.kind() == HatchKind.ME_INPUT_HATCH || hatch.kind() == HatchKind.ME_OUTPUT_HATCH;
+        List<String> infoLore = new ArrayList<>();
+        infoLore.add("&7緩衝容量：&f" + slots.length + " 格");
+        infoLore.add("&7綁定狀態：" + (hatch.boundControllerKey() != null ? "&a已綁定至工廠" : "&7尚未綁定"));
+        if (isMe) {
+            World w = Bukkit.getWorld(hatch.worldName());
+            SlimeAEBridge.NetworkHandle net = w != null
+                    ? SlimeAEBridge.findAdjacentNetworkHandle(w.getBlockAt(hatch.x(), hatch.y(), hatch.z()))
+                    : null;
+            infoLore.add("&7SlimeAE 連線：" + (net != null
+                    ? "&b✔ 已直連 ME 網路（偵測到 " + net.realStorageCount() + " 個真實存儲）"
+                    : "&c✖ 未偵測到活躍 ME 線纜／存儲元件"));
+            if (hatch.kind() == HatchKind.ME_INPUT_HATCH) {
+                infoLore.add("&a✦ GTCEu 智慧按需拉料：開工自動從 ME 硬碟精準抽料");
+                infoLore.add("&7（不需手動塞樣品；放入上方槽位可兼作緩衝）");
+            } else {
+                infoLore.add("&d✦ 成品零延遲直寫 ME 硬碟網；ME 滿載時安全暫存於此");
+            }
+        } else {
+            infoLore.add(isInput ? "&e▸ 點擊背包物品可直接放入此輸入倉" : "&e▸ 點擊上方格子或下方按鈕領取成品");
+        }
+        Material headerMat = isMe
+                ? (isInput ? Material.LIGHT_BLUE_CONCRETE : Material.PURPLE_CONCRETE)
+                : (isInput ? Material.CHEST : Material.BARREL);
+        setBtn(4, "noop", headerMat,
+                (isInput ? "&b&l📥 " : "&d&l📤 ") + (isMe ? "" : hatch.tier().label() + " ") + hatch.kind().displayName(),
+                infoLore);
 
         setBtn(47, "toggle_auto",
                 hatch.isAutoTransfer() ? Material.HOPPER : Material.REDSTONE_TORCH,
-                hatch.isAutoTransfer() ? "&a&l相鄰容器自動" + (isInput ? "拉料" : "推料") + "：開啟"
-                        : "&7&l相鄰容器自動" + (isInput ? "拉料" : "推料") + "：關閉",
+                hatch.isAutoTransfer() ? "&a&l" + (isMe ? "ME 網路自動" : "相鄰容器自動") + (isInput ? "拉料" : "推料") + "：開啟"
+                        : "&7&l" + (isMe ? "ME 網路自動" : "相鄰容器自動") + (isInput ? "拉料" : "推料") + "：關閉",
                 List.of(
-                        "&7透過 AdjacentStorageBridge 支援旁貼原版箱、",
-                        "&7蓬鬆木桶、無盡儲存單元與 Networks 量子儲存",
+                        isMe ? "&7開啟後自動與旁貼的 SlimeAE ME 網路雙向收發"
+                                : "&7透過 AdjacentStorageBridge 支援旁貼原版箱、",
+                        isMe ? "&8（嚴格要求 ME 網路掛載真實硬碟與 ME 控制器）"
+                                : "&7蓬鬆木桶、無盡儲存單元與 Networks 量子儲存",
                         "",
                         "&e▸ 點擊切換開關"
                 ));

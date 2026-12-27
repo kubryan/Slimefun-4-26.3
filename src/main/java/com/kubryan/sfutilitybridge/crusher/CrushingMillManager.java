@@ -701,11 +701,13 @@ public final class CrushingMillManager implements Listener, BridgeModule {
             List<ModularHatchRecord> eList = new ArrayList<>();
             for (ModularHatchRecord h : baseHatches) {
                 switch (h.kind()) {
-                    case INPUT_BUS -> {
-                        mm.pullAdjacentStorageIntoBus(h, core.getWorld(), 16);
+                    case INPUT_BUS, ME_INPUT_HATCH -> {
+                        if (h.kind() == HatchKind.INPUT_BUS) {
+                            mm.pullAdjacentStorageIntoBus(h, core.getWorld(), 16);
+                        }
                         pullFromModularInputBus(rec, h);
                     }
-                    case OUTPUT_BUS -> {
+                    case OUTPUT_BUS, ME_OUTPUT_HATCH -> {
                         pushOutputsToModularOutputBus(rec, h);
                         mm.pushBusToAdjacentStorage(h, core.getWorld());
                     }

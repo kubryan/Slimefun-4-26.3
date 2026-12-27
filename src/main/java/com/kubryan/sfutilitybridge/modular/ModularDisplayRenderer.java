@@ -821,6 +821,9 @@ public final class ModularDisplayRenderer {
                 case ENERGY_HATCH -> "modular/hatch_energy";
                 case PARALLEL_HATCH -> "modular/hatch_parallel";
                 case FLUID_HATCH -> "modular/hatch_fluid";
+                case ME_INPUT_HATCH -> "modular/hatch_me_input";
+                case ME_OUTPUT_HATCH -> "modular/hatch_me_output";
+                case ME_PATTERN_HATCH -> "modular/hatch_me_pattern";
             };
             Location hLoc = new Location(world, h.x() + 0.5, h.y() + 0.5, h.z() + 0.5);
             shellOut.add(spawnHiddenShellItem(world, hLoc, buildModelItem(hModel),

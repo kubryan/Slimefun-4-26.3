@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.storage;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.slimeae.SlimeAEBridge;
 import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import org.bukkit.Bukkit;
 import org.bukkit.block.Block;
@@ -70,6 +71,11 @@ public final class AdjacentStorageBridge {
                     return sfEndpoints;
                 }
             }
+        }
+        // 1b. SlimeAE ME 介面（僅對活躍且掛有真實硬碟存儲元件之 ME 網路開放，完全尊重 AE2 規則）
+        StorageEndpoint meEndpoint = SlimeAEBridge.resolveMeInterfaceEndpoint(block);
+        if (meEndpoint != null) {
+            return List.of(meEndpoint);
         }
         // 2. 純原版容器（嚴格排除掛有 Slimefun BlockStorage 的機器方塊）
         VanillaContainerAdapter vanilla = getVanillaAdapter();

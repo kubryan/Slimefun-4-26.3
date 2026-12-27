@@ -105,7 +105,7 @@ public final class ConfigManager {
         MODULE_SECTIONS.put(CARDBOARD_BOX_PATH, List.of("cardboard-box"));
         MODULE_SECTIONS.put(BIOME_COMPASS_PATH, List.of("biome-compass"));
         MODULE_SECTIONS.put(MUSIC_PATH, List.of("music"));
-        MODULE_SECTIONS.put(INTEGRATIONS_PATH, List.of("jei-bridge", "recipe-equivalence"));
+        MODULE_SECTIONS.put(INTEGRATIONS_PATH, List.of("jei-bridge", "recipe-equivalence", "slimeae-integration"));
         MODULE_SECTIONS.put(DECOR_BUILDING_PATH, List.of(
                 "wool-dye-in-place", "glass-display", "double-door-sync",
                 "tool-transform-guard", "painting-switch", "decor-tool"

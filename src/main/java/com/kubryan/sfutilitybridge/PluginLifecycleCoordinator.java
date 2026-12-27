@@ -99,6 +99,7 @@ import com.kubryan.sfutilitybridge.service.ServiceManager;
 import com.kubryan.sfutilitybridge.shulker.ShulkerOpenInHandManager;
 import com.kubryan.sfutilitybridge.signwaypoint.SignWaypointCommand;
 import com.kubryan.sfutilitybridge.signwaypoint.SignWaypointManager;
+import com.kubryan.sfutilitybridge.slimeae.SlimeAECrystalGrowthManager;
 import com.kubryan.sfutilitybridge.slimefun.MultiblockBatchListener;
 import com.kubryan.sfutilitybridge.slimefun.RecipeEquivalenceManager;
 import com.kubryan.sfutilitybridge.slimefun.SlimefunRegistry;
@@ -352,6 +353,8 @@ final class PluginLifecycleCoordinator {
         if (pm.isPluginEnabled("Slimefun")) {
             plugin.recipeEquivalenceManager = new RecipeEquivalenceManager(plugin);
             pm.registerEvents(plugin.recipeEquivalenceManager, plugin);
+            plugin.slimeAECrystalGrowthManager = new SlimeAECrystalGrowthManager(plugin);
+            pm.registerEvents(plugin.slimeAECrystalGrowthManager, plugin);
             plugin.multiblockBatchListener = new MultiblockBatchListener(plugin);
             pm.registerEvents(plugin.multiblockBatchListener, plugin);
             pm.registerEvents(plugin.questManager, plugin);
@@ -875,6 +878,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.soulInscriptionManager != null) plugin.soulInscriptionManager.reload();
         if (plugin.chunkDestroyerManager != null) plugin.chunkDestroyerManager.reload();
         if (plugin.recipeEquivalenceManager != null) plugin.recipeEquivalenceManager.reload();
+        if (plugin.slimeAECrystalGrowthManager != null) plugin.slimeAECrystalGrowthManager.reload();
         if (plugin.cablewayManager != null) plugin.cablewayManager.reload();
         if (plugin.kineticEnergyManager != null) plugin.kineticEnergyManager.reload();
         if (plugin.crushingMillManager != null) plugin.crushingMillManager.reload();

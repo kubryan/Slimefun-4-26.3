@@ -124,12 +124,15 @@ final class ModularMachineryLogicTest {
     @Test
     void hatchSpecResolutionAndFacingRotationAndHudRoutingWorkCorrectly() {
         for (HatchKind kind : HatchKind.values()) {
+            boolean singleTierMe = kind == HatchKind.ME_INPUT_HATCH
+                    || kind == HatchKind.ME_OUTPUT_HATCH
+                    || kind == HatchKind.ME_PATTERN_HATCH;
             for (HatchTier tier : HatchTier.values()) {
                 String id = ModularModels.hatchIdOf(kind, tier);
                 HatchSpec spec = ModularModels.resolveHatchSpec(id);
                 assertNotNull(spec, "應能反查倉室規格：" + id);
                 assertEquals(kind, spec.kind());
-                assertEquals(tier, spec.tier());
+                assertEquals(singleTierMe ? HatchTier.T3 : tier, spec.tier());
                 assertTrue(SlimefunHudBridgeHelper.isSfuDedicatedMachineId(id));
             }
         }

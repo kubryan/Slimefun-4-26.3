@@ -310,7 +310,10 @@ public final class SfuResearchRegistry {
                                 ModularModels.FLUID_HATCH_T3,
                                 ModularModels.PARALLEL_HATCH_T3,
                                 ModularModels.SOUL_SIMULATOR_CONTROLLER_ID,
-                                ModularModels.SOUL_SIMULATOR_RIG_ID
+                                ModularModels.SOUL_SIMULATOR_RIG_ID,
+                                ModularModels.ME_INPUT_HATCH_ID,
+                                ModularModels.ME_OUTPUT_HATCH_ID,
+                                ModularModels.ME_PATTERN_HATCH_ID
                         )
                 )
         );

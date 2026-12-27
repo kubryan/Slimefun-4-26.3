@@ -29,3 +29,10 @@ recipe-equivalence:
     copper_ingot:
       - "VANILLA:COPPER_INGOT"
       - "SF:COPPER_INGOT"
+
+# SlimeAE（黏液版 AE2）模組級深度連動設定（未安裝 SlimeAEPlugin 時自動靜默略過）
+slimeae-integration:
+  # 原汁原味 AE2 世界內丟水冒泡催化：1×充能賽特斯石英 + 1×下界石英 + 1×紅石粉 丟入水窪 → 2×福魯伊克斯水晶
+  water-fluix-catalysis: true
+  # 模塊化煉金蒸餾槽新增高壓水培結晶配方（賽特斯石英複製 & 福魯伊克斯水培催化）
+  alchemy-crystal-growth: true

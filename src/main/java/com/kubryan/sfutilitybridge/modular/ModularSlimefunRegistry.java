@@ -7,6 +7,7 @@ import com.kubryan.sfutilitybridge.modular.ModularModels.MachineType;
 import com.kubryan.sfutilitybridge.multiblock.AbstractSFUMultiblock;
 import com.kubryan.sfutilitybridge.multiblock.MultiblockStructure;
 import com.kubryan.sfutilitybridge.multiblock.MultiblockValidator;
+import com.kubryan.sfutilitybridge.slimeae.SlimeAEBridge;
 import com.kubryan.sfutilitybridge.slimefun.SfuGuideCategoryRegistry;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
@@ -18,6 +19,11 @@ import io.github.thebusybiscuit.slimefun4.core.handlers.BlockPlaceHandler;
 import io.github.thebusybiscuit.slimefun4.core.handlers.BlockUseHandler;
 import io.github.thebusybiscuit.slimefun4.core.networks.energy.EnergyNetComponentType;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
+import io.github.thebusybiscuit.slimefun4.utils.ChestMenuUtils;
+import me.mrCookieSlime.Slimefun.api.BlockStorage;
+import me.mrCookieSlime.Slimefun.api.inventory.BlockMenu;
+import me.mrCookieSlime.Slimefun.api.inventory.BlockMenuPreset;
+import me.mrCookieSlime.Slimefun.api.item_transport.ItemTransportFlow;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -43,6 +49,10 @@ import java.util.Optional;
  * </ul>
  */
 public final class ModularSlimefunRegistry {
+
+    public static final int[] ME_PATTERN_INPUT_SLOTS = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+    public static final int[] ME_PATTERN_OUTPUT_SLOTS = {18, 19, 20, 21, 22, 23, 24, 25, 26};
+    private static final int[] ME_PATTERN_BORDER_SLOTS = {9, 10, 11, 12, 14, 15, 16, 17};
 
     private final SFUtilityBridge plugin;
     private final ModularMachineryManager manager;
@@ -550,7 +560,73 @@ public final class ModularSlimefunRegistry {
                 ModularStructureScanner.buildSoulSimulatorMultiblockStructure()
         ).register(plugin);
 
+        // ===== 9. SlimeAE 專屬三款模塊化 ME 倉室（僅於伺服器安裝 SlimeAEPlugin 時註冊） =====
+        if (SlimeAEBridge.isSlimeAEEnabled()) {
+            registerSlimeAEMeHatches(group, casingStack);
+        }
+
         registered = true;
+    }
+
+    private void registerSlimeAEMeHatches(ItemGroup group, SlimefunItemStack casingStack) {
+        ItemStack meInterface = slimeAEOrFallback(SlimeAEBridge.ID_ME_INTERFACE, SlimefunItems.CARGO_MANAGER);
+        ItemStack meImport = slimeAEOrFallback(SlimeAEBridge.ID_ME_IMPORT_BUS, SlimefunItems.CARGO_INPUT_NODE);
+        ItemStack meExport = slimeAEOrFallback(SlimeAEBridge.ID_ME_EXPORT_BUS, SlimefunItems.CARGO_OUTPUT_NODE_2);
+        ItemStack mePattern = slimeAEOrFallback(SlimeAEBridge.ID_ME_PATTERN_INTERFACE, SlimefunItems.CARGO_MANAGER);
+        ItemStack allocator = slimeAEOrFallback(SlimeAEBridge.ID_COOKING_ALLOCATOR, SlimefunItems.CARGO_MOTOR);
+
+        SlimefunItemStack meInStack = new SlimefunItemStack(
+                ModularModels.ME_INPUT_HATCH_ID,
+                Material.LIGHT_BLUE_CONCRETE,
+                "&b&l📥 ME 輸入倉 &8[SlimeAE 智慧直連]",
+                "&7模塊化專屬 AE2 倉室：裝在廠房牆上，外貼 ME 線纜／介面即直連 ME 硬碟",
+                "&a✦ GTCEu 智慧按需拉料：開工時依記憶槽配方精準從 ME 抽剛好數量原料",
+                "&7嚴格尊重 AE2：須連接具備真實存儲元件與控制器的活躍 ME 網路",
+                "&8右鍵查看 ME 連線狀態與 9 格緩衝槽"
+        );
+        applyItemModel(meInStack, "modular/hatch_me_input");
+        new GenericHatchBlock(group, meInStack, HatchKind.ME_INPUT_HATCH, HatchTier.T3, new ItemStack[]{
+                SlimefunItems.REINFORCED_ALLOY_INGOT, meImport, SlimefunItems.REINFORCED_ALLOY_INGOT,
+                casingStack, meInterface, casingStack,
+                SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.REINFORCED_ALLOY_INGOT
+        }).register(plugin);
+
+        SlimefunItemStack meOutStack = new SlimefunItemStack(
+                ModularModels.ME_OUTPUT_HATCH_ID,
+                Material.PURPLE_CONCRETE,
+                "&d&l📤 ME 輸出倉 &8[SlimeAE 零延遲直寫]",
+                "&7模塊化專屬 AE2 倉室：裝在廠房牆上，外貼 ME 線纜／介面即直連 ME 硬碟",
+                "&d✦ 廠房所有產物直接秒寫入 ME 硬碟網，零中轉箱、不卡服",
+                "&7ME 硬碟滿載或斷線時安全停留在 9 格保護緩衝槽，絕不吞料",
+                "&8右鍵查看 ME 連線狀態與 9 格保護緩衝"
+        );
+        applyItemModel(meOutStack, "modular/hatch_me_output");
+        new GenericHatchBlock(group, meOutStack, HatchKind.ME_OUTPUT_HATCH, HatchTier.T3, new ItemStack[]{
+                SlimefunItems.REINFORCED_ALLOY_INGOT, meExport, SlimefunItems.REINFORCED_ALLOY_INGOT,
+                casingStack, meInterface, casingStack,
+                SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.REINFORCED_ALLOY_INGOT
+        }).register(plugin);
+
+        SlimefunItemStack mePatStack = new SlimefunItemStack(
+                ModularModels.ME_PATTERN_HATCH_ID,
+                Material.CYAN_CONCRETE,
+                "&3&l⚡ ME 樣板聯動倉 &8[SlimeAE 自動合成驅動]",
+                "&7模塊化 AE2 自動合成核心：同時滿足輸入倉＋輸出倉資格！",
+                "&b✦ 將 SlimeAE「ME 樣板供應器」＋「合成發料器（CookingAllocator）」指向此倉",
+                "&a✦ 在 ME 終端下單合成 → 自動驅動電弧高爐／組裝線／煉金槽並行加工 → 成品自動回 ME！",
+                "&8上排 9 格為進料 INSERT 槽、下排 9 格為成品 WITHDRAW 槽"
+        );
+        applyItemModel(mePatStack, "modular/hatch_me_pattern");
+        new MEPatternHatchBlock(group, mePatStack, new ItemStack[]{
+                SlimefunItems.REINFORCED_ALLOY_INGOT, mePattern, SlimefunItems.REINFORCED_ALLOY_INGOT,
+                casingStack, allocator, casingStack,
+                SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.REINFORCED_ALLOY_INGOT
+        }).register(plugin);
+    }
+
+    private static ItemStack slimeAEOrFallback(String slimeAEId, ItemStack fallback) {
+        ItemStack found = SlimeAEBridge.createSlimeAEItem(slimeAEId, 1);
+        return found != null ? found : fallback;
     }
 
     private void applyOptionalItemModel(ItemStack stack, String modelPath) {
@@ -639,6 +715,72 @@ public final class ModularSlimefunRegistry {
                 if (player.isSneaking()) return;
                 event.cancel();
                 manager.handleControllerInteract(player, opt.get());
+            });
+        }
+    }
+
+    private final class MEPatternHatchBlock extends SlimefunItem {
+        private MEPatternHatchBlock(ItemGroup group, SlimefunItemStack item, ItemStack[] recipe) {
+            super(group, item, RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
+
+            new BlockMenuPreset(ModularModels.ME_PATTERN_HATCH_ID, "&3&l⚡ ME 樣板聯動倉 &8(INSERT / WITHDRAW)") {
+                @Override
+                public void init() {
+                    ItemStack sep = ChestMenuUtils.getBackground();
+                    for (int s : ME_PATTERN_BORDER_SLOTS) {
+                        addItem(s, sep, ChestMenuUtils.getEmptyClickHandler());
+                    }
+                    ItemStack info = new ItemStack(Material.CYAN_STAINED_GLASS_PANE);
+                    ItemMeta meta = info.getItemMeta();
+                    if (meta != null) {
+                        meta.displayName(com.kubryan.sfutilitybridge.gui.BaseMenu.colorizeItemText("&b&l⚡ SlimeAE 樣板自動合成橋接"));
+                        meta.lore(List.of(
+                                "&7上排 9 格（0～8）：&aINSERT 進料槽（CookingAllocator 發料）",
+                                "&7下排 9 格（18～26）：&dWITHDRAW 成品槽（自動回收至 ME 網）",
+                                "&8不需於主控台預設記憶槽，自動匹配該廠房全部合法配方！"
+                        ).stream().map(com.kubryan.sfutilitybridge.gui.BaseMenu::colorizeItemText).toList());
+                        info.setItemMeta(meta);
+                    }
+                    addItem(13, info, ChestMenuUtils.getEmptyClickHandler());
+                }
+
+                @Override
+                public boolean canOpen(@NotNull Block b, @NotNull Player p) {
+                    ModularHatchRecord h = manager.getHatch(ModularModels.blockKey(b.getWorld().getName(), b.getX(), b.getY(), b.getZ()));
+                    return h == null || manager.canOperate(p, h.ownerUuid(), b.getLocation());
+                }
+
+                @Override
+                public int[] getSlotsAccessedByItemTransport(ItemTransportFlow flow) {
+                    return flow == ItemTransportFlow.INSERT ? ME_PATTERN_INPUT_SLOTS : ME_PATTERN_OUTPUT_SLOTS;
+                }
+            };
+
+            addItemHandler(new BlockPlaceHandler(false) {
+                @Override
+                public void onPlayerPlace(@NotNull BlockPlaceEvent event) {
+                    if (!manager.canPlaceHatch(event.getPlayer(), event.getBlockPlaced())) {
+                        event.setCancelled(true);
+                        return;
+                    }
+                    manager.handleHatchPlaced(event.getPlayer(), event.getBlockPlaced(), HatchKind.ME_PATTERN_HATCH, HatchTier.T3);
+                }
+            });
+
+            addItemHandler(new BlockBreakHandler(false, false) {
+                @Override
+                public void onPlayerBreak(@NotNull BlockBreakEvent event, @NotNull ItemStack broken, @NotNull List<ItemStack> drops) {
+                    if (!manager.canBreakHatch(event.getPlayer(), event.getBlock())) {
+                        event.setCancelled(true);
+                        return;
+                    }
+                    BlockMenu menu = BlockStorage.getInventory(event.getBlock());
+                    if (menu != null) {
+                        menu.dropItems(event.getBlock().getLocation(), ME_PATTERN_INPUT_SLOTS);
+                        menu.dropItems(event.getBlock().getLocation(), ME_PATTERN_OUTPUT_SLOTS);
+                    }
+                    manager.handleHatchBroken(event.getBlock(), event.getPlayer());
+                }
             });
         }
     }

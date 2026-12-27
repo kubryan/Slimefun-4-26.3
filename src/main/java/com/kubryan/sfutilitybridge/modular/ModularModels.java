@@ -66,6 +66,10 @@ public final class ModularModels {
     public static final String FLUID_HATCH_T2 = "SFU_MM_FLUID_HATCH_T2";
     public static final String FLUID_HATCH_T3 = "SFU_MM_FLUID_HATCH_T3";
 
+    public static final String ME_INPUT_HATCH_ID = "SFU_MM_ME_INPUT_HATCH";
+    public static final String ME_OUTPUT_HATCH_ID = "SFU_MM_ME_OUTPUT_HATCH";
+    public static final String ME_PATTERN_HATCH_ID = "SFU_MM_ME_PATTERN_HATCH";
+
     public static final int RECIPE_MEMORY_SLOTS = 9;
     public static final int MAX_PARALLEL_HATCHES = 1;
     public static final int MAX_CRUSHER_COMBINED_MULTIPLIER = 16;
@@ -161,7 +165,10 @@ public final class ModularModels {
         OUTPUT_BUS("物品輸出倉"),
         ENERGY_HATCH("能源輸入倉"),
         PARALLEL_HATCH("並行控制倉"),
-        FLUID_HATCH("流體／觸媒倉");
+        FLUID_HATCH("流體／觸媒倉"),
+        ME_INPUT_HATCH("ME 輸入倉"),
+        ME_OUTPUT_HATCH("ME 輸出倉"),
+        ME_PATTERN_HATCH("ME 樣板聯動倉");
 
         private final String displayName;
 
@@ -263,6 +270,9 @@ public final class ModularModels {
             case FLUID_HATCH_T1 -> new HatchSpec(HatchKind.FLUID_HATCH, HatchTier.T1, FLUID_HATCH_T1);
             case FLUID_HATCH_T2 -> new HatchSpec(HatchKind.FLUID_HATCH, HatchTier.T2, FLUID_HATCH_T2);
             case FLUID_HATCH_T3 -> new HatchSpec(HatchKind.FLUID_HATCH, HatchTier.T3, FLUID_HATCH_T3);
+            case ME_INPUT_HATCH_ID -> new HatchSpec(HatchKind.ME_INPUT_HATCH, HatchTier.T3, ME_INPUT_HATCH_ID);
+            case ME_OUTPUT_HATCH_ID -> new HatchSpec(HatchKind.ME_OUTPUT_HATCH, HatchTier.T3, ME_OUTPUT_HATCH_ID);
+            case ME_PATTERN_HATCH_ID -> new HatchSpec(HatchKind.ME_PATTERN_HATCH, HatchTier.T3, ME_PATTERN_HATCH_ID);
             default -> null;
         };
     }
@@ -274,6 +284,9 @@ public final class ModularModels {
             case ENERGY_HATCH -> switch (tier) { case T1 -> ENERGY_HATCH_T1; case T2 -> ENERGY_HATCH_T2; case T3 -> ENERGY_HATCH_T3; };
             case PARALLEL_HATCH -> switch (tier) { case T1 -> PARALLEL_HATCH_T1; case T2 -> PARALLEL_HATCH_T2; case T3 -> PARALLEL_HATCH_T3; };
             case FLUID_HATCH -> switch (tier) { case T1 -> FLUID_HATCH_T1; case T2 -> FLUID_HATCH_T2; case T3 -> FLUID_HATCH_T3; };
+            case ME_INPUT_HATCH -> ME_INPUT_HATCH_ID;
+            case ME_OUTPUT_HATCH -> ME_OUTPUT_HATCH_ID;
+            case ME_PATTERN_HATCH -> ME_PATTERN_HATCH_ID;
         };
     }
 
