@@ -72,9 +72,11 @@ public final class ModularRecipePickerMenu extends BaseMenu {
         slotRecipes.clear();
         slotActions.clear();
 
-        List<ModularRecipe> fullPool = (record.machineType() == MachineType.ASSEMBLY_LINE)
-                ? manager.recipeBridge().getRecipesForAssemblyCore(record.detectedCoreKind(), record.detectedAddonCoreId())
-                : manager.recipeBridge().getAlchemyRecipes();
+        List<ModularRecipe> fullPool = switch (record.machineType()) {
+            case ASSEMBLY_LINE -> manager.recipeBridge().getRecipesForAssemblyCore(record.detectedCoreKind(), record.detectedAddonCoreId());
+            case ALCHEMY_VAT -> manager.recipeBridge().getAlchemyRecipes();
+            case BLAST_FURNACE -> manager.recipeBridge().getBlastFurnaceRecipes();
+        };
 
         Set<String> cats = new LinkedHashSet<>();
         for (ModularRecipe r : fullPool) {
@@ -93,8 +95,7 @@ public final class ModularRecipePickerMenu extends BaseMenu {
         if (page >= totalPages) page = totalPages - 1;
         if (page < 0) page = 0;
 
-        boolean enforceResearch = (record.machineType() == MachineType.ASSEMBLY_LINE)
-                ? manager.isAssemblyEnforceResearch() : manager.isAlchemyEnforceResearch();
+        boolean enforceResearch = manager.isEnforceResearchFor(record.machineType());
 
         int start = page * PAGE_SIZE;
         int end = Math.min(filtered.size(), start + PAGE_SIZE);
@@ -175,8 +176,7 @@ public final class ModularRecipePickerMenu extends BaseMenu {
         int raw = event.getRawSlot();
         ModularRecipe picked = slotRecipes.get(raw);
         if (picked != null) {
-            boolean enforce = (record.machineType() == MachineType.ASSEMBLY_LINE)
-                    ? manager.isAssemblyEnforceResearch() : manager.isAlchemyEnforceResearch();
+            boolean enforce = manager.isEnforceResearchFor(record.machineType());
             if (!manager.recipeBridge().isResearchUnlocked(viewer, picked, enforce)) {
                 playErrorSound(viewer);
                 viewer.sendActionBar(colorizeItemText("&c尚未解鎖「" + picked.displayName() + "」的 Slimefun 研究！"));

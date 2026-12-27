@@ -70,3 +70,34 @@ modular-machinery:
     # 禁止自動化的擴充插件名稱黑名單
     disabled-addons:
       - SlimefunLuckyBlocks
+
+  # 旗艦 4：5×5×5 煙囪式工業電弧高爐設定（選配流體倉灌岩漿 1.5× 高溫助燃）
+  blast-furnace:
+    # 1× 基礎每秒耗電（J/s）
+    base-energy-per-sec: 1920
+    # 1× 基礎單次合金／熔煉秒數（岩漿助燃時縮短為 ceil(秒數 / 1.5)）
+    base-smelt-seconds: 6
+    # 每批高溫助燃消耗岩漿量（mB，並行倍率 p 則消耗 p × 此值；無岩漿自動切回純電 1.0× 不停機）
+    lava-boost-mb-per-batch: 100
+    # 強制檢查操作者已解鎖該合金之 Slimefun 研究
+    enforce-research: true
+    # 產線開關
+    enable-slimefun-smeltery: true
+    enable-addon-alloying: true
+    enable-vanilla-smelting: true
+    # 禁止自動化的 Slimefun ID 或材質黑名單
+    disabled-recipe-ids: []
+    disabled-addons:
+      - SlimefunLuckyBlocks
+
+  # Mekanism 風格成型整體化 ＋ 附加材質包混合 3D 工業裝甲覆膜
+  resourcepack-shell:
+    # 成型後是否啟用附加材質包 3D 無縫裝甲框、動態狀態燈條與倉室 I/O 面板貼皮
+    enabled: true
+    # 給本機手動套用材質包（未透過伺服器推送）之 Java 玩家強制顯示覆膜（預設 false：僅對伺服器驗證已載入 SFU 材質包的 Java 玩家顯示，零紫黑方塊）
+    force-show-java: false
+    # 是否同步於背包與 Slimefun 指南書套用 sfutilitybridge:modular/* 客製像素模型（重新打包並上傳新版 SFUtilityBridge-Pack.zip 後改為 true 即可啟用）
+    apply-item-models: false
+    # 成型瞬間是否播放 Mekanism 風格外框粒子掃描與低沉上電音效
+    formation-fx: true
+

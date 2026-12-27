@@ -263,7 +263,7 @@ public final class SfuResearchRegistry {
                 new ResearchSpec(
                         "modular_industry_basic",
                         850024,
-                        "模塊化工業基礎（外殼、T1 倉室、組裝線與煉金槽）",
+                        "模塊化工業基礎（外殼、T1 倉室、組裝線、煉金槽與電弧高爐）",
                         18,
                         List.of(
                                 ModularModels.CASING_ID,
@@ -275,7 +275,9 @@ public final class SfuResearchRegistry {
                                 ModularModels.ASSEMBLY_CONTROLLER_ID,
                                 ModularModels.ASSEMBLY_RIG_ID,
                                 ModularModels.ALCHEMY_CONTROLLER_ID,
-                                ModularModels.ALCHEMY_RIG_ID
+                                ModularModels.ALCHEMY_RIG_ID,
+                                ModularModels.BLAST_FURNACE_CONTROLLER_ID,
+                                ModularModels.BLAST_FURNACE_RIG_ID
                         )
                 ),
                 new ResearchSpec(

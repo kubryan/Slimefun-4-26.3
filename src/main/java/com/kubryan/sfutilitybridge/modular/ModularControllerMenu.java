@@ -47,9 +47,11 @@ public final class ModularControllerMenu extends BaseMenu {
                 plugin,
                 viewer,
                 "gui.modular-controller",
-                record.machineType() == MachineType.ASSEMBLY_LINE
-                        ? "&8&l「&b🤖 自動組裝線&8&l」 &8▸ &f模塊化主控台"
-                        : "&8&l「&d⚗ 工業煉金發酵槽&8&l」 &8▸ &f模塊化主控台",
+                switch (record.machineType()) {
+                    case ASSEMBLY_LINE -> "&8&l「&b🤖 自動組裝線&8&l」 &8▸ &f模塊化主控台";
+                    case ALCHEMY_VAT -> "&8&l「&d⚗ 工業煉金發酵槽&8&l」 &8▸ &f模塊化主控台";
+                    case BLAST_FURNACE -> "&8&l「&6🔥 工業電弧高爐&8&l」 &8▸ &f模塊化主控台";
+                },
                 54
         );
         this.manager = manager;
@@ -76,8 +78,11 @@ public final class ModularControllerMenu extends BaseMenu {
     protected void setupItems() {
         slotActions.clear();
         ItemStack frame = buildPane(Material.BLACK_STAINED_GLASS_PANE, " ");
-        Material accentMat = record.machineType() == MachineType.ASSEMBLY_LINE
-                ? Material.CYAN_STAINED_GLASS_PANE : Material.PURPLE_STAINED_GLASS_PANE;
+        Material accentMat = switch (record.machineType()) {
+            case ASSEMBLY_LINE -> Material.CYAN_STAINED_GLASS_PANE;
+            case ALCHEMY_VAT -> Material.PURPLE_STAINED_GLASS_PANE;
+            case BLAST_FURNACE -> Material.ORANGE_STAINED_GLASS_PANE;
+        };
         ItemStack accent = buildPane(accentMat, " ");
         for (int i = 0; i < 54; i++) {
             boolean edge = i < 9 || i >= 45;
@@ -89,11 +94,15 @@ public final class ModularControllerMenu extends BaseMenu {
         dash.add("&7運行狀態：" + record.status().badge());
         if (record.machineType() == MachineType.ASSEMBLY_LINE) {
             dash.add("&7中央核心：&b" + manager.formatCoreDisplay(record));
+        } else if (record.machineType() == MachineType.BLAST_FURNACE) {
+            dash.add("&7熱源模式：" + (record.isActiveLavaBoosted()
+                    ? "&6&l🔥 岩漿高溫助燃（1.5× 加速中）"
+                    : "&e⚡ 純電電弧熔煉（1.0×，可選裝流體倉灌岩漿提速）"));
         }
         dash.add("&7綁定倉室：&a輸入 " + record.cachedInputBusCount()
                 + " &8｜ &6輸出 " + record.cachedOutputBusCount()
                 + " &8｜ &e能源 " + record.cachedEnergyHatchCount()
-                + (record.machineType() == MachineType.ALCHEMY_VAT
+                + (record.machineType() == MachineType.ALCHEMY_VAT || record.cachedFluidHatchCount() > 0
                 ? " &8｜ &9流體 " + record.cachedFluidHatchCount() : ""));
         dash.add("&7電網蓄電：&e" + record.cachedEnergyStored() + " &8/ &7" + record.cachedEnergyCapacity()
                 + " J &8（上限 " + (record.cachedEnergyMaxInputPerSec() / 20) + " J/t）");
@@ -364,8 +373,7 @@ public final class ModularControllerMenu extends BaseMenu {
             return;
         }
 
-        boolean enforce = (record.machineType() == MachineType.ASSEMBLY_LINE)
-                ? manager.isAssemblyEnforceResearch() : manager.isAlchemyEnforceResearch();
+        boolean enforce = manager.isEnforceResearchFor(record.machineType());
         if (!manager.recipeBridge().isResearchUnlocked(viewer, found, enforce)) {
             viewer.sendActionBar(colorizeItemText("&c尚未解鎖「" + found.displayName() + "」的 Slimefun 研究！"));
             playErrorSound(viewer);

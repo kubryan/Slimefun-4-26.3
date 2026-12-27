@@ -92,6 +92,11 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
     private volatile boolean assemblyAllowAddonCore = true;
     private volatile boolean assemblyAllowElectricCore = true;
     private volatile boolean alchemyEnforceResearch = true;
+    private volatile boolean blastEnforceResearch = true;
+    private volatile int blastLavaBoostMbPerBatch = ModularModels.DEFAULT_LAVA_BOOST_MB_PER_BATCH;
+    private volatile boolean resourcePackShellEnabled = true;
+    private volatile boolean resourcePackShellForceJava = false;
+    private volatile boolean resourcePackFormationFx = true;
 
     private BukkitTask mainTask;
     private long loopCounter = 0L;
@@ -118,6 +123,15 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
     public double getDurationMultiplier() { return durationMultiplier; }
     public boolean isAssemblyEnforceResearch() { return assemblyEnforceResearch; }
     public boolean isAlchemyEnforceResearch() { return alchemyEnforceResearch; }
+    public boolean isBlastEnforceResearch() { return blastEnforceResearch; }
+    public int getBlastLavaBoostMbPerBatch() { return blastLavaBoostMbPerBatch; }
+    public boolean isEnforceResearchFor(MachineType type) {
+        return switch (type) {
+            case ASSEMBLY_LINE -> assemblyEnforceResearch;
+            case ALCHEMY_VAT -> alchemyEnforceResearch;
+            case BLAST_FURNACE -> blastEnforceResearch;
+        };
+    }
     public ModularRecipeBridge recipeBridge() { return recipeBridge; }
     public ModularSlimefunRegistry slimefunRegistry() { return slimefunRegistry; }
 
@@ -167,6 +181,11 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
         this.assemblyAllowAddonCore = cfg.getBoolean("modular-machinery.assembly.allow-addon-single-block-cores", true);
         this.assemblyAllowElectricCore = cfg.getBoolean("modular-machinery.assembly.allow-electric-machine-cores", true);
         this.alchemyEnforceResearch = cfg.getBoolean("modular-machinery.alchemy.enforce-research", true);
+        this.blastEnforceResearch = cfg.getBoolean("modular-machinery.blast-furnace.enforce-research", true);
+        this.blastLavaBoostMbPerBatch = Math.clamp(cfg.getInt("modular-machinery.blast-furnace.lava-boost-mb-per-batch", ModularModels.DEFAULT_LAVA_BOOST_MB_PER_BATCH), 10, 2000);
+        this.resourcePackShellEnabled = cfg.getBoolean("modular-machinery.resourcepack-shell.enabled", true);
+        this.resourcePackShellForceJava = cfg.getBoolean("modular-machinery.resourcepack-shell.force-show-java", false);
+        this.resourcePackFormationFx = cfg.getBoolean("modular-machinery.resourcepack-shell.formation-fx", true);
 
         if (plugin.isEnabled()) {
             recipeBridge.rebuildFromRegistry();
@@ -524,6 +543,8 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
         }
 
         if (!scan.valid()) {
+            rec.setFormedLastScan(false);
+            rec.setActiveLavaBoosted(false);
             rec.setBoundHatchKeys(List.of());
             rec.setCachedHatchCounts(0, 0, 0, 0);
             rec.setCachedParallelMultiplier(1);
@@ -533,6 +554,8 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
             return;
         }
 
+        boolean newlyFormed = !rec.wasFormedLastScan();
+        rec.setFormedLastScan(true);
         for (ModularHatchRecord h : scan.boundHatches()) {
             h.bindTo(rec.blockKey());
         }
@@ -543,6 +566,9 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
         rec.setStructureError(null, null);
         if (rec.status() == MachineStatus.INVALID_STRUCTURE || rec.status() == MachineStatus.HATCH_CONFLICT) {
             rec.setStatus(MachineStatus.IDLE);
+        }
+        if (newlyFormed && resourcePackFormationFx && controllerBlock.getWorld() != null) {
+            renderer.playFormationBurst(rec, controllerBlock.getWorld());
         }
     }
 
@@ -752,7 +778,16 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
                 if (active != null) preview = active.outputTemplate();
             }
             FluidVisualInfo fvi = summarizePrimaryFluid(rec);
-            renderer.updateVisual(rec, world, hasViewer, allowAmbientEffects, preview, fvi.fluid(), fvi.fillRatio());
+            List<ModularHatchRecord> liveBound = new ArrayList<>();
+            for (String hk : rec.boundHatchKeys()) {
+                ModularHatchRecord bh = hatches.get(hk);
+                if (bh != null) liveBound.add(bh);
+            }
+            renderer.updateVisual(
+                    rec, world, hasViewer, allowAmbientEffects, preview,
+                    fvi.fluid(), fvi.fillRatio(), liveBound,
+                    resourcePackShellEnabled, resourcePackShellForceJava, radiusSq
+            );
         }
 
         if (doSave) {
@@ -866,6 +901,7 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
                 long producedItems = enqueueRecipeOutputs(rec, active, producedBatches);
                 rec.addTotalCrafted(producedItems);
                 rec.clearActiveJob();
+                rec.setActiveLavaBoosted(false);
                 if (!flushPendingOutputs(rec, outputBuses)) {
                     rec.setStatus(MachineStatus.OUTPUT_FULL);
                 } else {
@@ -947,17 +983,29 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
                 continue;
             }
 
-            // 原子扣料與扣流體
+            // 原子扣料與扣流體（高爐選配岩漿 1.5× 高溫助燃：無岩漿自動維持 1.0× 純電不停機）
             if (!recipeBridge.consumeIngredientsAtomic(inputBuses, recipe, effParallel)) {
                 continue;
             }
+            boolean lavaBoosted = false;
             if (rec.machineType() == MachineType.ALCHEMY_VAT
                     && recipe.requiredFluid() != FluidType.EMPTY && recipe.requiredFluidMb() > 0) {
                 recipeBridge.consumeFluidAtomic(fluidHatches, recipe.requiredFluid(), recipe.requiredFluidMb() * effParallel);
+            } else if (rec.machineType() == MachineType.BLAST_FURNACE && !fluidHatches.isEmpty()) {
+                int lavaNeed = blastLavaBoostMbPerBatch * effParallel;
+                if (recipeBridge.getTotalFluidMb(fluidHatches, FluidType.LAVA) >= lavaNeed
+                        && recipeBridge.consumeFluidAtomic(fluidHatches, FluidType.LAVA, lavaNeed)) {
+                    lavaBoosted = true;
+                }
             }
 
-            int duration = Math.max(1, (int) Math.round(recipe.durationSeconds() * durationMultiplier));
-            rec.startJob(recipe.recipeId(), recipe.displayName(), effParallel, duration, recipe.liquidColorRgb());
+            int baseDur = Math.max(1, (int) Math.round(recipe.durationSeconds() * durationMultiplier));
+            int duration = (rec.machineType() == MachineType.BLAST_FURNACE)
+                    ? ModularModels.computeBlastFurnaceDuration(baseDur, lavaBoosted)
+                    : baseDur;
+            rec.setActiveLavaBoosted(lavaBoosted);
+            rec.startJob(recipe.recipeId(), recipe.displayName(), effParallel, duration,
+                    lavaBoosted ? 0xFEF08A : recipe.liquidColorRgb());
             rec.advanceProgressSeconds(1);
             rec.setStatus(MachineStatus.RUNNING);
 
@@ -966,6 +1014,7 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
                 long producedItems = enqueueRecipeOutputs(rec, recipe, effParallel);
                 rec.addTotalCrafted(producedItems);
                 rec.clearActiveJob();
+                rec.setActiveLavaBoosted(false);
                 if (!flushPendingOutputs(rec, outputBuses)) {
                     rec.setStatus(MachineStatus.OUTPUT_FULL);
                 }
@@ -1004,7 +1053,7 @@ public final class ModularMachineryManager implements Listener, BridgeModule {
 
     public boolean isRecipeAllowedOnMachine(ModularMachineRecord rec, ModularRecipe recipe) {
         if (rec.machineType() != recipe.machineType()) return false;
-        if (rec.machineType() == MachineType.ALCHEMY_VAT) return true;
+        if (rec.machineType() == MachineType.ALCHEMY_VAT || rec.machineType() == MachineType.BLAST_FURNACE) return true;
         String scope = switch (rec.detectedCoreKind()) {
             case ADDON_SINGLE_BLOCK -> "ADDON:" + (rec.detectedAddonCoreId() == null ? "" : rec.detectedAddonCoreId());
             case ELECTRIC_MACHINE -> "ELECTRIC:" + (rec.detectedAddonCoreId() == null ? "" : rec.detectedAddonCoreId());

@@ -43,11 +43,13 @@ final class BedrockModularForms {
                 .append("§7狀態：").append(toSection(rec.status().badge())).append("\n");
         if (rec.machineType() == MachineType.ASSEMBLY_LINE) {
             content.append("§7中央核心：§b").append(mgr.formatCoreDisplay(rec)).append("\n");
+        } else if (rec.machineType() == MachineType.BLAST_FURNACE) {
+            content.append("§7熱源：").append(rec.isActiveLavaBoosted() ? "§6🔥 岩漿助燃 (1.5×)" : "§e⚡ 純電熔煉 (1.0×)").append("\n");
         }
         content.append("§7倉室：§a進 ").append(rec.cachedInputBusCount())
                 .append(" §8｜ §6出 ").append(rec.cachedOutputBusCount())
                 .append(" §8｜ §e電 ").append(rec.cachedEnergyHatchCount());
-        if (rec.machineType() == MachineType.ALCHEMY_VAT) {
+        if (rec.machineType() == MachineType.ALCHEMY_VAT || rec.cachedFluidHatchCount() > 0) {
             content.append(" §8｜ §9流 ").append(rec.cachedFluidHatchCount());
         }
         content.append("\n§7電量：§e").append(rec.cachedEnergyStored()).append(" / ").append(rec.cachedEnergyCapacity())

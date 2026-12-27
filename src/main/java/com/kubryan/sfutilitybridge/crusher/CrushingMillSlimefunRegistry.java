@@ -159,8 +159,8 @@ public final class CrushingMillSlimefunRegistry {
                 RecipeType.ENHANCED_CRAFTING_TABLE,
                 new ItemStack[]{
                         SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ELECTRIC_MOTOR, SlimefunItems.REINFORCED_ALLOY_INGOT,
-                        SlimefunItems.STEEL_INGOT, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.STEEL_INGOT,
-                        SlimefunItems.CARBON_CHUNK, new ItemStack(Material.GRINDSTONE), SlimefunItems.CARBON_CHUNK
+                        SlimefunItems.STEEL_INGOT, SlimefunItems.ELECTRIC_ORE_GRINDER, SlimefunItems.STEEL_INGOT,
+                        SlimefunItems.CARBON_CHUNK, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.CARBON_CHUNK
                 }
         );
         this.coreBlock.register(plugin);

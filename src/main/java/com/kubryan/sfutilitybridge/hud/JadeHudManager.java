@@ -1046,9 +1046,12 @@ public class JadeHudManager implements Listener {
                 String jobPart = ctrl.hasActiveJob()
                         ? (" &8| &f" + ctrl.activeRecipeName() + " &a" + ctrl.progressSeconds() + "/" + ctrl.targetSeconds() + "s")
                         : "";
+                String boostPart = (ctrl.machineType() == com.kubryan.sfutilitybridge.modular.ModularModels.MachineType.BLAST_FURNACE
+                        && ctrl.isActiveLavaBoosted()) ? " &8| &6🔥1.5×助燃" : "";
                 title = title.append(BaseMenu.colorizeItemText(
                         " &8| " + ctrl.status().badge()
                                 + " &8| &d" + ctrl.cachedParallelMultiplier() + "×"
+                                + boostPart
                                 + " &8| &e⚡ " + formatEnergy(ctrl.cachedEnergyStored()) + "&7/&e" + formatEnergy(ctrl.cachedEnergyCapacity()) + " J"
                                 + jobPart
                 ));

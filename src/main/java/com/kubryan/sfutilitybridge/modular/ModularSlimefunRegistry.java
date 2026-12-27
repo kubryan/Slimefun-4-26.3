@@ -20,11 +20,13 @@ import io.github.thebusybiscuit.slimefun4.core.networks.energy.EnergyNetComponen
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.EnumMap;
@@ -81,15 +83,16 @@ public final class ModularSlimefunRegistry {
                 SfuGuideCategoryRegistry.SfuSubCategory.HEAVY_INDUSTRY
         );
 
-        // ===== 1. 共用結構骨架（一次合成 8 塊，讓 2 人服電力前期順手蓋廠房） =====
+        // ===== 1. 共用結構骨架（一次合成 8 塊） =====
         SlimefunItemStack casingStack = new SlimefunItemStack(
                 ModularModels.CASING_ID,
                 Material.DEEPSLATE_TILES,
                 "&7&l🧱 工業機械外殼",
                 "&7SFU 模塊化工業機械系統共用外牆方塊",
-                "&7適用於自動組裝線、煉金發酵槽與重型粉碎磨坊底座",
+                "&7適用於自動組裝線、煉金發酵槽、電弧高爐與重型粉碎磨坊底座",
                 "&a✦ 廠房非四角柱位置的任意外殼皆可自由換裝倉室"
         );
+        applyOptionalItemModel(casingStack, "modular/casing");
         new SlimefunItem(
                 group, casingStack, RecipeType.ENHANCED_CRAFTING_TABLE,
                 new ItemStack[]{
@@ -105,9 +108,10 @@ public final class ModularSlimefunRegistry {
                 Material.LIGHT_GRAY_STAINED_GLASS,
                 "&b&l🪟 強化工業觀察玻璃",
                 "&7SFU 模塊化無塵觀察窗方塊",
-                "&7透視內部核心工作台、3D 機械臂與變色液面動畫",
+                "&7透視內部核心工作台、3D 機械臂、變色液面與熔融鐵水池",
                 "&7同時隔絕誤觸內部黏液工作台"
         );
+        applyOptionalItemModel(glassStack, "modular/glass");
         new SlimefunItem(
                 group, glassStack, RecipeType.ENHANCED_CRAFTING_TABLE,
                 new ItemStack[]{
@@ -118,106 +122,106 @@ public final class ModularSlimefunRegistry {
                 new SlimefunItemStack(glassStack, 8)
         ).register(plugin);
 
-        // ===== 2. 物品輸入倉 T1 / T2 / T3 =====
-        registerBusHatch(group, HatchKind.INPUT_BUS, HatchTier.T1, Material.CHEST,
+        // ===== 2. 物品輸入倉 T1 / T2 / T3（對齊 Slimefun 原版貨運節點／馬達／總管） =====
+        registerBusHatch(group, HatchKind.INPUT_BUS, HatchTier.T1, Material.CHEST, "modular/hatch_input",
                 "&a&l📥 物品輸入倉 &8[T1 基礎]",
                 new String[]{
-                        "&7模塊化通用倉室：&f9 格&7進料暫存",
+                        "&7模塊化通用倉室：&f9 格&7進料暫存（前置：Slimefun 貨運輸入節點）",
                         "&7可手動放料、接漏斗，或自動抽取旁貼箱子／蓬鬆木桶／無盡儲存",
                         "&8右鍵開啟倉室介面；任意外殼槽位皆可安裝"
                 },
                 new ItemStack[]{
-                        casingStack, new ItemStack(Material.HOPPER), casingStack,
+                        casingStack, SlimefunItems.CARGO_INPUT_NODE, casingStack,
                         new ItemStack(Material.CHEST), SlimefunItems.BASIC_CIRCUIT_BOARD, new ItemStack(Material.CHEST),
                         casingStack, SlimefunItems.STEEL_INGOT, casingStack
                 });
 
         SlimefunItemStack inBusT1Ref = new SlimefunItemStack(ModularModels.INPUT_BUS_T1, Material.CHEST, "&a&l📥 物品輸入倉 &8[T1 基礎]");
-        registerBusHatch(group, HatchKind.INPUT_BUS, HatchTier.T2, Material.CHEST,
+        registerBusHatch(group, HatchKind.INPUT_BUS, HatchTier.T2, Material.CHEST, "modular/hatch_input",
                 "&b&l📥 物品輸入倉 &8[T2 進階]",
                 new String[]{
-                        "&7模塊化通用倉室：&f18 格&7進料暫存",
+                        "&7模塊化通用倉室：&f18 格&7進料暫存（前置：貨運馬達）",
                         "&7自動抽取旁貼原版箱／蓬鬆木桶／無盡儲存／量子儲存",
                         "&8直接替換原外殼或 T1 倉室，不需拆廠"
                 },
                 new ItemStack[]{
-                        SlimefunItems.HARDENED_METAL_INGOT, new ItemStack(Material.HOPPER), SlimefunItems.HARDENED_METAL_INGOT,
+                        SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.CARGO_MOTOR, SlimefunItems.HARDENED_METAL_INGOT,
                         new ItemStack(Material.CHEST), inBusT1Ref, new ItemStack(Material.CHEST),
                         SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.HARDENED_METAL_INGOT
                 });
 
         SlimefunItemStack inBusT2Ref = new SlimefunItemStack(ModularModels.INPUT_BUS_T2, Material.CHEST, "&b&l📥 物品輸入倉 &8[T2 進階]");
-        registerBusHatch(group, HatchKind.INPUT_BUS, HatchTier.T3, Material.ENDER_CHEST,
+        registerBusHatch(group, HatchKind.INPUT_BUS, HatchTier.T3, Material.ENDER_CHEST, "modular/hatch_input",
                 "&d&l📥 物品輸入倉 &8[T3 終局]",
                 new String[]{
-                        "&7模塊化通用倉室：&f27 格&7大容量進料暫存",
+                        "&7模塊化通用倉室：&f27 格&7大容量進料暫存（前置：貨運總管）",
                         "&7自動抽取旁貼大型儲物端點，滿足終局多配方並行",
                         "&8直接替換原倉室原地升級"
                 },
                 new ItemStack[]{
-                        SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ELECTRO_MAGNET, SlimefunItems.REINFORCED_ALLOY_INGOT,
+                        SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.CARGO_MANAGER, SlimefunItems.REINFORCED_ALLOY_INGOT,
                         SlimefunItems.CARBON_CHUNK, inBusT2Ref, SlimefunItems.CARBON_CHUNK,
                         SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.REINFORCED_ALLOY_INGOT
                 });
 
-        // ===== 3. 物品輸出倉 T1 / T2 / T3 =====
-        registerBusHatch(group, HatchKind.OUTPUT_BUS, HatchTier.T1, Material.BARREL,
+        // ===== 3. 物品輸出倉 T1 / T2 / T3（對齊 Slimefun 原版輸出節點／進階輸出／貨運總管） =====
+        registerBusHatch(group, HatchKind.OUTPUT_BUS, HatchTier.T1, Material.BARREL, "modular/hatch_output",
                 "&6&l📤 物品輸出倉 &8[T1 基礎]",
                 new String[]{
-                        "&7模塊化通用倉室：&f9 格&7成品輸出",
+                        "&7模塊化通用倉室：&f9 格&7成品輸出（前置：Slimefun 貨運輸出節點）",
                         "&7自動四階段安全推送至旁貼原版箱／蓬鬆木桶／無盡儲存",
                         "&8滿倉時控制器安全暫停，絕不吞料或虛空銷毀"
                 },
                 new ItemStack[]{
                         casingStack, SlimefunItems.STEEL_INGOT, casingStack,
                         new ItemStack(Material.BARREL), SlimefunItems.BASIC_CIRCUIT_BOARD, new ItemStack(Material.BARREL),
-                        casingStack, new ItemStack(Material.HOPPER), casingStack
+                        casingStack, SlimefunItems.CARGO_OUTPUT_NODE, casingStack
                 });
 
         SlimefunItemStack outBusT1Ref = new SlimefunItemStack(ModularModels.OUTPUT_BUS_T1, Material.BARREL, "&6&l📤 物品輸出倉 &8[T1 基礎]");
-        registerBusHatch(group, HatchKind.OUTPUT_BUS, HatchTier.T2, Material.BARREL,
+        registerBusHatch(group, HatchKind.OUTPUT_BUS, HatchTier.T2, Material.BARREL, "modular/hatch_output",
                 "&e&l📤 物品輸出倉 &8[T2 進階]",
                 new String[]{
-                        "&7模塊化通用倉室：&f18 格&7成品輸出",
+                        "&7模塊化通用倉室：&f18 格&7成品輸出（前置：進階貨運輸出節點）",
                         "&7高速安全推送至旁貼蓬鬆木桶／無盡儲存／量子儲存",
                         "&8直接替換原外殼或 T1 倉室，不需拆廠"
                 },
                 new ItemStack[]{
                         SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.HARDENED_METAL_INGOT,
                         new ItemStack(Material.BARREL), outBusT1Ref, new ItemStack(Material.BARREL),
-                        SlimefunItems.HARDENED_METAL_INGOT, new ItemStack(Material.HOPPER), SlimefunItems.HARDENED_METAL_INGOT
+                        SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.CARGO_OUTPUT_NODE_2, SlimefunItems.HARDENED_METAL_INGOT
                 });
 
         SlimefunItemStack outBusT2Ref = new SlimefunItemStack(ModularModels.OUTPUT_BUS_T2, Material.BARREL, "&e&l📤 物品輸出倉 &8[T2 進階]");
-        registerBusHatch(group, HatchKind.OUTPUT_BUS, HatchTier.T3, Material.SHULKER_BOX,
+        registerBusHatch(group, HatchKind.OUTPUT_BUS, HatchTier.T3, Material.SHULKER_BOX, "modular/hatch_output",
                 "&c&l📤 物品輸出倉 &8[T3 終局]",
                 new String[]{
-                        "&7模塊化通用倉室：&f27 格&7大容量成品輸出",
+                        "&7模塊化通用倉室：&f27 格&7大容量成品輸出（前置：貨運總管）",
                         "&7高速安全推送至旁貼大型儲物端點",
                         "&8直接替換原倉室原地升級"
                 },
                 new ItemStack[]{
                         SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.REINFORCED_ALLOY_INGOT,
                         SlimefunItems.CARBON_CHUNK, outBusT2Ref, SlimefunItems.CARBON_CHUNK,
-                        SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ELECTRO_MAGNET, SlimefunItems.REINFORCED_ALLOY_INGOT
+                        SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.CARGO_MANAGER, SlimefunItems.REINFORCED_ALLOY_INGOT
                 });
 
-        // ===== 4. 能源輸入倉 T1 / T2 / T3（原生 EnergyNetComponent CONSUMER） =====
-        registerEnergyHatch(group, HatchTier.T1, Material.WAXED_COPPER_BULB,
+        // ===== 4. 能源輸入倉 T1 / T2 / T3（對齊能源連接器／各階電容／能源調節器） =====
+        registerEnergyHatch(group, HatchTier.T1, Material.WAXED_COPPER_BULB, "modular/hatch_energy",
                 "&e&l⚡ 能源輸入倉 &8[T1 低壓]",
                 new String[]{
                         "&7原生接入 Slimefun 電網、EcoPower 發電與磁通輸出點",
                         "&a✦ 蓄電容量：&f2,048 J &8｜ &a最大供電：&f256 J/t",
-                        "&7可並聯多顆能源倉累加供電上限"
+                        "&7前置：Slimefun 能源連接器＋小型電容；可並聯累加供電上限"
                 },
                 new ItemStack[]{
-                        casingStack, SlimefunItems.COPPER_INGOT, casingStack,
+                        casingStack, SlimefunItems.ENERGY_CONNECTOR, casingStack,
                         SlimefunItems.SMALL_CAPACITOR, SlimefunItems.BASIC_CIRCUIT_BOARD, SlimefunItems.SMALL_CAPACITOR,
                         casingStack, SlimefunItems.ELECTRIC_MOTOR, casingStack
                 });
 
         SlimefunItemStack enT1Ref = new SlimefunItemStack(ModularModels.ENERGY_HATCH_T1, Material.WAXED_COPPER_BULB, "&e&l⚡ 能源輸入倉 &8[T1 低壓]");
-        registerEnergyHatch(group, HatchTier.T2, Material.REDSTONE_LAMP,
+        registerEnergyHatch(group, HatchTier.T2, Material.REDSTONE_LAMP, "modular/hatch_energy",
                 "&6&l⚡ 能源輸入倉 &8[T2 中壓]",
                 new String[]{
                         "&7原生接入 Slimefun 電網與磁通輸出點",
@@ -227,39 +231,39 @@ public final class ModularSlimefunRegistry {
                 new ItemStack[]{
                         SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.MEDIUM_CAPACITOR, SlimefunItems.HARDENED_METAL_INGOT,
                         SlimefunItems.ADVANCED_CIRCUIT_BOARD, enT1Ref, SlimefunItems.ADVANCED_CIRCUIT_BOARD,
-                        SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.ELECTRIC_MOTOR, SlimefunItems.HARDENED_METAL_INGOT
+                        SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.ENERGY_CONNECTOR, SlimefunItems.HARDENED_METAL_INGOT
                 });
 
         SlimefunItemStack enT2Ref = new SlimefunItemStack(ModularModels.ENERGY_HATCH_T2, Material.REDSTONE_LAMP, "&6&l⚡ 能源輸入倉 &8[T2 中壓]");
-        registerEnergyHatch(group, HatchTier.T3, Material.SEA_LANTERN,
+        registerEnergyHatch(group, HatchTier.T3, Material.SEA_LANTERN, "modular/hatch_energy",
                 "&b&l⚡ 能源輸入倉 &8[T3 高壓]",
                 new String[]{
-                        "&7終局高壓電源接入倉（原生 EnergyNet + 磁通網路）",
+                        "&7終局高壓電源接入倉（前置：能源調節器＋大型電容）",
                         "&d✦ 蓄電容量：&f65,536 J &8｜ &d最大供電：&f4,096 J/t",
                         "&7專為 T3 8× 終局並行巨型工廠供電"
                 },
                 new ItemStack[]{
                         SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.BIG_CAPACITOR, SlimefunItems.REINFORCED_ALLOY_INGOT,
                         SlimefunItems.CARBON_CHUNK, enT2Ref, SlimefunItems.CARBON_CHUNK,
-                        SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ELECTRIC_MOTOR, SlimefunItems.REINFORCED_ALLOY_INGOT
+                        SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ENERGY_REGULATOR, SlimefunItems.REINFORCED_ALLOY_INGOT
                 });
 
-        // ===== 5. 並行控制倉 T1 / T2 / T3（單座限裝 1 個，非線性電費溢價） =====
-        registerParallelHatch(group, HatchTier.T1, Material.IRON_BLOCK,
+        // ===== 5. 並行控制倉 T1 / T2 / T3（對齊貨運馬達／中高階電容） =====
+        registerParallelHatch(group, HatchTier.T1, Material.IRON_BLOCK, "modular/hatch_parallel",
                 "&a&l⚙ 並行控制倉 &8[T1 · 2×]",
                 new String[]{
                         "&7單座工廠同時並行處理 &a2× &7組配方（單座限裝 1 個）",
                         "&c▪ 非線性熱損耗電係數：×2.2",
-                        "&7支援自動組裝線、煉金發酵槽與重型粉碎磨坊"
+                        "&7支援自動組裝線、煉金發酵槽、電弧高爐與重型粉碎磨坊"
                 },
                 new ItemStack[]{
-                        SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.ELECTRIC_MOTOR, SlimefunItems.HARDENED_METAL_INGOT,
+                        SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.CARGO_MOTOR, SlimefunItems.HARDENED_METAL_INGOT,
                         SlimefunItems.ADVANCED_CIRCUIT_BOARD, casingStack, SlimefunItems.ADVANCED_CIRCUIT_BOARD,
-                        SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.ELECTRO_MAGNET, SlimefunItems.HARDENED_METAL_INGOT
+                        SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.ELECTRIC_MOTOR, SlimefunItems.HARDENED_METAL_INGOT
                 });
 
         SlimefunItemStack parT1Ref = new SlimefunItemStack(ModularModels.PARALLEL_HATCH_T1, Material.IRON_BLOCK, "&a&l⚙ 並行控制倉 &8[T1 · 2×]");
-        registerParallelHatch(group, HatchTier.T2, Material.GOLD_BLOCK,
+        registerParallelHatch(group, HatchTier.T2, Material.GOLD_BLOCK, "modular/hatch_parallel",
                 "&e&l⚙ 並行控制倉 &8[T2 · 4×]",
                 new String[]{
                         "&7單座工廠同時並行處理 &e4× &7組配方（單座限裝 1 個）",
@@ -267,13 +271,13 @@ public final class ModularSlimefunRegistry {
                         "&7取代滿地堆疊 4 台單方塊機器，省空間且零卡服"
                 },
                 new ItemStack[]{
-                        SlimefunItems.DAMASCUS_STEEL_INGOT, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.DAMASCUS_STEEL_INGOT,
-                        SlimefunItems.ELECTRO_MAGNET, parT1Ref, SlimefunItems.ELECTRO_MAGNET,
+                        SlimefunItems.DAMASCUS_STEEL_INGOT, SlimefunItems.CARGO_MOTOR, SlimefunItems.DAMASCUS_STEEL_INGOT,
+                        SlimefunItems.ADVANCED_CIRCUIT_BOARD, parT1Ref, SlimefunItems.ADVANCED_CIRCUIT_BOARD,
                         SlimefunItems.DAMASCUS_STEEL_INGOT, SlimefunItems.MEDIUM_CAPACITOR, SlimefunItems.DAMASCUS_STEEL_INGOT
                 });
 
         SlimefunItemStack parT2Ref = new SlimefunItemStack(ModularModels.PARALLEL_HATCH_T2, Material.GOLD_BLOCK, "&e&l⚙ 並行控制倉 &8[T2 · 4×]");
-        registerParallelHatch(group, HatchTier.T3, Material.DIAMOND_BLOCK,
+        registerParallelHatch(group, HatchTier.T3, Material.DIAMOND_BLOCK, "modular/hatch_parallel",
                 "&d&l⚙ 並行控制倉 &8[T3 · 8×]",
                 new String[]{
                         "&7終局並行核心：單座同時並行處理 &d8× &7組配方（限裝 1 個）",
@@ -281,69 +285,69 @@ public final class ModularSlimefunRegistry {
                         "&7重型粉碎磨坊合併超頻上限鎖定於 16× 防破平衡"
                 },
                 new ItemStack[]{
-                        SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.CARBON_CHUNK, SlimefunItems.REINFORCED_ALLOY_INGOT,
-                        SlimefunItems.BIG_CAPACITOR, parT2Ref, SlimefunItems.BIG_CAPACITOR,
-                        SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.REINFORCED_ALLOY_INGOT
+                        SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.LARGE_CAPACITOR, SlimefunItems.REINFORCED_ALLOY_INGOT,
+                        SlimefunItems.CARBON_CHUNK, parT2Ref, SlimefunItems.CARBON_CHUNK,
+                        SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.BIG_CAPACITOR, SlimefunItems.REINFORCED_ALLOY_INGOT
                 });
 
-        // ===== 6. 流體／觸媒倉 T1 / T2 / T3 =====
-        registerFluidHatch(group, HatchTier.T1, Material.CAULDRON,
+        // ===== 6. 流體／觸媒倉 T1 / T2 / T3（對齊流體泵／冷卻單元／加熱線圈） =====
+        registerFluidHatch(group, HatchTier.T1, Material.CAULDRON, "modular/hatch_fluid",
                 "&9&l💧 流體／觸媒倉 &8[T1 基礎]",
                 new String[]{
-                        "&7工業煉金發酵槽必備倉室：&b8,000 mB &7液槽 ＋ &e3 格觸媒槽",
-                        "&7支援水桶／水瓶／岩漿桶／牛奶桶／蜂蜜瓶／樹液灌注（自動退空桶）",
+                        "&7煉金槽必備＆電弧高爐選配助燃：&b8,000 mB &7液槽 ＋ &e3 格觸媒槽",
+                        "&7支援水桶／水瓶／岩漿桶／牛奶桶／蜂蜜瓶／樹液灌注（前置：流體泵）",
                         "&7觸媒槽可放置烈焰粉、靈魂燈籠／靈魂營火等催化劑"
                 },
                 new ItemStack[]{
-                        casingStack, new ItemStack(Material.BUCKET), casingStack,
+                        casingStack, SlimefunItems.FLUID_PUMP, casingStack,
                         new ItemStack(Material.GLASS), new ItemStack(Material.CAULDRON), new ItemStack(Material.GLASS),
                         casingStack, SlimefunItems.COPPER_INGOT, casingStack
                 });
 
         SlimefunItemStack flT1Ref = new SlimefunItemStack(ModularModels.FLUID_HATCH_T1, Material.CAULDRON, "&9&l💧 流體／觸媒倉 &8[T1 基礎]");
-        registerFluidHatch(group, HatchTier.T2, Material.CAULDRON,
+        registerFluidHatch(group, HatchTier.T2, Material.CAULDRON, "modular/hatch_fluid",
                 "&3&l💧 流體／觸媒倉 &8[T2 進階]",
                 new String[]{
-                        "&7工業煉金發酵槽進階倉室：&b32,000 mB &7液槽 ＋ &e6 格觸媒槽",
-                        "&7支援大規模連續藥水釀造、酒液發酵與樹液提煉"
+                        "&7進階流體倉：&b32,000 mB &7液槽 ＋ &e6 格觸媒槽（前置：冷卻單元）",
+                        "&7支援大規模藥水釀造、酒液發酵與高爐岩漿助燃"
                 },
                 new ItemStack[]{
-                        SlimefunItems.HARDENED_METAL_INGOT, new ItemStack(Material.CAULDRON), SlimefunItems.HARDENED_METAL_INGOT,
+                        SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.COOLING_UNIT, SlimefunItems.HARDENED_METAL_INGOT,
                         glassStack, flT1Ref, glassStack,
                         SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.HARDENED_METAL_INGOT
                 });
 
         SlimefunItemStack flT2Ref = new SlimefunItemStack(ModularModels.FLUID_HATCH_T2, Material.CAULDRON, "&3&l💧 流體／觸媒倉 &8[T2 進階]");
-        registerFluidHatch(group, HatchTier.T3, Material.CAULDRON,
+        registerFluidHatch(group, HatchTier.T3, Material.CAULDRON, "modular/hatch_fluid",
                 "&b&l💧 流體／觸媒倉 &8[T3 終局]",
                 new String[]{
-                        "&7工業煉金發酵槽終局巨槽：&b128,000 mB &7液槽 ＋ &e9 格觸媒槽",
-                        "&7滿足 T3 8× 並行煉金化工廠長期無人值守運轉"
+                        "&7終局流體巨槽：&b128,000 mB &7液槽 ＋ &e9 格觸媒槽",
+                        "&7滿足 T3 8× 並行煉金槽與電弧高爐長期無人值守運轉"
                 },
                 new ItemStack[]{
-                        SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.CARBON_CHUNK, SlimefunItems.REINFORCED_ALLOY_INGOT,
+                        SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.HEATING_COIL, SlimefunItems.REINFORCED_ALLOY_INGOT,
                         glassStack, flT2Ref, glassStack,
-                        SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ADVANCED_CIRCUIT_BOARD, SlimefunItems.REINFORCED_ALLOY_INGOT
+                        SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.COOLING_UNIT, SlimefunItems.REINFORCED_ALLOY_INGOT
                 });
 
-        // ===== 7. 兩大全新旗艦控制器 =====
+        // ===== 7. 三座模塊化旗艦控制器（必吃對應黏液原版機器！） =====
         SlimefunItemStack assemblyCtrl = new SlimefunItemStack(
                 ModularModels.ASSEMBLY_CONTROLLER_ID,
                 Material.OBSERVER,
                 "&b&l🤖 多擴充自動組裝線控制器",
-                "&75×5×4 模塊化玻璃無塵自動組裝廠房之主控核心",
-                "&a✦ 中央 3×3×2 腔室須真實蓋出黏液科技工作台核心（專機專用）",
-                "&7支援：原版工作台、增強型合成台、魔法工作台、裝甲鍛造台、",
-                "&7高壓艙、古代祭壇、黏液電動加工機（如電力碎礦機／碳壓機／",
-                "&7電動冶煉爐，繼承原階級速度與電費）與擴充單方塊工作台",
-                "&e✦ 內建 9 格配方記憶槽、原版↔黏液等價料、3D 機械臂／符文動畫",
+                "&75×5×4 模塊化玻璃無塵自動組裝廠房之主控核心（前置：基礎自動合成機）",
+                "&a✦ 中央 3×3×2 腔室須真實蓋出黏液科技工作台或電動加工機核心（專機專用）",
+                "&7支援：原版工作台、增強型合成台、魔法工作台、裝甲鍛造台、高壓艙、",
+                "&7古代祭壇、黏液原版＆51 擴充電動機器（繼承原階級速度與電費）",
+                "&e✦ 成型觸發 Mekanism 風格掃描特效＋附加材質包 3D 裝甲覆膜",
                 "&8放置於 5×5×4 前牆正中央（Y+0），右鍵開啟主控台"
         );
+        applyOptionalItemModel(assemblyCtrl, "modular/controller_assembly");
         new ControllerBlock(
                 group, assemblyCtrl, MachineType.ASSEMBLY_LINE,
                 new ItemStack[]{
                         SlimefunItems.STEEL_INGOT, SlimefunItems.ELECTRIC_MOTOR, SlimefunItems.STEEL_INGOT,
-                        SlimefunItems.BASIC_CIRCUIT_BOARD, new ItemStack(Material.CRAFTING_TABLE), SlimefunItems.BASIC_CIRCUIT_BOARD,
+                        SlimefunItems.BASIC_CIRCUIT_BOARD, SlimefunItems.VANILLA_AUTO_CRAFTER, SlimefunItems.BASIC_CIRCUIT_BOARD,
                         casingStack, SlimefunItems.COPPER_INGOT, casingStack
                 }
         ).register(plugin);
@@ -352,23 +356,45 @@ public final class ModularSlimefunRegistry {
                 ModularModels.ALCHEMY_CONTROLLER_ID,
                 Material.BLAST_FURNACE,
                 "&d&l⚗ 工業煉金與發酵蒸餾槽控制器",
-                "&75×5×4 銅骨玻璃巨型反應蒸餾槽之主控核心",
-                "&a✦ 3D 動態變色升降液面 ＋ 螺旋冷凝盤管動畫",
+                "&75×5×4 銅骨玻璃巨型反應蒸餾槽之主控核心（前置：自動釀藥機）",
+                "&a✦ 3D 動態變色升降液面 ＋ 螺旋冷凝盤管 ＋ 材質包無縫裝甲覆膜",
                 "&7整合：原版全藥水釀造、ExoticGarden／Gastronomicon 飲品、",
                 "&7PotionExpansion／AlchimiaVitae、SlimyTreeTaps、BreweryMenu、靈魂轉化",
                 "&e✦ 須安裝至少 1 個「流體／觸媒倉」，保留合理工藝時間不破壞平衡",
                 "&8放置於 5×5×4 前牆正中央（Y+0），右鍵開啟主控台"
         );
+        applyOptionalItemModel(alchemyCtrl, "modular/controller_alchemy");
         new ControllerBlock(
                 group, alchemyCtrl, MachineType.ALCHEMY_VAT,
                 new ItemStack[]{
-                        SlimefunItems.COPPER_INGOT, new ItemStack(Material.BREWING_STAND), SlimefunItems.COPPER_INGOT,
-                        SlimefunItems.BASIC_CIRCUIT_BOARD, new ItemStack(Material.CAULDRON), SlimefunItems.BASIC_CIRCUIT_BOARD,
+                        SlimefunItems.COPPER_INGOT, SlimefunItems.FLUID_PUMP, SlimefunItems.COPPER_INGOT,
+                        SlimefunItems.BASIC_CIRCUIT_BOARD, SlimefunItems.AUTO_BREWER, SlimefunItems.BASIC_CIRCUIT_BOARD,
                         casingStack, SlimefunItems.HEATING_COIL, casingStack
                 }
         ).register(plugin);
 
-        // ===== 8. 兩座 /ponder 3D 教學藍圖 =====
+        SlimefunItemStack blastCtrl = new SlimefunItemStack(
+                ModularModels.BLAST_FURNACE_CONTROLLER_ID,
+                Material.SMOKER,
+                "&6&l🔥 工業電弧高爐控制器",
+                "&75×5×5 煙囪式模塊化煉鋼與合金高爐之主控核心（前置：電動冶煉爐 I）",
+                "&a✦ 3D 熾熱熔融鐵水池 ＋ 三電極放電棒 ＋ 煙囪火星 ＋ 材質包裝甲覆膜",
+                "&7整合：Slimefun 全部 SMELTERY 合金、原版工業燒煉（1:1）、",
+                "&7全服擴充合金與 SlimeTinker 熔鑄（原版↔黏液等價銅錠互通）",
+                "&e✦ 選配流體倉灌岩漿：每批耗 100 mB 岩漿啟用 &61.5× 高溫助燃加速&e（沒岩漿也能純電開爐）",
+                "&8放置於 5×5×5 前牆正中央（Y+0），右鍵開啟主控台"
+        );
+        applyOptionalItemModel(blastCtrl, "modular/controller_blast_furnace");
+        new ControllerBlock(
+                group, blastCtrl, MachineType.BLAST_FURNACE,
+                new ItemStack[]{
+                        SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.HEATING_COIL, SlimefunItems.HARDENED_METAL_INGOT,
+                        SlimefunItems.BASIC_CIRCUIT_BOARD, SlimefunItems.ELECTRIC_SMELTERY, SlimefunItems.BASIC_CIRCUIT_BOARD,
+                        casingStack, SlimefunItems.COOLING_UNIT, casingStack
+                }
+        ).register(plugin);
+
+        // ===== 8. 三座 /ponder 3D 教學藍圖 =====
         SlimefunItemStack assemblyRigStack = new SlimefunItemStack(
                 ModularModels.ASSEMBLY_RIG_ID,
                 Material.CRAFTING_TABLE,
@@ -395,38 +421,66 @@ public final class ModularSlimefunRegistry {
                 ModularStructureScanner.buildAlchemyMultiblockStructure()
         ).register(plugin);
 
+        SlimefunItemStack blastRigStack = new SlimefunItemStack(
+                ModularModels.BLAST_FURNACE_RIG_ID,
+                Material.BLAST_FURNACE,
+                "&6&l🔥 工業電弧高爐 &8(5×5×5 煙囪式參考藍圖)",
+                "&7點擊展開查看 5×5×5 煙囪高爐逐層建造圖",
+                "&7輸入 &b/ponder &7開啟 3D 逐格動態組裝教學",
+                "&a✦ 流體倉選配（灌岩漿啟用 1.5× 高溫助燃），外牆外殼皆可自由換倉室！"
+        );
+        new ModularRigMultiblock(
+                plugin, group, blastRigStack,
+                ModularStructureScanner.buildBlastFurnaceMultiblockStructure()
+        ).register(plugin);
+
         registered = true;
     }
 
+    private void applyOptionalItemModel(ItemStack stack, String modelPath) {
+        if (!plugin.getConfig().getBoolean("modular-machinery.resourcepack-shell.apply-item-models", false)) {
+            return;
+        }
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.setItemModel(new NamespacedKey("sfutilitybridge", modelPath));
+            stack.setItemMeta(meta);
+        }
+    }
+
     private void registerBusHatch(
-            ItemGroup group, HatchKind kind, HatchTier tier, Material mat,
+            ItemGroup group, HatchKind kind, HatchTier tier, Material mat, String modelPath,
             String name, String[] lore, ItemStack[] recipe
     ) {
         SlimefunItemStack stack = new SlimefunItemStack(ModularModels.hatchIdOf(kind, tier), mat, name, lore);
+        applyOptionalItemModel(stack, modelPath);
         new GenericHatchBlock(group, stack, kind, tier, recipe).register(plugin);
     }
 
     private void registerParallelHatch(
-            ItemGroup group, HatchTier tier, Material mat,
+            ItemGroup group, HatchTier tier, Material mat, String modelPath,
             String name, String[] lore, ItemStack[] recipe
     ) {
         SlimefunItemStack stack = new SlimefunItemStack(ModularModels.hatchIdOf(HatchKind.PARALLEL_HATCH, tier), mat, name, lore);
+        applyOptionalItemModel(stack, modelPath);
         new GenericHatchBlock(group, stack, HatchKind.PARALLEL_HATCH, tier, recipe).register(plugin);
     }
 
     private void registerFluidHatch(
-            ItemGroup group, HatchTier tier, Material mat,
+            ItemGroup group, HatchTier tier, Material mat, String modelPath,
             String name, String[] lore, ItemStack[] recipe
     ) {
         SlimefunItemStack stack = new SlimefunItemStack(ModularModels.hatchIdOf(HatchKind.FLUID_HATCH, tier), mat, name, lore);
+        applyOptionalItemModel(stack, modelPath);
         new GenericHatchBlock(group, stack, HatchKind.FLUID_HATCH, tier, recipe).register(plugin);
     }
 
     private void registerEnergyHatch(
-            ItemGroup group, HatchTier tier, Material mat,
+            ItemGroup group, HatchTier tier, Material mat, String modelPath,
             String name, String[] lore, ItemStack[] recipe
     ) {
         SlimefunItemStack stack = new SlimefunItemStack(ModularModels.hatchIdOf(HatchKind.ENERGY_HATCH, tier), mat, name, lore);
+        applyOptionalItemModel(stack, modelPath);
         EnergyHatchBlock blk = new EnergyHatchBlock(group, stack, tier, recipe);
         blk.register(plugin);
         energyHatchBlocks.put(tier, blk);

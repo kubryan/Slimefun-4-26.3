@@ -130,7 +130,8 @@ public final class ModularStructureScanner {
         boolean isPressureChamberCore = (machineType == MachineType.ASSEMBLY_LINE)
                 && matchesPressureChamber(controllerBlock, facing);
 
-        for (int dy = -1; dy <= 2; dy++) {
+        int maxDy = (machineType == MachineType.BLAST_FURNACE) ? 3 : 2;
+        for (int dy = -1; dy <= maxDy; dy++) {
             for (int d = 0; d <= 4; d++) {
                 for (int r = -2; r <= 2; r++) {
                     Block b = relativeBlock(controllerBlock, facing, r, dy, d);
@@ -141,17 +142,39 @@ public final class ModularStructureScanner {
                         continue;
                     }
 
+                    // 電弧高爐 Y+3 專屬排氣煙囪層（中央 3×3 十字煙囪罩，正中 (0,3,2) 淨空）
+                    if (dy == 3) {
+                        boolean isChimneyWall = (Math.abs(r) == 1 && d == 2) || (r == 0 && (d == 1 || d == 3));
+                        boolean isChimneyCore = (r == 0 && d == 2);
+                        if (isChimneyWall) {
+                            boolean okWall = b.getType() == Material.DEEPSLATE_BRICKS
+                                    || b.getType() == Material.POLISHED_BLACKSTONE_BRICKS
+                                    || KineticStructure.isAnyCopperBlock(b.getType())
+                                    || isModularCasing(b);
+                            if (!okWall) {
+                                return ScanResult.fail("Y+3 高爐煙囪罩缺少深板岩磚／黑石磚／銅塊", pos, false);
+                            }
+                        } else if (isChimneyCore) {
+                            if (!b.getType().isAir() && b.getType().isSolid()) {
+                                return ScanResult.fail("Y+3 煙囪排氣口正中央必須保持淨空", pos, false);
+                            }
+                        }
+                        continue;
+                    }
+
                     boolean isCorner = Math.abs(r) == 2 && (d == 0 || d == 4);
                     boolean isOuterRing = Math.abs(r) == 2 || d == 0 || d == 4;
 
                     if (isCorner) {
-                        if (machineType == MachineType.ASSEMBLY_LINE) {
+                        if (machineType == MachineType.ASSEMBLY_LINE || machineType == MachineType.BLAST_FURNACE) {
                             if (dy == 2) {
                                 if (!KineticStructure.isAnyCopperBlock(b.getType())) {
                                     return ScanResult.fail("Y+2 四角柱頂缺少銅塊", pos, false);
                                 }
-                            } else if (b.getType() != Material.DEEPSLATE_BRICKS) {
-                                return ScanResult.fail("Y" + (dy >= 0 ? "+" : "") + dy + " 四角承重柱缺少深板岩磚", pos, false);
+                            } else if (b.getType() != Material.DEEPSLATE_BRICKS
+                                    && !(machineType == MachineType.BLAST_FURNACE && b.getType() == Material.POLISHED_BLACKSTONE_BRICKS)) {
+                                return ScanResult.fail("Y" + (dy >= 0 ? "+" : "") + dy + " 四角承重柱缺少深板岩磚"
+                                        + (machineType == MachineType.BLAST_FURNACE ? "／黑石磚" : ""), pos, false);
                             }
                         } else {
                             if (!KineticStructure.isAnyCopperBlock(b.getType())) {
@@ -219,6 +242,17 @@ public final class ModularStructureScanner {
                             if (!isModularGlass(b) && !isModularCasing(b)) {
                                 return ScanResult.fail("Y+2 天窗缺少強化工業觀察玻璃或工業機械外殼", pos, false);
                             }
+                        } else if (machineType == MachineType.BLAST_FURNACE) {
+                            if (r == 0 && d == 2) {
+                                boolean ventOk = b.getType().isAir()
+                                        || b.getType() == Material.IRON_BARS
+                                        || b.getType().name().contains("COPPER_GRATE");
+                                if (!ventOk) {
+                                    return ScanResult.fail("Y+2 高爐煙囪通道正中須保持淨空或使用鐵柵欄／銅格柵", pos, false);
+                                }
+                            } else if (!KineticStructure.isAnyCopperBlock(b.getType()) && !isModularCasing(b) && !isModularGlass(b)) {
+                                return ScanResult.fail("Y+2 高爐頂蓋缺少銅塊／機械外殼／強化玻璃", pos, false);
+                            }
                         } else {
                             if (r == 0 && d == 2) {
                                 boolean capOk = b.getType() == Material.LIGHTNING_ROD
@@ -232,10 +266,10 @@ public final class ModularStructureScanner {
                                 return ScanResult.fail("Y+2 頂蓋缺少強化觀察玻璃、銅塊或機械外殼", pos, false);
                             }
                         }
-                    } else if (machineType == MachineType.ALCHEMY_VAT) {
-                        // 煉金槽中央 3×3×2 必須淨空（供 3D 動態液體反應腔使用）
+                    } else if (machineType == MachineType.ALCHEMY_VAT || machineType == MachineType.BLAST_FURNACE) {
+                        // 煉金槽與電弧高爐中央 3×3×2 必須淨空（供 3D 液體反應腔／熔融鐵水池與電弧電極使用）
                         if (!b.getType().isAir() && b.getType().isSolid()) {
-                            return ScanResult.fail("反應槽內部 3×3×2 空間必須保持淨空（遭到方塊阻擋）", pos, false);
+                            return ScanResult.fail("中央 3×3×2 爐膛／反應腔必須保持淨空（遭到方塊阻擋）", pos, false);
                         }
                     }
                 }
@@ -543,6 +577,73 @@ public final class ModularStructureScanner {
                 .key('E', energy)
                 .key('F', fluid)
                 .key('R', rod)
+                .trigger('C')
+                .build();
+    }
+
+    public static MultiblockStructure buildBlastFurnaceMultiblockStructure() {
+        BlockMatcher deepBrick = BlockMatcher.material(Material.DEEPSLATE_BRICKS, "深板岩磚／黑石磚（承重柱與煙囪罩）");
+        BlockMatcher copper = buildAnyCopperMatcher("銅塊（爐頂護角與封蓋）");
+        BlockMatcher magma = BlockMatcher.material(Material.MAGMA_BLOCK, "岩漿塊／深板岩磚（耐火爐底）");
+        BlockMatcher casing = BlockMatcher.slimefun(ModularModels.CASING_ID, "工業機械外殼（可自由替換為倉室）", Material.DEEPSLATE_TILES);
+        BlockMatcher glass = BlockMatcher.slimefun(ModularModels.GLASS_ID, "強化工業觀察玻璃", Material.LIGHT_GRAY_STAINED_GLASS);
+        BlockMatcher controller = BlockMatcher.slimefun(ModularModels.BLAST_FURNACE_CONTROLLER_ID, "工業電弧高爐控制器", Material.SMOKER);
+        BlockMatcher inBus = BlockMatcher.slimefun(ModularModels.INPUT_BUS_T1, "物品輸入倉（示範位置，可自由換位）", Material.CHEST);
+        BlockMatcher outBus = BlockMatcher.slimefun(ModularModels.OUTPUT_BUS_T1, "物品輸出倉（示範位置，可自由換位）", Material.BARREL);
+        BlockMatcher energy = BlockMatcher.slimefun(ModularModels.ENERGY_HATCH_T1, "能源輸入倉（示範位置，可自由換位）", Material.WAXED_COPPER_BULB);
+        BlockMatcher bars = BlockMatcher.material(Material.IRON_BARS, "鐵柵欄（煙囪排氣格柵，亦可留空）");
+
+        return MultiblockStructure.builder()
+                // Y-1：5×5 耐火承重底盤＋示範倉室（流體倉選配）
+                .layer(
+                        "DMEMD",
+                        "MNNNM",
+                        "ANNNB",
+                        "MNNNM",
+                        "DMMMD"
+                )
+                // Y+0：前中控制器＋玻璃爐膛下層（中央 3×3 淨空）
+                .layer(
+                        "DGGGD",
+                        "G___G",
+                        "G___G",
+                        "G___G",
+                        "DGCGD"
+                )
+                // Y+1：玻璃爐膛中層（中央 3×3 淨空給 3D 熔融鐵水與電弧電極）
+                .layer(
+                        "DGGGD",
+                        "G___G",
+                        "G___G",
+                        "G___G",
+                        "DGGGD"
+                )
+                // Y+2：銅蓋爐頂＋中央排氣通道
+                .layer(
+                        "KMMMK",
+                        "MKKKM",
+                        "MKIKM",
+                        "MKKKM",
+                        "KMMMK"
+                )
+                // Y+3：高聳排氣煙囪罩（中央留空噴煙與火星）
+                .layer(
+                        "_____",
+                        "__D__",
+                        "_D_D_",
+                        "__D__",
+                        "_____"
+                )
+                .key('D', deepBrick)
+                .key('K', copper)
+                .key('N', magma)
+                .key('M', casing)
+                .key('G', glass)
+                .key('C', controller)
+                .key('A', inBus)
+                .key('B', outBus)
+                .key('E', energy)
+                .key('I', bars)
                 .trigger('C')
                 .build();
     }

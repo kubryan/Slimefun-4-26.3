@@ -20,6 +20,9 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.BlastingRecipe;
+import org.bukkit.inventory.CookingRecipe;
+import org.bukkit.inventory.FurnaceRecipe;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
 import org.bukkit.inventory.RecipeChoice;
@@ -122,6 +125,7 @@ public final class ModularRecipeBridge {
     private volatile Map<String, String> addonCoreDisplayNames = Map.of();
     private volatile Map<String, String> electricCoreDisplayNames = Map.of();
     private volatile List<ModularRecipe> alchemyRecipes = List.of();
+    private volatile List<ModularRecipe> blastFurnaceRecipes = List.of();
     private volatile Set<String> integratedAddons = Set.of();
 
     public ModularRecipeBridge(SFUtilityBridge plugin) {
@@ -164,6 +168,10 @@ public final class ModularRecipeBridge {
         return alchemyRecipes;
     }
 
+    public List<ModularRecipe> getBlastFurnaceRecipes() {
+        return blastFurnaceRecipes;
+    }
+
     /**
      * 根據玩家手持樣品物品，在指定機台＋核心範圍內尋找對應合法配方。
      */
@@ -175,9 +183,11 @@ public final class ModularRecipeBridge {
     ) {
         if (sample == null || sample.getType().isAir()) return null;
         String targetToken = itemToken(sample);
-        List<ModularRecipe> pool = (machineType == MachineType.ASSEMBLY_LINE)
-                ? getRecipesForAssemblyCore(coreKind, addonCoreId)
-                : getAlchemyRecipes();
+        List<ModularRecipe> pool = switch (machineType) {
+            case ASSEMBLY_LINE -> getRecipesForAssemblyCore(coreKind, addonCoreId);
+            case ALCHEMY_VAT -> getAlchemyRecipes();
+            case BLAST_FURNACE -> getBlastFurnaceRecipes();
+        };
         for (ModularRecipe r : pool) {
             if (r.outputToken().equalsIgnoreCase(targetToken)) {
                 // 若為藥水，額外比對 PotionType 避免全部藥水撞成第一個
@@ -388,6 +398,13 @@ public final class ModularRecipeBridge {
         }
 
         int alchemyBaseEnergy = Math.clamp(cfg.getInt("modular-machinery.alchemy.base-energy-per-sec", 1600), 64, 50_000);
+        int blastBaseEnergy = Math.clamp(cfg.getInt("modular-machinery.blast-furnace.base-energy-per-sec", 1920), 64, 50_000);
+        int blastBaseSeconds = Math.clamp(cfg.getInt("modular-machinery.blast-furnace.base-smelt-seconds", 6), 1, 120);
+        boolean enBlastSfSmeltery = cfg.getBoolean("modular-machinery.blast-furnace.enable-slimefun-smeltery", true);
+        boolean enBlastAddonAlloy = cfg.getBoolean("modular-machinery.blast-furnace.enable-addon-alloying", true);
+        boolean enBlastVanilla = cfg.getBoolean("modular-machinery.blast-furnace.enable-vanilla-smelting", true);
+        Set<String> blastDisabledIds = toUpperSet(cfg.getStringList("modular-machinery.blast-furnace.disabled-recipe-ids"));
+        Set<String> blastDisabledAddons = toLowerSet(cfg.getStringList("modular-machinery.blast-furnace.disabled-addons"));
         int brewerySeconds = Math.clamp(cfg.getInt("modular-machinery.alchemy.brewery-ferment-seconds", 60), 10, 600);
         boolean enVanillaPotions = cfg.getBoolean("modular-machinery.alchemy.enable-vanilla-potions", true);
         boolean enJuicerDrinks = cfg.getBoolean("modular-machinery.alchemy.enable-juicer-and-drinks", true);
@@ -407,6 +424,7 @@ public final class ModularRecipeBridge {
         Map<String, String> addonCores = new HashMap<>();
         Map<String, String> electricCores = new HashMap<>();
         List<ModularRecipe> alcList = new ArrayList<>();
+        List<ModularRecipe> blastList = new ArrayList<>();
         Set<String> addonsSeen = new LinkedHashSet<>();
 
         // 1. 掃描 Slimefun 全服已啟用物品（本體 + 全部擴充插件）
@@ -497,6 +515,19 @@ public final class ModularRecipeBridge {
                     }
                 }
 
+                // 1D. 工業電弧高爐：Slimefun 全合金 SMELTERY／電動鑄錠機／SlimeTinker 熔鑄整合
+                if (!blastDisabledIds.contains(sfId) && !blastDisabledAddons.contains(addonLower)) {
+                    ModularRecipe blastRec = tryBuildBlastFurnaceSlimefunRecipe(
+                            sfId, cleanName, out, reqs, rtKey, addonName, addonLower,
+                            blastBaseEnergy, blastBaseSeconds, enBlastSfSmeltery, enBlastAddonAlloy
+                    );
+                    if (blastRec != null && !allMap.containsKey(blastRec.recipeId())) {
+                        allMap.put(blastRec.recipeId(), blastRec);
+                        blastList.add(blastRec);
+                        addonsSeen.add(addonName);
+                    }
+                }
+
                 // 1C. 黏液科技原版／全擴充 AContainer 電動加工機核心（如電力碎礦機 I～III、碳壓機、電動冶煉爐、電動鑄錠機等）
                 if (allowElectricCore
                         && !disabledElectricCores.contains(sfId)
@@ -582,6 +613,16 @@ public final class ModularRecipeBridge {
             }
         }
 
+        // 6. 工業電弧高爐：原版熔爐／高爐 1:1 非食物燒煉（原礦維持 1:1，不搶重型粉碎磨坊礦粉翻倍飯碗）
+        if (enBlastVanilla) {
+            for (ModularRecipe vs : buildVanillaBlastFurnaceRecipes(blastBaseEnergy, Math.max(2, blastBaseSeconds - 2), blastDisabledIds)) {
+                if (!allMap.containsKey(vs.recipeId())) {
+                    allMap.put(vs.recipeId(), vs);
+                    blastList.add(vs);
+                }
+            }
+        }
+
         // 排序讓圖鑑挑選器整齊好找
         Comparator<ModularRecipe> byCatAndName = Comparator.comparing(ModularRecipe::categoryLabel)
                 .thenComparing(ModularRecipe::displayName);
@@ -589,18 +630,20 @@ public final class ModularRecipeBridge {
             list.sort(byCatAndName);
         }
         alcList.sort(byCatAndName);
+        blastList.sort(byCatAndName);
 
         this.recipeById = Map.copyOf(allMap);
         this.assemblyByScope = asmMap;
         this.addonCoreDisplayNames = Map.copyOf(addonCores);
         this.electricCoreDisplayNames = Map.copyOf(electricCores);
         this.alchemyRecipes = List.copyOf(alcList);
+        this.blastFurnaceRecipes = List.copyOf(blastList);
         this.integratedAddons = Set.copyOf(addonsSeen);
 
         plugin.getLogger().info("[ModularMachinery] 動態配方橋接完成：共索引 " + allMap.size()
-                + " 條配方（煉金槽 " + alcList.size() + " 條、電動機器核心 " + electricCores.size()
-                + " 種、擴充工作台核心 " + addonCores.size() + " 種、已整合 "
-                + addonsSeen.size() + " 個插件）。");
+                + " 條配方（電弧高爐 " + blastList.size() + " 條、煉金槽 " + alcList.size()
+                + " 條、電動機器核心 " + electricCores.size() + " 種、擴充工作台核心 " + addonCores.size()
+                + " 種、已整合 " + addonsSeen.size() + " 個插件）。");
     }
 
     /**
@@ -914,6 +957,81 @@ public final class ModularRecipeBridge {
             case "ancient_altar" -> "ANCIENT_ALTAR";
             default -> null;
         };
+    }
+
+    private static @Nullable ModularRecipe tryBuildBlastFurnaceSlimefunRecipe(
+            String sfId,
+            String cleanName,
+            ItemStack out,
+            List<IngredientReq> reqs,
+            String rtKey,
+            String addonName,
+            String addonLower,
+            int baseEnergy,
+            int baseSeconds,
+            boolean enSfSmeltery,
+            boolean enAddonAlloy
+    ) {
+        boolean isSmeltery = "smeltery".equals(rtKey) || "makeshift_smeltery".equals(rtKey)
+                || "electric_ingot_factory".equals(rtKey);
+        boolean isTinkerAlloy = addonLower.contains("slimetinker")
+                && (rtKey.contains("smeltery") || rtKey.contains("alloy") || rtKey.contains("foundry") || rtKey.contains("cast"));
+        if (!isSmeltery && !isTinkerAlloy) return null;
+        if (isSmeltery && "slimefun".equals(addonLower) && !enSfSmeltery) return null;
+        if ((!"slimefun".equals(addonLower) || isTinkerAlloy) && !enAddonAlloy) return null;
+
+        String cat = isTinkerAlloy ? "SlimeTinker 熔鑄合金"
+                : ("slimefun".equals(addonLower) ? "黏液原版冶煉合金" : addonName + " 擴充合金");
+        int sec = Math.max(2, baseSeconds + Math.max(0, reqs.size() - 1));
+        return new ModularRecipe(
+                "BF:SF:" + sfId, MachineType.BLAST_FURNACE, "BLAST_FURNACE", cat,
+                cleanName + (out.getAmount() > 1 ? " ×" + out.getAmount() : ""),
+                "SF:" + sfId, out.clone(), reqs,
+                FluidType.EMPTY, 0, null,
+                sec, baseEnergy, 0xEA580C, sfId, addonName
+        );
+    }
+
+    private static List<ModularRecipe> buildVanillaBlastFurnaceRecipes(int baseEnergy, int baseSeconds, Set<String> disabled) {
+        List<ModularRecipe> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        Iterator<Recipe> it = Bukkit.recipeIterator();
+        while (it.hasNext()) {
+            Recipe r = it.next();
+            if (!(r instanceof BlastingRecipe) && !(r instanceof FurnaceRecipe)) continue;
+            CookingRecipe<?> cr = (CookingRecipe<?>) r;
+            ItemStack res = cr.getResult();
+            if (res == null || res.getType().isAir() || res.getAmount() <= 0) continue;
+            // 排除食物烹飪（交由原版煙燻爐／廚藝產線，高爐專職金屬礦石與工業建材）
+            if (res.getType().isEdible()) continue;
+            String outName = res.getType().name();
+            if (disabled.contains(outName) || disabled.contains("VANILLA:" + outName)) continue;
+
+            Material inMat = null;
+            RecipeChoice choice = cr.getInputChoice();
+            if (choice instanceof RecipeChoice.MaterialChoice mc && !mc.getChoices().isEmpty()) {
+                inMat = mc.getChoices().get(0);
+            } else {
+                ItemStack inStack = cr.getInput();
+                if (inStack != null && !inStack.getType().isAir()) inMat = inStack.getType();
+            }
+            if (inMat == null || inMat.isAir() || inMat.isEdible()) continue;
+            String key = inMat.name() + "->" + outName;
+            if (!seen.add(key)) continue;
+
+            String recId = "BF:VANILLA:" + inMat.name() + ":" + outName;
+            String label = friendlyMaterialName(res.getType()) + " ← " + friendlyMaterialName(inMat);
+            out.add(new ModularRecipe(
+                    recId, MachineType.BLAST_FURNACE, "BLAST_FURNACE", "原版工業燒煉 (1:1)",
+                    label, "VANILLA:" + outName, new ItemStack(res.getType(), res.getAmount()),
+                    List.of(vanillaReq(inMat, friendlyMaterialName(inMat), 1)),
+                    FluidType.EMPTY, 0, null,
+                    Math.max(2, baseSeconds), Math.max(640, (int) (baseEnergy * 0.65)),
+                    0xF97316, null, "Minecraft"
+            ));
+            if (out.size() >= 150) break;
+        }
+        return out;
     }
 
     private static @Nullable ModularRecipe tryBuildAddonAlchemyRecipe(

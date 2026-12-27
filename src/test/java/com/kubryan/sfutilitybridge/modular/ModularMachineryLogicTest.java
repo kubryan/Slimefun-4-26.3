@@ -207,4 +207,24 @@ final class ModularMachineryLogicTest {
         assertEquals(2, ModularModels.resolveAddonElectricDurationSeconds(0, -1, 2, 4));
         assertEquals(6, ModularModels.resolveAddonElectricDurationSeconds(6, 0, 10, 4));
     }
+
+    @Test
+    void blastFurnaceLavaBoostMathAndResourcePackShellVisibilityGuardWork() {
+        // 岩漿助燃 1.5× 加速（向上取整，至少 1 秒）；純電維持 1.0×
+        assertEquals(6, ModularModels.computeBlastFurnaceDuration(6, false));
+        assertEquals(4, ModularModels.computeBlastFurnaceDuration(6, true));
+        assertEquals(3, ModularModels.computeBlastFurnaceDuration(4, true));
+        assertEquals(1, ModularModels.computeBlastFurnaceDuration(1, true));
+
+        // 電弧高爐流體倉選配（0 個流體倉亦合法成機）
+        assertNull(ModularModels.validateHatchRules(1, 1, 1, 1, 0, false, false));
+        assertTrue(SlimefunHudBridgeHelper.isSfuDedicatedMachineId(ModularModels.BLAST_FURNACE_CONTROLLER_ID));
+
+        // 材質包裝甲覆膜可見性：基岩版永遠不顯示（防紫黑）；Java 版需載入伺服器材質包或開啟 forceShowJava
+        assertFalse(ModularModels.shouldShowResourcePackShell(false, true, false, true));
+        assertFalse(ModularModels.shouldShowResourcePackShell(true, true, true, true));
+        assertFalse(ModularModels.shouldShowResourcePackShell(true, false, false, false));
+        assertTrue(ModularModels.shouldShowResourcePackShell(true, false, false, true));
+        assertTrue(ModularModels.shouldShowResourcePackShell(true, true, false, false));
+    }
 }

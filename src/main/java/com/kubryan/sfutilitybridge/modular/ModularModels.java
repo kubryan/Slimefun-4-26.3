@@ -27,8 +27,11 @@ public final class ModularModels {
 
     public static final String ASSEMBLY_CONTROLLER_ID = "SFU_MM_ASSEMBLY_CONTROLLER";
     public static final String ALCHEMY_CONTROLLER_ID = "SFU_MM_ALCHEMY_CONTROLLER";
+    public static final String BLAST_FURNACE_CONTROLLER_ID = "SFU_MM_BLAST_FURNACE_CONTROLLER";
     public static final String ASSEMBLY_RIG_ID = "SFU_MM_ASSEMBLY_RIG";
     public static final String ALCHEMY_RIG_ID = "SFU_MM_ALCHEMY_RIG";
+    public static final String BLAST_FURNACE_RIG_ID = "SFU_MM_BLAST_FURNACE_RIG";
+    public static final int DEFAULT_LAVA_BOOST_MB_PER_BATCH = 100;
 
     public static final String INPUT_BUS_T1 = "SFU_MM_INPUT_BUS_T1";
     public static final String INPUT_BUS_T2 = "SFU_MM_INPUT_BUS_T2";
@@ -69,7 +72,8 @@ public final class ModularModels {
 
     public enum MachineType {
         ASSEMBLY_LINE("多擴充自動組裝線", ASSEMBLY_CONTROLLER_ID, Material.CRAFTING_TABLE),
-        ALCHEMY_VAT("工業煉金與發酵蒸餾槽", ALCHEMY_CONTROLLER_ID, Material.BREWING_STAND);
+        ALCHEMY_VAT("工業煉金與發酵蒸餾槽", ALCHEMY_CONTROLLER_ID, Material.BREWING_STAND),
+        BLAST_FURNACE("工業電弧高爐", BLAST_FURNACE_CONTROLLER_ID, Material.BLAST_FURNACE);
 
         private final String displayName;
         private final String controllerId;
@@ -504,6 +508,30 @@ public final class ModularModels {
     }
 
     /**
+     * 工業電弧高爐工時計算：選配岩漿高溫助燃時以 1.5× 加速（至少 1 秒），無岩漿維持 1.0× 純電基準。
+     */
+    public static int computeBlastFurnaceDuration(int baseSeconds, boolean lavaBoosted) {
+        int base = Math.max(1, baseSeconds);
+        if (!lavaBoosted) return base;
+        return Math.max(1, (int) Math.ceil(base / 1.5));
+    }
+
+    /**
+     * 判斷指定玩家是否應看到模塊化 3D 材質包裝甲覆膜（嚴格保護基岩版與未載入附加材質包玩家，零紫黑方塊）。
+     */
+    public static boolean shouldShowResourcePackShell(
+            boolean shellEnabled,
+            boolean forceShowJava,
+            boolean isBedrockPlayer,
+            boolean hasLoadedServerPack
+    ) {
+        if (!shellEnabled || isBedrockPlayer) {
+            return false;
+        }
+        return forceShowJava || hasLoadedServerPack;
+    }
+
+    /**
      * 將 Slimefun4 {@code AContainer} 內部 {@code MachineRecipe.getTicks()}（已除以該機階級 {@code getSpeed()} 之 Slimefun tick，1 SF tick = 0.5 秒）
      * 換算為模塊化控制器真實工時秒數（至少 1 秒；高階 III 型 10× 速自然縮短至 1 秒）。
      */
@@ -643,6 +671,8 @@ public final class ModularModels {
         private volatile int cachedFluidHatchCount = 0;
         private volatile int recipeRoundRobinCursor = 0;
         private volatile float animPhase = 0.0f;
+        private volatile boolean activeLavaBoosted = false;
+        private volatile boolean formedLastScan = false;
         private volatile boolean dirty = false;
 
         public ModularMachineRecord(
@@ -819,6 +849,12 @@ public final class ModularModels {
         public void advanceAnimPhase(float step) {
             this.animPhase = (this.animPhase + step) % (float) (Math.PI * 2.0);
         }
+
+        public boolean isActiveLavaBoosted() { return activeLavaBoosted; }
+        public void setActiveLavaBoosted(boolean boosted) { this.activeLavaBoosted = boosted; }
+
+        public boolean wasFormedLastScan() { return formedLastScan; }
+        public void setFormedLastScan(boolean formed) { this.formedLastScan = formed; }
 
         public boolean isDirty() { return dirty; }
         public void markDirty() { this.dirty = true; }

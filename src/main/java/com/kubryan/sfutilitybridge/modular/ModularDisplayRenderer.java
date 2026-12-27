@@ -1,8 +1,10 @@
 package com.kubryan.sfutilitybridge.modular;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
+import com.kubryan.sfutilitybridge.input.InputValidator;
 import com.kubryan.sfutilitybridge.modular.ModularModels.AssemblyCoreKind;
 import com.kubryan.sfutilitybridge.modular.ModularModels.FluidType;
+import com.kubryan.sfutilitybridge.modular.ModularModels.HatchKind;
 import com.kubryan.sfutilitybridge.modular.ModularModels.MachineFacing;
 import com.kubryan.sfutilitybridge.modular.ModularModels.MachineStatus;
 import com.kubryan.sfutilitybridge.modular.ModularModels.MachineTheme;
@@ -20,7 +22,9 @@ import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
@@ -35,11 +39,12 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * 模塊化工業機械 3D 實景渲染器（非持久化 {@link BlockDisplay} / {@link ItemDisplay}）：
+ * 模塊化工業機械 3D 實景與 Mekanism 材質包裝甲覆膜渲染器（非持久化 {@link BlockDisplay} / {@link ItemDisplay}）：
  * <ul>
- *     <li>自動組裝線：懸吊式龍門滑軌＋雙關節機械臂依序俯衝中央工作台、焊接雷射粒子與懸浮加工品（魔法／祭壇核心自動切換奧術符文環）。</li>
- *     <li>工業煉金與發酵蒸餾槽：3×3 透明反應腔內 3D 動態變色升降液面＋頂部旋轉銅製冷凝盤管＋氣泡蒸氣粒子。</li>
- *     <li>48 格無在線玩家即自動回收全部展示實體，零 TPS 負擔、關服不留幽靈實體。</li>
+ *     <li>自動組裝線：懸吊式龍門滑軌＋雙關節機械臂＋焊接雷射粒子（魔法／祭壇核心自動切換奧術符文環）。</li>
+ *     <li>工業煉金與發酵蒸餾槽：3×3 透明反應腔內 3D 動態變色升降液面＋頂部旋轉銅製冷凝盤管。</li>
+ *     <li>工業電弧高爐（5×5×5）：3×3 熾熱熔融鐵水池（純電橘紅／岩漿助燃亮金白）＋三根電弧電極棒＋煙囪火星煙柱。</li>
+ *     <li>Mekanism 整體化材質包覆膜：成型後僅對已載入 SFU 附加材質包之 Java 玩家（或開啟 {@code force-show-java}）顯示無縫裝甲框、動態狀態燈條與各倉室實位 I/O 面板貼皮，基岩版與未裝包玩家零紫黑方塊！</li>
  * </ul>
  */
 public final class ModularDisplayRenderer {
@@ -59,6 +64,10 @@ public final class ModularDisplayRenderer {
         final MachineFacing facing;
         final List<BlockDisplay> parts;
         final @Nullable ItemDisplay activeItem;
+        final List<ItemDisplay> shellParts;
+        final List<ItemDisplay> statusLedParts;
+        String hatchLayoutHash;
+        String currentStatusModel;
         Material currentLiquidMaterial;
         long effectTicks = 0L;
 
@@ -68,6 +77,10 @@ public final class ModularDisplayRenderer {
                 MachineFacing facing,
                 List<BlockDisplay> parts,
                 @Nullable ItemDisplay activeItem,
+                List<ItemDisplay> shellParts,
+                List<ItemDisplay> statusLedParts,
+                String hatchLayoutHash,
+                String currentStatusModel,
                 Material currentLiquidMaterial
         ) {
             this.machineType = machineType;
@@ -75,6 +88,10 @@ public final class ModularDisplayRenderer {
             this.facing = facing;
             this.parts = parts;
             this.activeItem = activeItem;
+            this.shellParts = shellParts;
+            this.statusLedParts = statusLedParts;
+            this.hatchLayoutHash = hatchLayoutHash;
+            this.currentStatusModel = currentStatusModel;
             this.currentLiquidMaterial = currentLiquidMaterial;
         }
 
@@ -82,7 +99,11 @@ public final class ModularDisplayRenderer {
             for (BlockDisplay bd : parts) {
                 if (bd == null || !bd.isValid()) return false;
             }
-            return activeItem == null || activeItem.isValid();
+            if (activeItem != null && !activeItem.isValid()) return false;
+            for (ItemDisplay sd : shellParts) {
+                if (sd == null || !sd.isValid()) return false;
+            }
+            return true;
         }
 
         void removeAll() {
@@ -90,7 +111,62 @@ public final class ModularDisplayRenderer {
                 if (bd != null && bd.isValid()) bd.remove();
             }
             if (activeItem != null && activeItem.isValid()) activeItem.remove();
+            for (ItemDisplay sd : shellParts) {
+                if (sd != null && sd.isValid()) sd.remove();
+            }
         }
+    }
+
+    /**
+     * Mekanism 風格成型瞬間特效：沿 5×5×4（或高爐 5×5×5）外框 12 條稜線掃描發光粒子並播放低沉上電音效。
+     */
+    public void playFormationBurst(ModularMachineRecord rec, World world) {
+        if (rec == null || world == null) return;
+        Color color = switch (rec.machineType()) {
+            case ASSEMBLY_LINE -> Color.fromRGB(0x38BDF8);
+            case ALCHEMY_VAT -> Color.fromRGB(0xC084FC);
+            case BLAST_FURNACE -> Color.fromRGB(0xF97316);
+        };
+        Particle.DustOptions dust = new Particle.DustOptions(color, 1.5f);
+        MachineFacing f = rec.facing();
+        int topDy = rec.machineType() == MachineType.BLAST_FURNACE ? 3 : 2;
+
+        // 掃描頂底外框與四角立柱
+        for (int i = -2; i <= 2; i++) {
+            spawnEdgeDust(world, rec, f, i, -1, 0, dust);
+            spawnEdgeDust(world, rec, f, i, -1, 4, dust);
+            spawnEdgeDust(world, rec, f, i, 2, 0, dust);
+            spawnEdgeDust(world, rec, f, i, 2, 4, dust);
+        }
+        for (int d = 0; d <= 4; d++) {
+            spawnEdgeDust(world, rec, f, -2, -1, d, dust);
+            spawnEdgeDust(world, rec, f, 2, -1, d, dust);
+            spawnEdgeDust(world, rec, f, -2, 2, d, dust);
+            spawnEdgeDust(world, rec, f, 2, 2, d, dust);
+        }
+        for (int dy = -1; dy <= 2; dy++) {
+            spawnEdgeDust(world, rec, f, -2, dy, 0, dust);
+            spawnEdgeDust(world, rec, f, 2, dy, 0, dust);
+            spawnEdgeDust(world, rec, f, -2, dy, 4, dust);
+            spawnEdgeDust(world, rec, f, 2, dy, 4, dust);
+        }
+        if (topDy == 3) {
+            spawnEdgeDust(world, rec, f, 0, 3, 2, new Particle.DustOptions(Color.fromRGB(0xFEF08A), 1.8f));
+        }
+
+        Location center = new Location(world,
+                rec.x() + 0.5 + f.worldOffsetX(0, 2),
+                rec.y() + 1.0,
+                rec.z() + 0.5 + f.worldOffsetZ(0, 2));
+        world.playSound(center, Sound.BLOCK_BEACON_ACTIVATE, 0.7f, 0.75f);
+        world.playSound(center, Sound.BLOCK_ANVIL_USE, 0.35f, 1.35f);
+    }
+
+    private static void spawnEdgeDust(World w, ModularMachineRecord rec, MachineFacing f, int r, int dy, int d, Particle.DustOptions dust) {
+        double x = rec.x() + 0.5 + f.worldOffsetX(r, d);
+        double y = rec.y() + 0.5 + dy;
+        double z = rec.z() + 0.5 + f.worldOffsetZ(r, d);
+        w.spawnParticle(Particle.DUST, x, y, z, 2, 0.12, 0.12, 0.12, 0.0, dust);
     }
 
     public void updateVisual(
@@ -100,7 +176,11 @@ public final class ModularDisplayRenderer {
             boolean allowAmbientEffects,
             @Nullable ItemStack activeOutputPreview,
             FluidType primaryFluid,
-            double fluidFillRatio
+            double fluidFillRatio,
+            List<ModularHatchRecord> boundHatches,
+            boolean shellEnabled,
+            boolean forceShowJava,
+            double visualRadiusSq
     ) {
         String key = rec.blockKey();
         if (!hasNearbyViewer
@@ -111,12 +191,33 @@ public final class ModularDisplayRenderer {
             return;
         }
 
+        String hatchHash = buildHatchLayoutHash(boundHatches, shellEnabled);
         ActiveVisual vis = activeVisuals.get(key);
-        if (vis == null || !vis.isValid() || vis.theme != rec.theme() || vis.facing != rec.facing() || vis.machineType != rec.machineType()) {
+        if (vis == null || !vis.isValid()
+                || vis.theme != rec.theme()
+                || vis.facing != rec.facing()
+                || vis.machineType != rec.machineType()
+                || !vis.hatchLayoutHash.equals(hatchHash)) {
             despawn(key);
-            vis = spawnVisual(rec, world, primaryFluid);
+            vis = spawnVisual(rec, world, primaryFluid, boundHatches, shellEnabled, hatchHash);
             if (vis == null) return;
             activeVisuals.put(key, vis);
+            syncShellVisibility(world, rec, vis, shellEnabled, forceShowJava, visualRadiusSq);
+        }
+
+        // 每 20 ticks 同步一次逐玩家材質包覆膜可見性（支援玩家中途載入材質包或進入範圍）
+        if (vis.effectTicks % 10L == 0L && !vis.shellParts.isEmpty()) {
+            syncShellVisibility(world, rec, vis, shellEnabled, forceShowJava, visualRadiusSq);
+        }
+
+        // 更新發光狀態燈條貼圖（綠運轉／藍待機／紅異常／金岩漿助燃）
+        String desiredStatusModel = resolveStatusModelPath(rec);
+        if (!desiredStatusModel.equals(vis.currentStatusModel) && !vis.statusLedParts.isEmpty()) {
+            ItemStack ledStack = buildModelItem(desiredStatusModel);
+            for (ItemDisplay led : vis.statusLedParts) {
+                if (led.isValid()) led.setItemStack(ledStack);
+            }
+            vis.currentStatusModel = desiredStatusModel;
         }
 
         boolean running = rec.status() == MachineStatus.RUNNING;
@@ -130,10 +231,45 @@ public final class ModularDisplayRenderer {
         double cy = rec.y() + 0.5;
         double cz = rec.z() + 0.5 + rec.facing().worldOffsetZ(0, 2);
 
-        if (rec.machineType() == MachineType.ASSEMBLY_LINE) {
-            animateAssembly(rec, vis, world, cx, cy, cz, phase, running, allowAmbientEffects, activeOutputPreview);
-        } else {
-            animateAlchemy(rec, vis, world, cx, cy, cz, phase, running, allowAmbientEffects, primaryFluid, fluidFillRatio);
+        switch (rec.machineType()) {
+            case ASSEMBLY_LINE -> animateAssembly(rec, vis, world, cx, cy, cz, phase, running, allowAmbientEffects, activeOutputPreview);
+            case ALCHEMY_VAT -> animateAlchemy(rec, vis, world, cx, cy, cz, phase, running, allowAmbientEffects, primaryFluid, fluidFillRatio);
+            case BLAST_FURNACE -> animateBlastFurnace(rec, vis, world, cx, cy, cz, phase, running, allowAmbientEffects);
+        }
+    }
+
+    private void syncShellVisibility(
+            World world,
+            ModularMachineRecord rec,
+            ActiveVisual vis,
+            boolean shellEnabled,
+            boolean forceShowJava,
+            double visualRadiusSq
+    ) {
+        if (vis.shellParts.isEmpty()) return;
+        var rpm = plugin.getResourcePackManager();
+        double cx = rec.x() + 0.5 + rec.facing().worldOffsetX(0, 2);
+        double cy = rec.y() + 0.5;
+        double cz = rec.z() + 0.5 + rec.facing().worldOffsetZ(0, 2);
+
+        for (Player p : world.getPlayers()) {
+            Location pl = p.getLocation();
+            double dx = pl.getX() - cx;
+            double dy = pl.getY() - cy;
+            double dz = pl.getZ() - cz;
+            if (dx * dx + dy * dy + dz * dz > visualRadiusSq + 256.0) continue;
+
+            boolean isBedrock = InputValidator.isBedrockPlayer(p);
+            boolean hasPack = rpm != null && rpm.hasLoadedPack(p);
+            boolean show = ModularModels.shouldShowResourcePackShell(shellEnabled, forceShowJava, isBedrock, hasPack);
+            for (ItemDisplay sd : vis.shellParts) {
+                if (!sd.isValid()) continue;
+                if (show) {
+                    p.showEntity(plugin, sd);
+                } else {
+                    p.hideEntity(plugin, sd);
+                }
+            }
         }
     }
 
@@ -147,23 +283,19 @@ public final class ModularDisplayRenderer {
             boolean allowAmbientEffects,
             @Nullable ItemStack preview
     ) {
-        // parts: 0 = 龍門主樑, 1 = 機械臂上節, 2 = 機械臂焊頭, 3..6 = 四枚環繞節點/符文方塊
         float swingX = running ? (float) Math.sin(phase * 1.4f) * 0.55f : (float) Math.sin(phase) * 0.15f;
         float swingZ = running ? (float) Math.cos(phase * 0.9f) * 0.55f : (float) Math.cos(phase) * 0.15f;
         float plungeY = running ? (float) Math.abs(Math.sin(phase * 2.2f)) * 0.35f : 0.0f;
 
         if (vis.parts.size() >= 3) {
-            // 龍門滑軌（高處橫樑）
             applyTransform(vis.parts.get(0),
                     new Vector3f(-1.25f, 1.32f, -0.14f),
                     new Vector3f(2.50f, 0.16f, 0.28f),
                     new Quaternionf(), 2);
-            // 機械臂垂直伸縮臂
             applyTransform(vis.parts.get(1),
                     new Vector3f(swingX - 0.12f, 0.65f - plungeY, swingZ - 0.12f),
                     new Vector3f(0.24f, 0.70f + plungeY, 0.24f),
                     new Quaternionf(), 2);
-            // 雷射焊頭（微旋）
             Quaternionf headRot = new Quaternionf(new AxisAngle4f(phase * 2.0f, 0f, 1f, 0f));
             applyTransform(vis.parts.get(2),
                     new Vector3f(swingX - 0.16f, 0.42f - plungeY, swingZ - 0.16f),
@@ -173,7 +305,6 @@ public final class ModularDisplayRenderer {
 
         boolean arcaneCore = rec.detectedCoreKind() == AssemblyCoreKind.MAGIC_WORKBENCH
                 || rec.detectedCoreKind() == AssemblyCoreKind.ANCIENT_ALTAR;
-        // 環繞四枚穩定器 / 奧術符文方塊
         for (int i = 3; i < vis.parts.size(); i++) {
             int idx = i - 3;
             float angle = phase * (arcaneCore ? 1.5f : 0.8f) + idx * (float) (Math.PI * 0.5);
@@ -188,7 +319,6 @@ public final class ModularDisplayRenderer {
                     rot, 2);
         }
 
-        // 中央懸浮加工品
         if (vis.activeItem != null) {
             if (running && preview != null && !preview.getType().isAir()) {
                 vis.activeItem.setItemStack(preview);
@@ -206,7 +336,6 @@ public final class ModularDisplayRenderer {
             }
         }
 
-        // 運作粒子與節流音效
         vis.effectTicks++;
         if (running && allowAmbientEffects && vis.effectTicks % 4L == 0L) {
             Location weldLoc = new Location(world, cx + swingX, cy + 0.35 - plungeY, cz + swingZ);
@@ -235,7 +364,6 @@ public final class ModularDisplayRenderer {
             FluidType primaryFluid,
             double fluidFillRatio
     ) {
-        // parts: 0 = 3D 動態變色液面大塊, 1..4 = 頂部螺旋冷凝盤管葉片
         Material desiredLiquid = resolveLiquidMaterial(running, rec.activeColorRgb(), primaryFluid);
         if (!vis.parts.isEmpty() && desiredLiquid != vis.currentLiquidMaterial) {
             vis.parts.get(0).setBlock(Bukkit.createBlockData(desiredLiquid));
@@ -261,7 +389,6 @@ public final class ModularDisplayRenderer {
                     new Quaternionf(), 2);
         }
 
-        // 頂部螺旋銅冷凝盤管旋轉
         for (int i = 1; i < vis.parts.size(); i++) {
             int idx = i - 1;
             float angle = phase * (running ? 1.6f : 0.4f) + idx * (float) (Math.PI * 0.5);
@@ -290,7 +417,74 @@ public final class ModularDisplayRenderer {
         }
     }
 
-    private @Nullable ActiveVisual spawnVisual(ModularMachineRecord rec, World world, FluidType primaryFluid) {
+    private void animateBlastFurnace(
+            ModularMachineRecord rec,
+            ActiveVisual vis,
+            World world,
+            double cx, double cy, double cz,
+            float phase,
+            boolean running,
+            boolean allowAmbientEffects
+    ) {
+        // parts: 0 = 熾熱熔融鐵水池, 1..3 = 三根垂降石墨電弧電極棒
+        boolean boosted = running && rec.isActiveLavaBoosted();
+        Material desiredMolten = boosted ? Material.YELLOW_STAINED_GLASS
+                : (running ? Material.ORANGE_STAINED_GLASS : Material.RED_STAINED_GLASS);
+        if (!vis.parts.isEmpty() && desiredMolten != vis.currentLiquidMaterial) {
+            vis.parts.get(0).setBlock(Bukkit.createBlockData(desiredMolten));
+            vis.currentLiquidMaterial = desiredMolten;
+        }
+
+        float poolH = running
+                ? (boosted ? 0.72f : 0.56f) + (float) Math.sin(phase * 2.5f) * 0.07f
+                : 0.22f;
+        if (!vis.parts.isEmpty()) {
+            applyTransform(vis.parts.get(0),
+                    new Vector3f(-1.32f, -0.46f, -1.32f),
+                    new Vector3f(2.64f, poolH, 2.64f),
+                    new Quaternionf(), 2);
+        }
+
+        // 三根呈正三角形排列之電弧電極棒自爐頂垂降
+        for (int i = 1; i < vis.parts.size(); i++) {
+            int idx = i - 1;
+            float angle = idx * (float) (Math.PI * 2.0 / 3.0) + (running ? phase * 0.25f : 0f);
+            float rad = 0.62f;
+            float ox = (float) Math.cos(angle) * rad;
+            float oz = (float) Math.sin(angle) * rad;
+            float plunge = running ? (float) Math.sin(phase * 3.0f + idx * 2.1f) * 0.16f : 0.0f;
+            applyTransform(vis.parts.get(i),
+                    new Vector3f(ox - 0.13f, 0.22f - plunge, oz - 0.13f),
+                    new Vector3f(0.26f, 1.32f + plunge, 0.26f),
+                    new Quaternionf(), 2);
+        }
+
+        vis.effectTicks++;
+        if (running && allowAmbientEffects && vis.effectTicks % 4L == 0L) {
+            Location coreLoc = new Location(world, cx, cy + poolH - 0.15, cz);
+            world.spawnParticle(Particle.ELECTRIC_SPARK, coreLoc, boosted ? 10 : 5, 0.55, 0.25, 0.55, 0.05);
+            world.spawnParticle(Particle.LAVA, coreLoc, boosted ? 4 : 2, 0.45, 0.15, 0.45, 0.02);
+
+            // 高聳煙囪（Y+3.5）上升濃煙與岩漿助燃火柱
+            Location chimneyTop = new Location(world, cx, cy + 3.25, cz);
+            world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, chimneyTop, 2, 0.18, 0.08, 0.18, 0.03);
+            if (boosted) {
+                world.spawnParticle(Particle.FLAME, chimneyTop, 6, 0.22, 0.25, 0.22, 0.04);
+            }
+            if (rec.isSoundEnabled() && vis.effectTicks % 26L == 0L) {
+                world.playSound(coreLoc, Sound.BLOCK_BLASTFURNACE_FIRE_CRACKLE, 0.35f, boosted ? 1.25f : 0.95f);
+            }
+        }
+    }
+
+    private @Nullable ActiveVisual spawnVisual(
+            ModularMachineRecord rec,
+            World world,
+            FluidType primaryFluid,
+            List<ModularHatchRecord> boundHatches,
+            boolean shellEnabled,
+            String hatchHash
+    ) {
         double cx = rec.x() + 0.5 + rec.facing().worldOffsetX(0, 2);
         double cy = rec.y() + 0.5;
         double cz = rec.z() + 0.5 + rec.facing().worldOffsetZ(0, 2);
@@ -298,7 +492,12 @@ public final class ModularDisplayRenderer {
 
         List<BlockDisplay> parts = new ArrayList<>();
         ItemDisplay activeItem = null;
-        Material liquidMat = primaryFluid != null ? primaryFluid.liquidDisplayBlock() : Material.BLUE_STAINED_GLASS;
+        List<ItemDisplay> shellParts = new ArrayList<>();
+        List<ItemDisplay> statusLedParts = new ArrayList<>();
+        Material liquidMat = (rec.machineType() == MachineType.BLAST_FURNACE)
+                ? Material.ORANGE_STAINED_GLASS
+                : (primaryFluid != null ? primaryFluid.liquidDisplayBlock() : Material.BLUE_STAINED_GLASS);
+        String statusModel = resolveStatusModelPath(rec);
 
         try {
             if (rec.machineType() == MachineType.ASSEMBLY_LINE) {
@@ -315,20 +514,173 @@ public final class ModularDisplayRenderer {
                     d.setBrightness(new Display.Brightness(15, 15));
                     d.getPersistentDataContainer().set(tagKey, PersistentDataType.BYTE, (byte) 1);
                 });
-            } else {
+            } else if (rec.machineType() == MachineType.ALCHEMY_VAT) {
                 parts.add(spawnPart(world, anchor, liquidMat));
                 for (int i = 0; i < 4; i++) {
                     parts.add(spawnPart(world, anchor, rec.theme().accentBlock()));
                 }
+            } else {
+                // BLAST_FURNACE：熔融鐵水池 + 3 根垂降電弧石墨電極棒
+                parts.add(spawnPart(world, anchor, liquidMat));
+                for (int i = 0; i < 3; i++) {
+                    parts.add(spawnPart(world, anchor, rec.theme().frameBlock()));
+                }
+            }
+
+            // Mekanism 混合無縫裝甲 3D 覆膜（僅對已載入 SFU 附加材質包之 Java 玩家顯示）
+            if (shellEnabled) {
+                spawnResourcePackArmorShell(world, rec, boundHatches, statusModel, shellParts, statusLedParts);
             }
         } catch (Throwable ex) {
             for (BlockDisplay bd : parts) {
                 if (bd != null && bd.isValid()) bd.remove();
             }
             if (activeItem != null && activeItem.isValid()) activeItem.remove();
+            for (ItemDisplay sd : shellParts) {
+                if (sd != null && sd.isValid()) sd.remove();
+            }
             return null;
         }
-        return new ActiveVisual(rec.machineType(), rec.theme(), rec.facing(), parts, activeItem, liquidMat);
+        return new ActiveVisual(
+                rec.machineType(), rec.theme(), rec.facing(),
+                parts, activeItem, shellParts, statusLedParts,
+                hatchHash, statusModel, liquidMat
+        );
+    }
+
+    private void spawnResourcePackArmorShell(
+            World world,
+            ModularMachineRecord rec,
+            List<ModularHatchRecord> boundHatches,
+            String statusModel,
+            List<ItemDisplay> shellOut,
+            List<ItemDisplay> ledOut
+    ) {
+        MachineFacing f = rec.facing();
+        ItemStack pillarItem = buildModelItem("modular/frame_pillar");
+        ItemStack beamItem = buildModelItem("modular/frame_beam");
+        ItemStack ledItem = buildModelItem(statusModel);
+
+        // 1. 四角無縫工業裝甲立柱（單實體覆蓋 Y-1 .. Y+2 四格高，僅 4 個實體）
+        int[][] corners = {{-2, 0}, {2, 0}, {-2, 4}, {2, 4}};
+        for (int[] c : corners) {
+            Location loc = new Location(world,
+                    rec.x() + 0.5 + f.worldOffsetX(c[0], c[1]),
+                    rec.y() + 1.0,
+                    rec.z() + 0.5 + f.worldOffsetZ(c[0], c[1]));
+            shellOut.add(spawnHiddenShellItem(world, loc, pillarItem,
+                    new Vector3f(1.016f, 4.016f, 1.016f), new Quaternionf()));
+        }
+
+        // 2. 頂部與底部四面無縫裝甲飾條（沿外緣微凸包邊）
+        Location center = new Location(world,
+                rec.x() + 0.5 + f.worldOffsetX(0, 2),
+                rec.y() + 0.5,
+                rec.z() + 0.5 + f.worldOffsetZ(0, 2));
+        float[] rimYs = {-1.42f, 2.42f};
+        for (float ry : rimYs) {
+            shellOut.add(spawnHiddenShellItem(world, center.clone().add(0, ry, -2.44), beamItem, new Vector3f(5.04f, 0.18f, 0.16f), new Quaternionf()));
+            shellOut.add(spawnHiddenShellItem(world, center.clone().add(0, ry, 2.44), beamItem, new Vector3f(5.04f, 0.18f, 0.16f), new Quaternionf()));
+            shellOut.add(spawnHiddenShellItem(world, center.clone().add(-2.44, ry, 0), beamItem, new Vector3f(0.16f, 0.18f, 5.04f), new Quaternionf()));
+            shellOut.add(spawnHiddenShellItem(world, center.clone().add(2.44, ry, 0), beamItem, new Vector3f(0.16f, 0.18f, 5.04f), new Quaternionf()));
+        }
+
+        // 3. 四面動態發光狀態 LED 燈條（隨運轉／待機／錯誤／岩漿助燃即時換色）
+        ItemDisplay ledN = spawnHiddenShellItem(world, center.clone().add(0, 2.18, -2.51), ledItem, new Vector3f(3.05f, 0.14f, 0.06f), new Quaternionf());
+        ItemDisplay ledS = spawnHiddenShellItem(world, center.clone().add(0, 2.18, 2.51), ledItem, new Vector3f(3.05f, 0.14f, 0.06f), new Quaternionf());
+        ItemDisplay ledW = spawnHiddenShellItem(world, center.clone().add(-2.51, 2.18, 0), ledItem, new Vector3f(0.06f, 0.14f, 3.05f), new Quaternionf());
+        ItemDisplay ledE = spawnHiddenShellItem(world, center.clone().add(2.51, 2.18, 0), ledItem, new Vector3f(0.06f, 0.14f, 3.05f), new Quaternionf());
+        for (ItemDisplay led : List.of(ledN, ledS, ledW, ledE)) {
+            shellOut.add(led);
+            ledOut.add(led);
+        }
+
+        // 4. 控制器專屬面板貼皮（依控制器正面朝向旋轉）
+        String ctrlModel = switch (rec.machineType()) {
+            case ASSEMBLY_LINE -> "modular/controller_assembly";
+            case ALCHEMY_VAT -> "modular/controller_alchemy";
+            case BLAST_FURNACE -> "modular/controller_blast_furnace";
+        };
+        Quaternionf ctrlRot = facingYawQuaternion(f);
+        Location ctrlLoc = new Location(world, rec.x() + 0.5, rec.y() + 0.5, rec.z() + 0.5);
+        shellOut.add(spawnHiddenShellItem(world, ctrlLoc, buildModelItem(ctrlModel),
+                new Vector3f(1.012f, 1.012f, 1.012f), ctrlRot));
+
+        // 5. 每顆自由擺放之倉室依真實座標套上專屬 I/O 面板貼皮
+        for (ModularHatchRecord h : boundHatches) {
+            String hModel = switch (h.kind()) {
+                case INPUT_BUS -> "modular/hatch_input";
+                case OUTPUT_BUS -> "modular/hatch_output";
+                case ENERGY_HATCH -> "modular/hatch_energy";
+                case PARALLEL_HATCH -> "modular/hatch_parallel";
+                case FLUID_HATCH -> "modular/hatch_fluid";
+            };
+            Location hLoc = new Location(world, h.x() + 0.5, h.y() + 0.5, h.z() + 0.5);
+            shellOut.add(spawnHiddenShellItem(world, hLoc, buildModelItem(hModel),
+                    new Vector3f(1.010f, 1.010f, 1.010f), new Quaternionf()));
+        }
+    }
+
+    private ItemDisplay spawnHiddenShellItem(
+            World world,
+            Location loc,
+            ItemStack item,
+            Vector3f scale,
+            Quaternionf rotation
+    ) {
+        return world.spawn(loc, ItemDisplay.class, d -> {
+            d.setPersistent(false);
+            d.setVisibleByDefault(false);
+            d.setItemStack(item);
+            d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+            d.setBillboard(Display.Billboard.FIXED);
+            d.setViewRange(0.95f);
+            d.setBrightness(new Display.Brightness(15, 15));
+            d.setTransformation(new Transformation(new Vector3f(0f, 0f, 0f), rotation, scale, new Quaternionf()));
+            d.getPersistentDataContainer().set(tagKey, PersistentDataType.BYTE, (byte) 1);
+        });
+    }
+
+    private static ItemStack buildModelItem(String modelPath) {
+        ItemStack stack = new ItemStack(Material.PAPER);
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.setItemModel(new NamespacedKey("sfutilitybridge", modelPath));
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    private static Quaternionf facingYawQuaternion(MachineFacing f) {
+        float rad = switch (f) {
+            case SOUTH -> 0f;
+            case NORTH -> (float) Math.PI;
+            case EAST -> (float) (Math.PI * 0.5);
+            case WEST -> (float) (-Math.PI * 0.5);
+        };
+        return new Quaternionf(new AxisAngle4f(rad, 0f, 1f, 0f));
+    }
+
+    private static String resolveStatusModelPath(ModularMachineRecord rec) {
+        if (rec.machineType() == MachineType.BLAST_FURNACE
+                && rec.status() == MachineStatus.RUNNING
+                && rec.isActiveLavaBoosted()) {
+            return "modular/status_boost";
+        }
+        return switch (rec.status()) {
+            case RUNNING -> "modular/status_running";
+            case NO_POWER, OUTPUT_FULL, MISSING_FLUID, INVALID_STRUCTURE, HATCH_CONFLICT -> "modular/status_error";
+            default -> "modular/status_idle";
+        };
+    }
+
+    private static String buildHatchLayoutHash(List<ModularHatchRecord> hatches, boolean shellEnabled) {
+        if (!shellEnabled) return "OFF";
+        StringBuilder sb = new StringBuilder("ON:");
+        for (ModularHatchRecord h : hatches) {
+            sb.append(h.blockKey()).append('=').append(h.kind().ordinal()).append(';');
+        }
+        return sb.toString();
     }
 
     private BlockDisplay spawnPart(World world, Location anchor, Material mat) {
