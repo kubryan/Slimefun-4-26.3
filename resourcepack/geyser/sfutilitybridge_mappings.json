@@ -1,0 +1,700 @@
+{
+    "format_version":  2,
+    "items":  {
+                  "minecraft:smithing_table":  [
+                                                   {
+                                                       "type":  "definition",
+                                                       "bedrock_identifier":  "sfutilitybridge:storage_storage_terminal",
+                                                       "model":  "sfutilitybridge:storage/storage_terminal",
+                                                       "bedrock_options":  {
+                                                                               "icon":  "sfub_storage_storage_terminal"
+                                                                           }
+                                                   }
+                                               ],
+                  "minecraft:crafting_table":  [
+                                                   {
+                                                       "type":  "definition",
+                                                       "bedrock_identifier":  "sfutilitybridge:storage_crafting_terminal",
+                                                       "model":  "sfutilitybridge:storage/crafting_terminal",
+                                                       "bedrock_options":  {
+                                                                               "icon":  "sfub_storage_crafting_terminal"
+                                                                           }
+                                                   },
+                                                   {
+                                                       "type":  "definition",
+                                                       "bedrock_identifier":  "sfutilitybridge:modular_controller_assembly_crafting_table",
+                                                       "model":  "sfutilitybridge:modular/controller_assembly",
+                                                       "bedrock_options":  {
+                                                                               "icon":  "sfub_modular_controller_assembly"
+                                                                           }
+                                                   }
+                                               ],
+                  "minecraft:compass":  [
+                                            {
+                                                "type":  "definition",
+                                                "bedrock_identifier":  "sfutilitybridge:storage_wireless_storage_terminal",
+                                                "model":  "sfutilitybridge:storage/wireless_storage_terminal",
+                                                "bedrock_options":  {
+                                                                        "icon":  "sfub_storage_wireless_storage_terminal"
+                                                                    }
+                                            }
+                                        ],
+                  "minecraft:clock":  [
+                                          {
+                                              "type":  "definition",
+                                              "bedrock_identifier":  "sfutilitybridge:storage_wireless_crafting_terminal",
+                                              "model":  "sfutilitybridge:storage/wireless_crafting_terminal",
+                                              "bedrock_options":  {
+                                                                      "icon":  "sfub_storage_wireless_crafting_terminal"
+                                                                  }
+                                          }
+                                      ],
+                  "minecraft:deepslate_tiles":  [
+                                                    {
+                                                        "type":  "definition",
+                                                        "bedrock_identifier":  "sfutilitybridge:modular_casing",
+                                                        "model":  "sfutilitybridge:modular/casing",
+                                                        "bedrock_options":  {
+                                                                                "icon":  "sfub_modular_casing"
+                                                                            }
+                                                    }
+                                                ],
+                  "minecraft:light_gray_stained_glass":  [
+                                                             {
+                                                                 "type":  "definition",
+                                                                 "bedrock_identifier":  "sfutilitybridge:modular_glass",
+                                                                 "model":  "sfutilitybridge:modular/glass",
+                                                                 "bedrock_options":  {
+                                                                                         "icon":  "sfub_modular_glass"
+                                                                                     }
+                                                             }
+                                                         ],
+                  "minecraft:chest":  [
+                                          {
+                                              "type":  "definition",
+                                              "bedrock_identifier":  "sfutilitybridge:modular_hatch_input",
+                                              "model":  "sfutilitybridge:modular/hatch_input",
+                                              "bedrock_options":  {
+                                                                      "icon":  "sfub_modular_hatch_input"
+                                                                  }
+                                          }
+                                      ],
+                  "minecraft:ender_chest":  [
+                                                {
+                                                    "type":  "definition",
+                                                    "bedrock_identifier":  "sfutilitybridge:modular_hatch_input_ender_chest",
+                                                    "model":  "sfutilitybridge:modular/hatch_input",
+                                                    "bedrock_options":  {
+                                                                            "icon":  "sfub_modular_hatch_input"
+                                                                        }
+                                                }
+                                            ],
+                  "minecraft:barrel":  [
+                                           {
+                                               "type":  "definition",
+                                               "bedrock_identifier":  "sfutilitybridge:modular_hatch_output",
+                                               "model":  "sfutilitybridge:modular/hatch_output",
+                                               "bedrock_options":  {
+                                                                       "icon":  "sfub_modular_hatch_output"
+                                                                   }
+                                           }
+                                       ],
+                  "minecraft:shulker_box":  [
+                                                {
+                                                    "type":  "definition",
+                                                    "bedrock_identifier":  "sfutilitybridge:modular_hatch_output_shulker_box",
+                                                    "model":  "sfutilitybridge:modular/hatch_output",
+                                                    "bedrock_options":  {
+                                                                            "icon":  "sfub_modular_hatch_output"
+                                                                        }
+                                                }
+                                            ],
+                  "minecraft:waxed_copper_bulb":  [
+                                                      {
+                                                          "type":  "definition",
+                                                          "bedrock_identifier":  "sfutilitybridge:modular_hatch_energy",
+                                                          "model":  "sfutilitybridge:modular/hatch_energy",
+                                                          "bedrock_options":  {
+                                                                                  "icon":  "sfub_modular_hatch_energy"
+                                                                              }
+                                                      },
+                                                      {
+                                                          "type":  "definition",
+                                                          "bedrock_identifier":  "sfutilitybridge:flux_point",
+                                                          "model":  "sfutilitybridge:flux_point",
+                                                          "bedrock_options":  {
+                                                                                  "icon":  "sfub_flux_point"
+                                                                              }
+                                                      }
+                                                  ],
+                  "minecraft:redstone_lamp":  [
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:modular_hatch_energy_redstone_lamp",
+                                                      "model":  "sfutilitybridge:modular/hatch_energy",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_modular_hatch_energy"
+                                                                          }
+                                                  }
+                                              ],
+                  "minecraft:sea_lantern":  [
+                                                {
+                                                    "type":  "definition",
+                                                    "bedrock_identifier":  "sfutilitybridge:modular_hatch_energy_sea_lantern",
+                                                    "model":  "sfutilitybridge:modular/hatch_energy",
+                                                    "bedrock_options":  {
+                                                                            "icon":  "sfub_modular_hatch_energy"
+                                                                        }
+                                                }
+                                            ],
+                  "minecraft:iron_block":  [
+                                               {
+                                                   "type":  "definition",
+                                                   "bedrock_identifier":  "sfutilitybridge:modular_hatch_parallel",
+                                                   "model":  "sfutilitybridge:modular/hatch_parallel",
+                                                   "bedrock_options":  {
+                                                                           "icon":  "sfub_modular_hatch_parallel"
+                                                                       }
+                                               }
+                                           ],
+                  "minecraft:gold_block":  [
+                                               {
+                                                   "type":  "definition",
+                                                   "bedrock_identifier":  "sfutilitybridge:modular_hatch_parallel_gold_block",
+                                                   "model":  "sfutilitybridge:modular/hatch_parallel",
+                                                   "bedrock_options":  {
+                                                                           "icon":  "sfub_modular_hatch_parallel"
+                                                                       }
+                                               }
+                                           ],
+                  "minecraft:diamond_block":  [
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:modular_hatch_parallel_diamond_block",
+                                                      "model":  "sfutilitybridge:modular/hatch_parallel",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_modular_hatch_parallel"
+                                                                          }
+                                                  }
+                                              ],
+                  "minecraft:cauldron":  [
+                                             {
+                                                 "type":  "definition",
+                                                 "bedrock_identifier":  "sfutilitybridge:modular_hatch_fluid",
+                                                 "model":  "sfutilitybridge:modular/hatch_fluid",
+                                                 "bedrock_options":  {
+                                                                         "icon":  "sfub_modular_hatch_fluid"
+                                                                     }
+                                             },
+                                             {
+                                                 "type":  "definition",
+                                                 "bedrock_identifier":  "sfutilitybridge:modular_controller_washer",
+                                                 "model":  "sfutilitybridge:modular/controller_washer",
+                                                 "bedrock_options":  {
+                                                                         "icon":  "sfub_modular_controller_washer"
+                                                                     }
+                                             }
+                                         ],
+                  "minecraft:light_blue_concrete":  [
+                                                        {
+                                                            "type":  "definition",
+                                                            "bedrock_identifier":  "sfutilitybridge:modular_hatch_me_input",
+                                                            "model":  "sfutilitybridge:modular/hatch_me_input",
+                                                            "bedrock_options":  {
+                                                                                    "icon":  "sfub_modular_hatch_me_input"
+                                                                                }
+                                                        }
+                                                    ],
+                  "minecraft:purple_concrete":  [
+                                                    {
+                                                        "type":  "definition",
+                                                        "bedrock_identifier":  "sfutilitybridge:modular_hatch_me_output",
+                                                        "model":  "sfutilitybridge:modular/hatch_me_output",
+                                                        "bedrock_options":  {
+                                                                                "icon":  "sfub_modular_hatch_me_output"
+                                                                            }
+                                                    }
+                                                ],
+                  "minecraft:cyan_concrete":  [
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:modular_hatch_me_pattern",
+                                                      "model":  "sfutilitybridge:modular/hatch_me_pattern",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_modular_hatch_me_pattern"
+                                                                          }
+                                                  }
+                                              ],
+                  "minecraft:observer":  [
+                                             {
+                                                 "type":  "definition",
+                                                 "bedrock_identifier":  "sfutilitybridge:modular_controller_assembly",
+                                                 "model":  "sfutilitybridge:modular/controller_assembly",
+                                                 "bedrock_options":  {
+                                                                         "icon":  "sfub_modular_controller_assembly"
+                                                                     }
+                                             }
+                                         ],
+                  "minecraft:waxed_chiseled_copper":  [
+                                                          {
+                                                              "type":  "definition",
+                                                              "bedrock_identifier":  "sfutilitybridge:modular_controller_assembly_waxed_chiseled_copper",
+                                                              "model":  "sfutilitybridge:modular/controller_assembly",
+                                                              "bedrock_options":  {
+                                                                                      "icon":  "sfub_modular_controller_assembly"
+                                                                                  }
+                                                          },
+                                                          {
+                                                              "type":  "definition",
+                                                              "bedrock_identifier":  "sfutilitybridge:modular_controller_crusher",
+                                                              "model":  "sfutilitybridge:modular/controller_crusher",
+                                                              "bedrock_options":  {
+                                                                                      "icon":  "sfub_modular_controller_crusher"
+                                                                                  }
+                                                          }
+                                                      ],
+                  "minecraft:blast_furnace":  [
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:modular_controller_alchemy",
+                                                      "model":  "sfutilitybridge:modular/controller_alchemy",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_modular_controller_alchemy"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:modular_controller_blast_furnace_blast_furnace",
+                                                      "model":  "sfutilitybridge:modular/controller_blast_furnace",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_modular_controller_blast_furnace"
+                                                                          }
+                                                  }
+                                              ],
+                  "minecraft:brewing_stand":  [
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:modular_controller_alchemy_brewing_stand",
+                                                      "model":  "sfutilitybridge:modular/controller_alchemy",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_modular_controller_alchemy"
+                                                                          }
+                                                  }
+                                              ],
+                  "minecraft:smoker":  [
+                                           {
+                                               "type":  "definition",
+                                               "bedrock_identifier":  "sfutilitybridge:modular_controller_blast_furnace",
+                                               "model":  "sfutilitybridge:modular/controller_blast_furnace",
+                                               "bedrock_options":  {
+                                                                       "icon":  "sfub_modular_controller_blast_furnace"
+                                                                   }
+                                           }
+                                       ],
+                  "minecraft:moss_block":  [
+                                               {
+                                                   "type":  "definition",
+                                                   "bedrock_identifier":  "sfutilitybridge:modular_controller_greenhouse",
+                                                   "model":  "sfutilitybridge:modular/controller_greenhouse",
+                                                   "bedrock_options":  {
+                                                                           "icon":  "sfub_modular_controller_greenhouse"
+                                                                       }
+                                               }
+                                           ],
+                  "minecraft:soul_lantern":  [
+                                                 {
+                                                     "type":  "definition",
+                                                     "bedrock_identifier":  "sfutilitybridge:modular_controller_soul_simulator",
+                                                     "model":  "sfutilitybridge:modular/controller_soul_simulator",
+                                                     "bedrock_options":  {
+                                                                             "icon":  "sfub_modular_controller_soul_simulator"
+                                                                         }
+                                                 },
+                                                 {
+                                                     "type":  "definition",
+                                                     "bedrock_identifier":  "sfutilitybridge:soul_inscription_forge",
+                                                     "model":  "sfutilitybridge:soul_inscription_forge",
+                                                     "bedrock_options":  {
+                                                                             "icon":  "sfub_soul_inscription_forge"
+                                                                         }
+                                                 }
+                                             ],
+                  "minecraft:deepslate_bricks":  [
+                                                     {
+                                                         "type":  "definition",
+                                                         "bedrock_identifier":  "sfutilitybridge:modular_controller_crusher_deepslate_bricks",
+                                                         "model":  "sfutilitybridge:modular/controller_crusher",
+                                                         "bedrock_options":  {
+                                                                                 "icon":  "sfub_modular_controller_crusher"
+                                                                             }
+                                                     }
+                                                 ],
+                  "minecraft:sculk_catalyst":  [
+                                                   {
+                                                       "type":  "definition",
+                                                       "bedrock_identifier":  "sfutilitybridge:flux_controller",
+                                                       "model":  "sfutilitybridge:flux_controller",
+                                                       "bedrock_options":  {
+                                                                               "icon":  "sfub_flux_controller"
+                                                                           }
+                                                   }
+                                               ],
+                  "minecraft:waxed_oxidized_copper_bulb":  [
+                                                               {
+                                                                   "type":  "definition",
+                                                                   "bedrock_identifier":  "sfutilitybridge:flux_plug",
+                                                                   "model":  "sfutilitybridge:flux_plug",
+                                                                   "bedrock_options":  {
+                                                                                           "icon":  "sfub_flux_plug"
+                                                                                       }
+                                                               }
+                                                           ],
+                  "minecraft:sculk_shrieker":  [
+                                                   {
+                                                       "type":  "definition",
+                                                       "bedrock_identifier":  "sfutilitybridge:soul_forge_core",
+                                                       "model":  "sfutilitybridge:soul_forge_core",
+                                                       "bedrock_options":  {
+                                                                               "icon":  "sfub_soul_forge_core"
+                                                                           }
+                                                   }
+                                               ],
+                  "minecraft:fishing_rod":  [
+                                                {
+                                                    "type":  "definition",
+                                                    "bedrock_identifier":  "sfutilitybridge:rod_tier1",
+                                                    "model":  "sfutilitybridge:rod/tier1",
+                                                    "bedrock_options":  {
+                                                                            "icon":  "sfub_rod_rod_t1",
+                                                                            "display_handheld":  true
+                                                                        }
+                                                },
+                                                {
+                                                    "type":  "definition",
+                                                    "bedrock_identifier":  "sfutilitybridge:rod_tier2",
+                                                    "model":  "sfutilitybridge:rod/tier2",
+                                                    "bedrock_options":  {
+                                                                            "icon":  "sfub_rod_rod_t2",
+                                                                            "display_handheld":  true
+                                                                        }
+                                                },
+                                                {
+                                                    "type":  "definition",
+                                                    "bedrock_identifier":  "sfutilitybridge:rod_tier3",
+                                                    "model":  "sfutilitybridge:rod/tier3",
+                                                    "bedrock_options":  {
+                                                                            "icon":  "sfub_rod_rod_t3",
+                                                                            "display_handheld":  true
+                                                                        }
+                                                },
+                                                {
+                                                    "type":  "definition",
+                                                    "bedrock_identifier":  "sfutilitybridge:rod_tier4",
+                                                    "model":  "sfutilitybridge:rod/tier4",
+                                                    "bedrock_options":  {
+                                                                            "icon":  "sfub_rod_rod_t4",
+                                                                            "display_handheld":  true
+                                                                        }
+                                                },
+                                                {
+                                                    "type":  "definition",
+                                                    "bedrock_identifier":  "sfutilitybridge:rod_tier5",
+                                                    "model":  "sfutilitybridge:rod/tier5",
+                                                    "bedrock_options":  {
+                                                                            "icon":  "sfub_rod_rod_t5",
+                                                                            "display_handheld":  true
+                                                                        }
+                                                }
+                                            ],
+                  "minecraft:tropical_fish":  [
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_amethyst_bass",
+                                                      "model":  "sfutilitybridge:fish/amethyst_bass",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_amethyst_bass"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_aurora_herring",
+                                                      "model":  "sfutilitybridge:fish/aurora_herring",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_aurora_herring"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_basalt_eel",
+                                                      "model":  "sfutilitybridge:fish/basalt_eel",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_basalt_eel"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_blaze_bass",
+                                                      "model":  "sfutilitybridge:fish/blaze_bass",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_blaze_bass"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_blind_cave_fish",
+                                                      "model":  "sfutilitybridge:fish/blind_cave_fish",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_blind_cave_fish"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_blizzard_ice_dragonfish",
+                                                      "model":  "sfutilitybridge:fish/blizzard_ice_dragonfish",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_blizzard_ice_dragonfish"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_chorus_bass",
+                                                      "model":  "sfutilitybridge:fish/chorus_bass",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_chorus_bass"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_deep_sea_night_legendary",
+                                                      "model":  "sfutilitybridge:fish/deep_sea_night_legendary",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_deep_sea_night_legendary"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_enderman_fish",
+                                                      "model":  "sfutilitybridge:fish/enderman_fish",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_enderman_fish"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_firefly_trout",
+                                                      "model":  "sfutilitybridge:fish/firefly_trout",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_firefly_trout"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_glowmoss_catfish",
+                                                      "model":  "sfutilitybridge:fish/glowmoss_catfish",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_glowmoss_catfish"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_kelp_mackerel",
+                                                      "model":  "sfutilitybridge:fish/kelp_mackerel",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_kelp_mackerel"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_lantern_fish",
+                                                      "model":  "sfutilitybridge:fish/lantern_fish",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_lantern_fish"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_magma_carp",
+                                                      "model":  "sfutilitybridge:fish/magma_carp",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_magma_carp"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_moontide_tuna",
+                                                      "model":  "sfutilitybridge:fish/moontide_tuna",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_moontide_tuna"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_mud_goby",
+                                                      "model":  "sfutilitybridge:fish/mud_goby",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_mud_goby"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_night_catfish",
+                                                      "model":  "sfutilitybridge:fish/night_catfish",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_night_catfish"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_rain_swordfish",
+                                                      "model":  "sfutilitybridge:fish/rain_swordfish",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_rain_swordfish"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_rainbow_trout",
+                                                      "model":  "sfutilitybridge:fish/rainbow_trout",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_rainbow_trout"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_reed_crucian",
+                                                      "model":  "sfutilitybridge:fish/reed_crucian",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_reed_crucian"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_reef_damselfish",
+                                                      "model":  "sfutilitybridge:fish/reef_damselfish",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_reef_damselfish"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_rust_perch",
+                                                      "model":  "sfutilitybridge:fish/rust_perch",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_rust_perch"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_shallow_herring",
+                                                      "model":  "sfutilitybridge:fish/shallow_herring",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_shallow_herring"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_snowfield_white_salmon",
+                                                      "model":  "sfutilitybridge:fish/snowfield_white_salmon",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_snowfield_white_salmon"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_soul_sand_catfish",
+                                                      "model":  "sfutilitybridge:fish/soul_sand_catfish",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_soul_sand_catfish"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_spore_puffer",
+                                                      "model":  "sfutilitybridge:fish/spore_puffer",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_spore_puffer"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_star_river_eel",
+                                                      "model":  "sfutilitybridge:fish/star_river_eel",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_star_river_eel"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_stone_scale_loach",
+                                                      "model":  "sfutilitybridge:fish/stone_scale_loach",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_stone_scale_loach"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_stream_grouper",
+                                                      "model":  "sfutilitybridge:fish/stream_grouper",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_stream_grouper"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_swamp_gold_legendary",
+                                                      "model":  "sfutilitybridge:fish/swamp_gold_legendary",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_swamp_gold_legendary"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_under_ice_cod",
+                                                      "model":  "sfutilitybridge:fish/under_ice_cod",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_under_ice_cod"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_void_ray",
+                                                      "model":  "sfutilitybridge:fish/void_ray",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_void_ray"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_void_star_legendary",
+                                                      "model":  "sfutilitybridge:fish/void_star_legendary",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_void_star_legendary"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_waterfall_carp",
+                                                      "model":  "sfutilitybridge:fish/waterfall_carp",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_waterfall_carp"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_wave_flying_fish",
+                                                      "model":  "sfutilitybridge:fish/wave_flying_fish",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_wave_flying_fish"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:fish_wither_lava_dragonfish",
+                                                      "model":  "sfutilitybridge:fish/wither_lava_dragonfish",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_fish_wither_lava_dragonfish"
+                                                                          }
+                                                  }
+                                              ]
+              }
+}

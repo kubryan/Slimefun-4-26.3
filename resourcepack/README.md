@@ -47,5 +47,8 @@ resourcepack/
        required: false
      ```
    - 若要讓 Slimefun 食物 Lore 顯示 AppleSkin 風格像素雞腿圖示，將 `food-tooltip.use-resourcepack-icons` 改為 `true`。
-   - 基岩版：將 `resourcepack/dist/SFUtilityBridge-Pack-Bedrock.mcpack` 放進伺服器 `plugins/Geyser-Spigot/packs/` 即可與黏液科技基岩包一起推送。
+   - 基岩版（Geyser-Spigot）：
+     1. 將 `resourcepack/dist/SFUtilityBridge-Pack-Bedrock.mcpack` 放入伺服器 `plugins/Geyser-Spigot/packs/`。
+     2. 將 `resourcepack/dist/sfutilitybridge_mappings.json`（已同步保存於 `resourcepack/geyser/`）放入伺服器 `plugins/Geyser-Spigot/custom_mappings/`。
+     3. 重啟伺服器後，基岩版玩家的背包、快捷欄與黏液科技指南書即會顯示全部 78 項專屬圖示（含 4 大儲存終端、模塊化機械、AE2 ME 倉、通量／鑄魂與生態釣魚）。
    - 執行 `/sfbridge reload`，再輸入 `/sfbridge pack send` 就能在遊戲內立刻看到效果！
