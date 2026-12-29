@@ -311,6 +311,10 @@ Java 版（`resourcepack/java/assets/sfutilitybridge/`）：
 | `btn_back` | 返回主選單 | 復古木門圖示 |
 | `cover_jaychou`（範例） | 周杰倫歌單封面 | 黑膠唱片＋暖黃紙標與古典中國風青花細紋 |
 
+### 9.5 第三方開源素材授權聲明（MIT）
+- 本階段 UI 圖示由開源圖示庫 **Pixelarticons**（`https://github.com/halfmage/pixelarticons`，MIT License，`Copyright (c) 2019 Gerrit Halfmann`）批次染色與描邊產生；`cover_jaychou` 則由 `build_music_icons.py` 內建復古黑膠程式自繪。
+- 依 MIT 授權條款，**Java 與基岩版資源包根目錄皆須隨附 `THIRD_PARTY_LICENSES.txt`**（保留 `Copyright (c) 2019 Gerrit Halfmann` 與完整 MIT 授權全文，`build_music_icons.py` 執行時會自動寫入）。
+
 ## 10. QA 必測邊界條件與單元測試清單
 
 於 `src/test/java/com/kubryan/sfutilitybridge/music/` 補齊以下測試案例，須全部通過才視為完成：
@@ -339,5 +343,4 @@ Java 版（`resourcepack/java/assets/sfutilitybridge/`）：
 - 歌單功能與設計文件可進公開 repo；**任何受版權保護的曲檔（NBS／OGG 等）不得 commit 或 push 到 GitHub**，只放伺服器本機 `plugins/SFUtilityBridge/` 資料目錄。
 - repo 內 `music.yml` 範例只用原創或公版曲目。
 - `.gitignore` 須涵蓋曲檔目錄與 `*.nbs`，agy 實作與 commit 前須檢查 staged 檔案不含曲檔。
-- 專案授權只涵蓋程式碼，不涵蓋、也不授權任何第三方音樂作品；改專案授權不能取得他人作品的權利。
-- Pixelarticons 圖示為 MIT 授權，使用時保留其授權聲明。
+- 專案授權只涵蓋程式碼，不涵蓋、也不授權任何第三方音樂作品。
