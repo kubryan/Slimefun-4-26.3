@@ -215,8 +215,8 @@ private record PersonalState(
   - `7`：**隨機連播目前清單**（僅於 `FAVORITES` 或 `PLAYLIST_DETAIL` 且非空時顯示）
 - **中央 28 格（`TRACK_SLOTS`）**：
   - `PLAYLIST_INDEX`：點任一歌單一律進入 `PLAYLIST_DETAIL`（`page = 0`）。
-  - `PLAYLIST_DETAIL`：左鍵從該曲連播歌單（`playPlaylist(..., t.id(), false)`），右鍵收藏單曲。
-  - `FAVORITES`：左鍵從該曲連播收藏（`playFavorites(..., t.id(), false)`），右鍵移除收藏。
+  - `PLAYLIST_DETAIL`：左鍵從該曲連播歌單（`playPlaylist(..., t.id(), false)`），右鍵收藏單曲（Java 快捷鍵）；基岩版與手機觸控另設單擊「收藏模式」切換鈕，開啟後左鍵改為切換收藏，不得只靠右鍵。
+  - `FAVORITES`：左鍵從該曲連播收藏（`playFavorites(..., t.id(), false)`），右鍵移除收藏（Java 快捷鍵）；基岩版同上以單擊「收藏模式」切換。
 - **側邊分頁按鈕**（僅於 `totalPages > 1` 時顯示，不影響底部 `45–53` 播放控制列）：
   - 槽位 `27`：`◀ 上一頁`（`page > 0` 時顯示）
   - 槽位 `35`：`下一頁 ▶`（`page + 1 < totalPages` 時顯示）
