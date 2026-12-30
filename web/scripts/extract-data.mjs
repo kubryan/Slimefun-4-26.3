@@ -394,11 +394,25 @@ function copyAndIndexTextures() {
     }
   }
 
+  // Bundle Slimefun4 core textures extracted from user's Slimefun-PC-26.3-v5.zip release
+  const sfPackDir = path.join(WEB_ROOT, 'assets/slimefun-textures');
+  const sfPackTextureById = {};
+  if (fs.existsSync(sfPackDir)) {
+    for (const full of walkFiles(sfPackDir, '.png')) {
+      const file = path.basename(full);
+      const idUpper = file.replace(/\.png$/i, '').toUpperCase();
+      const relKey = `textures/slimefun/${file}`;
+      const b64 = fs.readFileSync(full).toString('base64');
+      textureDataMap[relKey] = `data:image/png;base64,${b64}`;
+      sfPackTextureById[idUpper] = relKey;
+    }
+  }
+
   const outTexMapPath = path.join(WEB_ROOT, 'src/data/textureMap.json');
   fs.mkdirSync(path.dirname(outTexMapPath), { recursive: true });
   fs.writeFileSync(outTexMapPath, JSON.stringify(textureDataMap), 'utf8');
 
-  return { textures, modelToTexture };
+  return { textures, modelToTexture, sfPackTextureById };
 }
 
 // ==================== 4. 抽取生態釣魚（36魚 + 12模組 + fishing.yml + T1~T5升階） ====================
@@ -901,29 +915,45 @@ function extractAllSfuItems(constMap, modelToTexture, fishingData) {
     });
   }
 
-  // B. Agro Machines (5 machines from AgroMachineType + AgroMachineService)
+  // B. Agro Machines (5 machines from AgroMachineType + AgroMachineService.registerMachine)
   const agroTypeSrc = readJava('farm/AgroMachineType.java');
   const agroSrvSrc = readJava('farm/AgroMachineService.java');
   const agroTypes = {};
   for (const m of agroTypeSrc.matchAll(
-    /([A-Z_]+)\s*\(\s*"(SFU_[A-Z_]+)"\s*,\s*"([^"]+)"\s*,\s*Material\.([A-Z0-9_]+)\s*,\s*"([^"]+)"/g
+    /([A-Z_]+)\s*\(\s*"(SFU_[A-Z_]+)"\s*,\s*"([^"]+)"\s*,\s*Material\.([A-Z0-9_]+)/g
   )) {
-    agroTypes[m[1]] = { id: m[2], rawName: m[3], material: m[4], desc: m[5] };
+    agroTypes[m[1]] = { id: m[2], rawName: m[3], material: m[4] };
   }
-  const agroRecipeCaseRe = /case\s+([A-Z_]+)\s*->\s*new\s+ItemStack\[\]\s*\{/g;
+  const agroRegRe = /registerMachine\s*\(/g;
   let am;
-  while ((am = agroRecipeCaseRe.exec(agroSrvSrc)) !== null) {
-    const tKey = am[1];
-    const info = agroTypes[tKey];
-    if (!info) continue;
-    const bal = extractBalanced(agroSrvSrc, am.index + am[0].length - 1, '{', '}');
-    const recipe = bal ? parseRecipeArray(bal.content, {}, constMap) : null;
+  while ((am = agroRegRe.exec(agroSrvSrc)) !== null) {
+    const bal = extractBalanced(agroSrvSrc, am.index + am[0].length - 1);
+    if (!bal) continue;
+    const args = splitTopLevelArgs(bal.content);
+    if (args.length < 5) continue;
+    const typeM = args[1].match(/AgroMachineType\.([A-Z_]+)/);
+    if (!typeM || !agroTypes[typeM[1]]) continue;
+    const info = agroTypes[typeM[1]];
+    const rawName = parseJavaStringExpr(args[2], constMap) || info.rawName;
+    const loreBraceIdx = args[3].indexOf('{');
+    const loreBal = loreBraceIdx !== -1 ? extractBalanced(args[3], loreBraceIdx, '{', '}') : null;
+    const lore = loreBal
+      ? splitTopLevelArgs(loreBal.content)
+          .map((expr) =>
+            parseJavaStringExpr(expr.replace(/\bforestrySize\b/g, '"21"'), constMap)
+          )
+          .filter((s) => s !== null && s !== undefined)
+      : [];
+    const recBraceIdx = args[4].indexOf('{');
+    const recBal = recBraceIdx !== -1 ? extractBalanced(args[4], recBraceIdx, '{', '}') : null;
+    const recipe = recBal ? parseRecipeArray(recBal.content, {}, constMap) : null;
+
     putItem({
       id: info.id,
-      rawName: info.rawName,
-      name: stripMcColors(info.rawName),
+      rawName,
+      name: stripMcColors(rawName),
       material: info.material,
-      lore: [`&7${info.desc}`, '&e▸ 自動化農牧機械（免繁瑣布線）'],
+      lore,
       category: 'FARMING',
       source: 'SFU',
       sourceFile: 'src/main/java/com/kubryan/sfutilitybridge/farm/AgroMachineService.java',
@@ -1668,11 +1698,28 @@ function extractStructures(constMap, cdTiers, modelToTexture) {
 function main() {
   const constMap = collectJavaStringConstants();
   const categories = extractCategories();
-  const { textures, modelToTexture } = copyAndIndexTextures();
+  const { textures, modelToTexture, sfPackTextureById } = copyAndIndexTextures();
   const fishing = extractFishingData(modelToTexture);
   const equivalenceGroups = extractEquivalenceGroups();
   const { items, cdTiers } = extractAllSfuItems(constMap, modelToTexture, fishing);
   const structures = extractStructures(constMap, cdTiers, modelToTexture);
+
+  // Assign Slimefun4 pack textures & explicit textureSource provenance to all items
+  for (const it of items) {
+    if (it.texture) {
+      it.textureSource = 'sfu';
+    } else if (sfPackTextureById[it.id.toUpperCase()]) {
+      it.texture = sfPackTextureById[it.id.toUpperCase()];
+      it.textureSource = 'slimefun-pack';
+    } else {
+      it.textureSource = 'vanilla';
+    }
+  }
+
+  const vanillaMapPath = path.join(WEB_ROOT, 'scripts/vanilla-texture-map.json');
+  const vanillaTextureMap = fs.existsSync(vanillaMapPath)
+    ? JSON.parse(fs.readFileSync(vanillaMapPath, 'utf8'))
+    : {};
 
   // Enrich fish texture names from FishSpecies.java
   const fishNameById = Object.fromEntries(fishing.species.map((f) => [f.id, f.name]));
@@ -1740,12 +1787,14 @@ function main() {
       fishSpecies: fishing.species.length,
       rodModules: fishing.modules.length,
       textures: textures.length,
+      slimefunPackTextures: Object.keys(sfPackTextureById).length,
       structures: structures.length,
       equivalenceGroups: equivalenceGroups.length,
     },
     categories,
     items,
     vanillaZh: VANILLA_ZH,
+    vanillaTextureMap,
     equivalenceGroups,
     fishing,
     textures,

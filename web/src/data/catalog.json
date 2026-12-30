@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T03:00:42.646Z",
+  "generatedAt": "2026-12-30T03:58:15.011Z",
   "project": {
     "name": "SFUtilityBridge",
     "mcVersion": "Purpur / Paper 26.3",
@@ -7,13 +7,14 @@
     "repo": "kubryan/Slimefun-4-26.3"
   },
   "stats": {
-    "totalItems": 228,
-    "sfuItems": 113,
+    "totalItems": 233,
+    "sfuItems": 118,
     "coreItems": 115,
-    "craftableItems": 197,
+    "craftableItems": 202,
     "fishSpecies": 36,
     "rodModules": 12,
     "textures": 89,
+    "slimefunPackTextures": 115,
     "structures": 30,
     "equivalenceGroups": 17
   },
@@ -340,7 +341,8 @@
         "自動串連周圍相鄰的原版箱子、木桶與界伏盒",
         "（排除熔爐、漏斗等功能性方塊）",
         "▸ 右鍵查看已連接容器數與容量狀態"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_STORAGE_CABLE",
@@ -410,7 +412,8 @@
         "用於延伸連接「容器連接方塊」",
         "可串連遠處的箱子、終端機與無線收發器",
         "▸ 免電力，擺放相鄰即可自動連通"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_STORAGE_WIRELESS_TRANSCEIVER",
@@ -482,7 +485,8 @@
         "必須與「容器連接方塊」相鄰或透過線纜連通",
         "使用無線終端遠端開啟時，須確保所在區塊保持加載",
         "▸ 手持無線終端按 Shift + 右鍵 即可綁定"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_STORAGE_TERMINAL",
@@ -552,7 +556,8 @@
         "與「容器連接方塊」相連（直接或透過線纜）即可開啟",
         "提供統一存取、搜尋、排序與一鍵存入背包功能",
         "▸ 右鍵開啟儲存終端（支援 Java 與基岩版）"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_CRAFTING_TERMINAL",
@@ -622,7 +627,8 @@
         "在儲存終端基礎上額外內建 3×3 原版合成台",
         "支援從儲物網路拉料合成並自動補料",
         "▸ 右鍵開啟合成終端（支援 Java 與基岩版）"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_WIRELESS_STORAGE_TERMINAL",
@@ -694,7 +700,8 @@
         "需綁定已連通「容器連接方塊」的「無線網路收發器」",
         "※ 開啟時須確保連接方塊與收發器所在區塊已加載",
         "▸ Shift + 右鍵收發器綁定 | 右鍵遠端開啟"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_WIRELESS_CRAFTING_TERMINAL",
@@ -766,7 +773,8 @@
         "需綁定已連通「容器連接方塊」的「無線網路收發器」",
         "※ 開啟時須確保連接方塊與收發器所在區塊已加載",
         "▸ Shift + 右鍵收發器綁定 | 右鍵遠端開啟"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FLUX_CONTROLLER",
@@ -838,7 +846,8 @@
         "跨世界 0% 損耗 ｜ 緩衝電量池 1,000,000 J",
         "支援私人／統一小隊／密碼三種安全共享模式",
         "▸ 放置後右鍵建立網路或綁定既有網路"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FLUX_PLUG",
@@ -912,7 +921,8 @@
         "單節點上限 64,000 J/s ｜ 支援優先級與限流",
         "運作收電時自動點亮指示燈；拆下還原為可堆疊方塊",
         "▸ 放置後右鍵選擇目標無線電力網路"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FLUX_POINT",
@@ -984,7 +994,8 @@
         "無能源調節器時自動啟用 6 面鄰接單機直充",
         "單節點上限 64,000 J/s ｜ 內建防同網迴路與防雙倍充電",
         "▸ 放置後右鍵選擇目標無線電力網路"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_HOPPER_COUNTER",
@@ -1040,7 +1051,8 @@
         "支援暫停續計、歸零重計與伺服器重啟保留資料",
         "▸ 主手蹲下右鍵漏斗：開啟計數統計介面",
         "※ 僅主手有效，與空手蹲下開啟漏斗過濾互不衝突"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_HOPPER_FILTER_UPGRADE",
@@ -1112,7 +1124,8 @@
         "每次使用 +9 格，最多可升級至 27 格",
         "▸ 主手右鍵目標方塊：消耗 1 個並解鎖 9 格",
         "※ 挖掉或炸毀方塊時將掉落對應數量的升級物品（創造模式除外）"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_HOPPER_FILTER_CLIPBOARD",
@@ -1172,7 +1185,8 @@
         "▸ 右鍵目標：貼上已複製設定",
         "▸ 右鍵空氣：清空黏貼板",
         "※ 僅主手有效；漏斗與發射器／投擲器不可跨類貼上"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CARDBOARD_BOX",
@@ -1243,7 +1257,8 @@
         "▸ 主手蹲下＋右鍵領地內白名單容器：打包成地上紙箱方塊",
         "▸ 挖下地上紙箱方塊：掉落可搬運的打包紙箱",
         "※ 嚴禁界伏盒／背包／紙箱套娃與 Slimefun 方塊"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CHUNK_LOADER",
@@ -1317,7 +1332,8 @@
         "內建 27 格自動燃料快取箱 ＋ 低燃料即時預警（遊戲／Discord）",
         "可由主人自由切換「總開關」與「離線運作」",
         "▸ 放置後右鍵開啟管理介面"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_ADVANCED_CHUNK_LOADER",
@@ -1391,7 +1407,8 @@
         "內建 27 格自動燃料快取箱 ＋ 低燃料即時預警（遊戲／Discord）",
         "可由主人自由切換「總開關」與「離線運作」",
         "▸ 放置後右鍵開啟管理介面"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_PORTAL_FRAME",
@@ -1460,7 +1477,8 @@
         "用於構築直立矩形科技傳送門外框",
         "支援內徑 1×2 至 15×15（東西／南北雙軸）",
         "四個角落可選擇省略或補滿裝飾"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_PORTAL_CORE",
@@ -1532,7 +1550,8 @@
         "嵌入傳送門底部框架任意位置即可自動驗證結構",
         "支援 Mekanism 風格 2/2 雙向頻率與 16 色自發光門膜",
         "▸ 放置後右鍵開啟頻率管理介面"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_SOUL_FORGE_CORE",
@@ -1606,7 +1625,8 @@
         "單次銘刻：4,000 J ｜ 約 5 秒",
         "（已停用伏守者召喚機制，安全放置於基地）",
         "▸ 依指南組裝祭壇後右鍵核心開啟鑄魂介面"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_SOUL_INSCRIPTION_FORGE",
@@ -1635,7 +1655,8 @@
         "（排除噴射裝／太空衣／彩虹裝／SlimeTinker／FoxyMachines／Obsidian-Armor）",
         "▸ 點擊查看逐層平面圖，或於 Ponder 觀看 3D 動畫教學"
       ],
-      "isMultiblockBlueprint": true
+      "isMultiblockBlueprint": true,
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MULTIBLOCK_WRENCH",
@@ -1687,7 +1708,8 @@
         "（同時相容 FluffyMachines 的 Fluffy Wrench）",
         "▸ 右鍵觸發方塊：驗證結構並以粒子標出錯誤位置",
         "▸ 右鍵空氣：開啟多方塊逐層藍圖檢視器"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_DISMANTLE_WRENCH",
@@ -1743,7 +1765,8 @@
         "無論是黏液科技方塊、機器或頭顱都能一鍵無損拆除",
         "自動完整觸發 Slimefun 清理與領地保護（不吞物、不刷物）",
         "▸ Shift + 右鍵黏液方塊／頭顱：立即快速拆除"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_DEBUG_STICK",
@@ -1801,7 +1824,8 @@
         "▸ 左鍵方塊：切換要調整的屬性",
         "▸ 右鍵方塊：修改屬性值 （Shift+右鍵反向／基岩版開選單）",
         "※ 自動受領地保護，不可修改黏液機器或刷物屬性"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_DECOR_TOOL",
@@ -1863,7 +1887,8 @@
         "▸ 蹲下右鍵展示框／盔甲座／告示牌：直接套用",
         "※ 僅主手有效；與裝飾編輯 GUI 狀態完全同步",
         "※ 手持靠近空的隱形展示框將顯示粒子提示"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_BIOME_COMPASS",
@@ -1932,7 +1957,8 @@
         "搜尋生態域與精選原版遺蹟的隨身導航儀",
         "▸ 右鍵單擊開啟搜尋選單（不消耗）",
         "整合路標 ActionBar 羅盤，不佔用個人上限"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_FARM_MANAGER",
@@ -2008,7 +2034,8 @@
         "▪ 預設關閉自動屠宰防誤殺牧場，並保護幼崽與命名牌寵物",
         "▪ 戰利品優先輸出至相鄰箱子／木桶（可直連簡易儲物網路）",
         "▸ 放置後右鍵開啟管理介面"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_FISH_SCALES",
@@ -2073,7 +2100,8 @@
       "texture": null,
       "lorePlain": [
         "生態魚類加工材料，用於生態釣竿升階與模組製作"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_REFINED_FISH_OIL",
@@ -2138,7 +2166,8 @@
       "texture": null,
       "lorePlain": [
         "生態魚類精煉油脂，用於進階釣竿升階與鮮魚料理"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_FISHING_BAIT_RARE",
@@ -2203,7 +2232,8 @@
       "texture": null,
       "lorePlain": [
         "放於副手釣魚時自動消耗，顯著提高稀有／史詩／傳說機率"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_FISHING_WORKBENCH",
@@ -2273,7 +2303,8 @@
         "專用於生態釣竿升階（T1→T5，保留附魔與模組）",
         "以及安裝／拆卸功能型釣竿模組（槽位 1→1→2→2→3）",
         "▸ 手持生態釣竿右鍵本方塊開啟面板"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_FISHING_ROD_T1",
@@ -2338,7 +2369,8 @@
         "收集魚觸發率：40% | 模組槽：1 格",
         "可解鎖史詩與傳說級收集魚",
         "▸ 手持右鍵「SFU 釣魚工作台」可升階至 T5"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_CABLEWAY_STATION",
@@ -2410,7 +2442,8 @@
         "基礎觀光完全免電力；接入 Slimefun 能源網或通量電力",
         "即可解鎖 2× 超頻高速 與 27 格自動貨運排程",
         "▸ 用「纜線連接器」串聯車站與纜柱，再掛載車廂即可發車"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CABLEWAY_PYLON",
@@ -2480,7 +2513,8 @@
         "放置於塔頂用於拉長跨距（每段最高 96 格）與空中轉彎",
         "每條路線最多串接 20 個節點，支援自然懸鏈線與筆直鋼索",
         "▸ 以「纜線連接器」依序右鍵串聯即可（一次合成 2 顆）"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CABLEWAY_CALL_PANEL",
@@ -2552,7 +2586,8 @@
         "玩家站上月台右鍵即可一鍵叫車、共乘上車與查看即時班次",
         "同時作為該站乘客抵達時的安全下車著陸點",
         "▸ 用「纜線連接器」先右鍵頭頂車站、再右鍵此終端完成綁定"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CABLEWAY_LINKER",
@@ -2619,7 +2654,8 @@
         "▪ 右鍵車站／纜柱 → 依序加入路線節點",
         "▪ 蹲下+右鍵終點站 → 扣除鋼索捲軸並完成建線",
         "▪ 蹲下+右鍵空氣 → 清空目前選取草稿"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CABLEWAY_CABLE_COIL",
@@ -2686,7 +2722,8 @@
       "lorePlain": [
         "架設空中纜線專用鋼索（每 16 格跨距消耗 1 捲）",
         "拆除路線時所有消耗之鋼索捲軸皆會全額無損退還"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CABLEWAY_GONDOLA",
@@ -2755,7 +2792,8 @@
         "手持右鍵已建好的車站或月台終端即可掛載上線",
         "支援 4 套免費主題外觀、進站報站與路線觀光 BGM",
         "卸載或拆除路線時 100% 無損退回背包"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CABLEWAY_CARGO_BASKET",
@@ -2824,7 +2862,8 @@
         "手持右鍵已建好的車站或月台終端即可掛載上線",
         "自動對接起終點相鄰箱子／簡易儲物網路，中途 0 區塊加載",
         "卸載或拆除路線時 100% 無損退回吊籃與所有貨物"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_WIND_BLADE",
@@ -2896,7 +2935,8 @@
         "單座最多裝配 8 枚 （直徑 5m → 15m 線性成長！）",
         "拆機或卸下時全額無損退還",
         "▸ 手持右鍵風車核心或於控制台內單擊裝配"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_WATER_BUCKET_WHEEL",
@@ -2968,7 +3008,8 @@
         "單座最多裝配 8 枚 （直徑 4m → 10m 線性成長！）",
         "拆機或卸下時全額無損退還",
         "▸ 手持右鍵水車核心或於控制台內單擊裝配"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_KINETIC_GEARBOX",
@@ -3037,7 +3078,8 @@
         "動能發電機進階升級模組（安裝於控制台升級槽）",
         "✦ +25% 發電出力 ｜ +30% 視覺旋轉角速度",
         "拆機或卸下時全額無損退還"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_KINETIC_TURBO_BEARING",
@@ -3108,7 +3150,8 @@
         "✦ 風車：雨雪 1.40× ／ 雷暴 1.80× 大幅增幅",
         "✦ 水車：瀑布落差 1.30× ／ 平流額外 +12% 增幅",
         "拆機或卸下時全額無損退還"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_WINDMILL_CORE",
@@ -3184,7 +3227,8 @@
         "內建 4 套免費風格：荷蘭木帆／現代三葉／工業銅鐵／櫻花和風",
         "直連 Slimefun 電容、能源調節器與通量無線插頭",
         "▸ 依 /ponder 組裝 3×3×3 機座後右鍵核心開啟控制台"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_WATERWHEEL_CORE",
@@ -3260,7 +3304,8 @@
         "內建 4 套免費風格：古樸橡木／鍛鐵深板岩／工業銅輪／竹林和風",
         "直連 Slimefun 電容、能源調節器與通量無線插頭",
         "▸ 依 /ponder 組裝 3×3×3 機座後右鍵核心開啟控制台"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CRUSHER_OVERCLOCK",
@@ -3333,7 +3378,8 @@
         "✦ 巨齒輪視覺旋轉角速度 ×1.8",
         "▪ 耗電倍率：×2.0",
         "拆機或卸下時 100% 無損退還"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CRUSHER_FORTUNE",
@@ -3406,7 +3452,8 @@
         "高機率暴擊額外 +1 礦粉（終局稀有擴充維持原版 1:1 防失衡）",
         "▪ 耗電倍率：×1.25",
         "拆機或卸下時 100% 無損退還"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CRUSHER_SMELTER",
@@ -3479,7 +3526,8 @@
         "（鐵→原版鐵錠、金→4K金錠、銅→黏液銅錠、錫銀鉛鋁鋅鎂＋擴充粉）",
         "▪ 耗電倍率：×1.40",
         "拆機或卸下時 100% 無損退還"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CRUSHING_MILL_CORE",
@@ -3555,7 +3603,8 @@
         "內建 4 套免費跨風格外觀：工業／奧術／和風／未來科技",
         "蓄電容量：8,192 J（直連能源網與通量輸出點；相容 SlimeHUD）",
         "▸ 依 /ponder 蓋好 5×5×4 機座後右鍵核心開啟控制台"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_CRUSHING_MILL_RIG",
@@ -3579,7 +3628,8 @@
         "亦可輸入 /ponder 開啟 3D 逐格動態組裝教學！",
         "中央 3×3 開放空間將懸浮兩顆 3.5m 反向咬合旋轉巨齒輪"
       ],
-      "isMultiblockBlueprint": true
+      "isMultiblockBlueprint": true,
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_CASING",
@@ -3648,7 +3698,8 @@
         "SFU 模塊化工業機械系統共用外牆方塊",
         "適用於自動組裝線、煉金發酵槽、電弧高爐與重型粉碎磨坊底座",
         "✦ 廠房非四角柱位置的任意外殼皆可自由換裝倉室"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_GLASS",
@@ -3717,7 +3768,8 @@
         "SFU 模塊化無塵觀察窗方塊",
         "透視內部核心工作台、3D 機械臂、變色液面與熔融鐵水池",
         "同時隔絕誤觸內部黏液工作台"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_ASSEMBLY_CONTROLLER",
@@ -3792,7 +3844,8 @@
         "古代祭壇、黏液原版＆51 擴充電動機器（繼承原階級速度與電費）",
         "✦ 成型觸發 Mekanism 風格掃描特效＋附加材質包 3D 裝甲覆膜",
         "放置於 5×5×4 前牆正中央（Y+0），右鍵開啟主控台"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_ALCHEMY_CONTROLLER",
@@ -3867,7 +3920,8 @@
         "PotionExpansion／AlchimiaVitae、SlimyTreeTaps、BreweryMenu、靈魂轉化",
         "✦ 須安裝至少 1 個「流體／觸媒倉」，保留合理工藝時間不破壞平衡",
         "放置於 5×5×4 前牆正中央（Y+0），右鍵開啟主控台"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_BLAST_FURNACE_CONTROLLER",
@@ -3942,7 +3996,8 @@
         "全服擴充合金與 SlimeTinker 熔鑄（原版↔黏液等價銅錠互通）",
         "✦ 選配流體倉灌岩漿：每批耗 100 mB 岩漿啟用 1.5× 高溫助燃加速（沒岩漿也能純電開爐）",
         "放置於 5×5×5 前牆正中央（Y+0），右鍵開啟主控台"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_WASHER_CONTROLLER",
@@ -4015,7 +4070,8 @@
         "嚴格忠於 Slimefun 原版機率：篩礦→9種粉＋石塊、礫石→淘金盤、靈魂沙→地獄淘金盤",
         "✦ 須安裝流體倉灌清水（50 mB/批），主控台可選開「礫石直洗礦粉」兩段合一（2×水電）",
         "放置於 5×5×4 前牆正中央（Y+0），右鍵開啟主控台"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_GREENHOUSE_CONTROLLER",
@@ -4088,7 +4144,8 @@
         "深度整合 ExoticGarden 果樹／Gastronomicon 食材／FlowerPower 花朵／SlimyTreeTaps 樹液",
         "✦ 強制須裝流體倉灌清水（100 mB/株）；觸媒槽放骨粉享 1.5× 生長加速",
         "放置於 5×5×5 前牆正中央（Y+0），右鍵開啟主控台"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_SOUL_SIMULATOR_CONTROLLER",
@@ -4161,7 +4218,8 @@
         "中央懸浮 3D 全息怪物投影＋雙向電磁拘束環，零實體零卡服產出原版掉落與經驗瓶",
         "✦ 依怪物危險度分級收高額電費（220～1600 J/s），嚴格禁用 Boss 且不吃掠奪加成",
         "放置於 5×5×5 前牆正中央（Y+0），右鍵開啟主控台"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_ASSEMBLY_RIG",
@@ -4185,7 +4243,8 @@
         "輸入 /ponder 開啟 3D 逐格動態組裝教學",
         "✦ 外牆非四角柱之機械外殼皆可自由替換為倉室！"
       ],
-      "isMultiblockBlueprint": true
+      "isMultiblockBlueprint": true,
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_ALCHEMY_RIG",
@@ -4209,7 +4268,8 @@
         "輸入 /ponder 開啟 3D 逐格動態組裝教學",
         "✦ 外牆非四角柱之機械外殼皆可自由替換為倉室！"
       ],
-      "isMultiblockBlueprint": true
+      "isMultiblockBlueprint": true,
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_BLAST_FURNACE_RIG",
@@ -4233,7 +4293,8 @@
         "輸入 /ponder 開啟 3D 逐格動態組裝教學",
         "✦ 流體倉選配（灌岩漿啟用 1.5× 高溫助燃），外牆外殼皆可自由換倉室！"
       ],
-      "isMultiblockBlueprint": true
+      "isMultiblockBlueprint": true,
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_WASHER_RIG",
@@ -4257,7 +4318,8 @@
         "輸入 /ponder 開啟 3D 逐格動態組裝教學",
         "✦ 必裝流體倉灌清水，外牆非四角柱之機械外殼皆可自由換倉室！"
       ],
-      "isMultiblockBlueprint": true
+      "isMultiblockBlueprint": true,
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_GREENHOUSE_RIG",
@@ -4281,7 +4343,8 @@
         "輸入 /ponder 開啟 3D 逐格動態組裝教學",
         "✦ 必裝流體倉灌水（免輸入倉，母株直接放控制器），外殼皆可自由換倉室！"
       ],
-      "isMultiblockBlueprint": true
+      "isMultiblockBlueprint": true,
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_SOUL_SIMULATOR_RIG",
@@ -4305,7 +4368,8 @@
         "輸入 /ponder 開啟 3D 逐格動態組裝教學",
         "✦ 免輸入倉與流體倉，建議並聯多顆高壓能源倉支撐菁英生物模擬！"
       ],
-      "isMultiblockBlueprint": true
+      "isMultiblockBlueprint": true,
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_ME_INPUT_HATCH",
@@ -4376,7 +4440,8 @@
         "✦ GTCEu 智慧按需拉料：開工時依記憶槽配方精準從 ME 抽剛好數量原料",
         "嚴格尊重 AE2：須連接具備真實存儲元件與控制器的活躍 ME 網路",
         "右鍵查看 ME 連線狀態與 9 格緩衝槽"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_ME_OUTPUT_HATCH",
@@ -4447,7 +4512,8 @@
         "✦ 廠房所有產物直接秒寫入 ME 硬碟網，零中轉箱、不卡服",
         "ME 硬碟滿載或斷線時安全停留在 9 格保護緩衝槽，絕不吞料",
         "右鍵查看 ME 連線狀態與 9 格保護緩衝"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_ME_PATTERN_HATCH",
@@ -4518,7 +4584,8 @@
         "✦ 將 SlimeAE「ME 樣板供應器」＋「合成發料器（CookingAllocator）」指向此倉",
         "✦ 在 ME 終端下單合成 → 自動驅動電弧高爐／組裝線／煉金槽並行加工 → 成品自動回 ME！",
         "上排 9 格為進料 INSERT 槽、下排 9 格為成品 WITHDRAW 槽"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_ROD_MODULE_NIGHT",
@@ -4585,7 +4652,8 @@
       "lorePlain": [
         "夜間限定魚機率大增，白天小機率觸發夜釣池",
         "▸ 於 SFU 釣魚工作台安裝至生態釣竿"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_ROD_MODULE_DEEP_WATER",
@@ -4652,7 +4720,8 @@
       "lorePlain": [
         "深水魚機率大增，淺水小機率出深水魚",
         "▸ 於 SFU 釣魚工作台安裝至生態釣竿"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_ROD_MODULE_RAIN",
@@ -4719,7 +4788,8 @@
       "lorePlain": [
         "雨天限定魚機率大增，晴天小機率觸發雨天池",
         "▸ 於 SFU 釣魚工作台安裝至生態釣竿"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_ROD_MODULE_BIOME",
@@ -4786,7 +4856,8 @@
       "lorePlain": [
         "本生態域稀有度加權提升",
         "▸ 於 SFU 釣魚工作台安裝至生態釣竿"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_ROD_MODULE_DOUBLE_CATCH",
@@ -4853,7 +4924,8 @@
       "lorePlain": [
         "小機率一次釣起兩條收集魚",
         "▸ 於 SFU 釣魚工作台安裝至生態釣竿"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_ROD_MODULE_CODEX",
@@ -4920,7 +4992,8 @@
       "lorePlain": [
         "尚未收集的魚種權重大幅提高",
         "▸ 於 SFU 釣魚工作台安裝至生態釣竿"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_ROD_MODULE_GIANT",
@@ -4987,7 +5060,8 @@
       "lorePlain": [
         "釣起魚的尺寸分佈整體偏大",
         "▸ 於 SFU 釣魚工作台安裝至生態釣竿"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_ROD_MODULE_SENSE_REEL",
@@ -5054,7 +5128,8 @@
       "lorePlain": [
         "上鉤時自動提示與輔助收竿（連續無移動時自動暫停防掛機）",
         "▸ 於 SFU 釣魚工作台安裝至生態釣竿"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_ROD_MODULE_TREASURE",
@@ -5121,7 +5196,8 @@
       "lorePlain": [
         "提升原版釣魚寶藏額外出現機率",
         "▸ 於 SFU 釣魚工作台安裝至生態釣竿"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_ROD_MODULE_BAIT_SAVER",
@@ -5188,7 +5264,8 @@
       "lorePlain": [
         "消耗魚餌時 40% 機率不扣除",
         "▸ 於 SFU 釣魚工作台安裝至生態釣竿"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_ROD_MODULE_EXP_BOOST",
@@ -5255,7 +5332,8 @@
       "lorePlain": [
         "釣魚獲得原版經驗大幅提升",
         "▸ 於 SFU 釣魚工作台安裝至生態釣竿"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_ROD_MODULE_PURIFY",
@@ -5322,7 +5400,8 @@
       "lorePlain": [
         "過濾垃圾魚獲，只保留魚類與寶藏",
         "▸ 於 SFU 釣魚工作台安裝至生態釣竿"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_DISH_SASHIMI",
@@ -5379,7 +5458,8 @@
       ],
       "lorePlain": [
         "飽食度：+8 | 飽和度：+8"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_DISH_HERB_STEAK",
@@ -5446,7 +5526,8 @@
       "lorePlain": [
         "飽食度：+10 | 飽和度：+10",
         "增益效果：REGENERATION"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_DISH_TROPICAL_SALSA",
@@ -5513,7 +5594,8 @@
       "lorePlain": [
         "飽食度：+7 | 飽和度：+6",
         "增益效果：HASTE"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_DISH_CAVE_SOUP",
@@ -5580,7 +5662,8 @@
       "lorePlain": [
         "飽食度：+8 | 飽和度：+7",
         "增益效果：NIGHT_VISION"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_DISH_DEEPSEA_PANCAKE",
@@ -5647,7 +5730,8 @@
       "lorePlain": [
         "飽食度：+9 | 飽和度：+9",
         "增益效果：WATER_BREATHING、DOLPHINS_GRACE"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_DISH_ARCTIC_ROLL",
@@ -5714,7 +5798,8 @@
       "lorePlain": [
         "飽食度：+8 | 飽和度：+7.5",
         "增益效果：SLOW_FALLING"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_DISH_SWAMP_STEW",
@@ -5781,7 +5866,8 @@
       "lorePlain": [
         "飽食度：+12 | 飽和度：+12",
         "特殊效果：解除中毒與凋零負面狀態"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_DISH_ANGLER_BROTH",
@@ -5848,7 +5934,391 @@
       "lorePlain": [
         "飽食度：+10 | 飽和度：+10",
         "增益效果：LUCK"
-      ]
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_CROP_HARVESTER",
+      "rawName": "&a&lSFU 農田管理器",
+      "name": "SFU 農田管理器",
+      "material": "COMPOSTER",
+      "lore": [
+        "&7自動收割周圍 &f9×9 &7（垂直 Y-2～Y+1）成熟原版作物並自動補種",
+        "&7▪ 可放於中央水源上方，或直接疊放在溫室灑水器上方",
+        "&7▪ 支援小麥、胡蘿蔔、馬鈴薯、甜菜、疙瘩、甘蔗、竹子、西瓜、南瓜、甜莓",
+        "&7▪ 工具槽支援時運附魔且&a不消耗耐久&7，並內建「不收種子」開關",
+        "&7▪ 產物優先自動輸出至旁貼箱子／木桶",
+        "",
+        "&e▸ 放置後右鍵開啟管理介面"
+      ],
+      "category": "FARMING",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/farm/AgroMachineService.java",
+      "recipeType": "ENHANCED_CRAFTING_TABLE",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_HOE",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "HOPPER",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "HAY_BLOCK",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "HOPPER",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "CHEST",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        }
+      ],
+      "lorePlain": [
+        "自動收割周圍 9×9 （垂直 Y-2～Y+1）成熟原版作物並自動補種",
+        "▪ 可放於中央水源上方，或直接疊放在溫室灑水器上方",
+        "▪ 支援小麥、胡蘿蔔、馬鈴薯、甜菜、疙瘩、甘蔗、竹子、西瓜、南瓜、甜莓",
+        "▪ 工具槽支援時運附魔且不消耗耐久，並內建「不收種子」開關",
+        "▪ 產物優先自動輸出至旁貼箱子／木桶",
+        "▸ 放置後右鍵開啟管理介面"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_RANCH_COLLECTOR",
+      "rawName": "&e&lSFU 牧場採集機",
+      "name": "SFU 牧場採集機",
+      "material": "LOOM",
+      "lore": [
+        "&7非擊殺動物副產物自動採集（自動雙模式：共用圍欄／9×9）",
+        "&7▪ 可嵌在農場管理器同一圈柵欄、貼柵欄外、或直接上下疊放共用圍欄！",
+        "&7▪ 自動剪羊毛（不傷羊）、自動撿雞蛋／羽毛／龜鱗／犰狳鱗片",
+        "&7▪ 自動採滿階蜂箱（放玻璃瓶採蜂蜜瓶，沒放則採蜂巢，不激怒蜜蜂）",
+        "&7▪ 耗材槽放空桶可自動幫乳牛擠牛奶；產物優先輸出至旁貼箱子",
+        "",
+        "&e▸ 放置後右鍵開啟管理介面"
+      ],
+      "category": "FARMING",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/farm/AgroMachineService.java",
+      "recipeType": "ENHANCED_CRAFTING_TABLE",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "SHEARS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "BUCKET",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "HAY_BLOCK",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GLASS_BOTTLE",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "HOPPER",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "CHEST",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "HOPPER",
+          "amount": 1
+        }
+      ],
+      "lorePlain": [
+        "非擊殺動物副產物自動採集（自動雙模式：共用圍欄／9×9）",
+        "▪ 可嵌在農場管理器同一圈柵欄、貼柵欄外、或直接上下疊放共用圍欄！",
+        "▪ 自動剪羊毛（不傷羊）、自動撿雞蛋／羽毛／龜鱗／犰狳鱗片",
+        "▪ 自動採滿階蜂箱（放玻璃瓶採蜂蜜瓶，沒放則採蜂巢，不激怒蜜蜂）",
+        "▪ 耗材槽放空桶可自動幫乳牛擠牛奶；產物優先輸出至旁貼箱子",
+        "▸ 放置後右鍵開啟管理介面"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_TREE_FORESTER",
+      "rawName": "&2&lSFU 林業管理器",
+      "name": "SFU 林業管理器",
+      "material": "FLETCHING_TABLE",
+      "lore": [
+        "&7預設自動砍伐周圍 &f21×21 &7林區（可於介面切換「圍欄模式」）",
+        "&7▪ 支援原版大樹（含 40 格大雲杉 2×2 全補種）與 &a黏液／ExoticGarden 果樹自動收果補種",
+        "&7▪ 內建 9 格「&c過濾銷毀模式&7」，多餘樹苗／木棒自動銷毀不塞箱",
+        "&7▪ 工具槽放斧頭吃時運（多掉樹苗／蘋果）且&a不消耗耐久",
+        "&7▪ 產物優先自動輸出至旁貼箱子／木桶",
+        "",
+        "&e▸ 放置後右鍵開啟管理介面"
+      ],
+      "category": "FARMING",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/farm/AgroMachineService.java",
+      "recipeType": "ENHANCED_CRAFTING_TABLE",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_AXE",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "OAK_SAPLING",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "HOPPER",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "OAK_SAPLING",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "CHEST",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        }
+      ],
+      "lorePlain": [
+        "預設自動砍伐周圍 21×21 林區（可於介面切換「圍欄模式」）",
+        "▪ 支援原版大樹（含 40 格大雲杉 2×2 全補種）與 黏液／ExoticGarden 果樹自動收果補種",
+        "▪ 內建 9 格「過濾銷毀模式」，多餘樹苗／木棒自動銷毀不塞箱",
+        "▪ 工具槽放斧頭吃時運（多掉樹苗／蘋果）且不消耗耐久",
+        "▪ 產物優先自動輸出至旁貼箱子／木桶",
+        "▸ 放置後右鍵開啟管理介面"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_GREENHOUSE_SPRINKLER",
+      "rawName": "&b&lSFU 溫室灑水器",
+      "name": "SFU 溫室灑水器",
+      "material": "COPPER_GRATE",
+      "lore": [
+        "&7下方／四周接水源或直接倒水含水，即可對周圍 &f9×9 &7（Y-2～Y+1）加速生長",
+        "&7▪ 自動含水並維持 9×9 耕地滿濕潤度（四周泥土可直接種甘蔗！）",
+        "&7▪ 定時催熟農作物、甘蔗與樹苗，耗材槽放骨粉可使催熟效率翻倍",
+        "&7▪ 可直接放於中央水源上，上方再疊放農田管理器零浪費",
+        "",
+        "&e▸ 放置後右鍵開啟管理介面"
+      ],
+      "category": "FARMING",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/farm/AgroMachineService.java",
+      "recipeType": "ENHANCED_CRAFTING_TABLE",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "COPPER_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "WATER_BUCKET",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "COPPER_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_BARS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "BONE_MEAL",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_BARS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "COPPER_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "HOPPER",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "COPPER_INGOT",
+          "amount": 1
+        }
+      ],
+      "lorePlain": [
+        "下方／四周接水源或直接倒水含水，即可對周圍 9×9 （Y-2～Y+1）加速生長",
+        "▪ 自動含水並維持 9×9 耕地滿濕潤度（四周泥土可直接種甘蔗！）",
+        "▪ 定時催熟農作物、甘蔗與樹苗，耗材槽放骨粉可使催熟效率翻倍",
+        "▪ 可直接放於中央水源上，上方再疊放農田管理器零浪費",
+        "▸ 放置後右鍵開啟管理介面"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_AUTO_FISHER",
+      "rawName": "&3&lSFU 自動漁網",
+      "name": "SFU 自動漁網",
+      "material": "DRIED_KELP_BLOCK",
+      "lore": [
+        "&7放置於水池中（周圍 3×3 至少 6 格水源）即可自動定時捕魚",
+        "&7▪ 產出各式魚類、雜物與寶藏（附魔書、命名牌、鞍、鸚鵡螺殼等）",
+        "&7▪ 工具槽放釣竿吃「餌釣」加速與「海之眷顧」加寶藏率，且&a不消耗耐久",
+        "&7▪ 內建經驗儲槽自動收集釣魚經驗（領取支援修補附魔）",
+        "&8（僅產出原版漁獲，生態收集魚需手動垂釣）",
+        "",
+        "&e▸ 放置後右鍵開啟管理介面"
+      ],
+      "category": "FARMING",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/farm/AgroMachineService.java",
+      "recipeType": "ENHANCED_CRAFTING_TABLE",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "STRING",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "FISHING_ROD",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "STRING",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "HOPPER",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "STRING",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "CHEST",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "STRING",
+          "amount": 1
+        }
+      ],
+      "lorePlain": [
+        "放置於水池中（周圍 3×3 至少 6 格水源）即可自動定時捕魚",
+        "▪ 產出各式魚類、雜物與寶藏（附魔書、命名牌、鞍、鸚鵡螺殼等）",
+        "▪ 工具槽放釣竿吃「餌釣」加速與「海之眷顧」加寶藏率，且不消耗耐久",
+        "▪ 內建經驗儲槽自動收集釣魚經驗（領取支援修補附魔）",
+        "（僅產出原版漁獲，生態收集魚需手動垂釣）",
+        "▸ 放置後右鍵開啟管理介面"
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CHUNK_DESTROYER_T1",
@@ -5919,7 +6389,8 @@
         "單格耗電：120 J | 內建電容：16,384 J",
         "結構主材：鐵塊 ／ 磨製深板岩",
         "解鎖功能：整地挖空、27 格輸出槽、基礎雜物虛空、斷點續挖"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CHUNK_DESTROYER_RIG_T1",
@@ -5941,7 +6412,8 @@
       "lorePlain": [
         "5×5×4 區塊破壞器多方塊結構藍圖（T1）",
         "▸ 可於「結構藍圖」分頁查看完整逐層建造圖"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CHUNK_DESTROYER_T2",
@@ -6012,7 +6484,8 @@
         "單格耗電：200 J | 內建電容：32,768 J",
         "結構主材：金塊 ／ 磨製深板岩",
         "解鎖功能：解鎖「精準採礦（原地換石）」＋「抽乾液體＆邊緣補玻璃防倒灌」"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CHUNK_DESTROYER_RIG_T2",
@@ -6034,7 +6507,8 @@
       "lorePlain": [
         "5×5×4 區塊破壞器多方塊結構藍圖（T2）",
         "▸ 可於「結構藍圖」分頁查看完整逐層建造圖"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CHUNK_DESTROYER_T3",
@@ -6105,7 +6579,8 @@
         "單格耗電：320 J | 內建電容：65,536 J",
         "結構主材：鑽石塊 ／ 磨製黑石磚",
         "解鎖功能：解鎖「自訂起迄 Y 層」＋「絲綢之觸切換」＋「自動推送箱子／簡易儲物網路」"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CHUNK_DESTROYER_RIG_T3",
@@ -6127,7 +6602,8 @@
       "lorePlain": [
         "5×5×4 區塊破壞器多方塊結構藍圖（T3）",
         "▸ 可於「結構藍圖」分頁查看完整逐層建造圖"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CHUNK_DESTROYER_T4",
@@ -6198,7 +6674,8 @@
         "單格耗電：500 J | 內建電容：131,072 J",
         "結構主材：哭泣的黑曜石 ／ 磨製黑石磚",
         "解鎖功能：解鎖「自訂雜物過濾白／黑名單」＋「精準模式自訂額外採集目標」"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CHUNK_DESTROYER_RIG_T4",
@@ -6220,7 +6697,8 @@
       "lorePlain": [
         "5×5×4 區塊破壞器多方塊結構藍圖（T4）",
         "▸ 可於「結構藍圖」分頁查看完整逐層建造圖"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CHUNK_DESTROYER_T5",
@@ -6291,7 +6769,8 @@
         "單格耗電：800 J | 內建電容：262,144 J",
         "結構主材：獄髓塊 ／ 磨製黑石磚",
         "解鎖功能：解鎖「內建本區塊自動加載（僅 1 塊，停機即釋放）」＋最高挖掘速率"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_CHUNK_DESTROYER_RIG_T5",
@@ -6313,7 +6792,8 @@
       "lorePlain": [
         "5×5×4 區塊破壞器多方塊結構藍圖（T5）",
         "▸ 可於「結構藍圖」分頁查看完整逐層建造圖"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_MM_INPUT_BUS_T1",
@@ -6382,7 +6862,8 @@
         "模塊化通用倉室：9 格進料暫存（前置：Slimefun 貨運輸入節點）",
         "可手動放料、接漏斗，或自動抽取旁貼箱子／蓬鬆木桶／無盡儲存",
         "右鍵開啟倉室介面；任意外殼槽位皆可安裝"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_INPUT_BUS_T2",
@@ -6451,7 +6932,8 @@
         "模塊化通用倉室：18 格進料暫存（前置：貨運馬達）",
         "自動抽取旁貼原版箱／蓬鬆木桶／無盡儲存／量子儲存",
         "直接替換原外殼或 T1 倉室，不需拆廠"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_INPUT_BUS_T3",
@@ -6520,7 +7002,8 @@
         "模塊化通用倉室：27 格大容量進料暫存（前置：貨運總管）",
         "自動抽取旁貼大型儲物端點，滿足終局多配方並行",
         "直接替換原倉室原地升級"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_OUTPUT_BUS_T1",
@@ -6589,7 +7072,8 @@
         "模塊化通用倉室：9 格成品輸出（前置：Slimefun 貨運輸出節點）",
         "自動四階段安全推送至旁貼原版箱／蓬鬆木桶／無盡儲存",
         "滿倉時控制器安全暫停，絕不吞料或虛空銷毀"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_OUTPUT_BUS_T2",
@@ -6658,7 +7142,8 @@
         "模塊化通用倉室：18 格成品輸出（前置：進階貨運輸出節點）",
         "高速安全推送至旁貼蓬鬆木桶／無盡儲存／量子儲存",
         "直接替換原外殼或 T1 倉室，不需拆廠"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_OUTPUT_BUS_T3",
@@ -6727,7 +7212,8 @@
         "模塊化通用倉室：27 格大容量成品輸出（前置：貨運總管）",
         "高速安全推送至旁貼大型儲物端點",
         "直接替換原倉室原地升級"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_ENERGY_HATCH_T1",
@@ -6796,7 +7282,8 @@
         "原生接入 Slimefun 電網、EcoPower 發電與磁通輸出點",
         "✦ 蓄電容量：2,048 J ｜ 最大供電：256 J/t",
         "前置：Slimefun 能源連接器＋小型電容；可並聯累加供電上限"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_ENERGY_HATCH_T2",
@@ -6865,7 +7352,8 @@
         "原生接入 Slimefun 電網與磁通輸出點",
         "✦ 蓄電容量：16,384 J ｜ 最大供電：1,024 J/t",
         "足以支撐 T1～T2 並行產線穩定運轉"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_ENERGY_HATCH_T3",
@@ -6934,7 +7422,8 @@
         "終局高壓電源接入倉（前置：能源調節器＋大型電容）",
         "✦ 蓄電容量：65,536 J ｜ 最大供電：4,096 J/t",
         "專為 T3 8× 終局並行巨型工廠供電"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_PARALLEL_HATCH_T1",
@@ -7003,7 +7492,8 @@
         "單座工廠同時並行處理 2× 組配方（單座限裝 1 個）",
         "▪ 非線性熱損耗電係數：×2.2",
         "支援自動組裝線、煉金發酵槽、電弧高爐與重型粉碎磨坊"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_PARALLEL_HATCH_T2",
@@ -7072,7 +7562,8 @@
         "單座工廠同時並行處理 4× 組配方（單座限裝 1 個）",
         "▪ 非線性熱損耗電係數：×5.0",
         "取代滿地堆疊 4 台單方塊機器，省空間且零卡服"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_PARALLEL_HATCH_T3",
@@ -7141,7 +7632,8 @@
         "終局並行核心：單座同時並行處理 8× 組配方（限裝 1 個）",
         "▪ 非線性熱損耗電係數：×11.5（須搭高壓能源倉）",
         "重型粉碎磨坊合併超頻上限鎖定於 16× 防破平衡"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_FLUID_HATCH_T1",
@@ -7210,7 +7702,8 @@
         "煉金槽必備＆電弧高爐選配助燃：8,000 mB 液槽 ＋ 3 格觸媒槽",
         "支援水桶／水瓶／岩漿桶／牛奶桶／蜂蜜瓶／樹液灌注（前置：流體泵）",
         "觸媒槽可放置烈焰粉、靈魂燈籠／靈魂營火等催化劑"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_FLUID_HATCH_T2",
@@ -7277,7 +7770,8 @@
       "lorePlain": [
         "進階流體倉：32,000 mB 液槽 ＋ 6 格觸媒槽（前置：冷卻單元）",
         "支援大規模藥水釀造、酒液發酵與高爐岩漿助燃"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_MM_FLUID_HATCH_T3",
@@ -7344,7 +7838,8 @@
       "lorePlain": [
         "終局流體巨槽：128,000 mB 液槽 ＋ 9 格觸媒槽",
         "滿足 T3 8× 並行煉金槽與電弧高爐長期無人值守運轉"
-      ]
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_WINDMILL_RIG",
@@ -7366,7 +7861,8 @@
       "lorePlain": [
         "3×3×3 大型旋轉風車工業軸承機座多方塊結構",
         "▸ 前方掛載 1～8 枚模組化風帆葉片（直徑 5m → 15m）"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SFU_WATERWHEEL_RIG",
@@ -7388,7 +7884,8 @@
       "lorePlain": [
         "3×3×3 大型旋轉水車河岸石基多方塊結構",
         "▸ 前方掛載 1～8 枚模組化水車斗組（直徑 4m → 10m）"
-      ]
+      ],
+      "textureSource": "vanilla"
     },
     {
       "id": "SIFTED_ORE",
@@ -7404,7 +7901,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "GOLD_PAN",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/sifted_ore.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -7423,7 +7920,8 @@
       "lorePlain": [
         "透過淘金盤或電動淘金機篩選礫石獲得",
         "送入洗礦機或離心洗礦廠可洗出 9 種金屬礦粉"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "STONE_CHUNK",
@@ -7438,11 +7936,12 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ORE_WASHER",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/stone_chunk.png",
       "recipe": null,
       "lorePlain": [
         "洗礦機副產物"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "IRON_DUST",
@@ -7457,11 +7956,12 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ORE_WASHER",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/iron_dust.png",
       "recipe": null,
       "lorePlain": [
         "洗礦機或碎礦機產出之基礎金屬礦粉"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "GOLD_DUST",
@@ -7476,11 +7976,12 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ORE_WASHER",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/gold_dust.png",
       "recipe": null,
       "lorePlain": [
         "洗礦機或碎礦機產出之基礎金屬礦粉"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "COPPER_DUST",
@@ -7495,11 +7996,12 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ORE_WASHER",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/copper_dust.png",
       "recipe": null,
       "lorePlain": [
         "洗礦機或碎礦機產出之基礎金屬礦粉"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "TIN_DUST",
@@ -7514,11 +8016,12 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ORE_WASHER",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/tin_dust.png",
       "recipe": null,
       "lorePlain": [
         "洗礦機產出之基礎金屬礦粉"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "SILVER_DUST",
@@ -7533,11 +8036,12 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ORE_WASHER",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/silver_dust.png",
       "recipe": null,
       "lorePlain": [
         "洗礦機產出之基礎金屬礦粉"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "LEAD_DUST",
@@ -7552,11 +8056,12 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ORE_WASHER",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/lead_dust.png",
       "recipe": null,
       "lorePlain": [
         "洗礦機產出之基礎金屬礦粉"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ALUMINUM_DUST",
@@ -7571,11 +8076,12 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ORE_WASHER",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/aluminum_dust.png",
       "recipe": null,
       "lorePlain": [
         "洗礦機產出之基礎金屬礦粉"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ZINC_DUST",
@@ -7590,11 +8096,12 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ORE_WASHER",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/zinc_dust.png",
       "recipe": null,
       "lorePlain": [
         "洗礦機產出之基礎金屬礦粉"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "MAGNESIUM_DUST",
@@ -7609,11 +8116,12 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ORE_WASHER",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/magnesium_dust.png",
       "recipe": null,
       "lorePlain": [
         "洗礦機產出之基礎金屬礦粉"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "SULFATE",
@@ -7628,7 +8136,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ORE_CRUSHER",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/sulfate.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -7646,7 +8154,8 @@
       ],
       "lorePlain": [
         "將地獄石放入碎礦機粉碎獲得"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "SILICON",
@@ -7661,7 +8170,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/silicon.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -7679,7 +8188,8 @@
       ],
       "lorePlain": [
         "於冶煉廠燒製石英方塊獲得"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "COPPER_INGOT",
@@ -7694,7 +8204,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/copper_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -7712,7 +8222,8 @@
       ],
       "lorePlain": [
         "可與原版銅錠等價互換（SFUtilityBridge 等價材料引擎）"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "TIN_INGOT",
@@ -7727,7 +8238,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/tin_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -7745,7 +8256,8 @@
       ],
       "lorePlain": [
         "基礎 Slimefun 金屬錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "SILVER_INGOT",
@@ -7760,7 +8272,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/silver_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -7778,7 +8290,8 @@
       ],
       "lorePlain": [
         "基礎 Slimefun 金屬錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "LEAD_INGOT",
@@ -7793,7 +8306,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/lead_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -7811,7 +8324,8 @@
       ],
       "lorePlain": [
         "基礎 Slimefun 金屬錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ALUMINUM_INGOT",
@@ -7826,7 +8340,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/aluminum_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -7844,7 +8358,8 @@
       ],
       "lorePlain": [
         "基礎 Slimefun 金屬錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ZINC_INGOT",
@@ -7859,7 +8374,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/zinc_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -7877,7 +8392,8 @@
       ],
       "lorePlain": [
         "基礎 Slimefun 金屬錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "MAGNESIUM_INGOT",
@@ -7892,7 +8408,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/magnesium_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -7910,7 +8426,8 @@
       ],
       "lorePlain": [
         "基礎 Slimefun 金屬錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "GOLD_4K",
@@ -7925,7 +8442,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/gold_4k.png",
       "recipe": [
         {
           "kind": "SF",
@@ -7943,7 +8460,8 @@
       ],
       "lorePlain": [
         "純度 4K 的黏液金錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "GOLD_6K",
@@ -7958,7 +8476,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/gold_6k.png",
       "recipe": [
         {
           "kind": "SF",
@@ -7980,7 +8498,8 @@
       ],
       "lorePlain": [
         "純度 6K 的黏液金錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "GOLD_8K",
@@ -7995,7 +8514,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/gold_8k.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8017,7 +8536,8 @@
       ],
       "lorePlain": [
         "純度 8K 的黏液金錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "GOLD_10K",
@@ -8032,7 +8552,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/gold_10k.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8054,7 +8574,8 @@
       ],
       "lorePlain": [
         "純度 10K 的黏液金錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "GOLD_12K",
@@ -8069,7 +8590,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/gold_12k.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8091,7 +8612,8 @@
       ],
       "lorePlain": [
         "純度 12K 的黏液金錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "GOLD_14K",
@@ -8106,7 +8628,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/gold_14k.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8128,7 +8650,8 @@
       ],
       "lorePlain": [
         "純度 14K 的黏液金錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "GOLD_16K",
@@ -8143,7 +8666,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/gold_16k.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8165,7 +8688,8 @@
       ],
       "lorePlain": [
         "純度 16K 的黏液金錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "GOLD_18K",
@@ -8180,7 +8704,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/gold_18k.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8202,7 +8726,8 @@
       ],
       "lorePlain": [
         "純度 18K 的黏液金錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "GOLD_20K",
@@ -8217,7 +8742,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/gold_20k.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8239,7 +8764,8 @@
       ],
       "lorePlain": [
         "純度 20K 的黏液金錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "GOLD_22K",
@@ -8254,7 +8780,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/gold_22k.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8276,7 +8802,8 @@
       ],
       "lorePlain": [
         "純度 22K 的黏液金錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "GOLD_24K",
@@ -8291,7 +8818,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/gold_24k.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8313,7 +8840,8 @@
       ],
       "lorePlain": [
         "最高純度 24K 黏液金錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "GOLD_24K_BLOCK",
@@ -8328,7 +8856,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/gold_24k_block.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8378,7 +8906,8 @@
       ],
       "lorePlain": [
         "9 顆 24K 金錠壓製而成"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "CARBON",
@@ -8393,7 +8922,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "COMPRESSOR",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/carbon.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8411,7 +8940,8 @@
       ],
       "lorePlain": [
         "8 煤炭壓縮而成"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "COMPRESSED_CARBON",
@@ -8426,7 +8956,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "COMPRESSOR",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/compressed_carbon.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8444,7 +8974,8 @@
       ],
       "lorePlain": [
         "4 碳壓縮而成"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "CARBON_CHUNK",
@@ -8459,7 +8990,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/carbon_chunk.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8509,7 +9040,8 @@
       ],
       "lorePlain": [
         "用於合成黑鑽與強化工業結構"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "SYNTHETIC_DIAMOND",
@@ -8524,7 +9056,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "PRESSURE_CHAMBER",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/synthetic_diamond.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8542,7 +9074,8 @@
       ],
       "lorePlain": [
         "高壓艙壓製碳塊而成"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "RAW_CARBONADO",
@@ -8557,7 +9090,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/raw_carbonado.png",
       "recipe": [
         null,
         {
@@ -8583,7 +9116,8 @@
       ],
       "lorePlain": [
         "黑鑽前驅物"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "CARBONADO",
@@ -8598,7 +9132,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "PRESSURE_CHAMBER",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/carbonado.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8616,7 +9150,8 @@
       ],
       "lorePlain": [
         "極高硬度終局工業材料"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "STEEL_INGOT",
@@ -8631,7 +9166,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/steel_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8657,7 +9192,8 @@
       ],
       "lorePlain": [
         "鐵粉 + 碳 + 鐵錠冶煉而成"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "STEEL_PLATE",
@@ -8672,7 +9208,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "COMPRESSOR",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/steel_plate.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8690,7 +9226,8 @@
       ],
       "lorePlain": [
         "8 鋼錠壓縮而成"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "BRONZE_INGOT",
@@ -8705,7 +9242,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/bronze_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8731,7 +9268,8 @@
       ],
       "lorePlain": [
         "銅粉 + 錫粉 + 黏液銅錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "DURALUMIN_INGOT",
@@ -8746,7 +9284,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/duralumin_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8772,7 +9310,8 @@
       ],
       "lorePlain": [
         "鋁粉 + 銅粉 + 鋁錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "BILLON_INGOT",
@@ -8787,7 +9326,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/billon_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8813,7 +9352,8 @@
       ],
       "lorePlain": [
         "銀粉 + 銅粉 + 銀錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "BRASS_INGOT",
@@ -8828,7 +9368,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/brass_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8854,7 +9394,8 @@
       ],
       "lorePlain": [
         "銅粉 + 鋅粉 + 黏液銅錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ALUMINUM_BRASS_INGOT",
@@ -8869,7 +9410,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/aluminum_brass_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8895,7 +9436,8 @@
       ],
       "lorePlain": [
         "鋁粉 + 黃銅錠 + 鋁錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ALUMINUM_BRONZE_INGOT",
@@ -8910,7 +9452,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/aluminum_bronze_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8936,7 +9478,8 @@
       ],
       "lorePlain": [
         "鋁粉 + 青銅錠 + 鋁錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "CORINTHIAN_BRONZE_INGOT",
@@ -8951,7 +9494,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/corinthian_bronze_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -8981,7 +9524,8 @@
       ],
       "lorePlain": [
         "銀粉 + 金粉 + 銅粉 + 青銅錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "SOLDER_INGOT",
@@ -8996,7 +9540,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/solder_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -9022,7 +9566,8 @@
       ],
       "lorePlain": [
         "鉛粉 + 錫粉 + 鉛錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "DAMASCUS_STEEL_INGOT",
@@ -9037,7 +9582,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/damascus_steel_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -9067,7 +9612,8 @@
       ],
       "lorePlain": [
         "鋼錠 + 鐵粉 + 碳 + 鐵錠"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "HARDENED_METAL_INGOT",
@@ -9082,7 +9628,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/hardened_metal_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -9112,7 +9658,8 @@
       ],
       "lorePlain": [
         "大馬士革鋼 + 杜拉鋁 + 壓縮碳 + 鋁青銅"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "REINFORCED_ALLOY_INGOT",
@@ -9127,7 +9674,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/reinforced_alloy_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -9165,7 +9712,8 @@
       ],
       "lorePlain": [
         "Slimefun 核心高階合金"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "REINFORCED_PLATE",
@@ -9180,7 +9728,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "COMPRESSOR",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/reinforced_plate.png",
       "recipe": [
         {
           "kind": "SF",
@@ -9198,7 +9746,8 @@
       ],
       "lorePlain": [
         "8 強化合金錠壓縮而成"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "FERROSILICON",
@@ -9213,7 +9762,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/ferrosilicon.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -9239,7 +9788,8 @@
       ],
       "lorePlain": [
         "鐵錠 + 鐵粉 + 矽"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "REDSTONE_ALLOY",
@@ -9254,7 +9804,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/redstone_alloy.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -9284,7 +9834,8 @@
       ],
       "lorePlain": [
         "紅石粉 + 紅石磚 + 矽鐵 + 硬化金屬"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "MAGIC_LUMP_1",
@@ -9299,7 +9850,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "MAGIC_WORKBENCH",
       "outputAmount": 2,
-      "texture": null,
+      "texture": "textures/slimefun/magic_lump_1.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -9317,7 +9868,8 @@
       ],
       "lorePlain": [
         "基礎魔法合成原料"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "MAGIC_LUMP_2",
@@ -9332,7 +9884,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "MAGIC_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/magic_lump_2.png",
       "recipe": [
         {
           "kind": "SF",
@@ -9362,7 +9914,8 @@
       ],
       "lorePlain": [
         "進階魔法合成原料"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "MAGIC_LUMP_3",
@@ -9377,7 +9930,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "MAGIC_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/magic_lump_3.png",
       "recipe": [
         {
           "kind": "SF",
@@ -9407,7 +9960,8 @@
       ],
       "lorePlain": [
         "高階魔法合成原料"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ENDER_LUMP_1",
@@ -9422,7 +9976,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "MAGIC_WORKBENCH",
       "outputAmount": 2,
-      "texture": null,
+      "texture": "textures/slimefun/ender_lump_1.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -9440,7 +9994,8 @@
       ],
       "lorePlain": [
         "基礎終界魔法原料"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ENDER_LUMP_2",
@@ -9455,7 +10010,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "MAGIC_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/ender_lump_2.png",
       "recipe": [
         {
           "kind": "SF",
@@ -9485,7 +10040,8 @@
       ],
       "lorePlain": [
         "進階終界魔法原料"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "CLOTH",
@@ -9500,7 +10056,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 2,
-      "texture": null,
+      "texture": "textures/slimefun/cloth.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -9550,7 +10106,8 @@
       ],
       "lorePlain": [
         "基礎編織布料"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "REINFORCED_CLOTH",
@@ -9565,7 +10122,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/reinforced_cloth.png",
       "recipe": [
         {
           "kind": "SF",
@@ -9615,7 +10172,8 @@
       ],
       "lorePlain": [
         "以鉛錠強化的高耐久布料"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "COPPER_WIRE",
@@ -9630,7 +10188,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 8,
-      "texture": null,
+      "texture": "textures/slimefun/copper_wire.png",
       "recipe": [
         {
           "kind": "SF",
@@ -9656,7 +10214,8 @@
       ],
       "lorePlain": [
         "基礎電力線材"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "MAGNET",
@@ -9671,7 +10230,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/magnet.png",
       "recipe": [
         {
           "kind": "SF",
@@ -9697,7 +10256,8 @@
       ],
       "lorePlain": [
         "鋁粉 + 鐵粉 + 鎳/鈷（標準簡化：鐵+鋁+紅石）"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ELECTRO_MAGNET",
@@ -9712,7 +10272,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/electro_magnet.png",
       "recipe": [
         null,
         {
@@ -9746,7 +10306,8 @@
       ],
       "lorePlain": [
         "馬達與磁力分選芯核心零件"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ELECTRIC_MOTOR",
@@ -9761,7 +10322,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/electric_motor.png",
       "recipe": [
         null,
         {
@@ -9795,7 +10356,8 @@
       ],
       "lorePlain": [
         "電動機器通用核心馬達"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "HEATING_COIL",
@@ -9810,7 +10372,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/heating_coil.png",
       "recipe": [
         {
           "kind": "SF",
@@ -9860,7 +10422,8 @@
       ],
       "lorePlain": [
         "高溫電弧與熔煉機器核心零件"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "COOLING_UNIT",
@@ -9875,7 +10438,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/cooling_unit.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -9925,7 +10488,8 @@
       ],
       "lorePlain": [
         "高壓散熱零件"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "BATTERY",
@@ -9940,7 +10504,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/battery.png",
       "recipe": [
         null,
         {
@@ -9982,7 +10546,8 @@
       ],
       "lorePlain": [
         "基礎蓄電元件"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "BASIC_CIRCUIT_BOARD",
@@ -9997,7 +10562,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/basic_circuit_board.png",
       "recipe": [
         {
           "kind": "SF",
@@ -10047,7 +10612,8 @@
       ],
       "lorePlain": [
         "大多數 Slimefun 機器的基礎邏輯控制板"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ADVANCED_CIRCUIT_BOARD",
@@ -10062,7 +10628,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/advanced_circuit_board.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -10112,7 +10678,8 @@
       ],
       "lorePlain": [
         "高階工業機械與終端核心電路板"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ENERGY_CONNECTOR",
@@ -10127,7 +10694,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 8,
-      "texture": null,
+      "texture": "textures/slimefun/energy_connector.png",
       "recipe": [
         null,
         {
@@ -10161,7 +10728,8 @@
       ],
       "lorePlain": [
         "延伸 Slimefun 能源網節點"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ENERGY_REGULATOR",
@@ -10176,7 +10744,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/energy_regulator.png",
       "recipe": [
         {
           "kind": "SF",
@@ -10226,7 +10794,8 @@
       ],
       "lorePlain": [
         "Slimefun 能源網路核心控制節點"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "SMALL_CAPACITOR",
@@ -10241,7 +10810,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/small_capacitor.png",
       "recipe": [
         {
           "kind": "SF",
@@ -10291,7 +10860,8 @@
       ],
       "lorePlain": [
         "儲存 128 J 電力"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "MEDIUM_CAPACITOR",
@@ -10306,7 +10876,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/medium_capacitor.png",
       "recipe": [
         {
           "kind": "SF",
@@ -10356,7 +10926,8 @@
       ],
       "lorePlain": [
         "儲存 512 J 電力"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "BIG_CAPACITOR",
@@ -10371,7 +10942,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/big_capacitor.png",
       "recipe": [
         {
           "kind": "SF",
@@ -10421,7 +10992,8 @@
       ],
       "lorePlain": [
         "儲存 1,024 J 電力"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "LARGE_CAPACITOR",
@@ -10436,7 +11008,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/large_capacitor.png",
       "recipe": [
         {
           "kind": "SF",
@@ -10486,7 +11058,8 @@
       ],
       "lorePlain": [
         "儲存 8,192 J 電力"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "CARBONADO_EDGED_CAPACITOR",
@@ -10501,7 +11074,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/carbonado_edged_capacitor.png",
       "recipe": [
         {
           "kind": "SF",
@@ -10551,7 +11124,8 @@
       ],
       "lorePlain": [
         "儲存 65,536 J 電力"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ENERGIZED_CAPACITOR",
@@ -10566,7 +11140,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/energized_capacitor.png",
       "recipe": [
         {
           "kind": "SF",
@@ -10616,7 +11190,8 @@
       ],
       "lorePlain": [
         "儲存 524,288 J 電力"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "POWER_CRYSTAL",
@@ -10631,7 +11206,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/power_crystal.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -10681,7 +11256,8 @@
       ],
       "lorePlain": [
         "高能量終局結晶"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ANDROID_MEMORY_CORE",
@@ -10696,7 +11272,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/android_memory_core.png",
       "recipe": [
         {
           "kind": "SF",
@@ -10746,7 +11322,8 @@
       ],
       "lorePlain": [
         "AI 自動化運算核心"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "CARGO_MOTOR",
@@ -10761,7 +11338,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/cargo_motor.png",
       "recipe": [
         null,
         {
@@ -10795,7 +11372,8 @@
       ],
       "lorePlain": [
         "貨運網路核心驅動馬達"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "CRAFTING_MOTOR",
@@ -10810,7 +11388,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/crafting_motor.png",
       "recipe": [
         null,
         {
@@ -10844,7 +11422,8 @@
       ],
       "lorePlain": [
         "高階自動合成驅動馬達"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "CARGO_INPUT_NODE",
@@ -10859,7 +11438,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 2,
-      "texture": null,
+      "texture": "textures/slimefun/cargo_input_node.png",
       "recipe": [
         null,
         {
@@ -10893,7 +11472,8 @@
       ],
       "lorePlain": [
         "從容器抽取物品至貨運網路"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "CARGO_OUTPUT_NODE",
@@ -10908,7 +11488,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 2,
-      "texture": null,
+      "texture": "textures/slimefun/cargo_output_node.png",
       "recipe": [
         null,
         {
@@ -10942,7 +11522,8 @@
       ],
       "lorePlain": [
         "將物品輸出至相鄰容器"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "CARGO_OUTPUT_NODE_2",
@@ -10957,7 +11538,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/cargo_output_node_2.png",
       "recipe": [
         null,
         {
@@ -10991,7 +11572,8 @@
       ],
       "lorePlain": [
         "附帶白名單／黑名單過濾功能的輸出節點"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "CARGO_MANAGER",
@@ -11006,7 +11588,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/cargo_manager.png",
       "recipe": [
         {
           "kind": "SF",
@@ -11056,7 +11638,8 @@
       ],
       "lorePlain": [
         "Slimefun 貨運系統中樞"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "FLUID_PUMP",
@@ -11071,7 +11654,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/fluid_pump.png",
       "recipe": [
         null,
         {
@@ -11113,7 +11696,8 @@
       ],
       "lorePlain": [
         "自動抽取水或岩漿"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "VANILLA_AUTO_CRAFTER",
@@ -11128,7 +11712,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/vanilla_auto_crafter.png",
       "recipe": [
         {
           "kind": "SF",
@@ -11178,7 +11762,8 @@
       ],
       "lorePlain": [
         "電動原版 3×3 自動合成機"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "AUTO_BREWER",
@@ -11193,7 +11778,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/auto_brewer.png",
       "recipe": [
         {
           "kind": "SF",
@@ -11243,7 +11828,8 @@
       ],
       "lorePlain": [
         "Slimefun 電動自動釀造機"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ELECTRIC_SMELTERY",
@@ -11258,7 +11844,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/electric_smeltery.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -11308,7 +11894,8 @@
       ],
       "lorePlain": [
         "全自動 Slimefun 合金冶煉機"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ELECTRIC_ORE_GRINDER",
@@ -11323,7 +11910,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/electric_ore_grinder.png",
       "recipe": [
         {
           "kind": "SF",
@@ -11373,7 +11960,8 @@
       ],
       "lorePlain": [
         "全自動電動碎礦機"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ELECTRIC_DUST_WASHER",
@@ -11388,7 +11976,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/electric_dust_washer.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -11438,7 +12026,8 @@
       ],
       "lorePlain": [
         "全自動電動洗礦機"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ELECTRIC_GOLD_PAN",
@@ -11453,7 +12042,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/electric_gold_pan.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -11503,7 +12092,8 @@
       ],
       "lorePlain": [
         "自動將礫石淘出篩礦與黏土"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "CROP_GROWTH_ACCELERATOR",
@@ -11518,7 +12108,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/crop_growth_accelerator.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -11568,7 +12158,8 @@
       ],
       "lorePlain": [
         "消耗有機肥料加速周圍作物成長"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "INDUSTRIAL_MINER",
@@ -11583,7 +12174,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/industrial_miner.png",
       "recipe": [
         {
           "kind": "SF",
@@ -11633,7 +12224,8 @@
       ],
       "lorePlain": [
         "多方塊自動採礦機核心"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ADVANCED_INDUSTRIAL_MINER",
@@ -11648,7 +12240,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/advanced_industrial_miner.png",
       "recipe": [
         {
           "kind": "SF",
@@ -11698,7 +12290,8 @@
       ],
       "lorePlain": [
         "擴大範圍並內建絲綢之觸的進階採礦機"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "WITHER_PROOF_OBSIDIAN",
@@ -11713,7 +12306,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 2,
-      "texture": null,
+      "texture": "textures/slimefun/wither_proof_obsidian.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -11763,7 +12356,8 @@
       ],
       "lorePlain": [
         "抵抗凋零怪破壞的高強度方塊"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "WITHER_PROOF_GLASS",
@@ -11778,7 +12372,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 2,
-      "texture": null,
+      "texture": "textures/slimefun/wither_proof_glass.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -11828,7 +12422,8 @@
       ],
       "lorePlain": [
         "抵抗凋零怪破壞的強化玻璃"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "URANIUM",
@@ -11843,11 +12438,12 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ORE_CRUSHER",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/uranium.png",
       "recipe": null,
       "lorePlain": [
         "核反應爐燃料原料（由小塊鈾合成）"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "NEPTUNIUM",
@@ -11862,11 +12458,12 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "NULL",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/neptunium.png",
       "recipe": null,
       "lorePlain": [
         "核反應爐燃燒鈾之副產物"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "PLUTONIUM",
@@ -11881,11 +12478,12 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "NULL",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/plutonium.png",
       "recipe": null,
       "lorePlain": [
         "核反應爐燃燒錼之高階副產物"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "BOOSTED_URANIUM",
@@ -11900,7 +12498,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/boosted_uranium.png",
       "recipe": [
         null,
         {
@@ -11934,7 +12532,8 @@
       ],
       "lorePlain": [
         "鈾與鈽混合製成的高能核燃料"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "BLISTERING_INGOT",
@@ -11949,7 +12548,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/blistering_ingot.png",
       "recipe": [
         {
           "kind": "SF",
@@ -11971,7 +12570,8 @@
       ],
       "lorePlain": [
         "鈾與 24K 金錠熔煉而成"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "BLISTERING_INGOT_2",
@@ -11986,7 +12586,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/blistering_ingot_2.png",
       "recipe": [
         {
           "kind": "SF",
@@ -12008,7 +12608,8 @@
       ],
       "lorePlain": [
         "熾熱錠 33% 與碳塊熔煉而成"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "BLISTERING_INGOT_3",
@@ -12023,7 +12624,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "SMELTERY",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/blistering_ingot_3.png",
       "recipe": [
         {
           "kind": "SF",
@@ -12045,7 +12646,8 @@
       ],
       "lorePlain": [
         "終局頂級熾熱合金"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "NETHER_ICE",
@@ -12060,11 +12662,12 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "GEO_MINER",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/nether_ice.png",
       "recipe": null,
       "lorePlain": [
         "於地獄透過地質開採機取得"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "ENRICHED_NETHER_ICE",
@@ -12079,7 +12682,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/enriched_nether_ice.png",
       "recipe": [
         {
           "kind": "SF",
@@ -12129,7 +12732,8 @@
       ],
       "lorePlain": [
         "高階低溫冷卻材料"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "GPS_TRANSMITTER_4",
@@ -12144,7 +12748,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/gps_transmitter_4.png",
       "recipe": [
         {
           "kind": "SF",
@@ -12194,7 +12798,8 @@
       ],
       "lorePlain": [
         "終局級 GPS 訊號發射器"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "REPAIRED_SPAWNER",
@@ -12209,11 +12814,12 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ANCIENT_ALTAR",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/repaired_spawner.png",
       "recipe": null,
       "lorePlain": [
         "於古代祭壇修復破碎刷怪籠取得"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "SMALL_BACKPACK",
@@ -12228,7 +12834,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/small_backpack.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -12278,7 +12884,8 @@
       ],
       "lorePlain": [
         "Slimefun 基礎隨身背包"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "BACKPACK",
@@ -12293,7 +12900,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/backpack.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -12343,7 +12950,8 @@
       ],
       "lorePlain": [
         "18 格隨身背包"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "LARGE_BACKPACK",
@@ -12358,7 +12966,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/large_backpack.png",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -12408,7 +13016,8 @@
       ],
       "lorePlain": [
         "27 格隨身背包"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "WOVEN_BACKPACK",
@@ -12423,7 +13032,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/woven_backpack.png",
       "recipe": [
         {
           "kind": "SF",
@@ -12473,7 +13082,8 @@
       ],
       "lorePlain": [
         "36 格隨身背包"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "GILDED_BACKPACK",
@@ -12488,7 +13098,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/gilded_backpack.png",
       "recipe": [
         {
           "kind": "SF",
@@ -12538,7 +13148,8 @@
       ],
       "lorePlain": [
         "45 格隨身背包"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     },
     {
       "id": "RADIANT_BACKPACK",
@@ -12553,7 +13164,7 @@
       "sourceFile": "Slimefun4 RC-37",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "textures/slimefun/radiant_backpack.png",
       "recipe": [
         {
           "kind": "SF",
@@ -12603,7 +13214,8 @@
       ],
       "lorePlain": [
         "最大 54 格 Slimefun 背包（無線儲物／合成終端關鍵前置）"
-      ]
+      ],
+      "textureSource": "slimefun-pack"
     }
   ],
   "vanillaZh": {
@@ -12892,6 +13504,300 @@
     "WHITE_BANNER": "白色旗幟",
     "WHITE_WOOL": "白色羊毛",
     "WRITABLE_BOOK": "書和羽毛筆"
+  },
+  "vanillaTextureMap": {
+    "ACTIVATOR_RAIL": "block/activator_rail.png",
+    "AMETHYST_BLOCK": "block/amethyst_block.png",
+    "AMETHYST_CLUSTER": "block/amethyst_cluster.png",
+    "AMETHYST_SHARD": "item/amethyst_shard.png",
+    "ANCIENT_DEBRIS": "block/ancient_debris_side.png",
+    "ANDESITE": "block/andesite.png",
+    "ANVIL": "block/anvil.png",
+    "APPLE": "item/apple.png",
+    "ARMADILLO_SCUTE": "item/armadillo_scute.png",
+    "ARMOR_STAND": "item/armor_stand.png",
+    "ARROW": "item/arrow.png",
+    "BAKED_POTATO": "item/baked_potato.png",
+    "BAMBOO": "item/bamboo.png",
+    "BARREL": "block/barrel_side.png",
+    "BASALT": "block/basalt_side.png",
+    "BEACON": "block/beacon.png",
+    "BEEF": "item/beef.png",
+    "BEEHIVE": "block/beehive_front.png",
+    "BEETROOT": "item/beetroot.png",
+    "BEETROOT_SEEDS": "item/beetroot_seeds.png",
+    "BEETROOT_SOUP": "item/beetroot_soup.png",
+    "BELL": "item/bell.png",
+    "BIRCH_LOG": "block/birch_log.png",
+    "BIRCH_PLANKS": "block/birch_planks.png",
+    "BLACKSTONE": "block/blackstone.png",
+    "BLACK_CONCRETE": "block/black_concrete.png",
+    "BLACK_DYE": "item/black_dye.png",
+    "BLACK_STAINED_GLASS": "block/black_stained_glass.png",
+    "BLACK_STAINED_GLASS_PANE": "block/black_stained_glass.png",
+    "BLAST_FURNACE": "block/blast_furnace_front.png",
+    "BLAZE_POWDER": "item/blaze_powder.png",
+    "BLAZE_ROD": "item/blaze_rod.png",
+    "BLUE_ICE": "block/blue_ice.png",
+    "BONE": "item/bone.png",
+    "BONE_BLOCK": "block/bone_block_side.png",
+    "BONE_MEAL": "item/bone_meal.png",
+    "BOOK": "item/book.png",
+    "BOOKSHELF": "block/bookshelf.png",
+    "BOW": "item/bow.png",
+    "BOWL": "item/bowl.png",
+    "BREAD": "item/bread.png",
+    "BREEZE_ROD": "item/breeze_rod.png",
+    "BREWING_STAND": "item/brewing_stand.png",
+    "BRICK": "item/brick.png",
+    "BRICKS": "block/bricks.png",
+    "BROWN_MUSHROOM": "block/brown_mushroom.png",
+    "BROWN_TERRACOTTA": "block/brown_terracotta.png",
+    "BUCKET": "item/bucket.png",
+    "CACTUS": "block/cactus_side.png",
+    "CAMPFIRE": "item/campfire.png",
+    "CARROT": "item/carrot.png",
+    "CARTOGRAPHY_TABLE": "block/cartography_table_side3.png",
+    "CAULDRON": "item/cauldron.png",
+    "CHAIN": "item/chain.png",
+    "CHARCOAL": "item/charcoal.png",
+    "CHEST": "block/oak_planks.png",
+    "CHEST_MINECART": "item/chest_minecart.png",
+    "CHORUS_FRUIT": "item/chorus_fruit.png",
+    "CLAY_BALL": "item/clay_ball.png",
+    "CLOCK": "item/clock_00.png",
+    "COAL": "item/coal.png",
+    "COAL_BLOCK": "block/coal_block.png",
+    "COAL_ORE": "block/coal_ore.png",
+    "COBBLED_DEEPSLATE": "block/cobbled_deepslate.png",
+    "COBBLESTONE": "block/cobblestone.png",
+    "COCOA_BEANS": "item/cocoa_beans.png",
+    "COD": "item/cod.png",
+    "COMPARATOR": "item/comparator.png",
+    "COMPASS": "item/compass_16.png",
+    "COMPOSTER": "block/composter_side.png",
+    "COOKED_COD": "item/cooked_cod.png",
+    "COOKED_SALMON": "item/cooked_salmon.png",
+    "COPPER_BLOCK": "block/copper_block.png",
+    "COPPER_GRATE": "block/copper_grate.png",
+    "COPPER_INGOT": "item/copper_ingot.png",
+    "COPPER_ORE": "block/copper_ore.png",
+    "CRAFTING_TABLE": "block/crafting_table_front.png",
+    "CROSSBOW": "item/crossbow_standby.png",
+    "CRYING_OBSIDIAN": "block/crying_obsidian.png",
+    "CYAN_CONCRETE": "block/cyan_concrete.png",
+    "DARK_OAK_PLANKS": "block/dark_oak_planks.png",
+    "DAYLIGHT_DETECTOR": "block/daylight_detector_top.png",
+    "DEBUG_STICK": "item/stick.png",
+    "DEEPSLATE": "block/deepslate.png",
+    "DEEPSLATE_BRICKS": "block/deepslate_bricks.png",
+    "DEEPSLATE_BRICK_WALL": "block/deepslate_bricks.png",
+    "DEEPSLATE_TILES": "block/deepslate_tiles.png",
+    "DIAMOND": "item/diamond.png",
+    "DIAMOND_AXE": "item/diamond_axe.png",
+    "DIAMOND_BLOCK": "block/diamond_block.png",
+    "DIAMOND_HOE": "item/diamond_hoe.png",
+    "DIAMOND_PICKAXE": "item/diamond_pickaxe.png",
+    "DIAMOND_SHOVEL": "item/diamond_shovel.png",
+    "DIAMOND_SWORD": "item/diamond_sword.png",
+    "DIRT": "block/dirt.png",
+    "DISPENSER": "block/dispenser_front.png",
+    "DRIED_KELP": "item/dried_kelp.png",
+    "DRIED_KELP_BLOCK": "block/dried_kelp_side.png",
+    "DROPPER": "block/dropper_front.png",
+    "ECHO_SHARD": "item/echo_shard.png",
+    "EGG": "item/egg.png",
+    "ELYTRA": "item/elytra.png",
+    "EMERALD": "item/emerald.png",
+    "EMERALD_BLOCK": "block/emerald_block.png",
+    "ENCHANTING_TABLE": "block/enchanting_table_top.png",
+    "ENDER_CHEST": "block/obsidian.png",
+    "ENDER_EYE": "item/ender_eye.png",
+    "ENDER_PEARL": "item/ender_pearl.png",
+    "END_CRYSTAL": "item/end_crystal.png",
+    "END_PORTAL_FRAME": "block/end_portal_frame_top.png",
+    "END_ROD": "block/end_rod.png",
+    "END_STONE": "block/end_stone.png",
+    "EXPERIENCE_BOTTLE": "item/experience_bottle.png",
+    "FEATHER": "item/feather.png",
+    "FERMENTED_SPIDER_EYE": "item/fermented_spider_eye.png",
+    "FIRE": "block/fire_0.png",
+    "FIREWORK_STAR": "item/firework_star.png",
+    "FISHING_ROD": "item/fishing_rod.png",
+    "FLETCHING_TABLE": "block/fletching_table_front.png",
+    "FLINT": "item/flint.png",
+    "FLINT_AND_STEEL": "item/flint_and_steel.png",
+    "FURNACE": "block/furnace_front.png",
+    "GHAST_TEAR": "item/ghast_tear.png",
+    "GLASS": "block/glass.png",
+    "GLASS_BOTTLE": "item/glass_bottle.png",
+    "GLASS_PANE": "block/glass.png",
+    "GLOWSTONE": "block/glowstone.png",
+    "GLOWSTONE_DUST": "item/glowstone_dust.png",
+    "GLOW_BERRIES": "item/glow_berries.png",
+    "GLOW_INK_SAC": "item/glow_ink_sac.png",
+    "GLOW_ITEM_FRAME": "item/glow_item_frame.png",
+    "GOLDEN_APPLE": "item/golden_apple.png",
+    "GOLDEN_CARROT": "item/golden_carrot.png",
+    "GOLD_BLOCK": "block/gold_block.png",
+    "GOLD_INGOT": "item/gold_ingot.png",
+    "GOLD_NUGGET": "item/gold_nugget.png",
+    "GOLD_ORE": "block/gold_ore.png",
+    "GRANITE": "block/granite.png",
+    "GRAVEL": "block/gravel.png",
+    "GRINDSTONE": "block/grindstone_side.png",
+    "GUNPOWDER": "item/gunpowder.png",
+    "HAY_BLOCK": "block/hay_block_side.png",
+    "HEART_OF_THE_SEA": "item/heart_of_the_sea.png",
+    "HEAVY_WEIGHTED_PRESSURE_PLATE": "block/iron_block.png",
+    "HONEYCOMB": "item/honeycomb.png",
+    "HONEY_BLOCK": "block/honey_block_side.png",
+    "HONEY_BOTTLE": "item/honey_bottle.png",
+    "HOPPER": "item/hopper.png",
+    "ICE": "block/ice.png",
+    "INK_SAC": "item/ink_sac.png",
+    "IRON_AXE": "item/iron_axe.png",
+    "IRON_BARS": "block/iron_bars.png",
+    "IRON_BLOCK": "block/iron_block.png",
+    "IRON_CHAIN": "item/chain.png",
+    "IRON_DOOR": "item/iron_door.png",
+    "IRON_HOE": "item/iron_hoe.png",
+    "IRON_INGOT": "item/iron_ingot.png",
+    "IRON_NUGGET": "item/iron_nugget.png",
+    "IRON_ORE": "block/iron_ore.png",
+    "IRON_PICKAXE": "item/iron_pickaxe.png",
+    "IRON_SHOVEL": "item/iron_shovel.png",
+    "IRON_SWORD": "item/iron_sword.png",
+    "IRON_TRAPDOOR": "block/iron_trapdoor.png",
+    "ITEM_FRAME": "item/item_frame.png",
+    "JUKEBOX": "block/jukebox_top.png",
+    "KELP": "item/kelp.png",
+    "LANTERN": "item/lantern.png",
+    "LAPIS_BLOCK": "block/lapis_block.png",
+    "LAPIS_LAZULI": "item/lapis_lazuli.png",
+    "LAVA_BUCKET": "item/lava_bucket.png",
+    "LEAD": "item/lead.png",
+    "LEATHER": "item/leather.png",
+    "LECTERN": "block/lectern_front.png",
+    "LEVER": "block/lever.png",
+    "LIGHTNING_ROD": "block/lightning_rod.png",
+    "LIGHT_BLUE_CONCRETE": "block/light_blue_concrete.png",
+    "LIGHT_GRAY_STAINED_GLASS": "block/light_gray_stained_glass.png",
+    "LODESTONE": "block/lodestone_side.png",
+    "LOOM": "block/loom_front.png",
+    "MAGMA_BLOCK": "block/magma.png",
+    "MAGMA_CREAM": "item/magma_cream.png",
+    "MAP": "item/map.png",
+    "MELON_SLICE": "item/melon_slice.png",
+    "MILK_BUCKET": "item/milk_bucket.png",
+    "MINECART": "item/minecart.png",
+    "MOSSY_STONE_BRICKS": "block/mossy_stone_bricks.png",
+    "MOSS_BLOCK": "block/moss_block.png",
+    "MUSHROOM_STEW": "item/mushroom_stew.png",
+    "NAME_TAG": "item/name_tag.png",
+    "NAUTILUS_SHELL": "item/nautilus_shell.png",
+    "NETHERITE_BLOCK": "block/netherite_block.png",
+    "NETHERITE_INGOT": "item/netherite_ingot.png",
+    "NETHERITE_PICKAXE": "item/netherite_pickaxe.png",
+    "NETHERITE_SCRAP": "item/netherite_scrap.png",
+    "NETHERRACK": "block/netherrack.png",
+    "NETHER_BRICK": "item/nether_brick.png",
+    "NETHER_BRICKS": "block/nether_bricks.png",
+    "NETHER_BRICK_FENCE": "block/nether_bricks.png",
+    "NETHER_QUARTZ": "item/quartz.png",
+    "NETHER_STAR": "item/nether_star.png",
+    "NETHER_WART": "item/nether_wart.png",
+    "NOTE_BLOCK": "block/note_block.png",
+    "OAK_BOAT": "item/oak_boat.png",
+    "OAK_FENCE": "block/oak_planks.png",
+    "OAK_LEAVES": "block/oak_leaves.png",
+    "OAK_LOG": "block/oak_log.png",
+    "OAK_PLANKS": "block/oak_planks.png",
+    "OAK_SAPLING": "block/oak_sapling.png",
+    "OAK_SIGN": "item/oak_sign.png",
+    "OAK_SLAB": "block/oak_planks.png",
+    "OAK_TRAPDOOR": "block/oak_trapdoor.png",
+    "OBSERVER": "block/observer_front.png",
+    "OBSIDIAN": "block/obsidian.png",
+    "PACKED_ICE": "block/packed_ice.png",
+    "PAPER": "item/paper.png",
+    "PHANTOM_MEMBRANE": "item/phantom_membrane.png",
+    "PISTON": "block/piston_side.png",
+    "POLISHED_BLACKSTONE_BRICKS": "block/polished_blackstone_bricks.png",
+    "POLISHED_DEEPSLATE": "block/polished_deepslate.png",
+    "POTION": "item/potion.png",
+    "POWERED_RAIL": "block/powered_rail.png",
+    "PRISMARINE_BRICKS": "block/prismarine_bricks.png",
+    "PRISMARINE_CRYSTALS": "item/prismarine_crystals.png",
+    "PRISMARINE_SHARD": "item/prismarine_shard.png",
+    "PUMPKIN_PIE": "item/pumpkin_pie.png",
+    "PURPLE_CONCRETE": "block/purple_concrete.png",
+    "QUARTZ": "item/quartz.png",
+    "QUARTZ_BLOCK": "block/quartz_block_side.png",
+    "RABBIT_STEW": "item/rabbit_stew.png",
+    "RAIL": "block/rail.png",
+    "RAW_COPPER": "item/raw_copper.png",
+    "RAW_GOLD": "item/raw_gold.png",
+    "RAW_IRON": "item/raw_iron.png",
+    "RECOVERY_COMPASS": "item/recovery_compass_16.png",
+    "REDSTONE": "item/redstone.png",
+    "REDSTONE_BLOCK": "block/redstone_block.png",
+    "REDSTONE_LAMP": "block/redstone_lamp.png",
+    "REDSTONE_TORCH": "block/redstone_torch.png",
+    "RED_MUSHROOM": "block/red_mushroom.png",
+    "REINFORCED_DEEPSLATE": "block/reinforced_deepslate_side.png",
+    "REPEATER": "item/repeater.png",
+    "SALMON": "item/salmon.png",
+    "SAND": "block/sand.png",
+    "SANDSTONE": "block/sandstone.png",
+    "SCULK_CATALYST": "block/sculk_catalyst_side.png",
+    "SCULK_SENSOR": "block/sculk_sensor_side.png",
+    "SCULK_SHRIEKER": "block/sculk_shrieker_side.png",
+    "SEA_LANTERN": "block/sea_lantern.png",
+    "SHEARS": "item/shears.png",
+    "SHULKER_BOX": "block/shulker_box.png",
+    "SHULKER_SHELL": "item/shulker_shell.png",
+    "SLIME_BALL": "item/slime_ball.png",
+    "SLIME_BLOCK": "block/slime_block.png",
+    "SMITHING_TABLE": "block/smithing_table_front.png",
+    "SMOKER": "block/smoker_front.png",
+    "SMOOTH_STONE": "block/smooth_stone.png",
+    "SMOOTH_STONE_SLAB": "block/smooth_stone_slab_side.png",
+    "SNOWBALL": "item/snowball.png",
+    "SOUL_CAMPFIRE": "item/soul_campfire.png",
+    "SOUL_LANTERN": "item/soul_lantern.png",
+    "SOUL_SAND": "block/soul_sand.png",
+    "SOUL_SOIL": "block/soul_soil.png",
+    "SPAWNER": "block/spawner.png",
+    "SPIDER_EYE": "item/spider_eye.png",
+    "SPONGE": "block/sponge.png",
+    "SPYGLASS": "item/spyglass.png",
+    "STICK": "item/stick.png",
+    "STICKY_PISTON": "block/piston_top_sticky.png",
+    "STONE": "block/stone.png",
+    "STONECUTTER": "block/stonecutter_side.png",
+    "STONE_BRICKS": "block/stone_bricks.png",
+    "STONE_BUTTON": "block/stone.png",
+    "STRING": "item/string.png",
+    "SUGAR": "item/sugar.png",
+    "SUGAR_CANE": "item/sugar_cane.png",
+    "SUSPICIOUS_STEW": "item/suspicious_stew.png",
+    "SWEET_BERRIES": "item/sweet_berries.png",
+    "TNT": "block/tnt_side.png",
+    "TORCH": "block/torch.png",
+    "TRIPWIRE_HOOK": "block/tripwire_hook.png",
+    "TROPICAL_FISH": "item/tropical_fish.png",
+    "TURTLE_SCUTE": "item/turtle_scute.png",
+    "WATER_BUCKET": "item/water_bucket.png",
+    "WAXED_CHISELED_COPPER": "block/chiseled_copper.png",
+    "WAXED_COPPER_BLOCK": "block/copper_block.png",
+    "WAXED_COPPER_BULB": "block/copper_bulb.png",
+    "WAXED_COPPER_GRATE": "block/copper_grate.png",
+    "WHEAT": "item/wheat.png",
+    "WHEAT_SEEDS": "item/wheat_seeds.png",
+    "WHITE_BANNER": "block/white_wool.png",
+    "WHITE_WOOL": "block/white_wool.png",
+    "WRITABLE_BOOK": "item/writable_book.png"
   },
   "equivalenceGroups": [
     {

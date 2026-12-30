@@ -112,33 +112,58 @@ export function materialColor(material) {
   return `hsl(${hue} 34% 42%)`;
 }
 
+import catalog from '../data/catalog.json';
 import textureMap from '../data/textureMap.json';
+import { PIXEL_SVGS, pickVintageFallbackSvg } from './pixelIcons.js';
+
+const VANILLA_CDN_BASE = 'https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/';
+const VANILLA_TEX_MAP = catalog.vanillaTextureMap || {};
 
 export function resolveTextureSrc(texturePath) {
   if (!texturePath) return '';
   return textureMap[texturePath] || `./${texturePath}`;
 }
 
-const UNTEXTURED_CUBE_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`;
+export function resolveVanillaTextureUrl(material) {
+  const m = String(material || '').toUpperCase();
+  if (!m || m === 'AIR') return '';
+  if (m === 'CHEST') return PIXEL_SVGS.chest;
+  const rel = VANILLA_TEX_MAP[m];
+  return rel ? `${VANILLA_CDN_BASE}${rel}` : '';
+}
 
-export function renderItemSlotHtml({ texture, material, name, amount = 1, slotClass = 'item-slot', showLabelIfUntextured = false }) {
+export function renderItemSlotHtml({
+  texture,
+  material,
+  name,
+  category = '',
+  amount = 1,
+  slotClass = 'item-slot',
+}) {
   const qtyBadge = amount > 1 ? `<span class="slot-qty">×${amount}</span>` : '';
+  const fallbackSvg = pickVintageFallbackSvg(material, category);
+
+  // Tier 1 & 2: Bundled SFU Resourcepack PNG or Slimefun-PC-26.3-v5 PNG
   if (texture) {
     const src = resolveTextureSrc(texture);
     return `<span class="${slotClass}">
-      <img src="${escapeHtml(src)}" alt="${escapeHtml(name)}" class="pixel-art">
+      <img src="${escapeHtml(src)}" alt="${escapeHtml(name)}" class="pixel-art" onerror="this.onerror=null;this.src='${fallbackSvg}'">
       ${qtyBadge}
     </span>`;
   }
-  if (showLabelIfUntextured) {
-    return `<span class="${slotClass}" title="尚無專屬貼圖（原版基底：${escapeHtml(material || '未知')}）">
-      <span class="craft-cell-label">${escapeHtml(name)}</span>
+
+  // Tier 3: Verified Vanilla Minecraft 1.21.4 PNG (with Tier 4 Vintage Pixel SVG onerror fallback)
+  const vanillaUrl = resolveVanillaTextureUrl(material);
+  if (vanillaUrl) {
+    return `<span class="${slotClass}" title="${escapeHtml(name)}（原版外觀：${escapeHtml(material || '')}）">
+      <img src="${escapeHtml(vanillaUrl)}" alt="${escapeHtml(name)}" class="pixel-art" loading="lazy" onerror="this.onerror=null;this.src='${fallbackSvg}'">
       ${qtyBadge}
     </span>`;
   }
-  const untexturedClass = slotClass === 'inner-slot' ? 'inner-slot' : `${slotClass} is-untextured`;
-  return `<span class="${untexturedClass}" title="尚無專屬貼圖（原版基底：${escapeHtml(material || '未知')}）">
-    <span class="untextured-glyph">${UNTEXTURED_CUBE_SVG}</span>
+
+  // Tier 4: Vintage Pixel SVG Fallback (e.g. PLAYER_HEAD without pack PNG)
+  return `<span class="${slotClass}" title="${escapeHtml(name)}（像素類別圖示）">
+    <img src="${fallbackSvg}" alt="${escapeHtml(name)}" class="pixel-art">
     ${qtyBadge}
   </span>`;
 }

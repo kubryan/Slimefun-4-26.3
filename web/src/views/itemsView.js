@@ -98,7 +98,7 @@ export function createItemsView(container, ctx) {
 
     <div class="result-bar">
       <span id="items-result-summary"></span>
-      <span>虛線方框表示該物品於遊戲內使用原版方塊外觀（無獨立貼圖）</span>
+      <span>圖示整合：SFU 資源包 ＋ Slimefun 材質包 ＋ 原版 Minecraft 貼圖</span>
     </div>
 
     <div class="item-grid" id="items-grid"></div>
@@ -180,6 +180,12 @@ export function createItemsView(container, ctx) {
         const lorePreview = loreLines.length ? loreLines.slice(0, 2).join(' · ') : '（尚未撰寫遊戲內說明）';
         const rtypeLabel = RECIPE_TYPE_LABELS[item.recipeType] || item.recipeType;
         const canPlan = engine.parseRecipe(item).valid;
+        const texBadge =
+          item.textureSource === 'sfu'
+            ? `<span class="badge badge-gold">SFU 貼圖</span>`
+            : item.textureSource === 'slimefun-pack'
+              ? `<span class="badge badge-ok">Slimefun 材質</span>`
+              : `<span class="badge" title="原版外觀基底：${escapeHtml(item.material)}">原版外觀</span>`;
 
         return `
           <article class="item-card" data-item-id="${escapeHtml(item.id)}">
@@ -187,6 +193,7 @@ export function createItemsView(container, ctx) {
               ${renderItemSlotHtml({
                 texture: item.texture,
                 material: item.material,
+                category: item.category,
                 name: item.name,
                 amount: item.outputAmount || 1,
               })}
@@ -199,7 +206,7 @@ export function createItemsView(container, ctx) {
             <div style="display:flex; gap:5px; flex-wrap:wrap;">
               <span class="badge ${item.source === 'SFU' ? 'badge-teal' : ''}">${escapeHtml(catLabel)}</span>
               <span class="badge">${escapeHtml(rtypeLabel)}</span>
-              ${!item.texture ? `<span class="badge" title="原版外觀基底：${escapeHtml(item.material)}">無獨立貼圖</span>` : ''}
+              ${texBadge}
               ${hasRecipe && item.outputAmount > 1 ? `<span class="badge badge-copper">產出 ×${item.outputAmount}</span>` : ''}
             </div>
             <div class="item-card-footer">
