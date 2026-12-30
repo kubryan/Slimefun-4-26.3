@@ -25,39 +25,25 @@ function showToast(message) {
   }, 2400);
 }
 
-// ==================== Dark Mode Two-State Toggle (Modern Web Guidance) ====================
+// ==================== Vintage Parchment (Default) / Dark Walnut Toggle ====================
 const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
 const themeToggleBtn = document.getElementById('theme-toggle');
 
-function getSystemScheme() {
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
 function getRenderedScheme() {
-  const cur = colorSchemeMeta.content;
-  if (cur === 'dark' || cur === 'light') return cur;
-  return getSystemScheme();
+  return colorSchemeMeta.content === 'dark' ? 'dark' : 'light';
 }
 
 themeToggleBtn?.addEventListener('click', () => {
-  const target = getRenderedScheme() === 'dark' ? 'light' : 'dark';
-  const system = getSystemScheme();
+  const next = getRenderedScheme() === 'dark' ? 'light' : 'dark';
+  colorSchemeMeta.content = next;
   try {
-    if (target === system) {
-      localStorage.removeItem('color-scheme');
-      colorSchemeMeta.content = 'light dark';
-    } else {
-      localStorage.setItem('color-scheme', target);
-      colorSchemeMeta.content = target;
-    }
-  } catch {
-    colorSchemeMeta.content = target === system ? 'light dark' : target;
-  }
+    localStorage.setItem('sfu-theme', next);
+  } catch {}
 });
 
 window.addEventListener('storage', (e) => {
-  if (e.key === 'color-scheme') {
-    colorSchemeMeta.content = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'light dark';
+  if (e.key === 'sfu-theme' && (e.newValue === 'light' || e.newValue === 'dark')) {
+    colorSchemeMeta.content = e.newValue;
   }
 });
 
@@ -98,19 +84,19 @@ function showDetailDialog({ iconHtml, title, subHtml, bodyHtml, wire }) {
 const VIEW_META = {
   items: {
     heading: 'Slimefun 物品與配方圖鑑',
-    subtitle: `收錄 ${catalog.stats.sfuItems} 項 SFUtilityBridge 自訂方塊／道具與 ${catalog.stats.coreItems} 項 Slimefun4 核心前置材料，支援多關鍵字搜尋、3×3 互動配方與反查用途。`,
+    subtitle: `收錄 ${catalog.stats.sfuItems} 項 SFUtilityBridge 自訂物品與 ${catalog.stats.coreItems} 項 Slimefun4 基礎材料，點任一卡片可查 3×3 配方、用途或直接送入規劃器。`,
   },
   planner: {
     heading: '製作材料規劃器（RecipeCalculator）',
-    subtitle: '完整還原專案波次彙總引擎：支援基礎／直接材料模式、批次餘數重用、原版↔黏液等價折抵與模擬背包中間產物單次扣除。',
+    subtitle: '與伺服器內指令共用同一套拆解規則：支援基礎／直接模式、批次餘數重用、等價材料互通，以及背包已有中間產物自動扣除。',
   },
   fishing: {
     heading: '生態釣魚圖鑑與資源包材質庫',
-    subtitle: `瀏覽全 ${catalog.stats.fishSpecies} 種生態收集魚、T1～T5 釣竿升階階梯、12 種功能模組、即時釣獲率試算，以及 ${catalog.stats.textures} 張專案 PNG 像素材質。`,
+    subtitle: `查詢全 ${catalog.stats.fishSpecies} 種生態魚的水域與天氣條件、T1～T5 釣竿升階成本、12 種模組與 ${catalog.stats.textures} 張資源包 PNG 像素材質。`,
   },
   structures: {
-    heading: '多方塊結構藍圖與野外遺跡',
-    subtitle: `內建 ${catalog.stats.structures} 座結構：涵蓋 SFU 重工實景工廠、動能風車／水車、區塊破壞機、Slimefun4 核心多方塊與 Phase 1 野外遺跡 Datapack。`,
+    heading: '結構藍圖與野外遺跡',
+    subtitle: `收錄 ${catalog.stats.structures} 座結構：涵蓋大型模塊化機器、風車與水車、區塊破壞器、Slimefun4 基礎多方塊與野外遺跡。`,
   },
 };
 
@@ -152,6 +138,10 @@ const sharedCtx = {
   catalog,
   engine,
   showToast,
+  switchView(viewName) {
+    switchView(viewName);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  },
   openItemDialog(sfId) {
     const item = engine.getItem(sfId);
     if (!item) {
@@ -179,16 +169,17 @@ const sharedCtx = {
   },
 };
 
-// ==================== Populate Header Counts & Banner Metrics ====================
+// ==================== Populate Header Counts & Banner Metrics (Single Source of Truth) ====================
+const plannableCount = engine.getCraftableItems().length;
 document.getElementById('count-items').textContent = String(catalog.stats.totalItems);
 document.getElementById('count-fishing').textContent = String(catalog.stats.fishSpecies + catalog.stats.textures);
 document.getElementById('count-structures').textContent = String(catalog.stats.structures);
 
 document.getElementById('banner-metrics').innerHTML = `
   <div class="metric-chip"><span class="metric-val">${catalog.stats.sfuItems}</span><span class="metric-lbl">SFU 自訂物品</span></div>
-  <div class="metric-chip"><span class="metric-val">${catalog.stats.craftableItems}</span><span class="metric-lbl">可拆解配方</span></div>
-  <div class="metric-chip"><span class="metric-val">${catalog.stats.textures}</span><span class="metric-lbl">像素材質 PNG</span></div>
-  <div class="metric-chip"><span class="metric-val">${catalog.stats.structures}</span><span class="metric-lbl">多方塊／遺跡</span></div>
+  <div class="metric-chip"><span class="metric-val">${plannableCount}</span><span class="metric-lbl">可拆解配方</span></div>
+  <div class="metric-chip"><span class="metric-val">${catalog.stats.textures}</span><span class="metric-lbl">專屬貼圖 PNG</span></div>
+  <div class="metric-chip"><span class="metric-val">${catalog.stats.structures}</span><span class="metric-lbl">結構藍圖</span></div>
 `;
 
 const genDate = new Date(catalog.generatedAt).toLocaleDateString('zh-TW');

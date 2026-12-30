@@ -201,6 +201,22 @@ function extractCategories() {
   const enumEnd = src.indexOf('private final String keyName;', enumStart);
   const body = src.slice(enumStart, enumEnd);
 
+  const PLAIN_CATEGORY_NAMES = {
+    STORAGE: '免電力儲物網路',
+    FLUX_ENERGY: '無線電力網路',
+    LOGISTICS: '漏斗過濾與搬家箱',
+    DIMENSION: '區塊加載與傳送門',
+    SOUL_FORGE: '盔甲鑄魂銘刻',
+    TOOLS: '建築與探索工具',
+    FARMING: '自動農牧機器',
+    FISHING: '生態釣魚裝備',
+    FISHING_FOOD: '鮮魚增益料理',
+    HEAVY_MINING: '區塊自動採礦',
+    SKY_TRANSIT: '空中纜車系統',
+    KINETIC_ENERGY: '風車與水車發電',
+    HEAVY_INDUSTRY: '大型模塊化機器',
+  };
+
   const re = /([A-Z_]+)\s*\(/g;
   let m;
   while ((m = re.exec(body)) !== null) {
@@ -219,6 +235,7 @@ function extractCategories() {
     const loreStrings = [...args[5].matchAll(/"((?:\\.|[^"\\])*)"/g)].map((lm) =>
       unescapeJavaString(lm[1])
     );
+    const originalName = stripMcColors(rawName);
     categories.push({
       id,
       keyName,
@@ -226,7 +243,8 @@ function extractCategories() {
       iconMaterial: iconMat,
       modelPath,
       rawName,
-      name: stripMcColors(rawName),
+      originalName,
+      name: PLAIN_CATEGORY_NAMES[id] || originalName,
       lore: loreStrings,
       lorePlain: loreStrings.map(stripMcColors).filter(Boolean),
     });
@@ -239,8 +257,9 @@ function extractCategories() {
     tier: 99,
     iconMaterial: 'SLIME_BALL',
     modelPath: null,
-    rawName: '&a&lSlimefun4 核心材料',
-    name: 'Slimefun4 核心材料',
+    rawName: '&a&lSlimefun4 基礎材料',
+    originalName: 'Slimefun4 核心材料',
+    name: 'Slimefun4 基礎材料',
     lore: ['&7Slimefun4 RC-37 標準基礎礦粉、合金、電路板、電容與前置機器'],
     lorePlain: ['Slimefun4 RC-37 標準基礎礦粉、合金、電路板、電容與前置機器'],
   });
@@ -921,15 +940,25 @@ function extractAllSfuItems(constMap, modelToTexture, fishingData) {
   const cdTiers = [];
   const cdEnumRe = /(T\d)\s*\(/g;
   let cm;
+  const parseJavaInt = (raw) => {
+    const cleaned = String(raw || '')
+      .replace(/\/\/[^\n]*/g, '')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/_/g, '')
+      .trim();
+    const m = cleaned.match(/-?\d+/);
+    return m ? Number(m[0]) : 0;
+  };
+
   while ((cm = cdEnumRe.exec(cdTierSrc)) !== null) {
     const tierKey = cm[1];
     const bal = extractBalanced(cdTierSrc, cm.index + cm[0].length - 1);
     if (!bal) continue;
     const args = splitTopLevelArgs(bal.content);
-    if (args.length < 16) continue;
+    if (args.length < 18) continue;
     cdTiers.push({
       tierKey,
-      level: Number(args[0]),
+      level: parseJavaInt(args[0]),
       coreId: parseJavaStringExpr(args[1]),
       rigId: parseJavaStringExpr(args[2]),
       coreRawName: parseJavaStringExpr(args[3]),
@@ -943,8 +972,10 @@ function extractAllSfuItems(constMap, modelToTexture, fishingData) {
       trussLabel: parseJavaStringExpr(args[11]),
       capMat: args[12].replace('Material.', '').trim(),
       capLabel: parseJavaStringExpr(args[13]),
-      blocksPerCycle: Number(args[14]),
-      energyPerBlock: Number(args[15]),
+      blocksPerCycle: parseJavaInt(args[14]),
+      energyPerBlock: parseJavaInt(args[15]),
+      capacity: parseJavaInt(args[16]),
+      unlockSummary: parseJavaStringExpr(args[18]),
     });
     cdEnumRe.lastIndex = bal.endIdx + 1;
   }
@@ -962,9 +993,10 @@ function extractAllSfuItems(constMap, modelToTexture, fishingData) {
       name: stripMcColors(t.coreRawName),
       material: t.coreMat,
       lore: [
-        `&7重型 5×5×4 區塊破壞龍門鑽井架中央核心（${t.tierKey}）`,
-        `&7每週期挖掘：&e${t.blocksPerCycle} 格 &8| &7單格耗電：&b${t.energyPerBlock} J`,
+        `&75×5×4 區塊破壞龍門鑽井架中央核心（${t.tierKey}，每 0.5 秒挖 ${t.blocksPerCycle} 格）`,
+        `&7單格耗電：&b${t.energyPerBlock} J &8| &7內建電容：&e${t.capacity.toLocaleString('en-US')} J`,
         `&7結構主材：&f${t.pillarLabel} &7／ &f${t.frameLabel}`,
+        ...(t.unlockSummary ? [`&a解鎖功能：&f${t.unlockSummary}`] : []),
       ],
       category: 'HEAVY_MINING',
       source: 'SFU',
@@ -980,8 +1012,8 @@ function extractAllSfuItems(constMap, modelToTexture, fishingData) {
       name: stripMcColors(t.rigRawName),
       material: t.pillarMat,
       lore: [
-        `&75×5×4 重型區塊破壞機多方塊結構藍圖（${t.tierKey}）`,
-        '&b▸ 可於「結構與多方塊」分頁查看完整逐層建造圖',
+        `&75×5×4 區塊破壞器多方塊結構藍圖（${t.tierKey}）`,
+        '&b▸ 可於「結構藍圖」分頁查看完整逐層建造圖',
       ],
       category: 'HEAVY_MINING',
       source: 'SFU',
@@ -1153,11 +1185,47 @@ function extractAllSfuItems(constMap, modelToTexture, fishingData) {
     }
   }
 
-  // G. Fix HopperFilterClipboard lore
+  // G. Extract dynamic-helper lore directly from HopperFilterData.java & DecorToolManager.java
   const clip = itemsById.get('SFU_HOPPER_FILTER_CLIPBOARD');
-  if (clip && clip.lore.length === 0) {
-    clip.lore = ['&7複製與貼上漏斗／發射器／投擲器的過濾設定清單', '&e▸ 蹲下右鍵複製設定，右鍵目標容器套用'];
-    clip.lorePlain = clip.lore.map(stripMcColors);
+  if (clip && (!clip.lorePlain || clip.lorePlain.length === 0)) {
+    const hfDataSrc = readJava('logistics/HopperFilterData.java');
+    const idx = hfDataSrc.indexOf('if (kind == null)');
+    if (idx !== -1) {
+      const listStart = hfDataSrc.indexOf('List.of(', idx);
+      const bal = listStart !== -1 ? extractBalanced(hfDataSrc, listStart + 7) : null;
+      if (bal) {
+        const lines = [...bal.content.matchAll(/"((?:\\.|[^"\\])*)"/g)].map((m) => unescapeJavaString(m[1]));
+        if (lines.length) {
+          clip.lore = lines;
+          clip.lorePlain = lines.map(stripMcColors).filter(Boolean);
+        }
+      }
+    }
+  }
+
+  const decor = itemsById.get('SFU_DECOR_TOOL');
+  if (decor && (!decor.lorePlain || decor.lorePlain.length === 0)) {
+    const decorSrc = readJava('decor/DecorToolManager.java');
+    const idx = decorSrc.indexOf('public static List<String> buildLoreLines(');
+    if (idx !== -1) {
+      const listStart = decorSrc.indexOf('List.of(', idx);
+      const bal = listStart !== -1 ? extractBalanced(decorSrc, listStart + 7) : null;
+      if (bal) {
+        const args = splitTopLevelArgs(bal.content);
+        const lines = args
+          .map((a) =>
+            a
+              .replace(/effective\.coloredLabel\(\)/g, '"&c&l🔒 鎖定／塗蠟"')
+              .replace(/effective\.summary\(\)/g, '"展示框鎖定、盔甲座鎖裝備、告示牌塗蠟防編輯"')
+          )
+          .map((a) => parseJavaStringExpr(a, constMap))
+          .filter((s) => s !== null && s !== undefined);
+        if (lines.length) {
+          decor.lore = lines;
+          decor.lorePlain = lines.map(stripMcColors).filter(Boolean);
+        }
+      }
+    }
   }
 
   // H. Add Slimefun4 RC-37 core items (only if not already present)
@@ -1630,6 +1698,32 @@ function main() {
     }
   }
 
+  const NON_CRAFTABLE_RECIPE_KEYS = new Set([
+    'null',
+    'mob_drop',
+    'geo_miner',
+    'gold_pan',
+    'multiblock',
+    'barter_drop',
+    'ore_washer',
+    'ancient_altar',
+    'ancient_altar_drop',
+    'loot',
+    'world_gen',
+  ]);
+  const plannableCount = items.filter(
+    (i) =>
+      i.recipe &&
+      i.recipe.some(Boolean) &&
+      !NON_CRAFTABLE_RECIPE_KEYS.has(String(i.recipeType || 'null').toLowerCase())
+  ).length;
+
+  for (const s of structures) {
+    if (s.category === 'SFU_MULTIBLOCK') s.categoryLabel = 'SFU 大型多方塊機器';
+    else if (s.category === 'SLIMEFUN_CORE') s.categoryLabel = 'Slimefun4 基礎多方塊';
+    else if (s.category === 'WILD_STRUCTURE') s.categoryLabel = '野外遺跡結構';
+  }
+
   const catalog = {
     generatedAt: new Date().toISOString(),
     project: {
@@ -1642,7 +1736,7 @@ function main() {
       totalItems: items.length,
       sfuItems: items.filter((i) => i.source === 'SFU').length,
       coreItems: items.filter((i) => i.source === 'SLIMEFUN_CORE').length,
-      craftableItems: items.filter((i) => i.recipe && i.recipe.some(Boolean)).length,
+      craftableItems: plannableCount,
       fishSpecies: fishing.species.length,
       rodModules: fishing.modules.length,
       textures: textures.length,

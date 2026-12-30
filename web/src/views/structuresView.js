@@ -24,15 +24,15 @@ export function createStructuresView(container, ctx) {
       <div class="search-box">
         <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         <label for="struct-search" class="visually-hidden">搜尋多方塊或野外結構</label>
-        <input type="search" id="struct-search" class="input" placeholder="搜尋結構名稱、方塊材料或特性（例：電弧高爐、風車、強化工作台、前哨站）...">
+        <input type="search" id="struct-search" class="input" placeholder="搜尋結構名稱或方塊材料...">
       </div>
     </div>
 
     <div class="chip-bar" id="struct-cat-chips">
       <button type="button" class="chip is-active" data-cat="ALL">全部結構 <span class="chip-count">${counts.ALL}</span></button>
-      <button type="button" class="chip" data-cat="SFU_MULTIBLOCK">SFU 自訂重工多方塊 <span class="chip-count">${counts.SFU_MULTIBLOCK}</span></button>
-      <button type="button" class="chip" data-cat="SLIMEFUN_CORE">Slimefun4 核心多方塊 <span class="chip-count">${counts.SLIMEFUN_CORE}</span></button>
-      <button type="button" class="chip" data-cat="WILD_STRUCTURE">野外遺跡 Datapack <span class="chip-count">${counts.WILD_STRUCTURE}</span></button>
+      <button type="button" class="chip" data-cat="SFU_MULTIBLOCK">SFU 大型多方塊 <span class="chip-count">${counts.SFU_MULTIBLOCK}</span></button>
+      <button type="button" class="chip" data-cat="SLIMEFUN_CORE">Slimefun4 基礎多方塊 <span class="chip-count">${counts.SLIMEFUN_CORE}</span></button>
+      <button type="button" class="chip" data-cat="WILD_STRUCTURE">野外遺跡 <span class="chip-count">${counts.WILD_STRUCTURE}</span></button>
     </div>
 
     <div class="structures-layout">

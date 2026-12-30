@@ -8,7 +8,7 @@ import {
 import { makeKey } from '../lib/recipeCalculator.js';
 
 export function createItemsView(container, ctx) {
-  const { catalog, engine, openItemDialog, openInPlanner } = ctx;
+  const { catalog, engine, openItemDialog, openInPlanner, switchView } = ctx;
 
   const state = {
     query: '',
@@ -26,11 +26,42 @@ export function createItemsView(container, ctx) {
   const recipeTypes = [...new Set(catalog.items.map((i) => i.recipeType).filter(Boolean))].sort();
 
   container.innerHTML = `
+    <details class="onboarding-card" id="home-onboarding" open>
+      <summary class="onboarding-head" style="cursor:pointer; list-style:none;">
+        <h2 class="onboarding-title">新手三步驟：怎麼查物品、算材料、看蓋法？</h2>
+        <span class="badge badge-gold">展開／收合導覽</span>
+      </summary>
+      <div class="onboarding-steps">
+        <div class="onboarding-step">
+          <div class="step-num"><span class="step-badge">1</span><span>先找想做的東西</span></div>
+          <p class="step-desc">用下方分類或搜尋框輸入關鍵字（例如「終端」「高爐」「釣竿」），點卡片即可看 3×3 合成表與反查用途。</p>
+          <div class="step-action">
+            <button type="button" class="btn btn-sm" id="guide-try-search">試搜「終端」</button>
+          </div>
+        </div>
+        <div class="onboarding-step">
+          <div class="step-num"><span class="step-badge">2</span><span>丟進配方規劃器算總料</span></div>
+          <p class="step-desc">點卡片上的「加入規劃器」會自動把所有前置合金、電路板一路拆到底層原料，也能輸入背包已有零件自動扣除。</p>
+          <div class="step-action">
+            <button type="button" class="btn btn-sm btn-primary" id="guide-try-planner">試算無線合成終端</button>
+          </div>
+        </div>
+        <div class="onboarding-step">
+          <div class="step-num"><span class="step-badge">3</span><span>查多方塊蓋法與釣魚條件</span></div>
+          <p class="step-desc">要蓋高爐、風車或區塊破壞器，進「結構藍圖」一層一層照著擺；釣魚玩家到「釣魚與材質」查水域條件與機率。</p>
+          <div class="step-action" style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" id="guide-go-structures">看結構藍圖</button>
+            <button type="button" class="btn btn-sm" id="guide-go-fishing">看釣魚圖鑑</button>
+          </div>
+        </div>
+      </div>
+    </details>
+
     <div class="toolbar">
       <div class="search-box">
         <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         <label for="items-search" class="visually-hidden">搜尋 Slimefun 物品、配方或說明</label>
-        <input type="search" id="items-search" class="input input-has-clear" placeholder="搜尋物品名稱、ID、功能說明或配方原料（例：終端、高爐、釣竿、強化合金）..." autocomplete="off">
+        <input type="search" id="items-search" class="input input-has-clear" placeholder="搜尋物品名稱、ID 或原料..." autocomplete="off">
         <button type="button" id="items-search-clear" class="search-clear" aria-label="清除搜尋" hidden>✕</button>
       </div>
 
@@ -38,7 +69,7 @@ export function createItemsView(container, ctx) {
       <select id="items-source-filter" class="select">
         <option value="ALL">全部來源（${catalog.items.length}）</option>
         <option value="SFU">SFUtilityBridge 自訂（${catalog.stats.sfuItems}）</option>
-        <option value="SLIMEFUN_CORE">Slimefun4 核心材料（${catalog.stats.coreItems}）</option>
+        <option value="SLIMEFUN_CORE">Slimefun4 基礎材料（${catalog.stats.coreItems}）</option>
       </select>
 
       <label for="items-rtype-filter" class="visually-hidden">配方類型篩選</label>
@@ -67,7 +98,7 @@ export function createItemsView(container, ctx) {
 
     <div class="result-bar">
       <span id="items-result-summary"></span>
-      <span>點擊卡片查看 3×3 配方與反查用途</span>
+      <span>虛線方框表示該物品於遊戲內使用原版方塊外觀（無獨立貼圖）</span>
     </div>
 
     <div class="item-grid" id="items-grid"></div>
@@ -80,6 +111,18 @@ export function createItemsView(container, ctx) {
   const chipBar = container.querySelector('#items-cat-chips');
   const summaryEl = container.querySelector('#items-result-summary');
   const gridEl = container.querySelector('#items-grid');
+
+  container.querySelector('#guide-try-search')?.addEventListener('click', () => {
+    state.query = '終端';
+    searchInput.value = '終端';
+    render();
+    searchInput.focus();
+  });
+  container.querySelector('#guide-try-planner')?.addEventListener('click', () => {
+    openInPlanner('SFU_WIRELESS_CRAFTING_TERMINAL', 1);
+  });
+  container.querySelector('#guide-go-structures')?.addEventListener('click', () => switchView('structures'));
+  container.querySelector('#guide-go-fishing')?.addEventListener('click', () => switchView('fishing'));
 
   const categoryNameById = Object.fromEntries(catalog.categories.map((c) => [c.id, c.name]));
 
@@ -133,7 +176,8 @@ export function createItemsView(container, ctx) {
       .map((item) => {
         const hasRecipe = Boolean(item.recipe && item.recipe.some(Boolean));
         const catLabel = categoryNameById[item.category] || item.category;
-        const lorePreview = (item.lorePlain || []).slice(0, 2).join(' · ') || '點擊檢視完整配方與材料樹';
+        const loreLines = (item.lorePlain || []).filter(Boolean);
+        const lorePreview = loreLines.length ? loreLines.slice(0, 2).join(' · ') : '（尚未撰寫遊戲內說明）';
         const rtypeLabel = RECIPE_TYPE_LABELS[item.recipeType] || item.recipeType;
         const canPlan = engine.parseRecipe(item).valid;
 
@@ -155,6 +199,7 @@ export function createItemsView(container, ctx) {
             <div style="display:flex; gap:5px; flex-wrap:wrap;">
               <span class="badge ${item.source === 'SFU' ? 'badge-teal' : ''}">${escapeHtml(catLabel)}</span>
               <span class="badge">${escapeHtml(rtypeLabel)}</span>
+              ${!item.texture ? `<span class="badge" title="原版外觀基底：${escapeHtml(item.material)}">無獨立貼圖</span>` : ''}
               ${hasRecipe && item.outputAmount > 1 ? `<span class="badge badge-copper">產出 ×${item.outputAmount}</span>` : ''}
             </div>
             <div class="item-card-footer">
@@ -293,6 +338,7 @@ export function renderItemDetailContent(item, ctx) {
                     name: desc.name,
                     amount: slot.amount || 1,
                     slotClass: 'inner-slot',
+                    showLabelIfUntextured: true,
                   });
                   return `<button type="button" class="craft-cell ${clickable ? 'is-clickable' : ''}"
                     ${clickable ? `data-jump-sf="${escapeHtml(slot.id)}"` : 'disabled'}
@@ -315,6 +361,7 @@ export function renderItemDetailContent(item, ctx) {
                 name: item.name,
                 amount: item.outputAmount || 1,
                 slotClass: 'inner-slot',
+                showLabelIfUntextured: true,
               })}
             </div>
 

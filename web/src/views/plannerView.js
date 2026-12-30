@@ -25,7 +25,7 @@ const QUICK_PICKS = [
 export function createPlannerView(container, ctx) {
   const { catalog, engine, openItemDialog, showToast, onSavedPlansChanged } = ctx;
 
-  const craftableItems = catalog.items.filter((i) => engine.parseRecipe(i).valid);
+  const craftableItems = engine.getCraftableItems();
 
   const loadJson = (key, fallback) => {
     try {
@@ -69,7 +69,7 @@ export function createPlannerView(container, ctx) {
 
           <div class="field-group">
             <label class="field-label" for="planner-picker-search">搜尋目標物品（${craftableItems.length} 項可拆解）</label>
-            <input type="search" id="planner-picker-search" class="input" placeholder="輸入中文名稱或 ID 切換目標...">
+            <input type="search" id="planner-picker-search" class="input" placeholder="輸入物品名稱或 ID...">
             <div class="picker-dropdown" id="planner-picker-list" role="listbox" aria-label="可規劃物品清單"></div>
           </div>
 
@@ -124,7 +124,7 @@ export function createPlannerView(container, ctx) {
           </p>
           <div class="field-group" style="margin-bottom:8px;">
             <label class="visually-hidden" for="planner-inv-search">新增已有中間產物或材料</label>
-            <input type="search" id="planner-inv-search" class="input" placeholder="搜尋新增已有中間產物（例：強化合金、銅錠）...">
+            <input type="search" id="planner-inv-search" class="input" placeholder="新增背包已有材料...">
             <div class="picker-dropdown" id="planner-inv-suggestions" hidden></div>
           </div>
           <div id="planner-inv-list" style="display:flex; flex-direction:column; gap:6px;"></div>

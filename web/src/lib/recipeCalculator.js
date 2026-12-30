@@ -78,6 +78,13 @@ export class RecipePlannerEngine {
     return this.itemsById.get(String(sfId || '').toUpperCase()) || null;
   }
 
+  getCraftableItems() {
+    if (!this._craftableCache) {
+      this._craftableCache = this.catalog.items.filter((i) => this.parseRecipe(i).valid);
+    }
+    return this._craftableCache;
+  }
+
   getUsedIn(kind, id) {
     return this.usedInMap.get(makeKey(kind, id)) || [];
   }

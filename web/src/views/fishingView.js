@@ -205,7 +205,7 @@ export function createFishingView(container, ctx) {
         <div class="search-box">
           <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           <label for="fish-search" class="visually-hidden">搜尋魚種名稱或條件</label>
-          <input type="search" id="fish-search" class="input" value="${escapeHtml(state.fishQuery)}" placeholder="搜尋魚種名稱、英文 ID、生態域或條件...">
+          <input type="search" id="fish-search" class="input" value="${escapeHtml(state.fishQuery)}" placeholder="搜尋魚種、生態域或條件...">
         </div>
         <select id="fish-biome-filter" class="select" aria-label="生態域篩選">
           <option value="ALL">全部生態域</option>
@@ -410,7 +410,7 @@ export function createFishingView(container, ctx) {
         <div class="search-box">
           <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           <label for="tex-search" class="visually-hidden">搜尋資源包材質</label>
-          <input type="search" id="tex-search" class="input" value="${escapeHtml(state.texQuery)}" placeholder="搜尋材質名稱、檔名（例：controller、rod、flux、dragonfish）...">
+          <input type="search" id="tex-search" class="input" value="${escapeHtml(state.texQuery)}" placeholder="搜尋材質名稱或檔名...">
         </div>
       </div>
 

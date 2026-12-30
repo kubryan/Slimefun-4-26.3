@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T01:27:19.812Z",
+  "generatedAt": "2026-12-30T03:00:42.646Z",
   "project": {
     "name": "SFUtilityBridge",
     "mcVersion": "Purpur / Paper 26.3",
@@ -10,7 +10,7 @@
     "totalItems": 228,
     "sfuItems": 113,
     "coreItems": 115,
-    "craftableItems": 198,
+    "craftableItems": 197,
     "fishSpecies": 36,
     "rodModules": 12,
     "textures": 89,
@@ -25,7 +25,8 @@
       "iconMaterial": "CHEST",
       "modelPath": null,
       "rawName": "&b&l簡易儲物網路",
-      "name": "簡易儲物網路",
+      "originalName": "簡易儲物網路",
+      "name": "免電力儲物網路",
       "lore": [
         "&7免電力原版箱子與線纜集中儲物系統",
         "&7容器連接方塊、庫存線纜、收發器、儲物與無線終端"
@@ -42,7 +43,8 @@
       "iconMaterial": "SCULK_CATALYST",
       "modelPath": "flux_controller",
       "rawName": "&c&l通量無線電力",
-      "name": "通量無線電力",
+      "originalName": "通量無線電力",
+      "name": "無線電力網路",
       "lore": [
         "&7跨世界 0% 損耗 Slimefun 無線電力網路",
         "&7通量總控制台、通量輸入點、通量輸出點"
@@ -59,7 +61,8 @@
       "iconMaterial": "HOPPER",
       "modelPath": null,
       "rawName": "&6&l漏斗與搬家物流",
-      "name": "漏斗與搬家物流",
+      "originalName": "漏斗與搬家物流",
+      "name": "漏斗過濾與搬家箱",
       "lore": [
         "&7容器過濾、產量統計與領地無損搬家工具",
         "&7漏斗過濾升級、黏貼板、漏斗計數器、方塊打包箱"
@@ -76,6 +79,7 @@
       "iconMaterial": "CRYING_OBSIDIAN",
       "modelPath": null,
       "rawName": "&5&l區塊加載與傳送門",
+      "originalName": "區塊加載與傳送門",
       "name": "區塊加載與傳送門",
       "lore": [
         "&7基地常駐區塊加載與跨點科技傳送網路",
@@ -93,7 +97,8 @@
       "iconMaterial": "SOUL_LANTERN",
       "modelPath": "soul_inscription_forge",
       "rawName": "&3&l鑄魂銘刻工坊",
-      "name": "鑄魂銘刻工坊",
+      "originalName": "鑄魂銘刻工坊",
+      "name": "盔甲鑄魂銘刻",
       "lore": [
         "&7將 Slimefun 盔甲機能銘刻至原版盔甲（3×3×2 祭壇）",
         "&7鑄魂銘刻核心、鑄魂銘刻台多方塊結構"
@@ -110,6 +115,7 @@
       "iconMaterial": "DEBUG_STICK",
       "modelPath": null,
       "rawName": "&e&l建築與探索工具",
+      "originalName": "建築與探索工具",
       "name": "建築與探索工具",
       "lore": [
         "&7多方塊診斷／拆解扳手、生存調試棒、",
@@ -127,7 +133,8 @@
       "iconMaterial": "HAY_BLOCK",
       "modelPath": null,
       "rawName": "&a&l自動化農牧",
-      "name": "自動化農牧",
+      "originalName": "自動化農牧",
+      "name": "自動農牧機器",
       "lore": [
         "&7農場管理器、農田管理器、溫室灑水器、",
         "&7牧場採集機、林業管理器與自動漁網"
@@ -144,7 +151,8 @@
       "iconMaterial": "FISHING_ROD",
       "modelPath": null,
       "rawName": "&3&l生態釣魚工坊",
-      "name": "生態釣魚工坊",
+      "originalName": "生態釣魚工坊",
+      "name": "生態釣魚裝備",
       "lore": [
         "&7釣魚工作台、生態釣竿、12 種功能型模組、",
         "&7秘境魚餌、魚鱗與精煉魚油"
@@ -161,7 +169,8 @@
       "iconMaterial": "COOKED_SALMON",
       "modelPath": null,
       "rawName": "&6&l生態漁獲料理",
-      "name": "生態漁獲料理",
+      "originalName": "生態漁獲料理",
+      "name": "鮮魚增益料理",
       "lore": [
         "&78 道生態鮮魚增益料理（相容美食圖鑑）",
         "&7提供再生、挖掘加速、夜視、水下呼吸與幸運等效果"
@@ -178,7 +187,8 @@
       "iconMaterial": "NETHERITE_PICKAXE",
       "modelPath": null,
       "rawName": "&4&l重型採礦工坊",
-      "name": "重型採礦工坊",
+      "originalName": "重型採礦工坊",
+      "name": "區塊自動採礦",
       "lore": [
         "&7終局 5×5×4 重型龍門鑽井架（固定 1×1 區塊）",
         "&7T1～T5 五階區塊破壞核心、活塞律動與 Ponder 3D 教學"
@@ -195,7 +205,8 @@
       "iconMaterial": "MINECART",
       "modelPath": null,
       "rawName": "&b&l空中交通工坊",
-      "name": "空中交通工坊",
+      "originalName": "空中交通工坊",
+      "name": "空中纜車系統",
       "lore": [
         "&7空中纜車與觀光交通網（1～4 人共乘＋27 格自動貨運）",
         "&7車站核心、纜柱、月台終端、連接器、鋼索捲軸與雙車廂"
@@ -212,7 +223,8 @@
       "iconMaterial": "WAXED_COPPER_BULB",
       "modelPath": null,
       "rawName": "&a&l動能綠能工坊",
-      "name": "動能綠能工坊",
+      "originalName": "動能綠能工坊",
+      "name": "風車與水車發電",
       "lore": [
         "&7大型 3D 旋轉風力風車（5m～15m）＆水力水車（4m～10m）",
         "&73×3×3 工業機座（附 Ponder）、1～8 枚模組化轉子、4 套免費外觀與升級模組"
@@ -229,7 +241,8 @@
       "iconMaterial": "WAXED_CHISELED_COPPER",
       "modelPath": "modular/controller_assembly",
       "rawName": "&6&l重工實景工廠（模塊化工業）",
-      "name": "重工實景工廠（模塊化工業）",
+      "originalName": "重工實景工廠（模塊化工業）",
+      "name": "大型模塊化機器",
       "lore": [
         "&7SFU 模塊化工業機械系統：共用外殼＋5 類 15 款自由倉室＋Mek 裝甲覆膜",
         "&7四大巨型廠房：自動組裝線、煉金發酵槽、5×5×5 電弧高爐、雙齒輪粉碎磨坊"
@@ -245,8 +258,9 @@
       "tier": 99,
       "iconMaterial": "SLIME_BALL",
       "modelPath": null,
-      "rawName": "&a&lSlimefun4 核心材料",
-      "name": "Slimefun4 核心材料",
+      "rawName": "&a&lSlimefun4 基礎材料",
+      "originalName": "Slimefun4 核心材料",
+      "name": "Slimefun4 基礎材料",
       "lore": [
         "&7Slimefun4 RC-37 標準基礎礦粉、合金、電路板、電容與前置機器"
       ],
@@ -1106,7 +1120,13 @@
       "name": "漏斗過濾黏貼板",
       "material": "PAPER",
       "lore": [
-        ""
+        "&7複製並快速套用漏斗／發射器／投擲器過濾設定",
+        "&8狀態：&7未複製任何設定",
+        "",
+        "&e▸ 蹲下右鍵目標：&f複製該方塊過濾設定",
+        "&e▸ 右鍵目標：&f貼上已複製設定",
+        "&e▸ 右鍵空氣：&f清空黏貼板",
+        "&8※ 僅主手有效；漏斗與發射器／投擲器不可跨類貼上"
       ],
       "category": "LOGISTICS",
       "source": "SFU",
@@ -1145,7 +1165,14 @@
         null
       ],
       "texture": null,
-      "lorePlain": []
+      "lorePlain": [
+        "複製並快速套用漏斗／發射器／投擲器過濾設定",
+        "狀態：未複製任何設定",
+        "▸ 蹲下右鍵目標：複製該方塊過濾設定",
+        "▸ 右鍵目標：貼上已複製設定",
+        "▸ 右鍵空氣：清空黏貼板",
+        "※ 僅主手有效；漏斗與發射器／投擲器不可跨類貼上"
+      ]
     },
     {
       "id": "SFU_CARDBOARD_BOX",
@@ -1782,7 +1809,14 @@
       "name": "裝飾調整工具",
       "material": "FEATHER",
       "lore": [
-        ""
+        "&7批量調整展示框、盔甲座與告示牌的專屬工具",
+        "&7目前模式：&c&l🔒 鎖定／塗蠟",
+        "&8展示框鎖定、盔甲座鎖裝備、告示牌塗蠟防編輯",
+        "",
+        "&e▸ 右鍵空氣（或蹲下右鍵空氣）：&f循環切換 4 種模式",
+        "&e▸ 蹲下右鍵展示框／盔甲座／告示牌：&f直接套用",
+        "&8※ 僅主手有效；與裝飾編輯 GUI 狀態完全同步",
+        "&8※ 手持靠近空的隱形展示框將顯示粒子提示"
       ],
       "category": "TOOLS",
       "source": "SFU",
@@ -1821,7 +1855,15 @@
         null
       ],
       "texture": null,
-      "lorePlain": []
+      "lorePlain": [
+        "批量調整展示框、盔甲座與告示牌的專屬工具",
+        "目前模式：🔒 鎖定／塗蠟",
+        "展示框鎖定、盔甲座鎖裝備、告示牌塗蠟防編輯",
+        "▸ 右鍵空氣（或蹲下右鍵空氣）：循環切換 4 種模式",
+        "▸ 蹲下右鍵展示框／盔甲座／告示牌：直接套用",
+        "※ 僅主手有效；與裝飾編輯 GUI 狀態完全同步",
+        "※ 手持靠近空的隱形展示框將顯示粒子提示"
+      ]
     },
     {
       "id": "SFU_BIOME_COMPASS",
@@ -5814,9 +5856,10 @@
       "name": "T1 鐵製區塊破壞核心",
       "material": "BLAST_FURNACE",
       "lore": [
-        "&7重型 5×5×4 區塊破壞龍門鑽井架中央核心（T1）",
-        "&7每週期挖掘：&e1 格 &8| &7單格耗電：&bNaN J",
-        "&7結構主材：&f鐵塊 &7／ &f磨製深板岩"
+        "&75×5×4 區塊破壞龍門鑽井架中央核心（T1，每 0.5 秒挖 1 格）",
+        "&7單格耗電：&b120 J &8| &7內建電容：&e16,384 J",
+        "&7結構主材：&f鐵塊 &7／ &f磨製深板岩",
+        "&a解鎖功能：&f整地挖空、27 格輸出槽、基礎雜物虛空、斷點續挖"
       ],
       "category": "HEAVY_MINING",
       "source": "SFU",
@@ -5872,9 +5915,10 @@
         }
       ],
       "lorePlain": [
-        "重型 5×5×4 區塊破壞龍門鑽井架中央核心（T1）",
-        "每週期挖掘：1 格 | 單格耗電：NaN J",
-        "結構主材：鐵塊 ／ 磨製深板岩"
+        "5×5×4 區塊破壞龍門鑽井架中央核心（T1，每 0.5 秒挖 1 格）",
+        "單格耗電：120 J | 內建電容：16,384 J",
+        "結構主材：鐵塊 ／ 磨製深板岩",
+        "解鎖功能：整地挖空、27 格輸出槽、基礎雜物虛空、斷點續挖"
       ]
     },
     {
@@ -5883,8 +5927,8 @@
       "name": "T1 鐵製區塊破壞器 (5×5×4 多方塊)",
       "material": "IRON_BLOCK",
       "lore": [
-        "&75×5×4 重型區塊破壞機多方塊結構藍圖（T1）",
-        "&b▸ 可於「結構與多方塊」分頁查看完整逐層建造圖"
+        "&75×5×4 區塊破壞器多方塊結構藍圖（T1）",
+        "&b▸ 可於「結構藍圖」分頁查看完整逐層建造圖"
       ],
       "category": "HEAVY_MINING",
       "source": "SFU",
@@ -5895,8 +5939,8 @@
       "texture": null,
       "recipe": null,
       "lorePlain": [
-        "5×5×4 重型區塊破壞機多方塊結構藍圖（T1）",
-        "▸ 可於「結構與多方塊」分頁查看完整逐層建造圖"
+        "5×5×4 區塊破壞器多方塊結構藍圖（T1）",
+        "▸ 可於「結構藍圖」分頁查看完整逐層建造圖"
       ]
     },
     {
@@ -5905,9 +5949,10 @@
       "name": "T2 黃金區塊破壞核心",
       "material": "BLAST_FURNACE",
       "lore": [
-        "&7重型 5×5×4 區塊破壞龍門鑽井架中央核心（T2）",
-        "&7每週期挖掘：&e2 格 &8| &7單格耗電：&bNaN J",
-        "&7結構主材：&f金塊 &7／ &f磨製深板岩"
+        "&75×5×4 區塊破壞龍門鑽井架中央核心（T2，每 0.5 秒挖 2 格）",
+        "&7單格耗電：&b200 J &8| &7內建電容：&e32,768 J",
+        "&7結構主材：&f金塊 &7／ &f磨製深板岩",
+        "&a解鎖功能：&f解鎖「精準採礦（原地換石）」＋「抽乾液體＆邊緣補玻璃防倒灌」"
       ],
       "category": "HEAVY_MINING",
       "source": "SFU",
@@ -5963,9 +6008,10 @@
         }
       ],
       "lorePlain": [
-        "重型 5×5×4 區塊破壞龍門鑽井架中央核心（T2）",
-        "每週期挖掘：2 格 | 單格耗電：NaN J",
-        "結構主材：金塊 ／ 磨製深板岩"
+        "5×5×4 區塊破壞龍門鑽井架中央核心（T2，每 0.5 秒挖 2 格）",
+        "單格耗電：200 J | 內建電容：32,768 J",
+        "結構主材：金塊 ／ 磨製深板岩",
+        "解鎖功能：解鎖「精準採礦（原地換石）」＋「抽乾液體＆邊緣補玻璃防倒灌」"
       ]
     },
     {
@@ -5974,8 +6020,8 @@
       "name": "T2 黃金區塊破壞器 (5×5×4 多方塊)",
       "material": "GOLD_BLOCK",
       "lore": [
-        "&75×5×4 重型區塊破壞機多方塊結構藍圖（T2）",
-        "&b▸ 可於「結構與多方塊」分頁查看完整逐層建造圖"
+        "&75×5×4 區塊破壞器多方塊結構藍圖（T2）",
+        "&b▸ 可於「結構藍圖」分頁查看完整逐層建造圖"
       ],
       "category": "HEAVY_MINING",
       "source": "SFU",
@@ -5986,8 +6032,8 @@
       "texture": null,
       "recipe": null,
       "lorePlain": [
-        "5×5×4 重型區塊破壞機多方塊結構藍圖（T2）",
-        "▸ 可於「結構與多方塊」分頁查看完整逐層建造圖"
+        "5×5×4 區塊破壞器多方塊結構藍圖（T2）",
+        "▸ 可於「結構藍圖」分頁查看完整逐層建造圖"
       ]
     },
     {
@@ -5996,9 +6042,10 @@
       "name": "T3 鑽石區塊破壞核心",
       "material": "BLAST_FURNACE",
       "lore": [
-        "&7重型 5×5×4 區塊破壞龍門鑽井架中央核心（T3）",
-        "&7每週期挖掘：&e4 格 &8| &7單格耗電：&bNaN J",
-        "&7結構主材：&f鑽石塊 &7／ &f磨製黑石磚"
+        "&75×5×4 區塊破壞龍門鑽井架中央核心（T3，每 0.5 秒挖 4 格）",
+        "&7單格耗電：&b320 J &8| &7內建電容：&e65,536 J",
+        "&7結構主材：&f鑽石塊 &7／ &f磨製黑石磚",
+        "&a解鎖功能：&f解鎖「自訂起迄 Y 層」＋「絲綢之觸切換」＋「自動推送箱子／簡易儲物網路」"
       ],
       "category": "HEAVY_MINING",
       "source": "SFU",
@@ -6054,9 +6101,10 @@
         }
       ],
       "lorePlain": [
-        "重型 5×5×4 區塊破壞龍門鑽井架中央核心（T3）",
-        "每週期挖掘：4 格 | 單格耗電：NaN J",
-        "結構主材：鑽石塊 ／ 磨製黑石磚"
+        "5×5×4 區塊破壞龍門鑽井架中央核心（T3，每 0.5 秒挖 4 格）",
+        "單格耗電：320 J | 內建電容：65,536 J",
+        "結構主材：鑽石塊 ／ 磨製黑石磚",
+        "解鎖功能：解鎖「自訂起迄 Y 層」＋「絲綢之觸切換」＋「自動推送箱子／簡易儲物網路」"
       ]
     },
     {
@@ -6065,8 +6113,8 @@
       "name": "T3 鑽石區塊破壞器 (5×5×4 多方塊)",
       "material": "DIAMOND_BLOCK",
       "lore": [
-        "&75×5×4 重型區塊破壞機多方塊結構藍圖（T3）",
-        "&b▸ 可於「結構與多方塊」分頁查看完整逐層建造圖"
+        "&75×5×4 區塊破壞器多方塊結構藍圖（T3）",
+        "&b▸ 可於「結構藍圖」分頁查看完整逐層建造圖"
       ],
       "category": "HEAVY_MINING",
       "source": "SFU",
@@ -6077,8 +6125,8 @@
       "texture": null,
       "recipe": null,
       "lorePlain": [
-        "5×5×4 重型區塊破壞機多方塊結構藍圖（T3）",
-        "▸ 可於「結構與多方塊」分頁查看完整逐層建造圖"
+        "5×5×4 區塊破壞器多方塊結構藍圖（T3）",
+        "▸ 可於「結構藍圖」分頁查看完整逐層建造圖"
       ]
     },
     {
@@ -6087,9 +6135,10 @@
       "name": "T4 黑曜石區塊破壞核心",
       "material": "BLAST_FURNACE",
       "lore": [
-        "&7重型 5×5×4 區塊破壞龍門鑽井架中央核心（T4）",
-        "&7每週期挖掘：&e8 格 &8| &7單格耗電：&bNaN J",
-        "&7結構主材：&f哭泣的黑曜石 &7／ &f磨製黑石磚"
+        "&75×5×4 區塊破壞龍門鑽井架中央核心（T4，每 0.5 秒挖 8 格）",
+        "&7單格耗電：&b500 J &8| &7內建電容：&e131,072 J",
+        "&7結構主材：&f哭泣的黑曜石 &7／ &f磨製黑石磚",
+        "&a解鎖功能：&f解鎖「自訂雜物過濾白／黑名單」＋「精準模式自訂額外採集目標」"
       ],
       "category": "HEAVY_MINING",
       "source": "SFU",
@@ -6145,9 +6194,10 @@
         }
       ],
       "lorePlain": [
-        "重型 5×5×4 區塊破壞龍門鑽井架中央核心（T4）",
-        "每週期挖掘：8 格 | 單格耗電：NaN J",
-        "結構主材：哭泣的黑曜石 ／ 磨製黑石磚"
+        "5×5×4 區塊破壞龍門鑽井架中央核心（T4，每 0.5 秒挖 8 格）",
+        "單格耗電：500 J | 內建電容：131,072 J",
+        "結構主材：哭泣的黑曜石 ／ 磨製黑石磚",
+        "解鎖功能：解鎖「自訂雜物過濾白／黑名單」＋「精準模式自訂額外採集目標」"
       ]
     },
     {
@@ -6156,8 +6206,8 @@
       "name": "T4 黑曜石區塊破壞器 (5×5×4 多方塊)",
       "material": "CRYING_OBSIDIAN",
       "lore": [
-        "&75×5×4 重型區塊破壞機多方塊結構藍圖（T4）",
-        "&b▸ 可於「結構與多方塊」分頁查看完整逐層建造圖"
+        "&75×5×4 區塊破壞器多方塊結構藍圖（T4）",
+        "&b▸ 可於「結構藍圖」分頁查看完整逐層建造圖"
       ],
       "category": "HEAVY_MINING",
       "source": "SFU",
@@ -6168,8 +6218,8 @@
       "texture": null,
       "recipe": null,
       "lorePlain": [
-        "5×5×4 重型區塊破壞機多方塊結構藍圖（T4）",
-        "▸ 可於「結構與多方塊」分頁查看完整逐層建造圖"
+        "5×5×4 區塊破壞器多方塊結構藍圖（T4）",
+        "▸ 可於「結構藍圖」分頁查看完整逐層建造圖"
       ]
     },
     {
@@ -6178,9 +6228,10 @@
       "name": "T5 獄髓幽匿終局破壞核心",
       "material": "BLAST_FURNACE",
       "lore": [
-        "&7重型 5×5×4 區塊破壞龍門鑽井架中央核心（T5）",
-        "&7每週期挖掘：&e16 格 &8| &7單格耗電：&bNaN J",
-        "&7結構主材：&f獄髓塊 &7／ &f磨製黑石磚"
+        "&75×5×4 區塊破壞龍門鑽井架中央核心（T5，每 0.5 秒挖 16 格）",
+        "&7單格耗電：&b800 J &8| &7內建電容：&e262,144 J",
+        "&7結構主材：&f獄髓塊 &7／ &f磨製黑石磚",
+        "&a解鎖功能：&f解鎖「內建本區塊自動加載（僅 1 塊，停機即釋放）」＋最高挖掘速率"
       ],
       "category": "HEAVY_MINING",
       "source": "SFU",
@@ -6236,9 +6287,10 @@
         }
       ],
       "lorePlain": [
-        "重型 5×5×4 區塊破壞龍門鑽井架中央核心（T5）",
-        "每週期挖掘：16 格 | 單格耗電：NaN J",
-        "結構主材：獄髓塊 ／ 磨製黑石磚"
+        "5×5×4 區塊破壞龍門鑽井架中央核心（T5，每 0.5 秒挖 16 格）",
+        "單格耗電：800 J | 內建電容：262,144 J",
+        "結構主材：獄髓塊 ／ 磨製黑石磚",
+        "解鎖功能：解鎖「內建本區塊自動加載（僅 1 塊，停機即釋放）」＋最高挖掘速率"
       ]
     },
     {
@@ -6247,8 +6299,8 @@
       "name": "T5 獄髓幽匿區塊破壞器 (5×5×4 多方塊)",
       "material": "NETHERITE_BLOCK",
       "lore": [
-        "&75×5×4 重型區塊破壞機多方塊結構藍圖（T5）",
-        "&b▸ 可於「結構與多方塊」分頁查看完整逐層建造圖"
+        "&75×5×4 區塊破壞器多方塊結構藍圖（T5）",
+        "&b▸ 可於「結構藍圖」分頁查看完整逐層建造圖"
       ],
       "category": "HEAVY_MINING",
       "source": "SFU",
@@ -6259,8 +6311,8 @@
       "texture": null,
       "recipe": null,
       "lorePlain": [
-        "5×5×4 重型區塊破壞機多方塊結構藍圖（T5）",
-        "▸ 可於「結構與多方塊」分頁查看完整逐層建造圖"
+        "5×5×4 區塊破壞器多方塊結構藍圖（T5）",
+        "▸ 可於「結構藍圖」分頁查看完整逐層建造圖"
       ]
     },
     {
@@ -14549,7 +14601,7 @@
       "name": "強化工作台",
       "description": "底層發射器 → 上層工作台（右鍵工作台合成）",
       "category": "SLIMEFUN_CORE",
-      "categoryLabel": "Slimefun4 核心多方塊",
+      "categoryLabel": "Slimefun4 基礎多方塊",
       "iconMaterial": "CRAFTING_TABLE",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/multiblock/PonderCatalog.java",
@@ -14610,7 +14662,7 @@
       "name": "磨石機",
       "description": "底層朝上發射器 → 上層任意木柵欄（右鍵柵欄研磨）",
       "category": "SLIMEFUN_CORE",
-      "categoryLabel": "Slimefun4 核心多方塊",
+      "categoryLabel": "Slimefun4 基礎多方塊",
       "iconMaterial": "OAK_FENCE",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/multiblock/PonderCatalog.java",
@@ -14671,7 +14723,7 @@
       "name": "裝甲鍛造台",
       "description": "底層朝上發射器 → 上層鐵砧（右鍵鐵砧鍛造防具）",
       "category": "SLIMEFUN_CORE",
-      "categoryLabel": "Slimefun4 核心多方塊",
+      "categoryLabel": "Slimefun4 基礎多方塊",
       "iconMaterial": "ANVIL",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/multiblock/PonderCatalog.java",
@@ -14732,7 +14784,7 @@
       "name": "碎礦機",
       "description": "底層 鐵欄杆-朝上發射器-鐵欄杆 → 上層地獄磚柵欄",
       "category": "SLIMEFUN_CORE",
-      "categoryLabel": "Slimefun4 核心多方塊",
+      "categoryLabel": "Slimefun4 基礎多方塊",
       "iconMaterial": "NETHER_BRICK_FENCE",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/multiblock/PonderCatalog.java",
@@ -14808,7 +14860,7 @@
       "name": "壓縮機",
       "description": "底層 活塞-朝上發射器-活塞 → 上層地獄磚柵欄",
       "category": "SLIMEFUN_CORE",
-      "categoryLabel": "Slimefun4 核心多方塊",
+      "categoryLabel": "Slimefun4 基礎多方塊",
       "iconMaterial": "PISTON",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/multiblock/PonderCatalog.java",
@@ -14884,7 +14936,7 @@
       "name": "冶煉廠",
       "description": "底層點火（下墊地獄石）→ 中層地獄磚＋朝上發射器 → 頂層地獄磚柵欄",
       "category": "SLIMEFUN_CORE",
-      "categoryLabel": "Slimefun4 核心多方塊",
+      "categoryLabel": "Slimefun4 基礎多方塊",
       "iconMaterial": "NETHER_BRICKS",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/multiblock/PonderCatalog.java",
@@ -14978,7 +15030,7 @@
       "name": "簡易冶煉廠",
       "description": "底層點火（下墊地獄石）→ 中層紅磚塊＋朝上發射器 → 頂層木柵欄",
       "category": "SLIMEFUN_CORE",
-      "categoryLabel": "Slimefun4 核心多方塊",
+      "categoryLabel": "Slimefun4 基礎多方塊",
       "iconMaterial": "BRICKS",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/multiblock/PonderCatalog.java",
@@ -15072,7 +15124,7 @@
       "name": "魔法工作台",
       "description": "單層橫排：書櫃 - 工作台（右鍵觸發）- 發射器",
       "category": "SLIMEFUN_CORE",
-      "categoryLabel": "Slimefun4 核心多方塊",
+      "categoryLabel": "Slimefun4 基礎多方塊",
       "iconMaterial": "BOOKSHELF",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/multiblock/PonderCatalog.java",
@@ -15145,7 +15197,7 @@
       "name": "洗礦機",
       "description": "底層鍋釜 → 中層任意木柵欄（右鍵觸發）→ 頂層發射器",
       "category": "SLIMEFUN_CORE",
-      "categoryLabel": "Slimefun4 核心多方塊",
+      "categoryLabel": "Slimefun4 基礎多方塊",
       "iconMaterial": "CAULDRON",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/multiblock/PonderCatalog.java",
@@ -15224,7 +15276,7 @@
       "name": "高壓艙",
       "description": "3×3 直立：底層 活塞-鍋釜-活塞 → 中層 活塞-玻璃-活塞 → 頂層 平滑石半磚-朝下發射器-平滑石半磚",
       "category": "SLIMEFUN_CORE",
-      "categoryLabel": "Slimefun4 核心多方塊",
+      "categoryLabel": "Slimefun4 基礎多方塊",
       "iconMaterial": "GLASS",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/multiblock/PonderCatalog.java",
@@ -15333,7 +15385,7 @@
       "name": "自動淘金機",
       "description": "底層鍋釜 → 上層任意木質活板門（右鍵活板門淘洗沙礫）",
       "category": "SLIMEFUN_CORE",
-      "categoryLabel": "Slimefun4 核心多方塊",
+      "categoryLabel": "Slimefun4 基礎多方塊",
       "iconMaterial": "OAK_TRAPDOOR",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/multiblock/PonderCatalog.java",
@@ -15394,7 +15446,7 @@
       "name": "榨汁機",
       "description": "底層朝上發射器 → 中層地獄磚柵欄（右鍵觸發）→ 頂層玻璃",
       "category": "SLIMEFUN_CORE",
-      "categoryLabel": "Slimefun4 核心多方塊",
+      "categoryLabel": "Slimefun4 基礎多方塊",
       "iconMaterial": "GLASS_BOTTLE",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/multiblock/PonderCatalog.java",
@@ -15473,7 +15525,7 @@
       "name": "鋸木台",
       "description": "底層鐵磚 → 上層 平滑石半磚-切石機（右鍵觸發）-平滑石半磚",
       "category": "SLIMEFUN_CORE",
-      "categoryLabel": "Slimefun4 核心多方塊",
+      "categoryLabel": "Slimefun4 基礎多方塊",
       "iconMaterial": "STONECUTTER",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/multiblock/PonderCatalog.java",
@@ -15550,7 +15602,7 @@
       "name": "鑄魂銘刻台",
       "description": "3×3×2 精巧鑄魂祭壇：消耗同部位 Slimefun 盔甲或原版鞘翅，將機能銘刻至原版盔甲",
       "category": "SFU_MULTIBLOCK",
-      "categoryLabel": "SFU 自訂重工多方塊",
+      "categoryLabel": "SFU 大型多方塊機器",
       "iconMaterial": "SOUL_LANTERN",
       "texture": "textures/soul_inscription_forge.png",
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/inscription/SoulInscriptionSlimefunRegistry.java",
@@ -15661,7 +15713,7 @@
       "name": "大型旋轉風力風車機座",
       "description": "3×3×3 塔頂工業軸承機座，正前方留空伸出風車主軸，可掛載 1～8 枚風帆葉片（直徑 5m～15m）",
       "category": "SFU_MULTIBLOCK",
-      "categoryLabel": "SFU 自訂重工多方塊",
+      "categoryLabel": "SFU 大型多方塊機器",
       "iconMaterial": "WAXED_COPPER_BULB",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/kinetic/KineticStructure.java",
@@ -15762,7 +15814,7 @@
       "name": "大型旋轉水力水車機座",
       "description": "3×3×3 河岸石基水輪機座，正前方留空伸出橫軸，可掛載 1～8 枚水車斗組（直徑 4m～10m）",
       "category": "SFU_MULTIBLOCK",
-      "categoryLabel": "SFU 自訂重工多方塊",
+      "categoryLabel": "SFU 大型多方塊機器",
       "iconMaterial": "WAXED_COPPER_GRATE",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/kinetic/KineticStructure.java",
@@ -15878,7 +15930,7 @@
       "name": "巨型雙齒輪粉碎磨坊",
       "description": "5×5×4 工業實景工廠，中央 3×3 淨空懸浮雙向咬合旋轉巨齒輪，支援 1×～5× 壓縮圓石與全服粉碎配方",
       "category": "SFU_MULTIBLOCK",
-      "categoryLabel": "SFU 自訂重工多方塊",
+      "categoryLabel": "SFU 大型多方塊機器",
       "iconMaterial": "WAXED_CHISELED_COPPER",
       "texture": "textures/modular/controller_crusher.png",
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/crusher/CrushingMillStructure.java",
@@ -16007,7 +16059,7 @@
       "name": "模塊化自動組裝線",
       "description": "5×5×4 無塵玻璃自動組裝廠房，中央 3×3×2 腔室可放任意 Slimefun 工作台或電動加工機核心",
       "category": "SFU_MULTIBLOCK",
-      "categoryLabel": "SFU 自訂重工多方塊",
+      "categoryLabel": "SFU 大型多方塊機器",
       "iconMaterial": "OBSERVER",
       "texture": "textures/modular/controller_assembly.png",
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/modular/ModularStructureScanner.java",
@@ -16226,7 +16278,7 @@
       "name": "工業煉金與發酵蒸餾槽",
       "description": "5×5×4 銅骨玻璃巨型反應蒸餾槽，3D 動態變色液面與冷凝盤管，須裝至少 1 個流體／觸媒倉",
       "category": "SFU_MULTIBLOCK",
-      "categoryLabel": "SFU 自訂重工多方塊",
+      "categoryLabel": "SFU 大型多方塊機器",
       "iconMaterial": "BREWING_STAND",
       "texture": "textures/modular/controller_alchemy.png",
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/modular/ModularStructureScanner.java",
@@ -16430,7 +16482,7 @@
       "name": "工業電弧高爐",
       "description": "5×5×5 煙囪式模塊化煉鋼與合金高爐，整合全服合金與原版燒煉，選配岩漿享 1.5× 加速",
       "category": "SFU_MULTIBLOCK",
-      "categoryLabel": "SFU 自訂重工多方塊",
+      "categoryLabel": "SFU 大型多方塊機器",
       "iconMaterial": "BLAST_FURNACE",
       "texture": "textures/modular/controller_blast_furnace.png",
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/modular/ModularStructureScanner.java",
@@ -16641,7 +16693,7 @@
       "name": "工業離心洗礦廠",
       "description": "5×5×4 高速水幕離心洗礦廠，忠於原版洗礦／淘金機率，支援礫石直洗礦粉兩段合一",
       "category": "SFU_MULTIBLOCK",
-      "categoryLabel": "SFU 自訂重工多方塊",
+      "categoryLabel": "SFU 大型多方塊機器",
       "iconMaterial": "CAULDRON",
       "texture": "textures/modular/controller_washer.png",
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/modular/ModularStructureScanner.java",
@@ -16845,7 +16897,7 @@
       "name": "巨型無塵水培溫室",
       "description": "5×5×5 全採光天窗溫室，4 格栽培母株鎖定槽不消耗母株，支援 ExoticGarden／Gastronomicon／FlowerPower",
       "category": "SFU_MULTIBLOCK",
-      "categoryLabel": "SFU 自訂重工多方塊",
+      "categoryLabel": "SFU 大型多方塊機器",
       "iconMaterial": "MOSS_BLOCK",
       "texture": "textures/modular/controller_greenhouse.png",
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/modular/ModularStructureScanner.java",
@@ -17041,7 +17093,7 @@
       "name": "電磁靈魂模擬塔",
       "description": "5×5×5 零實體高壓電磁拘束塔，支援滿階 SoulJar 與刷怪籠無實體產出原版掉落物",
       "category": "SFU_MULTIBLOCK",
-      "categoryLabel": "SFU 自訂重工多方塊",
+      "categoryLabel": "SFU 大型多方塊機器",
       "iconMaterial": "SOUL_LANTERN",
       "texture": "textures/modular/controller_soul_simulator.png",
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/modular/ModularStructureScanner.java",
@@ -17235,9 +17287,9 @@
       "id": "sfu_chunk_destroyer_t1",
       "sfId": "SFU_CHUNK_DESTROYER_RIG_T1",
       "name": "重型區塊破壞龍門鑽井架 (T1)",
-      "description": "5×5×4 固定 1×1 區塊採礦鑽井架（每週期 1 格｜單格 NaN J），主材為鐵塊",
+      "description": "5×5×4 固定 1×1 區塊採礦鑽井架（每週期 1 格｜單格 120 J），主材為鐵塊",
       "category": "SFU_MULTIBLOCK",
-      "categoryLabel": "SFU 自訂重工多方塊",
+      "categoryLabel": "SFU 大型多方塊機器",
       "iconMaterial": "IRON_BLOCK",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/chunkdestroyer/ChunkDestroyerStructure.java",
@@ -17386,9 +17438,9 @@
       "id": "sfu_chunk_destroyer_t2",
       "sfId": "SFU_CHUNK_DESTROYER_RIG_T2",
       "name": "重型區塊破壞龍門鑽井架 (T2)",
-      "description": "5×5×4 固定 1×1 區塊採礦鑽井架（每週期 2 格｜單格 NaN J），主材為金塊",
+      "description": "5×5×4 固定 1×1 區塊採礦鑽井架（每週期 2 格｜單格 200 J），主材為金塊",
       "category": "SFU_MULTIBLOCK",
-      "categoryLabel": "SFU 自訂重工多方塊",
+      "categoryLabel": "SFU 大型多方塊機器",
       "iconMaterial": "GOLD_BLOCK",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/chunkdestroyer/ChunkDestroyerStructure.java",
@@ -17537,9 +17589,9 @@
       "id": "sfu_chunk_destroyer_t3",
       "sfId": "SFU_CHUNK_DESTROYER_RIG_T3",
       "name": "重型區塊破壞龍門鑽井架 (T3)",
-      "description": "5×5×4 固定 1×1 區塊採礦鑽井架（每週期 4 格｜單格 NaN J），主材為鑽石塊",
+      "description": "5×5×4 固定 1×1 區塊採礦鑽井架（每週期 4 格｜單格 320 J），主材為鑽石塊",
       "category": "SFU_MULTIBLOCK",
-      "categoryLabel": "SFU 自訂重工多方塊",
+      "categoryLabel": "SFU 大型多方塊機器",
       "iconMaterial": "DIAMOND_BLOCK",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/chunkdestroyer/ChunkDestroyerStructure.java",
@@ -17688,9 +17740,9 @@
       "id": "sfu_chunk_destroyer_t4",
       "sfId": "SFU_CHUNK_DESTROYER_RIG_T4",
       "name": "重型區塊破壞龍門鑽井架 (T4)",
-      "description": "5×5×4 固定 1×1 區塊採礦鑽井架（每週期 8 格｜單格 NaN J），主材為哭泣的黑曜石",
+      "description": "5×5×4 固定 1×1 區塊採礦鑽井架（每週期 8 格｜單格 500 J），主材為哭泣的黑曜石",
       "category": "SFU_MULTIBLOCK",
-      "categoryLabel": "SFU 自訂重工多方塊",
+      "categoryLabel": "SFU 大型多方塊機器",
       "iconMaterial": "CRYING_OBSIDIAN",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/chunkdestroyer/ChunkDestroyerStructure.java",
@@ -17839,9 +17891,9 @@
       "id": "sfu_chunk_destroyer_t5",
       "sfId": "SFU_CHUNK_DESTROYER_RIG_T5",
       "name": "重型區塊破壞龍門鑽井架 (T5)",
-      "description": "5×5×4 固定 1×1 區塊採礦鑽井架（每週期 16 格｜單格 NaN J），主材為獄髓塊",
+      "description": "5×5×4 固定 1×1 區塊採礦鑽井架（每週期 16 格｜單格 800 J），主材為獄髓塊",
       "category": "SFU_MULTIBLOCK",
-      "categoryLabel": "SFU 自訂重工多方塊",
+      "categoryLabel": "SFU 大型多方塊機器",
       "iconMaterial": "NETHERITE_BLOCK",
       "texture": null,
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/chunkdestroyer/ChunkDestroyerStructure.java",
@@ -17991,7 +18043,7 @@
       "name": "古文明前哨站",
       "description": "Phase 1 野外遺跡：森林地表生成之古文明石造前哨站，含前哨戰利品箱與守衛喚醒點",
       "category": "WILD_STRUCTURE",
-      "categoryLabel": "野外遺跡結構 (Datapack Phase 1)",
+      "categoryLabel": "野外遺跡結構",
       "iconMaterial": "MOSSY_STONE_BRICKS",
       "texture": null,
       "sourceFile": "sfu_structures_datapack_phase1/data/sfu_structures/worldgen/structure/ruin_outpost.json",
@@ -18028,7 +18080,7 @@
       "name": "秘境水畔神龕",
       "description": "Phase 1 野外遺跡：河岸水畔生成之秘境釣魚神龕，含海磷漁獲戰利品箱",
       "category": "WILD_STRUCTURE",
-      "categoryLabel": "野外遺跡結構 (Datapack Phase 1)",
+      "categoryLabel": "野外遺跡結構",
       "iconMaterial": "PRISMARINE_BRICKS",
       "texture": null,
       "sourceFile": "sfu_structures_datapack_phase1/data/sfu_structures/worldgen/structure/sunken_shrine.json",

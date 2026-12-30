@@ -3,21 +3,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="light">
   <script>
     try {
-      const saved = localStorage.getItem('color-scheme');
-      if (saved === 'light' || saved === 'dark') {
+      const saved = localStorage.getItem('sfu-theme');
+      if (saved === 'dark' || saved === 'light') {
         document.querySelector('meta[name="color-scheme"]').content = saved;
       }
     } catch (_) {}
   </script>
   <title>SFUtilityBridge 互動圖鑑與配方規劃器 — Slimefun4 26.3</title>
   <meta name="description" content="SFUtilityBridge 專屬互動查詢站：搜尋全系列 Slimefun 物品與配方、生態釣魚圖鑑與資源包像素材質、多方塊與野外結構藍圖，以及內建完整遞迴拆解引擎的製作材料規劃器。">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23157367'/%3E%3Crect x='3' y='3' width='10' height='10' rx='1' fill='%23e08d47'/%3E%3Crect x='5' y='5' width='6' height='6' fill='%23121518'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%234A2E1B'/%3E%3Crect x='2' y='2' width='12' height='12' rx='2' fill='none' stroke='%23C9A24B' stroke-width='1.5'/%3E%3Crect x='5' y='5' width='6' height='6' rx='1' fill='%23EFE3C8'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./src/styles/index.css">
 </head>
 <body>
@@ -25,15 +25,30 @@
 
   <header class="site-header">
     <div class="header-inner">
-      <a href="#items" class="brand" id="brand-home">
-        <span class="brand-icon-slot" aria-hidden="true">
-          <img alt="" width="32" height="32" class="pixel-art">
-        </span>
-        <span class="brand-text">
-          <span class="brand-title">SFUtilityBridge</span>
-          <span class="brand-sub">圖鑑 · 藍圖 · 配方規劃器</span>
-        </span>
-      </a>
+      <div class="header-top-row">
+        <a href="#items" class="brand" id="brand-home">
+          <span class="brand-icon-slot" aria-hidden="true">
+            <img alt="" width="30" height="30" class="pixel-art">
+          </span>
+          <span class="brand-text">
+            <span class="brand-title">SFUtilityBridge</span>
+            <span class="brand-sub">羊皮紙圖鑑 · 藍圖 · 配方規劃器</span>
+          </span>
+        </a>
+
+        <div class="header-actions">
+          <button type="button" class="icon-btn theme-toggle" id="theme-toggle" title="切換羊皮紙日間／燭光胡桃木夜間模式">
+            <span class="theme-option theme-to-dark">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+              <span class="visually-hidden">切換至燭光胡桃木深色模式</span>
+            </span>
+            <span class="theme-option theme-to-light">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+              <span class="visually-hidden">切換至復古羊皮紙淺色模式</span>
+            </span>
+          </button>
+        </div>
+      </div>
 
       <nav class="primary-nav" aria-label="主要功能分頁" role="tablist">
         <button type="button" class="nav-tab" role="tab" id="tab-items" data-view="items" aria-selected="true" aria-controls="view-items">
@@ -53,27 +68,14 @@
           <span class="nav-tab-count" id="count-structures">0</span>
         </button>
       </nav>
-
-      <div class="header-actions">
-        <button type="button" class="icon-btn theme-toggle" id="theme-toggle" title="切換明暗主題">
-          <span class="theme-option theme-to-dark">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-            <span class="visually-hidden">切換至深色模式</span>
-          </span>
-          <span class="theme-option theme-to-light">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-            <span class="visually-hidden">切換至淺色模式</span>
-          </span>
-        </button>
-      </div>
     </div>
   </header>
 
   <main id="main-content" class="main-shell">
-    <!-- Hero Strip (compact, utility-first) -->
-    <section class="page-banner" aria-label="專案概覽">
+    <!-- Banner -->
+    <section class="page-banner" aria-label="分頁說明">
       <div class="banner-text">
-        <h1 class="banner-title" id="page-heading">SFUtilityBridge 黏液科技工坊圖鑑</h1>
+        <h1 class="banner-title" id="page-heading">SFUtilityBridge 物品與配方圖鑑</h1>
         <p class="banner-subtitle" id="page-subtitle">
           直接同步專案原始碼與資源包材質 — 涵蓋 Purpur 26.3 / Slimefun4 RC-37 全系列物品配方、生態釣魚材質、多方塊藍圖與波次拆解規劃器。
         </p>

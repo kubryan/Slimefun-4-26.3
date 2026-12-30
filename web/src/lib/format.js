@@ -112,14 +112,6 @@ export function materialColor(material) {
   return `hsl(${hue} 34% 42%)`;
 }
 
-export function materialShortCode(material, label = '') {
-  const cleanLabel = String(label || '').replace(/[^\u4e00-\u9fffA-Za-z0-9]/g, '');
-  if (cleanLabel.length >= 2) return cleanLabel.slice(0, 2);
-  const parts = String(material || 'IT').split('_').filter(Boolean);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  return String(material || 'IT').slice(0, 2).toUpperCase();
-}
-
 import textureMap from '../data/textureMap.json';
 
 export function resolveTextureSrc(texturePath) {
@@ -127,7 +119,9 @@ export function resolveTextureSrc(texturePath) {
   return textureMap[texturePath] || `./${texturePath}`;
 }
 
-export function renderItemSlotHtml({ texture, material, name, amount = 1, slotClass = 'item-slot' }) {
+const UNTEXTURED_CUBE_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`;
+
+export function renderItemSlotHtml({ texture, material, name, amount = 1, slotClass = 'item-slot', showLabelIfUntextured = false }) {
   const qtyBadge = amount > 1 ? `<span class="slot-qty">×${amount}</span>` : '';
   if (texture) {
     const src = resolveTextureSrc(texture);
@@ -136,10 +130,15 @@ export function renderItemSlotHtml({ texture, material, name, amount = 1, slotCl
       ${qtyBadge}
     </span>`;
   }
-  const bg = materialColor(material);
-  const code = materialShortCode(material, name);
-  return `<span class="${slotClass}">
-    <span class="slot-emblem" style="background:${bg}">${escapeHtml(code)}</span>
+  if (showLabelIfUntextured) {
+    return `<span class="${slotClass}" title="尚無專屬貼圖（原版基底：${escapeHtml(material || '未知')}）">
+      <span class="craft-cell-label">${escapeHtml(name)}</span>
+      ${qtyBadge}
+    </span>`;
+  }
+  const untexturedClass = slotClass === 'inner-slot' ? 'inner-slot' : `${slotClass} is-untextured`;
+  return `<span class="${untexturedClass}" title="尚無專屬貼圖（原版基底：${escapeHtml(material || '未知')}）">
+    <span class="untextured-glyph">${UNTEXTURED_CUBE_SVG}</span>
     ${qtyBadge}
   </span>`;
 }
