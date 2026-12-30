@@ -76,5 +76,6 @@ bin/
 Thumbs.db
 Desktop.ini
 
-Thumbs.db
-Desktop.ini
+### Web Frontend (web/) ###
+web/node_modules/
+web/dist/

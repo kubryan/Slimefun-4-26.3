@@ -1,0 +1,762 @@
+import {
+  RECIPE_TYPE_LABELS,
+  attachImeSafeEnter,
+  escapeHtml,
+  formatNumber,
+  formatStacks,
+  renderItemSlotHtml,
+} from '../lib/format.js';
+import { MAX_TARGET_AMOUNT, MIN_TARGET_AMOUNT, makeKey } from '../lib/recipeCalculator.js';
+
+const STORAGE_KEY_PLANS = 'sfu_saved_plans_v1';
+const STORAGE_KEY_INV = 'sfu_virtual_inventory_v1';
+
+const QUICK_PICKS = [
+  'SFU_WIRELESS_CRAFTING_TERMINAL',
+  'SFU_CHUNK_DESTROYER_T5',
+  'SFU_MM_BLAST_FURNACE_CONTROLLER',
+  'SFU_CRUSHING_MILL_CORE',
+  'SFU_SOUL_FORGE_CORE',
+  'SFU_FISHING_ROD_T1',
+  'SFU_FLUX_CONTROLLER',
+  'SFU_CABLEWAY_STATION',
+];
+
+export function createPlannerView(container, ctx) {
+  const { catalog, engine, openItemDialog, showToast, onSavedPlansChanged } = ctx;
+
+  const craftableItems = catalog.items.filter((i) => engine.parseRecipe(i).valid);
+
+  const loadJson = (key, fallback) => {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+
+  const saveJson = (key, val) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch {}
+  };
+
+  const state = {
+    targetId: craftableItems.some((i) => i.id === 'SFU_WIRELESS_CRAFTING_TERMINAL')
+      ? 'SFU_WIRELESS_CRAFTING_TERMINAL'
+      : craftableItems[0]?.id || '',
+    amount: 1,
+    mode: 'BASE', // 'BASE' | 'DIRECT'
+    useEquivalence: true,
+    resultTab: 'list', // 'list' | 'tree' | 'deductions'
+    pickerQuery: '',
+    invSearchQuery: '',
+    inventory: loadJson(STORAGE_KEY_INV, {}),
+    savedPlans: loadJson(STORAGE_KEY_PLANS, []),
+  };
+
+  onSavedPlansChanged?.(state.savedPlans.length);
+
+  container.innerHTML = `
+    <div class="planner-layout">
+      <aside style="display:flex; flex-direction:column; gap:14px;">
+        <div class="panel-card">
+          <h2 class="panel-title">
+            <span>規劃目標設定</span>
+            <span class="badge badge-teal">RecipeCalculator</span>
+          </h2>
+
+          <div class="field-group">
+            <label class="field-label" for="planner-picker-search">搜尋目標物品（${craftableItems.length} 項可拆解）</label>
+            <input type="search" id="planner-picker-search" class="input" placeholder="輸入中文名稱或 ID 切換目標...">
+            <div class="picker-dropdown" id="planner-picker-list" role="listbox" aria-label="可規劃物品清單"></div>
+          </div>
+
+          <div class="field-group">
+            <span class="field-label">常用終局快速選取</span>
+            <div class="chip-bar" id="planner-quick-picks" style="margin-bottom:0;"></div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="planner-qty">
+              <span>製作目標數量</span>
+              <span class="mono" style="font-size:0.75rem; color:var(--ink-muted);">1 ～ 10,000</span>
+            </label>
+            <div class="qty-controls">
+              <input type="number" id="planner-qty" class="input qty-input" min="${MIN_TARGET_AMOUNT}" max="${MAX_TARGET_AMOUNT}" value="${state.amount}">
+              <button type="button" class="btn btn-sm" data-qty-delta="1">+1</button>
+              <button type="button" class="btn btn-sm" data-qty-delta="8">+8</button>
+              <button type="button" class="btn btn-sm" data-qty-delta="16">+16</button>
+              <button type="button" class="btn btn-sm" data-qty-delta="64">+64</button>
+              <button type="button" class="btn btn-sm" data-qty-mul="2">×2</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-qty-set="1">歸 1</button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <span class="field-label">拆解計算模式（PlanMode）</span>
+            <div class="mode-switch" id="planner-mode-switch">
+              <button type="button" class="mode-option ${state.mode === 'BASE' ? 'is-active' : ''}" data-mode="BASE">
+                <strong>基礎材料 (BASE)</strong>
+                <span>波次遞迴拆解至基礎原料，智慧扣除已有中間產物</span>
+              </button>
+              <button type="button" class="mode-option ${state.mode === 'DIRECT' ? 'is-active' : ''}" data-mode="DIRECT">
+                <strong>直接材料 (DIRECT)</strong>
+                <span>僅顯示第一層合成格所需材料</span>
+              </button>
+            </div>
+          </div>
+
+          <label style="display:flex; align-items:flex-start; gap:8px; font-size:0.84rem; color:var(--ink-secondary); cursor:pointer;">
+            <input type="checkbox" id="planner-equiv-toggle" ${state.useEquivalence ? 'checked' : ''} style="margin-top:3px;">
+            <span>啟用<strong>原版 ↔ 黏液等價材料折抵</strong>（如原版銅錠 ⇄ 黏液銅錠、料理食材群組）</span>
+          </label>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-title">
+            <span>模擬背包／儲物網路庫存</span>
+            <button type="button" class="btn btn-sm btn-ghost" id="planner-clear-inv">清空庫存</button>
+          </div>
+          <p style="margin:0 0 10px; font-size:0.8rem; color:var(--ink-muted);">
+            可新增您已持有的<strong>中間產物</strong>（例：T3 區塊破壞核心、強化合金錠）或原版材料，引擎將依波次<strong>單次扣除</strong>並省略其子配方。
+          </p>
+          <div class="field-group" style="margin-bottom:8px;">
+            <label class="visually-hidden" for="planner-inv-search">新增已有中間產物或材料</label>
+            <input type="search" id="planner-inv-search" class="input" placeholder="搜尋新增已有中間產物（例：強化合金、銅錠）...">
+            <div class="picker-dropdown" id="planner-inv-suggestions" hidden></div>
+          </div>
+          <div id="planner-inv-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-title">
+            <span>已儲存規劃（SavedPlan）</span>
+            <button type="button" class="btn btn-sm btn-primary" id="planner-save-plan">＋ 儲存目前規劃</button>
+          </div>
+          <div id="planner-saved-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+      </aside>
+
+      <div id="planner-workspace" style="display:flex; flex-direction:column; gap:14px;"></div>
+    </div>
+  `;
+
+  const pickerSearch = container.querySelector('#planner-picker-search');
+  const pickerList = container.querySelector('#planner-picker-list');
+  const quickPicksEl = container.querySelector('#planner-quick-picks');
+  const qtyInput = container.querySelector('#planner-qty');
+  const modeSwitch = container.querySelector('#planner-mode-switch');
+  const equivToggle = container.querySelector('#planner-equiv-toggle');
+  const invSearch = container.querySelector('#planner-inv-search');
+  const invSuggestions = container.querySelector('#planner-inv-suggestions');
+  const invList = container.querySelector('#planner-inv-list');
+  const savedList = container.querySelector('#planner-saved-list');
+  const workspace = container.querySelector('#planner-workspace');
+
+  // Build searchable pool for inventory simulator (all SF items + all known Vanilla items)
+  const invPool = [
+    ...catalog.items.map((i) => ({
+      token: makeKey('SF', i.id),
+      name: i.name,
+      sub: `SF:${i.id}`,
+    })),
+    ...Object.entries(catalog.vanillaZh || {}).map(([id, name]) => ({
+      token: makeKey('VANILLA', id),
+      name: `${name}（原版）`,
+      sub: `VANILLA:${id}`,
+    })),
+  ];
+
+  function renderQuickPicks() {
+    quickPicksEl.innerHTML = QUICK_PICKS.map((id) => engine.getItem(id))
+      .filter(Boolean)
+      .map(
+        (it) => `<button type="button" class="chip ${it.id === state.targetId ? 'is-active' : ''}" data-pick-id="${escapeHtml(it.id)}">${escapeHtml(
+          it.name.replace(/^[^\u4e00-\u9fffA-Za-z0-9]+/, '').slice(0, 12)
+        )}</button>`
+      )
+      .join('');
+  }
+
+  function renderPickerList() {
+    const q = state.pickerQuery.trim().toLowerCase();
+    const matches = craftableItems
+      .filter((i) => !q || `${i.name} ${i.id}`.toLowerCase().includes(q))
+      .slice(0, 40);
+
+    if (matches.length === 0) {
+      pickerList.innerHTML = `<div style="padding:12px; text-align:center; color:var(--ink-muted); font-size:0.82rem;">無符合的可合成物品</div>`;
+      return;
+    }
+
+    pickerList.innerHTML = matches
+      .map(
+        (i) => `<button type="button" class="picker-row ${i.id === state.targetId ? 'is-selected' : ''}" data-pick-id="${escapeHtml(i.id)}">
+          <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(i.name)}</span>
+          <span class="badge">${i.source === 'SFU' ? 'SFU' : 'Core'}</span>
+        </button>`
+      )
+      .join('');
+  }
+
+  function renderInventoryList() {
+    const entries = Object.entries(state.inventory).filter(([, qty]) => Number(qty) > 0);
+    if (entries.length === 0) {
+      invList.innerHTML = `<div style="font-size:0.8rem; color:var(--ink-muted); text-align:center; padding:8px 0;">目前尚未設定背包已有物品（也可直接於右側材料表輸入「已有」）</div>`;
+      return;
+    }
+    invList.innerHTML = entries
+      .map(([token, qty]) => {
+        const desc = engine.describeToken(token);
+        return `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 8px; background:var(--bg-surface-2); border-radius:6px; font-size:0.83rem;">
+            <span style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(token)}">${escapeHtml(desc.name)}</span>
+            <div style="display:flex; align-items:center; gap:5px;">
+              <input type="number" class="owned-input" min="0" max="999999" value="${qty}" data-inv-token="${escapeHtml(token)}" aria-label="${escapeHtml(desc.name)} 庫存數量">
+              <button type="button" class="btn btn-sm btn-ghost" data-inv-del="${escapeHtml(token)}" aria-label="移除 ${escapeHtml(desc.name)}" style="padding:0 6px;">✕</button>
+            </div>
+          </div>`;
+      })
+      .join('');
+  }
+
+  function renderSavedPlans() {
+    onSavedPlansChanged?.(state.savedPlans.length);
+    if (state.savedPlans.length === 0) {
+      savedList.innerHTML = `<div style="font-size:0.8rem; color:var(--ink-muted); text-align:center; padding:8px 0;">尚未儲存任何規劃</div>`;
+      return;
+    }
+    savedList.innerHTML = state.savedPlans
+      .map((p) => {
+        const item = engine.getItem(p.targetId);
+        const name = item?.name || p.targetId;
+        return `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 9px; background:var(--bg-surface-2); border-radius:6px; font-size:0.83rem;">
+            <button type="button" class="btn-ghost" data-load-plan="${escapeHtml(p.planId)}" style="border:0; background:transparent; text-align:left; cursor:pointer; color:inherit; padding:0; flex:1; min-width:0; font-family:inherit;">
+              <div style="font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(name)}</div>
+              <div class="mono" style="font-size:0.74rem; color:var(--ink-muted);">×${p.targetAmount} · ${p.mode === 'BASE' ? '基礎材料' : '直接材料'}</div>
+            </button>
+            <button type="button" class="btn btn-sm btn-ghost" data-del-plan="${escapeHtml(p.planId)}" aria-label="刪除規劃" style="padding:0 6px;">✕</button>
+          </div>`;
+      })
+      .join('');
+  }
+
+  function renderTreeNodes(node, isRoot = false) {
+    const rLabel = node.recipeType && node.recipeType !== 'VANILLA' ? RECIPE_TYPE_LABELS[node.recipeType] || node.recipeType : '';
+    const hasKids = node.children && node.children.length > 0;
+    return `
+      <li class="tree-node">
+        <div class="tree-row" style="${isRoot ? 'border-color:var(--accent-teal); background:var(--accent-teal-soft);' : ''}">
+          <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+            ${renderItemSlotHtml({
+              texture: node.texture,
+              material: node.material,
+              name: node.name,
+              slotClass: 'item-slot',
+            })}
+            <div>
+              <div style="font-weight:600;">${escapeHtml(node.name)} <span class="mono" style="color:var(--accent-teal);">×${formatNumber(node.amount)}</span></div>
+              <div style="font-size:0.75rem; color:var(--ink-muted);">
+                ${
+                  hasKids
+                    ? `${escapeHtml(rLabel)} · 需合成 ${formatNumber(node.batches)} 批${node.surplus > 0 ? `（餘數 +${node.surplus}）` : ''}`
+                    : escapeHtml(node.leafReason || '基礎原料')
+                }
+              </div>
+            </div>
+          </div>
+          ${
+            node.kind === 'SF' && engine.getItem(node.id)
+              ? `<button type="button" class="btn btn-sm btn-ghost" data-inspect-sf="${escapeHtml(node.id)}">配方</button>`
+              : `<span class="badge">原版原料</span>`
+          }
+        </div>
+        ${
+          hasKids
+            ? `<ul class="tree-children">${node.children.map((c) => renderTreeNodes(c, false)).join('')}</ul>`
+            : ''
+        }
+      </li>
+    `;
+  }
+
+  function buildMarkdownChecklist(result) {
+    const lines = [
+      `# SFUtilityBridge 配方規劃：${result.targetName} ×${result.targetAmount}`,
+      `- 模式：${result.mode === 'BASE' ? '基礎材料（遞迴拆解）' : '直接材料（第一層）'}`,
+      `- 需製作批次：${result.rootBatches} 批（單批產出 ×${result.outputAmount}）`,
+      '',
+      '## 材料採購清單',
+      ...result.materials.map(
+        (m) =>
+          `- [${m.missing === 0 ? 'x' : ' '}] **${m.name}** (\`${m.token}\`)：需求 ${m.required} / 已有 ${m.owned} / 尚缺 **${m.missing}**（${formatStacks(m.missing)}）${
+            m.unresolvable ? ` _[${m.unresolvableReason}]_` : ''
+          }`
+      ),
+    ];
+    if (result.deductedIntermediates.length) {
+      lines.push('', '## 已智慧扣除中間產物');
+      for (const d of result.deductedIntermediates) {
+        lines.push(`- ${d.name} ×${d.amount}`);
+      }
+    }
+    return lines.join('\n');
+  }
+
+  function renderWorkspace() {
+    const target = engine.getItem(state.targetId);
+    const result = engine.calculate(state.targetId, state.amount, state.mode, state.inventory, {
+      useEquivalence: state.useEquivalence,
+    });
+
+    if (result.targetUnresolvable) {
+      workspace.innerHTML = `<div class="empty-state">${escapeHtml(result.targetUnresolvableReason)}</div>`;
+      return;
+    }
+
+    const totalRequiredUnits = result.materials.reduce((sum, m) => sum + m.required, 0);
+    const totalOwnedUnits = result.materials.reduce((sum, m) => sum + Math.min(m.required, m.owned), 0);
+    const totalMissingUnits = result.materials.reduce((sum, m) => sum + m.missing, 0);
+    const pct = totalRequiredUnits > 0 ? Math.round((totalOwnedUnits / totalRequiredUnits) * 100) : 100;
+    const unresolvableCount = result.materials.filter((m) => m.unresolvable).length;
+
+    let tabBodyHtml = '';
+    if (state.resultTab === 'list') {
+      tabBodyHtml = `
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>材料名稱</th>
+                <th style="text-align:right;">需求量</th>
+                <th style="text-align:right;">背包已有</th>
+                <th style="text-align:right;">尚缺數量</th>
+                <th>換算組數</th>
+                <th>狀態／備註</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${result.materials
+                .map((m) => {
+                  const directOwned = Number(state.inventory[m.token] || 0);
+                  const isDone = m.missing === 0;
+                  const canInspect = m.kind === 'SF' && Boolean(engine.getItem(m.id));
+                  return `
+                    <tr class="${isDone ? 'is-done' : ''}">
+                      <td>
+                        <div style="display:flex; align-items:center; gap:9px;">
+                          ${renderItemSlotHtml({
+                            texture: m.texture,
+                            material: m.material,
+                            name: m.name,
+                            slotClass: 'item-slot',
+                          })}
+                          <div>
+                            <div style="font-weight:600; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                              ${
+                                canInspect
+                                  ? `<button type="button" class="btn-ghost" data-inspect-sf="${escapeHtml(m.id)}" style="border:0; background:transparent; padding:0; font:inherit; font-weight:600; color:var(--accent-teal); cursor:pointer; text-align:left;">${escapeHtml(m.name)}</button>`
+                                  : `<span>${escapeHtml(m.name)}</span>`
+                              }
+                              ${m.kind === 'VANILLA' ? `<span class="badge">原版</span>` : `<span class="badge badge-teal">SF</span>`}
+                            </div>
+                            <div class="mono" style="font-size:0.71rem; color:var(--ink-muted);">${escapeHtml(m.token)}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="mono" style="text-align:right; font-weight:600;">${formatNumber(m.required)}</td>
+                      <td style="text-align:right;">
+                        <div style="display:inline-flex; align-items:center; gap:4px;">
+                          <input type="number" class="owned-input" min="0" max="999999" value="${directOwned}" data-row-inv="${escapeHtml(m.token)}" aria-label="${escapeHtml(m.name)} 已有數量">
+                          <button type="button" class="btn btn-sm btn-ghost" data-row-fill="${escapeHtml(m.token)}" data-row-req="${m.required}" title="${isDone ? '重設為 0' : '標記為已全數備妥'}" style="padding:0 6px;">${isDone ? '↺' : '✓'}</button>
+                        </div>
+                      </td>
+                      <td class="mono" style="text-align:right; font-weight:700; color:${isDone ? 'var(--accent-ok)' : 'var(--accent-copper)'};">
+                        ${isDone ? '0' : formatNumber(m.missing)}
+                      </td>
+                      <td class="mono" style="font-size:0.8rem; color:var(--ink-secondary); white-space:nowrap;">
+                        ${isDone ? '—' : formatStacks(m.missing)}
+                      </td>
+                      <td>
+                        <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                          ${isDone ? `<span class="badge badge-ok">✔ 已備妥</span>` : `<span class="badge badge-copper">尚缺</span>`}
+                          ${m.unresolvable ? `<span class="badge badge-warn" title="${escapeHtml(m.unresolvableReason)}">${escapeHtml(m.unresolvableReason)}</span>` : ''}
+                          ${
+                            m.equivalents.length
+                              ? `<span class="badge badge-gold" title="等價可折抵：${escapeHtml(m.equivalents.map((e) => e.name).join('、'))}">⇄ 等價互通</span>`
+                              : ''
+                          }
+                        </div>
+                      </td>
+                    </tr>`;
+                })
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    } else if (state.resultTab === 'tree') {
+      const tree = engine.buildRecipeTree(state.targetId, state.amount, 5);
+      tabBodyHtml = `
+        <p style="margin:0 0 10px; font-size:0.82rem; color:var(--ink-muted);">
+          顯示完整階層拆解樹（最多展開 5 層；批次與單批產出餘數皆同步自專案配方）。
+        </p>
+        <ul class="recipe-tree">${renderTreeNodes(tree, true)}</ul>
+      `;
+    } else {
+      tabBodyHtml = `
+        <div style="display:grid; gap:14px;">
+          <div>
+            <h3 style="margin:0 0 8px; font-size:0.95rem;">智慧單次扣除之中間產物（deductedIntermediates）</h3>
+            ${
+              result.deductedIntermediates.length
+                ? `<div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    ${result.deductedIntermediates
+                      .map((d) => `<span class="badge badge-ok">${escapeHtml(d.name)} ×${formatNumber(d.amount)}</span>`)
+                      .join('')}
+                  </div>`
+                : `<p style="margin:0; font-size:0.84rem; color:var(--ink-muted);">本次計算未觸發中間產物扣除。試著在左側「模擬背包庫存」新增一個中階零件（例如強化合金錠或低階核心）即可觀察即時波次折抵效果。</p>`
+            }
+          </div>
+
+          <div>
+            <h3 style="margin:0 0 8px; font-size:0.95rem;">多產出批次餘數（surplusOutputs）</h3>
+            ${
+              result.surplusOutputs.length
+                ? `<div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    ${result.surplusOutputs
+                      .map((s) => `<span class="badge badge-teal">${escapeHtml(s.name)} 多產出 +${formatNumber(s.amount)}</span>`)
+                      .join('')}
+                  </div>`
+                : `<p style="margin:0; font-size:0.84rem; color:var(--ink-muted);">本次配方批次剛好整除，無額外剩餘產出。</p>`
+            }
+          </div>
+
+          <div>
+            <h3 style="margin:0 0 8px; font-size:0.95rem;">啟用中之等價材料群組（RecipeEquivalenceManager）</h3>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${catalog.equivalenceGroups
+                .map(
+                  (g) => `<span class="badge ${state.useEquivalence ? 'badge-gold' : ''}">${escapeHtml(
+                    g.tokens.map((t) => engine.describeToken(t).name).join(' ⇄ ')
+                  )}</span>`
+                )
+                .join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    workspace.innerHTML = `
+      <div class="panel-card">
+        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:14px;">
+          <div style="display:flex; align-items:center; gap:12px;">
+            ${renderItemSlotHtml({
+              texture: target?.texture,
+              material: target?.material,
+              name: result.targetName,
+              amount: result.targetAmount,
+              slotClass: 'fish-slot',
+            })}
+            <div>
+              <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                <h2 style="margin:0; font-size:1.25rem;">${escapeHtml(result.targetName)}</h2>
+                <span class="badge badge-teal mono">×${formatNumber(result.targetAmount)}</span>
+                <span class="badge">${result.mode === 'BASE' ? '基礎材料模式' : '直接材料模式'}</span>
+              </div>
+              <div style="font-size:0.82rem; color:var(--ink-muted); margin-top:4px;">
+                <span class="mono">${escapeHtml(result.targetId)}</span> · 需製作 <strong>${formatNumber(result.rootBatches)}</strong> 批（單批 ×${result.outputAmount}）· 共展開 ${result.wavesExecuted} 波次
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" id="planner-open-recipe">查看 3×3 配方</button>
+            <button type="button" class="btn btn-sm btn-copper" id="planner-copy-md">複製採購清單</button>
+          </div>
+        </div>
+
+        <div class="planner-summary-strip">
+          <div class="summary-box">
+            <div class="summary-box-val num">${result.materials.length}</div>
+            <div class="summary-box-lbl">材料種類數</div>
+          </div>
+          <div class="summary-box">
+            <div class="summary-box-val num">${formatNumber(totalMissingUnits)}</div>
+            <div class="summary-box-lbl">尚缺總件數（共需 ${formatNumber(totalRequiredUnits)}）</div>
+          </div>
+          <div class="summary-box">
+            <div class="summary-box-val num" style="color:var(--accent-teal);">${pct}%</div>
+            <div class="summary-box-lbl">備料完成進度</div>
+          </div>
+          <div class="summary-box">
+            <div class="summary-box-val num">${result.deductedIntermediates.length} / ${unresolvableCount}</div>
+            <div class="summary-box-lbl">折抵中間產物 / 基礎終點</div>
+          </div>
+        </div>
+
+        <div class="progress-track" aria-label="備料進度 ${pct}%">
+          <div class="progress-fill" style="width:${pct}%;"></div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div class="sub-tabs" style="margin:0;" id="planner-result-tabs">
+            <button type="button" class="sub-tab ${state.resultTab === 'list' ? 'is-active' : ''}" data-rtab="list">材料總表（${result.materials.length}）</button>
+            <button type="button" class="sub-tab ${state.resultTab === 'tree' ? 'is-active' : ''}" data-rtab="tree">配方拆解樹</button>
+            <button type="button" class="sub-tab ${state.resultTab === 'deductions' ? 'is-active' : ''}" data-rtab="deductions">智慧折抵與餘數（${result.deductedIntermediates.length + result.surplusOutputs.length}）</button>
+          </div>
+        </div>
+
+        ${tabBodyHtml}
+      </div>
+    `;
+
+    // Wire workspace events
+    workspace.querySelector('#planner-open-recipe')?.addEventListener('click', () => openItemDialog(state.targetId));
+    workspace.querySelector('#planner-copy-md')?.addEventListener('click', async () => {
+      const md = buildMarkdownChecklist(result);
+      try {
+        await navigator.clipboard.writeText(md);
+        showToast('已複製 Markdown 採購清單至剪貼簿！');
+      } catch {
+        showToast('剪貼簿權限受限，無法自動複製');
+      }
+    });
+
+    workspace.querySelectorAll('#planner-result-tabs .sub-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.resultTab = btn.dataset.rtab;
+        renderWorkspace();
+      });
+    });
+
+    workspace.querySelectorAll('[data-inspect-sf]').forEach((btn) => {
+      btn.addEventListener('click', () => openItemDialog(btn.dataset.inspectSf));
+    });
+
+    workspace.querySelectorAll('[data-row-inv]').forEach((input) => {
+      input.addEventListener('change', () => {
+        const tok = input.dataset.rowInv;
+        const val = Math.max(0, Math.floor(Number(input.value) || 0));
+        if (val > 0) state.inventory[tok] = val;
+        else delete state.inventory[tok];
+        saveJson(STORAGE_KEY_INV, state.inventory);
+        renderInventoryList();
+        renderWorkspace();
+      });
+    });
+
+    workspace.querySelectorAll('[data-row-fill]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tok = btn.dataset.rowFill;
+        const req = Number(btn.dataset.rowReq) || 0;
+        const cur = Number(state.inventory[tok] || 0);
+        if (cur >= req) delete state.inventory[tok];
+        else state.inventory[tok] = req;
+        saveJson(STORAGE_KEY_INV, state.inventory);
+        renderInventoryList();
+        renderWorkspace();
+      });
+    });
+  }
+
+  function renderAll() {
+    qtyInput.value = String(state.amount);
+    modeSwitch.querySelectorAll('.mode-option').forEach((b) =>
+      b.classList.toggle('is-active', b.dataset.mode === state.mode)
+    );
+    equivToggle.checked = state.useEquivalence;
+    renderQuickPicks();
+    renderPickerList();
+    renderInventoryList();
+    renderSavedPlans();
+    renderWorkspace();
+  }
+
+  // Bind control events
+  pickerSearch.addEventListener('input', () => {
+    state.pickerQuery = pickerSearch.value;
+    renderPickerList();
+  });
+  attachImeSafeEnter(pickerSearch, () => {
+    const first = pickerList.querySelector('[data-pick-id]');
+    if (first) {
+      state.targetId = first.dataset.pickId;
+      renderAll();
+    }
+  });
+
+  pickerList.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pick-id]');
+    if (!btn) return;
+    state.targetId = btn.dataset.pickId;
+    renderAll();
+  });
+
+  quickPicksEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pick-id]');
+    if (!btn) return;
+    state.targetId = btn.dataset.pickId;
+    renderAll();
+  });
+
+  qtyInput.addEventListener('input', () => {
+    const n = Math.max(MIN_TARGET_AMOUNT, Math.min(MAX_TARGET_AMOUNT, Math.floor(Number(qtyInput.value) || 1)));
+    state.amount = n;
+    renderWorkspace();
+  });
+
+  container.querySelectorAll('[data-qty-delta]').forEach((b) =>
+    b.addEventListener('click', () => {
+      state.amount = Math.min(MAX_TARGET_AMOUNT, state.amount + Number(b.dataset.qtyDelta));
+      qtyInput.value = String(state.amount);
+      renderWorkspace();
+    })
+  );
+  container.querySelectorAll('[data-qty-mul]').forEach((b) =>
+    b.addEventListener('click', () => {
+      state.amount = Math.min(MAX_TARGET_AMOUNT, state.amount * Number(b.dataset.qtyMul));
+      qtyInput.value = String(state.amount);
+      renderWorkspace();
+    })
+  );
+  container.querySelectorAll('[data-qty-set]').forEach((b) =>
+    b.addEventListener('click', () => {
+      state.amount = Number(b.dataset.qtySet);
+      qtyInput.value = String(state.amount);
+      renderWorkspace();
+    })
+  );
+
+  modeSwitch.addEventListener('click', (e) => {
+    const btn = e.target.closest('.mode-option');
+    if (!btn) return;
+    state.mode = btn.dataset.mode;
+    renderAll();
+  });
+
+  equivToggle.addEventListener('change', () => {
+    state.useEquivalence = equivToggle.checked;
+    renderWorkspace();
+  });
+
+  // Inventory simulator search & add
+  invSearch.addEventListener('input', () => {
+    const q = invSearch.value.trim().toLowerCase();
+    if (!q) {
+      invSuggestions.hidden = true;
+      return;
+    }
+    const hits = invPool.filter((x) => `${x.name} ${x.sub}`.toLowerCase().includes(q)).slice(0, 12);
+    if (!hits.length) {
+      invSuggestions.innerHTML = `<div style="padding:8px; font-size:0.8rem; color:var(--ink-muted);">找不到對應材料</div>`;
+    } else {
+      invSuggestions.innerHTML = hits
+        .map(
+          (h) => `<button type="button" class="picker-row" data-add-inv="${escapeHtml(h.token)}">
+            <span>${escapeHtml(h.name)}</span>
+            <span class="mono" style="font-size:0.7rem; color:var(--ink-muted);">＋加入</span>
+          </button>`
+        )
+        .join('');
+    }
+    invSuggestions.hidden = false;
+  });
+  attachImeSafeEnter(invSearch, () => {
+    const first = invSuggestions.querySelector('[data-add-inv]');
+    if (first) first.click();
+  });
+
+  invSuggestions.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-add-inv]');
+    if (!btn) return;
+    const tok = btn.dataset.addInv;
+    state.inventory[tok] = (Number(state.inventory[tok]) || 0) + 1;
+    saveJson(STORAGE_KEY_INV, state.inventory);
+    invSearch.value = '';
+    invSuggestions.hidden = true;
+    renderInventoryList();
+    renderWorkspace();
+  });
+
+  invList.addEventListener('change', (e) => {
+    const input = e.target.closest('[data-inv-token]');
+    if (!input) return;
+    const tok = input.dataset.invToken;
+    const v = Math.max(0, Math.floor(Number(input.value) || 0));
+    if (v > 0) state.inventory[tok] = v;
+    else delete state.inventory[tok];
+    saveJson(STORAGE_KEY_INV, state.inventory);
+    renderInventoryList();
+    renderWorkspace();
+  });
+
+  invList.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-inv-del]');
+    if (!btn) return;
+    delete state.inventory[btn.dataset.invDel];
+    saveJson(STORAGE_KEY_INV, state.inventory);
+    renderInventoryList();
+    renderWorkspace();
+  });
+
+  container.querySelector('#planner-clear-inv').addEventListener('click', () => {
+    state.inventory = {};
+    saveJson(STORAGE_KEY_INV, state.inventory);
+    renderInventoryList();
+    renderWorkspace();
+    showToast('已清空模擬背包庫存');
+  });
+
+  container.querySelector('#planner-save-plan').addEventListener('click', () => {
+    const plan = {
+      planId: `plan_${Date.now()}`,
+      targetId: state.targetId,
+      targetAmount: state.amount,
+      mode: state.mode,
+      savedAtMs: Date.now(),
+    };
+    state.savedPlans = [plan, ...state.savedPlans].slice(0, 16);
+    saveJson(STORAGE_KEY_PLANS, state.savedPlans);
+    renderSavedPlans();
+    showToast('已儲存至個人規劃清單');
+  });
+
+  savedList.addEventListener('click', (e) => {
+    const loadBtn = e.target.closest('[data-load-plan]');
+    if (loadBtn) {
+      const p = state.savedPlans.find((x) => x.planId === loadBtn.dataset.loadPlan);
+      if (p) {
+        state.targetId = p.targetId;
+        state.amount = p.targetAmount;
+        state.mode = p.mode;
+        renderAll();
+        showToast('已載入儲存的規劃');
+      }
+      return;
+    }
+    const delBtn = e.target.closest('[data-del-plan]');
+    if (delBtn) {
+      state.savedPlans = state.savedPlans.filter((x) => x.planId !== delBtn.dataset.delPlan);
+      saveJson(STORAGE_KEY_PLANS, state.savedPlans);
+      renderSavedPlans();
+    }
+  });
+
+  renderAll();
+
+  return {
+    selectTarget(itemId, amount = 1) {
+      if (!engine.getItem(itemId)) return;
+      state.targetId = itemId;
+      state.amount = Math.max(MIN_TARGET_AMOUNT, Math.min(MAX_TARGET_AMOUNT, Math.floor(amount || 1)));
+      renderAll();
+    },
+  };
+}

@@ -1,0 +1,16 @@
+{
+  "name": "sfutilitybridge-codex",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SFUtilityBridge Slimefun 物品、配方、釣魚材質、結構藍圖與配方規劃器互動網站",
+  "scripts": {
+    "extract": "node scripts/extract-data.mjs",
+    "dev": "vite",
+    "build": "node scripts/extract-data.mjs && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}
