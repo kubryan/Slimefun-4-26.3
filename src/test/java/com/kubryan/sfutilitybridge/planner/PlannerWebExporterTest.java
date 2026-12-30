@@ -27,11 +27,12 @@ class PlannerWebExporterTest {
     private static final String TEST_BASE_URL = "https://example.github.io/Slimefun-4-26.3/";
 
     @Test
-    void survivalYmlWebUrlDefaultsToEmptyDisabled() throws Exception {
+    void survivalYmlWebUrlDefaultsToBuiltInCodexUrl() throws Exception {
         try (InputStream in = getClass().getResourceAsStream("/gameplay/survival.yml")) {
             assertNotNull(in, "gameplay/survival.yml must be present in resources");
             YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
-            assertEquals("", yaml.getString("material-planner.web-url", "UNSET"));
+            assertEquals(MaterialPlannerManager.DEFAULT_WEB_BASE_URL,
+                    yaml.getString("material-planner.web-url", ""));
         }
     }
 

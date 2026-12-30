@@ -45,6 +45,7 @@ public final class MaterialPlannerManager {
     public static final int MAX_SAVED_PLANS = 16;
     public static final int MAX_SEARCH_HISTORY = 12;
     public static final int MAX_WEB_CART_ITEMS = 12;
+    public static final String DEFAULT_WEB_BASE_URL = "https://kubryan.github.io/Slimefun-4-26.3/";
 
     private final SFUtilityBridge plugin;
     private final NamespacedKey savedPlansKey;
@@ -146,7 +147,7 @@ public final class MaterialPlannerManager {
 
     public void reload() {
         this.featureEnabled = plugin.getConfig().getBoolean("material-planner.enabled", true);
-        this.webBaseUrl = normalizeWebBaseUrl(plugin.getConfig().getString("material-planner.web-url", ""));
+        this.webBaseUrl = normalizeWebBaseUrl(plugin.getConfig().getString("material-planner.web-url", DEFAULT_WEB_BASE_URL));
         this.startupDriftChecked = false;
         this.cachedRegistrySize = -1;
         this.hudProgressCache.clear();
