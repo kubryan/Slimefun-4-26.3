@@ -44,6 +44,13 @@ jobs:
         working-directory: web
         run: npm run build
 
+      - name: Verify planner-web-catalog-ids.txt is in sync
+        run: |
+          if ! git diff --exit-code -- src/main/resources/planner-web-catalog-ids.txt; then
+            echo "::error::src/main/resources/planner-web-catalog-ids.txt is out of sync with web/scripts/extract-data.mjs. Run 'cd web && npm run extract' and commit the updated file."
+            exit 1
+          fi
+
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 

@@ -1037,9 +1037,13 @@ body {
   align-items: start;
 }
 
+.planner-layout > * {
+  min-width: 0;
+}
+
 @media (max-width: 960px) {
   .planner-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1307,6 +1311,8 @@ body {
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  position: relative;
+  overflow: hidden;
 
   img { width: 44px; height: 44px; }
   &.is-untextured {
@@ -1390,8 +1396,12 @@ body {
   align-items: start;
 }
 
+.structures-layout > * {
+  min-width: 0;
+}
+
 @media (max-width: 960px) {
-  .structures-layout { grid-template-columns: 1fr; }
+  .structures-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
 .structure-list {
@@ -1713,3 +1723,140 @@ body {
   border: 1px solid var(--border-subtle);
   word-break: break-all;
 }
+
+/* ==================== Game Planner Bridge (Import Dialog, Research Badges, Snapshot) ==================== */
+.badge-locked {
+  background: color-mix(in srgb, #b83227 14%, transparent);
+  color: #a1251b;
+  border: 1px solid color-mix(in srgb, #b83227 36%, transparent);
+}
+
+.badge-snapshot {
+  background: color-mix(in srgb, #6d4c93 14%, transparent);
+  color: #5b3b82;
+  border: 1px solid color-mix(in srgb, #6d4c93 34%, transparent);
+}
+
+:root:has(meta[name="color-scheme"][content="dark"]) .badge-locked {
+  background: rgba(217, 83, 79, 0.2);
+  color: #f3a19b;
+  border-color: rgba(217, 83, 79, 0.45);
+}
+
+:root:has(meta[name="color-scheme"][content="dark"]) .badge-snapshot {
+  background: rgba(167, 139, 214, 0.2);
+  color: #d6c2f5;
+  border-color: rgba(167, 139, 214, 0.42);
+}
+
+.game-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-brass-soft);
+  border: 1px solid var(--brass-base);
+  font-size: 0.82rem;
+  color: var(--ink-primary);
+}
+
+.snapshot-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-2);
+  border: 1px dashed var(--border-strong);
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.import-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, #b83227 11%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, #b83227 42%, transparent);
+  color: var(--ink-primary);
+  font-size: 0.84rem;
+}
+
+.saved-plan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 9px;
+  background: var(--bg-surface-2);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 0.83rem;
+  transition: border-color 120ms ease, background-color 120ms ease;
+
+  &.is-active {
+    border-color: var(--brass-base);
+    background: var(--accent-brass-soft);
+  }
+}
+
+.import-preview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 14px;
+}
+
+.import-preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.84rem;
+}
+
+.import-warning-box {
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-amber-soft);
+  border: 1px solid var(--accent-amber);
+  color: var(--ink-primary);
+  font-size: 0.82rem;
+  line-height: 1.5;
+
+  ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+  }
+}
+
+.import-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+

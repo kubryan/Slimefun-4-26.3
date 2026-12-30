@@ -137,6 +137,9 @@ ammo-quiz:
 
 material-planner:
   enabled: true
+  # 網頁版圖鑑與規劃器網址前綴（預設留空＝停用遊戲內購物車與網頁連結入口）
+  # 伺服器主部署圖鑑站後請自行填入，例如："https://你的帳號.github.io/Slimefun-4-26.3/"
+  web-url: ""
 
 # SFU 生存調試棒（防刷物安全建築微調工具）
 debug-stick:

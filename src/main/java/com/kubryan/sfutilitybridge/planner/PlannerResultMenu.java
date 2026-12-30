@@ -290,11 +290,72 @@ public class PlannerResultMenu extends BaseMenu {
             }
         }
 
-        // 第 6 排：翻頁與返回
+        // 第 6 排：翻頁、網頁購物車與返回
         if (page > 0) {
             registerButton(null, "prev", 45, Material.ARROW, "&e◀ 上一頁",
                     List.of("&7第 &f" + (page + 1) + " &7/ &f" + totalPages + " &7頁"));
         }
+
+        if (planner.isWebExportEnabled()) {
+            List<PlannerModels.WebCartEntry> cart = planner.getWebCart(viewer);
+            PlannerModels.WebCartEntry existingInCart = planner.findWebCartEntry(viewer, target.getId()).orElse(null);
+
+            ItemStack addCartBtn = new ItemStack(Material.CHEST_MINECART);
+            ItemMeta addMeta = addCartBtn.getItemMeta();
+            if (addMeta != null) {
+                if (existingInCart != null) {
+                    addMeta.displayName(colorizeItemText("&a&l🛒 更新網頁購物車 &7(" + cart.size() + "/" + MaterialPlannerManager.MAX_WEB_CART_ITEMS + ")"));
+                    addMeta.lore(List.of(
+                            colorizeItemText("&a✔ 此物品已在網頁購物車內（目前：&e×" + existingInCart.targetAmount()
+                                    + " &8| &b" + existingInCart.mode().label() + "&a）"),
+                            colorizeItemText("&7點擊覆蓋更新為目前數量（&e×" + targetAmount + "&7）與模式（&b" + mode.label() + "&7）"),
+                            Component.empty(),
+                            colorizeItemText("&e▸ 點擊更新購物車設定")
+                    ));
+                    addMeta.setEnchantmentGlintOverride(true);
+                } else {
+                    addMeta.displayName(colorizeItemText("&b&l🛒 加入網頁購物車 &7(" + cart.size() + "/" + MaterialPlannerManager.MAX_WEB_CART_ITEMS + ")"));
+                    addMeta.lore(List.of(
+                            colorizeItemText("&7將「&f" + currentResult.targetName() + " &e×" + targetAmount + "&7」加入網頁清單"),
+                            colorizeItemText("&7可繼續挑選其他物品，完成後一次產生網頁連結"),
+                            Component.empty(),
+                            colorizeItemText("&e▸ 點擊加入購物車")
+                    ));
+                }
+                addMeta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+                addCartBtn.setItemMeta(addMeta);
+            }
+            inventory.setItem(47, addCartBtn);
+            slotActions.put(47, "web-cart-upsert");
+
+            ItemStack exportBtn = new ItemStack(Material.FILLED_MAP);
+            ItemMeta expMeta = exportBtn.getItemMeta();
+            if (expMeta != null) {
+                expMeta.displayName(colorizeItemText("&a&l🌐 完成並產生網頁連結"));
+                List<Component> expLore = new ArrayList<>();
+                if (cart.isEmpty()) {
+                    expLore.add(colorizeItemText("&7目前購物車為空，點擊會自動將本項（&e×" + targetAmount + "&7）"));
+                    expLore.add(colorizeItemText("&7加入購物車並立即於聊天室產生網頁連結"));
+                } else {
+                    expLore.add(colorizeItemText("&7將購物車內已選的 &f" + cart.size() + " &7項物品產生網頁連結"));
+                    if (existingInCart == null) {
+                        expLore.add(colorizeItemText("&e⚠ 提醒：不含當前瀏覽物品，如需包含請先點左側加入"));
+                    }
+                    expLore.add(colorizeItemText("&7產生連結後購物車仍會保留方便微調"));
+                }
+                expLore.add(Component.empty());
+                expLore.add(colorizeItemText("&e▸ 點擊關閉選單並跳出網頁連結"));
+                expMeta.lore(expLore);
+                expMeta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+                if (!cart.isEmpty()) {
+                    expMeta.setEnchantmentGlintOverride(true);
+                }
+                exportBtn.setItemMeta(expMeta);
+            }
+            inventory.setItem(51, exportBtn);
+            slotActions.put(51, "web-cart-export");
+        }
+
         registerButton(null, "back", 48, Material.ARROW, "&7&l返回上一層", List.of());
         registerButton(null, "home", 50, Material.COMPASS, "&6&l返回規劃器首頁", List.of());
         if (page + 1 < totalPages) {
@@ -408,6 +469,44 @@ public class PlannerResultMenu extends BaseMenu {
                     }
                 }
                 refresh();
+            }
+            case "web-cart-upsert" -> {
+                if (!planner.isWebExportEnabled()) {
+                    playErrorSound(viewer);
+                    return;
+                }
+                PlannerModels.CartUpsertResult res = planner.upsertWebCartItem(viewer, target.getId(), targetAmount, mode);
+                switch (res) {
+                    case ADDED -> {
+                        playSuccessSound(viewer);
+                        viewer.sendMessage(colorizeItemText("&a已將「&f" + currentResult.targetName() + " ×" + targetAmount
+                                + "&a」（" + mode.label() + "）加入網頁規劃購物車！"));
+                    }
+                    case UPDATED -> {
+                        playSuccessSound(viewer);
+                        viewer.sendMessage(colorizeItemText("&b已更新網頁規劃購物車中的「&f" + currentResult.targetName()
+                                + " ×" + targetAmount + "&b」（" + mode.label() + "）。"));
+                    }
+                    case FULL -> {
+                        playErrorSound(viewer);
+                        viewer.sendMessage(colorizeItemText("&c網頁規劃購物車已達上限（最多 "
+                                + MaterialPlannerManager.MAX_WEB_CART_ITEMS + " 項），請先於購物車移出部分品項。"));
+                    }
+                    case INVALID -> playErrorSound(viewer);
+                }
+                refresh();
+            }
+            case "web-cart-export" -> {
+                if (!planner.isWebExportEnabled()) {
+                    playErrorSound(viewer);
+                    return;
+                }
+                List<PlannerModels.WebCartEntry> cart = planner.getWebCart(viewer);
+                if (cart.isEmpty()) {
+                    planner.upsertWebCartItem(viewer, target.getId(), targetAmount, mode);
+                    cart = planner.getWebCart(viewer);
+                }
+                PlannerWebExporter.sendJavaWebLink(plugin, viewer, cart);
             }
             case "prev" -> {
                 if (page > 0) {

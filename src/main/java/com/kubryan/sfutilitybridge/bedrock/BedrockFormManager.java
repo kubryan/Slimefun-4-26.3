@@ -376,6 +376,10 @@ public class BedrockFormManager {
         return plannerForms.openPlannerResultForm(player, target, amount, mode, onBack);
     }
 
+    public boolean openPlannerWebCartForm(Player player) {
+        return plannerForms.openPlannerWebCartForm(player);
+    }
+
     // ==================== 工具與裝飾編輯器 ====================
 
     public boolean openDebugStickForm(Player player, Block block) {

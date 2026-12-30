@@ -44,14 +44,18 @@ public final class MaterialPlannerManager {
 
     public static final int MAX_SAVED_PLANS = 16;
     public static final int MAX_SEARCH_HISTORY = 12;
+    public static final int MAX_WEB_CART_ITEMS = 12;
 
     private final SFUtilityBridge plugin;
     private final NamespacedKey savedPlansKey;
     private final NamespacedKey searchHistoryKey;
     private final NamespacedKey pinnedPlanIdKey;
+    private final NamespacedKey webCartKey;
     private final Map<UUID, CachedProgress> hudProgressCache = new ConcurrentHashMap<>();
 
     private boolean featureEnabled;
+    private String webBaseUrl = "";
+    private boolean startupDriftChecked;
     private int cachedRegistrySize = -1;
     private List<IndexedItem> indexedItems = List.of();
     private List<CategoryEntry> indexedCategories = List.of();
@@ -136,17 +140,61 @@ public final class MaterialPlannerManager {
         this.savedPlansKey = new NamespacedKey(plugin, "planner_saved_plans");
         this.searchHistoryKey = new NamespacedKey(plugin, "planner_search_history");
         this.pinnedPlanIdKey = new NamespacedKey(plugin, "planner_pinned_plan_id");
+        this.webCartKey = new NamespacedKey(plugin, "planner_web_cart");
         reload();
     }
 
     public void reload() {
         this.featureEnabled = plugin.getConfig().getBoolean("material-planner.enabled", true);
+        this.webBaseUrl = normalizeWebBaseUrl(plugin.getConfig().getString("material-planner.web-url", ""));
+        this.startupDriftChecked = false;
         this.cachedRegistrySize = -1;
         this.hudProgressCache.clear();
+        if (this.featureEnabled && !this.webBaseUrl.isEmpty() && plugin.isEnabled()) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (isWebExportEnabled() && !startupDriftChecked) {
+                    ensureIndexFresh();
+                }
+            }, 40L);
+        }
     }
 
     public boolean isFeatureEnabled() {
         return featureEnabled && Bukkit.getPluginManager().isPluginEnabled("Slimefun");
+    }
+
+    public boolean isWebExportEnabled() {
+        return isFeatureEnabled() && !webBaseUrl.isEmpty();
+    }
+
+    public String getWebBaseUrl() {
+        return webBaseUrl;
+    }
+
+    /**
+     * 正規化網頁圖鑑網址前綴：僅接受 http:// 或 https://，自動補齊結尾斜線；空值或非法網址一律回傳空字串（停用）。
+     */
+    public static String normalizeWebBaseUrl(@Nullable String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) {
+            return "";
+        }
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        if (!lower.startsWith("https://") && !lower.startsWith("http://")) {
+            return "";
+        }
+        int hashIdx = trimmed.indexOf('#');
+        if (hashIdx >= 0) {
+            trimmed = trimmed.substring(0, hashIdx);
+        }
+        int queryIdx = trimmed.indexOf('?');
+        if (queryIdx >= 0) {
+            trimmed = trimmed.substring(0, queryIdx);
+        }
+        return trimmed.endsWith("/") ? trimmed : trimmed + "/";
     }
 
     /**
@@ -160,6 +208,10 @@ public final class MaterialPlannerManager {
         }
         List<SlimefunItem> all = Slimefun.getRegistry().getAllSlimefunItems();
         if (all.size() == cachedRegistrySize && !indexedItems.isEmpty()) {
+            if (isWebExportEnabled() && !startupDriftChecked) {
+                startupDriftChecked = true;
+                PlannerWebExporter.warnIfCatalogIdsDrifted(plugin, indexedItems);
+            }
             return;
         }
 
@@ -215,6 +267,10 @@ public final class MaterialPlannerManager {
         this.indexedItems = Collections.unmodifiableList(items);
         this.indexedCategories = Collections.unmodifiableList(categories);
         this.cachedRegistrySize = all.size();
+        if (isWebExportEnabled() && !startupDriftChecked) {
+            startupDriftChecked = true;
+            PlannerWebExporter.warnIfCatalogIdsDrifted(plugin, this.indexedItems);
+        }
     }
 
     private static ItemStack resolveGroupIconFallback(ItemGroup group, List<IndexedItem> groupItems) {
@@ -787,5 +843,150 @@ public final class MaterialPlannerManager {
                     .append(p.savedAtMs());
         }
         pdc.set(savedPlansKey, PersistentDataType.STRING, sb.toString());
+    }
+
+    // ==================== 網頁規劃購物車（PDC 保存，上限 12 項，Java 與基岩共用） ====================
+
+    public List<PlannerModels.WebCartEntry> getWebCart(Player player) {
+        if (player == null) {
+            return List.of();
+        }
+        String raw = player.getPersistentDataContainer().get(webCartKey, PersistentDataType.STRING);
+        return parseWebCartRaw(raw);
+    }
+
+    public Optional<PlannerModels.WebCartEntry> findWebCartEntry(Player player, String targetId) {
+        if (player == null || targetId == null || targetId.isBlank()) {
+            return Optional.empty();
+        }
+        for (PlannerModels.WebCartEntry entry : getWebCart(player)) {
+            if (entry.targetId().equalsIgnoreCase(targetId)) {
+                return Optional.of(entry);
+            }
+        }
+        return Optional.empty();
+    }
+
+    public PlannerModels.CartUpsertResult upsertWebCartItem(
+            Player player,
+            String targetId,
+            int amount,
+            PlannerModels.PlanMode mode
+    ) {
+        if (player == null || targetId == null || targetId.isBlank()) {
+            return PlannerModels.CartUpsertResult.INVALID;
+        }
+        List<PlannerModels.WebCartEntry> cart = new ArrayList<>(getWebCart(player));
+        PlannerModels.CartUpsertResult result = applyWebCartUpsert(
+                cart, targetId, amount, mode, System.currentTimeMillis()
+        );
+        if (result == PlannerModels.CartUpsertResult.ADDED || result == PlannerModels.CartUpsertResult.UPDATED) {
+            writeWebCart(player, cart);
+        }
+        return result;
+    }
+
+    public boolean removeWebCartItem(Player player, String targetId) {
+        if (player == null || targetId == null || targetId.isBlank()) {
+            return false;
+        }
+        List<PlannerModels.WebCartEntry> cart = new ArrayList<>(getWebCart(player));
+        boolean removed = cart.removeIf(e -> e.targetId().equalsIgnoreCase(targetId));
+        if (removed) {
+            writeWebCart(player, cart);
+        }
+        return removed;
+    }
+
+    public void clearWebCart(Player player) {
+        if (player == null) {
+            return;
+        }
+        player.getPersistentDataContainer().remove(webCartKey);
+    }
+
+    static PlannerModels.CartUpsertResult applyWebCartUpsert(
+            List<PlannerModels.WebCartEntry> mutableCart,
+            String targetId,
+            int amount,
+            PlannerModels.PlanMode mode,
+            long nowMs
+    ) {
+        if (mutableCart == null || targetId == null || targetId.isBlank()) {
+            return PlannerModels.CartUpsertResult.INVALID;
+        }
+        String cleanId = targetId.replace("|", "").replace("\n", "").replace("\r", "").trim();
+        if (cleanId.isEmpty()) {
+            return PlannerModels.CartUpsertResult.INVALID;
+        }
+        int safeAmount = Math.clamp(amount, RecipeCalculator.MIN_TARGET_AMOUNT, RecipeCalculator.MAX_TARGET_AMOUNT);
+        PlannerModels.PlanMode safeMode = mode != null ? mode : PlannerModels.PlanMode.BASE;
+
+        for (int i = 0; i < mutableCart.size(); i++) {
+            if (mutableCart.get(i).targetId().equalsIgnoreCase(cleanId)) {
+                mutableCart.remove(i);
+                mutableCart.add(0, new PlannerModels.WebCartEntry(cleanId, safeAmount, safeMode, nowMs));
+                return PlannerModels.CartUpsertResult.UPDATED;
+            }
+        }
+        if (mutableCart.size() >= MAX_WEB_CART_ITEMS) {
+            return PlannerModels.CartUpsertResult.FULL;
+        }
+        mutableCart.add(0, new PlannerModels.WebCartEntry(cleanId, safeAmount, safeMode, nowMs));
+        return PlannerModels.CartUpsertResult.ADDED;
+    }
+
+    static List<PlannerModels.WebCartEntry> parseWebCartRaw(@Nullable String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        List<PlannerModels.WebCartEntry> out = new ArrayList<>();
+        for (String line : raw.split("\n")) {
+            if (out.size() >= MAX_WEB_CART_ITEMS) {
+                break;
+            }
+            String[] parts = line.split("\\|");
+            if (parts.length < 4) {
+                continue;
+            }
+            try {
+                String targetId = parts[0].trim();
+                if (targetId.isEmpty()) {
+                    continue;
+                }
+                int amount = Math.clamp(Integer.parseInt(parts[1]), RecipeCalculator.MIN_TARGET_AMOUNT, RecipeCalculator.MAX_TARGET_AMOUNT);
+                PlannerModels.PlanMode mode = "DIRECT".equalsIgnoreCase(parts[2])
+                        ? PlannerModels.PlanMode.DIRECT
+                        : PlannerModels.PlanMode.BASE;
+                long addedAt = Long.parseLong(parts[3]);
+                out.add(new PlannerModels.WebCartEntry(targetId, amount, mode, addedAt));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return out;
+    }
+
+    static String serializeWebCart(List<PlannerModels.WebCartEntry> entries) {
+        if (entries == null || entries.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (PlannerModels.WebCartEntry e : entries) {
+            if (!sb.isEmpty()) sb.append('\n');
+            sb.append(e.targetId()).append('|')
+                    .append(e.targetAmount()).append('|')
+                    .append(e.mode().name()).append('|')
+                    .append(e.addedAtMs());
+        }
+        return sb.toString();
+    }
+
+    private void writeWebCart(Player player, List<PlannerModels.WebCartEntry> entries) {
+        PersistentDataContainer pdc = player.getPersistentDataContainer();
+        if (entries.isEmpty()) {
+            pdc.remove(webCartKey);
+            return;
+        }
+        pdc.set(webCartKey, PersistentDataType.STRING, serializeWebCart(entries));
     }
 }

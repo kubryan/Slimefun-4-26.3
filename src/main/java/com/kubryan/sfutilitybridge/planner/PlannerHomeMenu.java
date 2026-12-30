@@ -39,11 +39,12 @@ public class PlannerHomeMenu extends BaseMenu {
 
         List<String> history = planner.getSearchHistory(viewer);
         List<PlannerModels.SavedPlan> savedPlans = planner.getSavedPlans(viewer);
+        boolean webEnabled = planner.isWebExportEnabled();
 
         registerButton(
                 null,
                 "search",
-                11,
+                webEnabled ? 10 : 11,
                 Material.COMPASS,
                 "&b&l搜尋 Slimefun 物品",
                 List.of(
@@ -57,7 +58,7 @@ public class PlannerHomeMenu extends BaseMenu {
         registerButton(
                 null,
                 "browse-categories",
-                13,
+                webEnabled ? 12 : 13,
                 Material.BOOKSHELF,
                 "&a&l依 Slimefun 分類瀏覽",
                 List.of(
@@ -71,7 +72,7 @@ public class PlannerHomeMenu extends BaseMenu {
         registerButton(
                 null,
                 "search-history",
-                15,
+                webEnabled ? 14 : 15,
                 Material.CLOCK,
                 "&e&l搜尋歷史紀錄 &7(" + history.size() + "/" + MaterialPlannerManager.MAX_SEARCH_HISTORY + ")",
                 List.of(
@@ -81,6 +82,44 @@ public class PlannerHomeMenu extends BaseMenu {
                         "&e▸ 點擊檢視搜尋歷史"
                 )
         );
+
+        if (webEnabled) {
+            List<PlannerModels.WebCartEntry> cart = planner.getWebCart(viewer);
+            ItemStack cartIcon = new ItemStack(Material.CHEST_MINECART);
+            ItemMeta cartMeta = cartIcon.getItemMeta();
+            if (cartMeta != null) {
+                cartMeta.displayName(colorizeItemText(
+                        "&b&l🛒 網頁規劃購物車 &7(" + cart.size() + "/" + MaterialPlannerManager.MAX_WEB_CART_ITEMS + ")"
+                ));
+                List<Component> lore = new ArrayList<>();
+                lore.add(colorizeItemText("&7累積多個物品後一鍵跳出網頁圖鑑連結"));
+                lore.add(colorizeItemText("&7於瀏覽器自動記錄清單與研究解鎖狀態"));
+                if (!cart.isEmpty()) {
+                    lore.add(Component.empty());
+                    lore.add(colorizeItemText("&f目前購物車內品項："));
+                    int shown = 0;
+                    for (PlannerModels.WebCartEntry e : cart) {
+                        if (shown++ >= 5) {
+                            lore.add(colorizeItemText("&8…及其他 " + (cart.size() - 5) + " 項"));
+                            break;
+                        }
+                        SlimefunItem sf = SlimefunItem.getById(e.targetId());
+                        String name = sf != null ? MaterialKey.stripColors(sf.getItemName()) : e.targetId();
+                        lore.add(colorizeItemText("&7▪ &f" + name + " &e×" + e.targetAmount()));
+                    }
+                }
+                lore.add(Component.empty());
+                lore.add(colorizeItemText("&e▸ 點擊檢視購物車、移除或產生網頁連結"));
+                cartMeta.lore(lore);
+                cartMeta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+                if (!cart.isEmpty()) {
+                    cartMeta.setEnchantmentGlintOverride(true);
+                }
+                cartIcon.setItemMeta(cartMeta);
+            }
+            inventory.setItem(16, cartIcon);
+            slotActions.put(16, "web-cart");
+        }
 
         // 已保存的材料規劃（最多 16 筆，配置於第 3、4 排中間）
         int[] planSlots = {
@@ -217,6 +256,14 @@ public class PlannerHomeMenu extends BaseMenu {
             case "search-history" -> {
                 playClickSound(viewer);
                 PlannerBrowseMenu.openSearchHistory(plugin, viewer);
+            }
+            case "web-cart" -> {
+                if (!planner.isWebExportEnabled()) {
+                    playErrorSound(viewer);
+                    return;
+                }
+                playClickSound(viewer);
+                new PlannerWebCartMenu(plugin, viewer).open();
             }
             case "back-main" -> {
                 playClickSound(viewer);

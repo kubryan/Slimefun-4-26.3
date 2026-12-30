@@ -87,4 +87,18 @@ public final class PlannerModels {
             PlanMode mode,
             long savedAtMs
     ) {}
+
+    public record WebCartEntry(
+            String targetId,
+            int targetAmount,
+            PlanMode mode,
+            long addedAtMs
+    ) {}
+
+    public enum CartUpsertResult {
+        ADDED,
+        UPDATED,
+        FULL,
+        INVALID
+    }
 }

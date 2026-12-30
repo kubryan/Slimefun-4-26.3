@@ -1,5 +1,6 @@
 import catalog from './data/catalog.json';
 import { resolveTextureSrc } from './lib/format.js';
+import { decodePlannerPayload } from './lib/plannerBridge.js';
 import { RecipePlannerEngine } from './lib/recipeCalculator.js';
 import { createItemsView, renderItemDetailContent } from './views/itemsView.js';
 import { createPlannerView } from './views/plannerView.js';
@@ -22,7 +23,7 @@ function showToast(message) {
     el.style.opacity = '0';
     el.style.transition = 'opacity 180ms ease';
     setTimeout(() => el.remove(), 200);
-  }, 2400);
+  }, 2800);
 }
 
 // ==================== Vintage Parchment (Default) / Dark Walnut Toggle ====================
@@ -88,7 +89,7 @@ const VIEW_META = {
   },
   planner: {
     heading: '製作材料規劃器（RecipeCalculator）',
-    subtitle: '與伺服器內指令共用同一套拆解規則：支援基礎／直接模式、批次餘數重用、等價材料互通，以及背包已有中間產物自動扣除。',
+    subtitle: '與伺服器內指令共用同一套拆解規則：支援基礎／直接模式、批次餘數重用、等價材料互通、遊戲購物車連結匯入與研究解鎖標記。',
   },
   fishing: {
     heading: '生態釣魚圖鑑與資源包材質庫',
@@ -138,6 +139,9 @@ const sharedCtx = {
   catalog,
   engine,
   showToast,
+  openCustomDialog(spec) {
+    showDetailDialog(spec);
+  },
   switchView(viewName) {
     switchView(viewName);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -209,11 +213,28 @@ document.getElementById('brand-home')?.addEventListener('click', (e) => {
   switchView('items');
 });
 
-// Initial route from URL hash
-function applyHashRoute() {
+// Initial route from URL hash (supports #planner?p=... game cart bridge & #planner?item=...&qty=...)
+async function applyHashRoute() {
   const raw = window.location.hash.replace(/^#/, '');
   const [view, qs] = raw.split('?');
   const params = new URLSearchParams(qs || '');
+
+  if (view === 'planner' && params.get('p')) {
+    const encoded = params.get('p');
+    switchView('planner', false);
+    // 立刻清理 Hash 參數，避免重整（F5）時重複跳出匯入確認視窗
+    history.replaceState(null, '', '#planner');
+    try {
+      const decoded = await decodePlannerPayload(encoded);
+      plannerCtrl.handleGameImport(decoded);
+    } catch (err) {
+      const msg = err?.message || '連結格式損毀或瀏覽器無法解壓此連結';
+      plannerCtrl.showImportError(msg);
+      showToast(`無法匯入遊戲連結：${msg}`);
+    }
+    return;
+  }
+
   if (view === 'planner' && params.get('item')) {
     plannerCtrl.selectTarget(params.get('item'), Number(params.get('qty')) || 1);
   }

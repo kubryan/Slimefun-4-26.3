@@ -1804,7 +1804,13 @@ function main() {
   fs.mkdirSync(path.dirname(OUT_DATA_FILE), { recursive: true });
   fs.writeFileSync(OUT_DATA_FILE, JSON.stringify(catalog, null, 2), 'utf8');
 
+  const catalogIdsPath = path.join(RESOURCES_ROOT, 'planner-web-catalog-ids.txt');
+  const sortedCatalogIds = [...new Set(items.map((i) => String(i.id || '').trim().toUpperCase()).filter(Boolean))].sort();
+  fs.mkdirSync(path.dirname(catalogIdsPath), { recursive: true });
+  fs.writeFileSync(catalogIdsPath, `${sortedCatalogIds.join('\n')}\n`, 'utf8');
+
   console.log('✓ SFUtilityBridge catalog extracted successfully!');
+  console.log(`✓ Synced ${sortedCatalogIds.length} catalog IDs -> src/main/resources/planner-web-catalog-ids.txt`);
   console.log('  Stats:', JSON.stringify(catalog.stats, null, 2));
   if (unknownTokens.length) {
     console.warn('! Unknown recipe tokens:', unknownTokens);

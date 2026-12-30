@@ -6,7 +6,8 @@ import {
   formatStacks,
   renderItemSlotHtml,
 } from '../lib/format.js';
-import { MAX_TARGET_AMOUNT, MIN_TARGET_AMOUNT, makeKey } from '../lib/recipeCalculator.js';
+import { MAX_SAVED_PLANS, computeImportPlanDiff } from '../lib/plannerBridge.js';
+import { MAX_TARGET_AMOUNT, MIN_TARGET_AMOUNT, makeKey, parseKey } from '../lib/recipeCalculator.js';
 
 const STORAGE_KEY_PLANS = 'sfu_saved_plans_v1';
 const STORAGE_KEY_INV = 'sfu_virtual_inventory_v1';
@@ -22,8 +23,35 @@ const QUICK_PICKS = [
   'SFU_CABLEWAY_STATION',
 ];
 
+function renderResearchBadge(status, { compact = false } = {}) {
+  if (status === 'UNLOCKED') {
+    return `<span class="badge badge-ok" title="玩家於遊戲內已解鎖此 Slimefun 研究">${compact ? '✔ 已解鎖' : '✔ 已解鎖研究'}</span>`;
+  }
+  if (status === 'LOCKED') {
+    return `<span class="badge badge-locked" title="玩家於遊戲內尚未解鎖此 Slimefun 研究，需先累積經驗解鎖">${compact ? '✖ 未解鎖' : '✖ 未解鎖研究'}</span>`;
+  }
+  if (status === 'NONE' && !compact) {
+    return `<span class="badge" title="此物品無研究需求">○ 無研究需求</span>`;
+  }
+  return '';
+}
+
+function formatSyncTime(ms) {
+  if (!ms || Number.isNaN(Number(ms))) return '';
+  try {
+    return new Date(ms).toLocaleString('zh-TW', {
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
+
 export function createPlannerView(container, ctx) {
-  const { catalog, engine, openItemDialog, showToast, onSavedPlansChanged } = ctx;
+  const { catalog, engine, openItemDialog, openCustomDialog, showToast, onSavedPlansChanged } = ctx;
 
   const craftableItems = engine.getCraftableItems();
 
@@ -54,6 +82,9 @@ export function createPlannerView(container, ctx) {
     invSearchQuery: '',
     inventory: loadJson(STORAGE_KEY_INV, {}),
     savedPlans: loadJson(STORAGE_KEY_PLANS, []),
+    activePlanId: null,
+    activeGameMeta: null,
+    importError: null,
   };
 
   onSavedPlansChanged?.(state.savedPlans.length);
@@ -132,7 +163,7 @@ export function createPlannerView(container, ctx) {
 
         <div class="panel-card">
           <div class="panel-title">
-            <span>已儲存規劃（SavedPlan）</span>
+            <span>已儲存規劃（${MAX_SAVED_PLANS} 筆上限）</span>
             <button type="button" class="btn btn-sm btn-primary" id="planner-save-plan">＋ 儲存目前規劃</button>
           </div>
           <div id="planner-saved-list" style="display:flex; flex-direction:column; gap:6px;"></div>
@@ -168,6 +199,47 @@ export function createPlannerView(container, ctx) {
       sub: `VANILLA:${id}`,
     })),
   ];
+
+  function isSnapshotOnlyActive() {
+    return !engine.getItem(state.targetId) && Boolean(state.activeGameMeta?.snapshot);
+  }
+
+  function resolvePlanDisplayName(plan) {
+    const item = engine.getItem(plan.targetId);
+    return item?.name || plan.targetName || plan.targetId;
+  }
+
+  function loadSavedPlan(plan) {
+    if (!plan) return;
+    state.targetId = plan.targetId;
+    state.amount = Math.max(
+      MIN_TARGET_AMOUNT,
+      Math.min(MAX_TARGET_AMOUNT, Math.floor(Number(plan.targetAmount) || 1))
+    );
+    state.mode = plan.mode === 'DIRECT' ? 'DIRECT' : 'BASE';
+    state.activePlanId = plan.planId;
+    state.activeGameMeta =
+      plan.source === 'game'
+        ? {
+            playerName: plan.playerName || 'Player',
+            exportedAtMs: plan.savedAtMs || Date.now(),
+            researchStatus: plan.researchStatus || 'NONE',
+            materialResearch: plan.materialResearch || {},
+            targetName: plan.targetName || null,
+            targetMaterial: plan.targetMaterial || null,
+            snapshot: plan.snapshot || null,
+          }
+        : null;
+    if (!engine.getItem(state.targetId)) {
+      state.resultTab = 'list';
+    }
+    renderAll();
+  }
+
+  function clearGameBinding() {
+    state.activePlanId = null;
+    state.activeGameMeta = null;
+  }
 
   function renderQuickPicks() {
     quickPicksEl.innerHTML = QUICK_PICKS.map((id) => engine.getItem(id))
@@ -225,20 +297,28 @@ export function createPlannerView(container, ctx) {
   function renderSavedPlans() {
     onSavedPlansChanged?.(state.savedPlans.length);
     if (state.savedPlans.length === 0) {
-      savedList.innerHTML = `<div style="font-size:0.8rem; color:var(--ink-muted); text-align:center; padding:8px 0;">尚未儲存任何規劃</div>`;
+      savedList.innerHTML = `<div style="font-size:0.8rem; color:var(--ink-muted); text-align:center; padding:8px 0;">尚未儲存任何規劃（也可從遊戲內購物車產生連結匯入）</div>`;
       return;
     }
     savedList.innerHTML = state.savedPlans
       .map((p) => {
-        const item = engine.getItem(p.targetId);
-        const name = item?.name || p.targetId;
+        const inCatalog = Boolean(engine.getItem(p.targetId));
+        const name = resolvePlanDisplayName(p);
+        const isActive = p.planId === state.activePlanId;
+        const isGame = p.source === 'game';
+        const rsBadge = isGame ? renderResearchBadge(p.researchStatus, { compact: true }) : '';
         return `
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 9px; background:var(--bg-surface-2); border-radius:6px; font-size:0.83rem;">
+          <div class="saved-plan-row ${isActive ? 'is-active' : ''}">
             <button type="button" class="btn-ghost" data-load-plan="${escapeHtml(p.planId)}" style="border:0; background:transparent; text-align:left; cursor:pointer; color:inherit; padding:0; flex:1; min-width:0; font-family:inherit;">
               <div style="font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(name)}</div>
-              <div class="mono" style="font-size:0.74rem; color:var(--ink-muted);">×${p.targetAmount} · ${p.mode === 'BASE' ? '基礎材料' : '直接材料'}</div>
+              <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-top:3px;">
+                <span class="mono" style="font-size:0.73rem; color:var(--ink-muted);">×${formatNumber(p.targetAmount)} · ${p.mode === 'BASE' ? '基礎材料' : '直接材料'}</span>
+                ${isGame ? `<span class="badge badge-gold">🎮 ${escapeHtml(p.playerName || '玩家')}</span>` : ''}
+                ${rsBadge}
+                ${!inCatalog ? `<span class="badge badge-snapshot">擴充快照</span>` : ''}
+              </div>
             </button>
-            <button type="button" class="btn btn-sm btn-ghost" data-del-plan="${escapeHtml(p.planId)}" aria-label="刪除規劃" style="padding:0 6px;">✕</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-del-plan="${escapeHtml(p.planId)}" aria-label="刪除規劃 ${escapeHtml(name)}" style="padding:0 6px;">✕</button>
           </div>`;
       })
       .join('');
@@ -283,21 +363,36 @@ export function createPlannerView(container, ctx) {
     `;
   }
 
-  function buildMarkdownChecklist(result) {
+  function buildMarkdownChecklist(result, gameMeta) {
     const lines = [
       `# SFUtilityBridge 配方規劃：${result.targetName} ×${result.targetAmount}`,
       `- 模式：${result.mode === 'BASE' ? '基礎材料（遞迴拆解）' : '直接材料（第一層）'}`,
-      `- 需製作批次：${result.rootBatches} 批（單批產出 ×${result.outputAmount}）`,
+    ];
+    if (gameMeta?.playerName) {
+      const rsText =
+        gameMeta.researchStatus === 'UNLOCKED'
+          ? '已解鎖研究'
+          : gameMeta.researchStatus === 'LOCKED'
+            ? '未解鎖研究'
+            : '無研究需求';
+      lines.push(`- 玩家：${gameMeta.playerName}（研究狀態：${rsText}）`);
+    }
+    if (result.isSnapshot) {
+      lines.push('- 來源：伺服器第三方擴充即時拆解快照');
+    } else {
+      lines.push(`- 需製作批次：${result.rootBatches} 批（單批產出 ×${result.outputAmount}）`);
+    }
+    lines.push(
       '',
       '## 材料採購清單',
-      ...result.materials.map(
-        (m) =>
-          `- [${m.missing === 0 ? 'x' : ' '}] **${m.name}** (\`${m.token}\`)：需求 ${m.required} / 已有 ${m.owned} / 尚缺 **${m.missing}**（${formatStacks(m.missing)}）${
-            m.unresolvable ? ` _[${m.unresolvableReason}]_` : ''
-          }`
-      ),
-    ];
-    if (result.deductedIntermediates.length) {
+      ...result.materials.map((m) => {
+        const rsNote = m.researchStatus === 'LOCKED' ? ' **[未解鎖研究]**' : '';
+        return `- [${m.missing === 0 ? 'x' : ' '}] **${m.name}** (\`${m.token}\`)：需求 ${m.required} / 已有 ${m.owned} / 尚缺 **${m.missing}**（${formatStacks(m.missing)}）${rsNote}${
+          m.unresolvable ? ` _[${m.unresolvableReason}]_` : ''
+        }`;
+      })
+    );
+    if (result.deductedIntermediates?.length) {
       lines.push('', '## 已智慧扣除中間產物');
       for (const d of result.deductedIntermediates) {
         lines.push(`- ${d.name} ×${d.amount}`);
@@ -306,14 +401,107 @@ export function createPlannerView(container, ctx) {
     return lines.join('\n');
   }
 
-  function renderWorkspace() {
-    const target = engine.getItem(state.targetId);
-    const result = engine.calculate(state.targetId, state.amount, state.mode, state.inventory, {
-      useEquivalence: state.useEquivalence,
+  function computeSnapshotOwned(token) {
+    const eqTokens = engine.getEquivalentTokens(token, state.useEquivalence);
+    let owned = 0;
+    for (const tok of eqTokens) {
+      owned += Math.max(0, Math.floor(Number(state.inventory[tok]) || 0));
+    }
+    return owned;
+  }
+
+  function buildSnapshotResult(meta) {
+    const snap = meta.snapshot;
+    const materials = (snap?.materials || []).map((row) => {
+      const { kind, id } = parseKey(row.token);
+      const desc = engine.describeToken(row.token);
+      const owned = computeSnapshotOwned(row.token);
+      const missing = Math.max(0, row.required - owned);
+      return {
+        token: row.token,
+        kind,
+        id,
+        name: desc.kind === 'SF' && engine.getItem(id) ? desc.name : row.name || desc.name,
+        material: desc.material || (kind === 'VANILLA' ? id : null),
+        texture: desc.texture || null,
+        required: row.required,
+        owned,
+        missing,
+        unresolvable: Boolean(row.unresolvable),
+        unresolvableReason: row.unresolvableReason || '',
+        researchStatus: row.researchStatus || 'NONE',
+        equivalents: [],
+      };
     });
 
+    return {
+      isSnapshot: true,
+      targetId: state.targetId,
+      targetName: meta.targetName || state.targetId,
+      targetAmount: state.amount,
+      mode: state.mode,
+      targetUnresolvable: Boolean(snap?.unresolvableReason) && materials.length === 0,
+      targetUnresolvableReason: snap?.unresolvableReason || '',
+      truncated: Boolean(snap?.truncated),
+      materials,
+      deductedIntermediates: [],
+      surplusOutputs: [],
+    };
+  }
+
+  function renderImportErrorBanner() {
+    if (!state.importError) return '';
+    return `
+      <div class="import-error-banner" role="alert">
+        <div>
+          <strong>無法匯入遊戲規劃連結：</strong>${escapeHtml(state.importError)}
+          <span style="color:var(--ink-muted);">（原有儲存清單未受影響；請確認連結未遭截斷，或減少擴充品項後重新產生）</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-ghost" id="planner-dismiss-import-err" aria-label="關閉錯誤訊息">✕</button>
+      </div>
+    `;
+  }
+
+  function renderGameMetaBar(meta, { isSnapshot = false } = {}) {
+    if (!meta) return '';
+    const syncTime = formatSyncTime(meta.exportedAtMs);
+    return `
+      <div class="game-meta-bar">
+        <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+          <span>🎮 來自遊戲玩家：<strong>${escapeHtml(meta.playerName)}</strong></span>
+          ${syncTime ? `<span class="mono" style="font-size:0.75rem; color:var(--ink-muted);">同步於 ${escapeHtml(syncTime)}</span>` : ''}
+          ${isSnapshot ? `<span class="badge badge-snapshot">第三方擴充快照</span>` : ''}
+        </div>
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          ${renderResearchBadge(meta.researchStatus)}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderWorkspace() {
+    const target = engine.getItem(state.targetId);
+    const meta = state.activeGameMeta;
+    const snapshotMode = !target && Boolean(meta?.snapshot);
+
+    const result = snapshotMode
+      ? buildSnapshotResult(meta)
+      : engine.calculate(state.targetId, state.amount, state.mode, state.inventory, {
+          useEquivalence: state.useEquivalence,
+        });
+
+    const errBanner = renderImportErrorBanner();
+
     if (result.targetUnresolvable) {
-      workspace.innerHTML = `<div class="empty-state">${escapeHtml(result.targetUnresolvableReason)}</div>`;
+      workspace.innerHTML = `
+        ${errBanner}
+        ${renderGameMetaBar(meta, { isSnapshot: snapshotMode })}
+        <div class="empty-state">${escapeHtml(result.targetUnresolvableReason)}</div>
+      `;
+      workspace.querySelector('#planner-dismiss-import-err')?.addEventListener('click', () => {
+        state.importError = null;
+        renderWorkspace();
+      });
       return;
     }
 
@@ -323,82 +511,104 @@ export function createPlannerView(container, ctx) {
     const pct = totalRequiredUnits > 0 ? Math.round((totalOwnedUnits / totalRequiredUnits) * 100) : 100;
     const unresolvableCount = result.materials.filter((m) => m.unresolvable).length;
 
+    const getMaterialResearchStatus = (m) => {
+      if (snapshotMode) return m.researchStatus || 'NONE';
+      if (!meta?.materialResearch) return 'NONE';
+      return meta.materialResearch[m.token] || 'NONE';
+    };
+
+    const effectiveTab = snapshotMode ? 'list' : state.resultTab;
     let tabBodyHtml = '';
-    if (state.resultTab === 'list') {
-      tabBodyHtml = `
-        <div class="data-table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>材料名稱</th>
-                <th style="text-align:right;">需求量</th>
-                <th style="text-align:right;">背包已有</th>
-                <th style="text-align:right;">尚缺數量</th>
-                <th>換算組數</th>
-                <th>狀態／備註</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${result.materials
-                .map((m) => {
-                  const directOwned = Number(state.inventory[m.token] || 0);
-                  const isDone = m.missing === 0;
-                  const canInspect = m.kind === 'SF' && Boolean(engine.getItem(m.id));
-                  return `
-                    <tr class="${isDone ? 'is-done' : ''}">
-                      <td>
-                        <div style="display:flex; align-items:center; gap:9px;">
-                          ${renderItemSlotHtml({
-                            texture: m.texture,
-                            material: m.material,
-                            name: m.name,
-                            slotClass: 'item-slot',
-                          })}
-                          <div>
-                            <div style="font-weight:600; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                              ${
-                                canInspect
-                                  ? `<button type="button" class="btn-ghost" data-inspect-sf="${escapeHtml(m.id)}" style="border:0; background:transparent; padding:0; font:inherit; font-weight:600; color:var(--accent-teal); cursor:pointer; text-align:left;">${escapeHtml(m.name)}</button>`
-                                  : `<span>${escapeHtml(m.name)}</span>`
-                              }
-                              ${m.kind === 'VANILLA' ? `<span class="badge">原版</span>` : `<span class="badge badge-teal">SF</span>`}
+
+    if (effectiveTab === 'list') {
+      if (result.materials.length === 0) {
+        tabBodyHtml = `
+          <div class="empty-state">
+            ${
+              result.truncated
+                ? '此第三方擴充快照因網址長度上限已精簡省略材料明細，僅保留目標名稱、數量與研究狀態；建議減少單次購物車內的擴充品項數量後重新產生連結。'
+                : '無額外需求材料（或已全部由背包滿足）。'
+            }
+          </div>
+        `;
+      } else {
+        tabBodyHtml = `
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>材料名稱</th>
+                  <th style="text-align:right;">需求量</th>
+                  <th style="text-align:right;">背包已有</th>
+                  <th style="text-align:right;">尚缺數量</th>
+                  <th>換算組數</th>
+                  <th>狀態／備註</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${result.materials
+                  .map((m) => {
+                    const directOwned = Number(state.inventory[m.token] || 0);
+                    const isDone = m.missing === 0;
+                    const canInspect = m.kind === 'SF' && Boolean(engine.getItem(m.id));
+                    const mResearch = getMaterialResearchStatus(m);
+                    return `
+                      <tr class="${isDone ? 'is-done' : ''}">
+                        <td>
+                          <div style="display:flex; align-items:center; gap:9px;">
+                            ${renderItemSlotHtml({
+                              texture: m.texture,
+                              material: m.material,
+                              name: m.name,
+                              slotClass: 'item-slot',
+                            })}
+                            <div>
+                              <div style="font-weight:600; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                ${
+                                  canInspect
+                                    ? `<button type="button" class="btn-ghost" data-inspect-sf="${escapeHtml(m.id)}" style="border:0; background:transparent; padding:0; font:inherit; font-weight:600; color:var(--accent-teal); cursor:pointer; text-align:left;">${escapeHtml(m.name)}</button>`
+                                    : `<span>${escapeHtml(m.name)}</span>`
+                                }
+                                ${m.kind === 'VANILLA' ? `<span class="badge">原版</span>` : `<span class="badge badge-teal">SF</span>`}
+                              </div>
+                              <div class="mono" style="font-size:0.71rem; color:var(--ink-muted);">${escapeHtml(m.token)}</div>
                             </div>
-                            <div class="mono" style="font-size:0.71rem; color:var(--ink-muted);">${escapeHtml(m.token)}</div>
                           </div>
-                        </div>
-                      </td>
-                      <td class="mono" style="text-align:right; font-weight:600;">${formatNumber(m.required)}</td>
-                      <td style="text-align:right;">
-                        <div style="display:inline-flex; align-items:center; gap:4px;">
-                          <input type="number" class="owned-input" min="0" max="999999" value="${directOwned}" data-row-inv="${escapeHtml(m.token)}" aria-label="${escapeHtml(m.name)} 已有數量">
-                          <button type="button" class="btn btn-sm btn-ghost" data-row-fill="${escapeHtml(m.token)}" data-row-req="${m.required}" title="${isDone ? '重設為 0' : '標記為已全數備妥'}" style="padding:0 6px;">${isDone ? '↺' : '✓'}</button>
-                        </div>
-                      </td>
-                      <td class="mono" style="text-align:right; font-weight:700; color:${isDone ? 'var(--accent-ok)' : 'var(--accent-copper)'};">
-                        ${isDone ? '0' : formatNumber(m.missing)}
-                      </td>
-                      <td class="mono" style="font-size:0.8rem; color:var(--ink-secondary); white-space:nowrap;">
-                        ${isDone ? '—' : formatStacks(m.missing)}
-                      </td>
-                      <td>
-                        <div style="display:flex; gap:4px; flex-wrap:wrap;">
-                          ${isDone ? `<span class="badge badge-ok">✔ 已備妥</span>` : `<span class="badge badge-copper">尚缺</span>`}
-                          ${m.unresolvable ? `<span class="badge badge-warn" title="${escapeHtml(m.unresolvableReason)}">${escapeHtml(m.unresolvableReason)}</span>` : ''}
-                          ${
-                            m.equivalents.length
-                              ? `<span class="badge badge-gold" title="等價可折抵：${escapeHtml(m.equivalents.map((e) => e.name).join('、'))}">⇄ 等價互通</span>`
-                              : ''
-                          }
-                        </div>
-                      </td>
-                    </tr>`;
-                })
-                .join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
-    } else if (state.resultTab === 'tree') {
+                        </td>
+                        <td class="mono" style="text-align:right; font-weight:600;">${formatNumber(m.required)}</td>
+                        <td style="text-align:right;">
+                          <div style="display:inline-flex; align-items:center; gap:4px;">
+                            <input type="number" class="owned-input" min="0" max="999999" value="${directOwned}" data-row-inv="${escapeHtml(m.token)}" aria-label="${escapeHtml(m.name)} 已有數量">
+                            <button type="button" class="btn btn-sm btn-ghost" data-row-fill="${escapeHtml(m.token)}" data-row-req="${m.required}" title="${isDone ? '重設為 0' : '標記為已全數備妥'}" style="padding:0 6px;">${isDone ? '↺' : '✓'}</button>
+                          </div>
+                        </td>
+                        <td class="mono" style="text-align:right; font-weight:700; color:${isDone ? 'var(--accent-ok)' : 'var(--accent-copper)'};">
+                          ${isDone ? '0' : formatNumber(m.missing)}
+                        </td>
+                        <td class="mono" style="font-size:0.8rem; color:var(--ink-secondary); white-space:nowrap;">
+                          ${isDone ? '—' : formatStacks(m.missing)}
+                        </td>
+                        <td>
+                          <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                            ${isDone ? `<span class="badge badge-ok">✔ 已備妥</span>` : `<span class="badge badge-copper">尚缺</span>`}
+                            ${renderResearchBadge(mResearch, { compact: true })}
+                            ${m.unresolvable ? `<span class="badge badge-warn" title="${escapeHtml(m.unresolvableReason)}">${escapeHtml(m.unresolvableReason)}</span>` : ''}
+                            ${
+                              m.equivalents?.length
+                                ? `<span class="badge badge-gold" title="等價可折抵：${escapeHtml(m.equivalents.map((e) => e.name).join('、'))}">⇄ 等價互通</span>`
+                                : ''
+                            }
+                          </div>
+                        </td>
+                      </tr>`;
+                  })
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    } else if (effectiveTab === 'tree') {
       const tree = engine.buildRecipeTree(state.targetId, state.amount, 5);
       tabBodyHtml = `
         <p style="margin:0 0 10px; font-size:0.82rem; color:var(--ink-muted);">
@@ -451,13 +661,29 @@ export function createPlannerView(container, ctx) {
       `;
     }
 
+    const snapshotNoticeHtml = snapshotMode
+      ? `
+        <div class="snapshot-notice">
+          <span>📦</span>
+          <div>
+            <strong>第三方擴充物品快照</strong>：此物品未收錄於靜態圖鑑 233 項核心清單中，目前顯示由遊戲伺服器端 <code>RecipeCalculator</code> 預先拆解的結果。您仍可在下表輸入模擬「背包已有」與複製採購清單；若要修改目標數量或拆解模式，請回遊戲內調整後重新產生連結。
+            ${result.truncated ? '<br/><strong style="color:var(--accent-amber);">⚠ 注意：此快照因網址長度保護已經過精簡裁切。</strong>' : ''}
+          </div>
+        </div>
+      `
+      : '';
+
     workspace.innerHTML = `
+      ${errBanner}
       <div class="panel-card">
+        ${renderGameMetaBar(meta, { isSnapshot: snapshotMode })}
+        ${snapshotNoticeHtml}
+
         <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:14px;">
           <div style="display:flex; align-items:center; gap:12px;">
             ${renderItemSlotHtml({
-              texture: target?.texture,
-              material: target?.material,
+              texture: target?.texture || null,
+              material: target?.material || meta?.targetMaterial || null,
               name: result.targetName,
               amount: result.targetAmount,
               slotClass: 'fish-slot',
@@ -469,13 +695,18 @@ export function createPlannerView(container, ctx) {
                 <span class="badge">${result.mode === 'BASE' ? '基礎材料模式' : '直接材料模式'}</span>
               </div>
               <div style="font-size:0.82rem; color:var(--ink-muted); margin-top:4px;">
-                <span class="mono">${escapeHtml(result.targetId)}</span> · 需製作 <strong>${formatNumber(result.rootBatches)}</strong> 批（單批 ×${result.outputAmount}）· 共展開 ${result.wavesExecuted} 波次
+                <span class="mono">${escapeHtml(result.targetId)}</span>
+                ${
+                  snapshotMode
+                    ? ' · 伺服器即時拆解快照'
+                    : ` · 需製作 <strong>${formatNumber(result.rootBatches)}</strong> 批（單批 ×${result.outputAmount}）· 共展開 ${result.wavesExecuted} 波次`
+                }
               </div>
             </div>
           </div>
 
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm" id="planner-open-recipe">查看 3×3 配方</button>
+            ${target ? `<button type="button" class="btn btn-sm" id="planner-open-recipe">查看 3×3 配方</button>` : ''}
             <button type="button" class="btn btn-sm btn-copper" id="planner-copy-md">複製採購清單</button>
           </div>
         </div>
@@ -507,9 +738,15 @@ export function createPlannerView(container, ctx) {
       <div class="panel-card">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
           <div class="sub-tabs" style="margin:0;" id="planner-result-tabs">
-            <button type="button" class="sub-tab ${state.resultTab === 'list' ? 'is-active' : ''}" data-rtab="list">材料總表（${result.materials.length}）</button>
-            <button type="button" class="sub-tab ${state.resultTab === 'tree' ? 'is-active' : ''}" data-rtab="tree">配方拆解樹</button>
-            <button type="button" class="sub-tab ${state.resultTab === 'deductions' ? 'is-active' : ''}" data-rtab="deductions">智慧折抵與餘數（${result.deductedIntermediates.length + result.surplusOutputs.length}）</button>
+            <button type="button" class="sub-tab ${effectiveTab === 'list' ? 'is-active' : ''}" data-rtab="list">材料總表（${result.materials.length}）</button>
+            ${
+              snapshotMode
+                ? ''
+                : `
+                  <button type="button" class="sub-tab ${effectiveTab === 'tree' ? 'is-active' : ''}" data-rtab="tree">配方拆解樹</button>
+                  <button type="button" class="sub-tab ${effectiveTab === 'deductions' ? 'is-active' : ''}" data-rtab="deductions">智慧折抵與餘數（${result.deductedIntermediates.length + result.surplusOutputs.length}）</button>
+                `
+            }
           </div>
         </div>
 
@@ -518,9 +755,18 @@ export function createPlannerView(container, ctx) {
     `;
 
     // Wire workspace events
+    workspace.querySelector('#planner-dismiss-import-err')?.addEventListener('click', () => {
+      state.importError = null;
+      renderWorkspace();
+    });
+
     workspace.querySelector('#planner-open-recipe')?.addEventListener('click', () => openItemDialog(state.targetId));
     workspace.querySelector('#planner-copy-md')?.addEventListener('click', async () => {
-      const md = buildMarkdownChecklist(result);
+      const enriched = {
+        ...result,
+        materials: result.materials.map((m) => ({ ...m, researchStatus: getMaterialResearchStatus(m) })),
+      };
+      const md = buildMarkdownChecklist(enriched, meta);
       try {
         await navigator.clipboard.writeText(md);
         showToast('已複製 Markdown 採購清單至剪貼簿！');
@@ -567,16 +813,125 @@ export function createPlannerView(container, ctx) {
   }
 
   function renderAll() {
+    const snapLocked = isSnapshotOnlyActive();
     qtyInput.value = String(state.amount);
-    modeSwitch.querySelectorAll('.mode-option').forEach((b) =>
-      b.classList.toggle('is-active', b.dataset.mode === state.mode)
-    );
+    qtyInput.disabled = snapLocked;
+    container.querySelectorAll('[data-qty-delta], [data-qty-mul], [data-qty-set]').forEach((b) => {
+      b.disabled = snapLocked;
+    });
+    modeSwitch.querySelectorAll('.mode-option').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.mode === state.mode);
+      b.disabled = snapLocked;
+    });
     equivToggle.checked = state.useEquivalence;
     renderQuickPicks();
     renderPickerList();
     renderInventoryList();
     renderSavedPlans();
     renderWorkspace();
+  }
+
+  function handleGameImport(decoded) {
+    state.importError = null;
+    const diff = computeImportPlanDiff(state.savedPlans, decoded, MAX_SAVED_PLANS);
+
+    // 若原本無任何已儲存規劃 → 不跳確認窗直接匯入並顯示第 1 項
+    if (state.savedPlans.length === 0) {
+      state.savedPlans = diff.replacedPlans;
+      saveJson(STORAGE_KEY_PLANS, state.savedPlans);
+      loadSavedPlan(state.savedPlans[0]);
+      showToast(`已匯入來自 ${decoded.playerName} 的 ${diff.importedCount} 項遊戲規劃`);
+      return;
+    }
+
+    // 若已有儲存規劃 → 彈出原生 <dialog> 讓玩家選「合併加入」或「覆蓋取代」（含超限 16 筆淘汰明細預警）
+    const previewRowsHtml = diff.incomingEntries
+      .map((entry) => {
+        const inCatalog = Boolean(engine.getItem(entry.targetId));
+        const name = resolvePlanDisplayName(entry);
+        return `
+          <div class="import-preview-row">
+            <div style="font-weight:600; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+              ${escapeHtml(name)}
+              <span class="mono" style="color:var(--accent-teal);">×${formatNumber(entry.targetAmount)}</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+              <span class="badge">${entry.mode === 'BASE' ? '基礎材料' : '直接材料'}</span>
+              ${renderResearchBadge(entry.researchStatus, { compact: true })}
+              ${!inCatalog ? `<span class="badge badge-snapshot">擴充快照</span>` : ''}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const overflowWarningHtml =
+      diff.overflowCount > 0
+        ? `
+          <div class="import-warning-box" role="alert">
+            <strong>⚠ 合併後將超過 ${MAX_SAVED_PLANS} 筆上限（共 ${diff.mergedPlans.length + diff.overflowCount} 筆）</strong>：
+            若選擇「合併加入」，本次匯入的 ${diff.importedCount} 項會完整保留於最上方，並自動移除最舊的 <strong>${diff.overflowCount}</strong> 筆舊紀錄：
+            <ul>
+              ${diff.evictedPlans
+                .map(
+                  (ev) =>
+                    `<li>${escapeHtml(resolvePlanDisplayName(ev))} <span class="mono">×${formatNumber(ev.targetAmount)}</span>（${ev.mode === 'BASE' ? '基礎材料' : '直接材料'}）</li>`
+                )
+                .join('')}
+            </ul>
+          </div>
+        `
+        : '';
+
+    const syncTime = formatSyncTime(decoded.exportedAtMs);
+
+    openCustomDialog?.({
+      iconHtml: `<div class="item-slot" style="font-size:1.25rem;" aria-hidden="true">🛒</div>`,
+      title: `匯入遊戲配方規劃（共 ${diff.importedCount} 項）`,
+      subHtml: `來自遊戲玩家 <strong>${escapeHtml(decoded.playerName)}</strong>${syncTime ? ` · 同步於 ${escapeHtml(syncTime)}` : ''} · 網頁目前已有 ${state.savedPlans.length} 筆紀錄`,
+      bodyHtml: `
+        <p style="margin:0 0 10px; font-size:0.86rem; color:var(--ink-secondary);">
+          您目前在瀏覽器左側已有 <strong>${state.savedPlans.length}</strong> 筆已儲存規劃。請選擇如何處理這批來自遊戲的規劃項目：
+        </p>
+        <div class="import-preview-list" aria-label="本次匯入品項預覽">
+          ${previewRowsHtml}
+        </div>
+        ${overflowWarningHtml}
+        <div class="import-dialog-actions">
+          <button type="button" class="btn btn-ghost" id="import-cancel-btn">取消</button>
+          <button type="button" class="btn btn-copper" id="import-replace-btn">覆蓋取代（僅保留本次 ${diff.importedCount} 項）</button>
+          <button type="button" class="btn btn-primary" id="import-merge-btn">合併加入（新增 ${diff.addedCount}・更新 ${diff.updatedCount}）</button>
+        </div>
+      `,
+      wire(bodyEl, close) {
+        bodyEl.querySelector('#import-cancel-btn')?.addEventListener('click', () => {
+          close();
+          showToast('已取消匯入，保留原有規劃清單');
+        });
+        bodyEl.querySelector('#import-replace-btn')?.addEventListener('click', () => {
+          state.savedPlans = diff.replacedPlans;
+          saveJson(STORAGE_KEY_PLANS, state.savedPlans);
+          close();
+          loadSavedPlan(state.savedPlans[0]);
+          showToast(`已以 ${decoded.playerName} 的 ${diff.importedCount} 項規劃覆蓋取代原有清單`);
+        });
+        bodyEl.querySelector('#import-merge-btn')?.addEventListener('click', () => {
+          state.savedPlans = diff.mergedPlans;
+          saveJson(STORAGE_KEY_PLANS, state.savedPlans);
+          close();
+          loadSavedPlan(diff.incomingEntries[0] || state.savedPlans[0]);
+          if (diff.overflowCount > 0) {
+            showToast(
+              `已合併匯入 ${diff.importedCount} 項規劃（超過 ${MAX_SAVED_PLANS} 筆上限，已移除最舊的 ${diff.overflowCount} 筆舊紀錄）`
+            );
+          } else {
+            showToast(
+              `已合併匯入來自 ${decoded.playerName} 的 ${diff.importedCount} 項規劃（新增 ${diff.addedCount}、更新 ${diff.updatedCount}）`
+            );
+          }
+        });
+      },
+    });
   }
 
   // Bind control events
@@ -587,6 +942,7 @@ export function createPlannerView(container, ctx) {
   attachImeSafeEnter(pickerSearch, () => {
     const first = pickerList.querySelector('[data-pick-id]');
     if (first) {
+      clearGameBinding();
       state.targetId = first.dataset.pickId;
       renderAll();
     }
@@ -595,6 +951,7 @@ export function createPlannerView(container, ctx) {
   pickerList.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-pick-id]');
     if (!btn) return;
+    clearGameBinding();
     state.targetId = btn.dataset.pickId;
     renderAll();
   });
@@ -602,11 +959,13 @@ export function createPlannerView(container, ctx) {
   quickPicksEl.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-pick-id]');
     if (!btn) return;
+    clearGameBinding();
     state.targetId = btn.dataset.pickId;
     renderAll();
   });
 
   qtyInput.addEventListener('input', () => {
+    if (isSnapshotOnlyActive()) return;
     const n = Math.max(MIN_TARGET_AMOUNT, Math.min(MAX_TARGET_AMOUNT, Math.floor(Number(qtyInput.value) || 1)));
     state.amount = n;
     renderWorkspace();
@@ -614,6 +973,7 @@ export function createPlannerView(container, ctx) {
 
   container.querySelectorAll('[data-qty-delta]').forEach((b) =>
     b.addEventListener('click', () => {
+      if (isSnapshotOnlyActive()) return;
       state.amount = Math.min(MAX_TARGET_AMOUNT, state.amount + Number(b.dataset.qtyDelta));
       qtyInput.value = String(state.amount);
       renderWorkspace();
@@ -621,6 +981,7 @@ export function createPlannerView(container, ctx) {
   );
   container.querySelectorAll('[data-qty-mul]').forEach((b) =>
     b.addEventListener('click', () => {
+      if (isSnapshotOnlyActive()) return;
       state.amount = Math.min(MAX_TARGET_AMOUNT, state.amount * Number(b.dataset.qtyMul));
       qtyInput.value = String(state.amount);
       renderWorkspace();
@@ -628,6 +989,7 @@ export function createPlannerView(container, ctx) {
   );
   container.querySelectorAll('[data-qty-set]').forEach((b) =>
     b.addEventListener('click', () => {
+      if (isSnapshotOnlyActive()) return;
       state.amount = Number(b.dataset.qtySet);
       qtyInput.value = String(state.amount);
       renderWorkspace();
@@ -635,6 +997,7 @@ export function createPlannerView(container, ctx) {
   );
 
   modeSwitch.addEventListener('click', (e) => {
+    if (isSnapshotOnlyActive()) return;
     const btn = e.target.closest('.mode-option');
     if (!btn) return;
     state.mode = btn.dataset.mode;
@@ -718,11 +1081,23 @@ export function createPlannerView(container, ctx) {
     const plan = {
       planId: `plan_${Date.now()}`,
       targetId: state.targetId,
+      targetName: state.activeGameMeta?.targetName || null,
+      targetMaterial: state.activeGameMeta?.targetMaterial || null,
       targetAmount: state.amount,
       mode: state.mode,
       savedAtMs: Date.now(),
+      ...(state.activeGameMeta
+        ? {
+            source: 'game',
+            playerName: state.activeGameMeta.playerName,
+            researchStatus: state.activeGameMeta.researchStatus,
+            materialResearch: state.activeGameMeta.materialResearch,
+            snapshot: state.activeGameMeta.snapshot,
+          }
+        : {}),
     };
-    state.savedPlans = [plan, ...state.savedPlans].slice(0, 16);
+    state.savedPlans = [plan, ...state.savedPlans].slice(0, MAX_SAVED_PLANS);
+    state.activePlanId = plan.planId;
     saveJson(STORAGE_KEY_PLANS, state.savedPlans);
     renderSavedPlans();
     showToast('已儲存至個人規劃清單');
@@ -733,19 +1108,21 @@ export function createPlannerView(container, ctx) {
     if (loadBtn) {
       const p = state.savedPlans.find((x) => x.planId === loadBtn.dataset.loadPlan);
       if (p) {
-        state.targetId = p.targetId;
-        state.amount = p.targetAmount;
-        state.mode = p.mode;
-        renderAll();
+        loadSavedPlan(p);
         showToast('已載入儲存的規劃');
       }
       return;
     }
     const delBtn = e.target.closest('[data-del-plan]');
     if (delBtn) {
-      state.savedPlans = state.savedPlans.filter((x) => x.planId !== delBtn.dataset.delPlan);
+      const delId = delBtn.dataset.delPlan;
+      state.savedPlans = state.savedPlans.filter((x) => x.planId !== delId);
+      if (state.activePlanId === delId) {
+        clearGameBinding();
+      }
       saveJson(STORAGE_KEY_PLANS, state.savedPlans);
       renderSavedPlans();
+      renderWorkspace();
     }
   });
 
@@ -754,9 +1131,15 @@ export function createPlannerView(container, ctx) {
   return {
     selectTarget(itemId, amount = 1) {
       if (!engine.getItem(itemId)) return;
+      clearGameBinding();
       state.targetId = itemId;
       state.amount = Math.max(MIN_TARGET_AMOUNT, Math.min(MAX_TARGET_AMOUNT, Math.floor(amount || 1)));
       renderAll();
+    },
+    handleGameImport,
+    showImportError(message) {
+      state.importError = message;
+      renderWorkspace();
     },
   };
 }
