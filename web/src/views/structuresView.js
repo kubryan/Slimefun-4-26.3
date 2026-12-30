@@ -1,4 +1,4 @@
-import { escapeHtml, materialColor, renderItemSlotHtml } from '../lib/format.js';
+import { escapeHtml, materialColor, renderItemSlotHtml, resolveBlockTextureInfo } from '../lib/format.js';
 
 export function createStructuresView(container, ctx) {
   const { catalog, engine, openItemDialog, openInPlanner, showToast } = ctx;
@@ -202,6 +202,17 @@ export function createStructuresView(container, ctx) {
         ? bp.legend[state.highlightSymbol]
         : null;
 
+    const renderBlockBgImg = (info, sfItem) => {
+      const texInfo = resolveBlockTextureInfo({
+        texture: sfItem?.texture || null,
+        material: info.material || sfItem?.material || 'STONE',
+      });
+      const onErr = texInfo.backup
+        ? `if(!this.dataset.fb){this.dataset.fb='1';this.src='${escapeHtml(texInfo.backup)}';}else{this.onerror=null;this.src='${texInfo.fallbackSvg}';}`
+        : `this.onerror=null;this.src='${texInfo.fallbackSvg}'`;
+      return `<img src="${escapeHtml(texInfo.primary)}" alt="" class="bp-cell-tex pixel-art" loading="lazy" onerror="${onErr}">`;
+    };
+
     const canvasInner =
       state.viewMode === 'layer'
         ? `
@@ -221,6 +232,7 @@ export function createStructuresView(container, ctx) {
                       return `<div class="bp-cell is-empty" title="空氣／留空"></div>`;
                     }
                     const info = bp.legend[ch] || { label: ch, material: 'STONE' };
+                    const sfItem = info.sfId ? engine.getItem(info.sfId) : null;
                     const bg = materialColor(info.material);
                     const isTrig = ch === bp.triggerKey;
                     const dimmed = state.highlightSymbol && state.highlightSymbol !== ch;
@@ -228,8 +240,9 @@ export function createStructuresView(container, ctx) {
                       data-sym="${escapeHtml(ch)}"
                       style="background:${bg}; ${dimmed ? 'opacity:0.28;' : ''}"
                       title="${escapeHtml(info.label)}${isTrig ? '（右鍵觸發核心）' : ''}">
-                      <span>${escapeHtml(ch)}</span>
-                      <span style="font-size:0.56rem; font-weight:500; opacity:0.9; max-width:48px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(info.label.slice(0, 4))}</span>
+                      ${renderBlockBgImg(info, sfItem)}
+                      <span class="bp-cell-sym">${escapeHtml(ch)}</span>
+                      <span class="bp-cell-lbl">${escapeHtml(info.label.slice(0, 4))}</span>
                     </button>`;
                   })
                   .join('')
@@ -261,9 +274,10 @@ export function createStructuresView(container, ctx) {
                         .map((ch) => {
                           if (ch === ' ' || ch === '_') return `<div class="iso-cell is-empty"></div>`;
                           const info = bp.legend[ch] || { label: ch, material: 'STONE' };
+                          const sfItem = info.sfId ? engine.getItem(info.sfId) : null;
                           const bg = materialColor(info.material);
                           const isTrig = ch === bp.triggerKey;
-                          return `<div class="iso-cell ${isTrig ? 'is-trigger' : ''}" style="background:${bg};" title="Y+${lIdx} · ${escapeHtml(info.label)}">${escapeHtml(ch)}</div>`;
+                          return `<div class="iso-cell ${isTrig ? 'is-trigger' : ''}" style="background:${bg};" title="Y+${lIdx} · ${escapeHtml(info.label)}">${renderBlockBgImg(info, sfItem)}<span class="iso-cell-sym">${escapeHtml(ch)}</span></div>`;
                         })
                         .join('')
                     )
@@ -314,7 +328,10 @@ export function createStructuresView(container, ctx) {
               const canPlan = sfItem && engine.parseRecipe(sfItem).valid;
               return `
                 <div class="legend-item" style="${state.highlightSymbol === m.symbol ? 'border-color:var(--accent-teal); background:var(--accent-teal-soft);' : ''}">
-                  <span class="legend-swatch" style="background:${bg}; ${m.isTrigger ? 'outline:2px solid var(--accent-gold);' : ''}">${escapeHtml(m.symbol)}</span>
+                  <span class="legend-swatch" style="background:${bg}; ${m.isTrigger ? 'outline:2px solid var(--accent-gold);' : ''}">
+                    ${renderBlockBgImg(m, sfItem)}
+                    <span class="legend-swatch-sym">${escapeHtml(m.symbol)}</span>
+                  </span>
                   <div style="min-width:0; flex:1;">
                     <div style="font-weight:600; line-height:1.25;">${escapeHtml(m.label)}</div>
                     <div style="display:flex; gap:6px; align-items:center; margin-top:3px; flex-wrap:wrap;">

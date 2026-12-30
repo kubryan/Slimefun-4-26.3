@@ -116,7 +116,8 @@ import catalog from '../data/catalog.json';
 import textureMap from '../data/textureMap.json';
 import { PIXEL_SVGS, pickVintageFallbackSvg } from './pixelIcons.js';
 
-const VANILLA_CDN_BASE = 'https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/';
+const VANILLA_CDN_PRIMARY = 'https://cdn.jsdelivr.net/gh/InventivetalentDev/minecraft-assets@1.21.4/assets/minecraft/textures/';
+const VANILLA_CDN_BACKUP = 'https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/';
 const VANILLA_TEX_MAP = catalog.vanillaTextureMap || {};
 
 export function resolveTextureSrc(texturePath) {
@@ -129,7 +130,34 @@ export function resolveVanillaTextureUrl(material) {
   if (!m || m === 'AIR') return '';
   if (m === 'CHEST') return PIXEL_SVGS.chest;
   const rel = VANILLA_TEX_MAP[m];
-  return rel ? `${VANILLA_CDN_BASE}${rel}` : '';
+  return rel ? `${VANILLA_CDN_PRIMARY}${rel}` : '';
+}
+
+export function resolveVanillaBackupUrl(material) {
+  const m = String(material || '').toUpperCase();
+  if (!m || m === 'AIR' || m === 'CHEST') return '';
+  const rel = VANILLA_TEX_MAP[m];
+  return rel ? `${VANILLA_CDN_BACKUP}${rel}` : '';
+}
+
+export function resolveBlockTextureInfo({ texture = null, material = '', category = '' }) {
+  const fallbackSvg = pickVintageFallbackSvg(material, category);
+  if (texture) {
+    return { primary: resolveTextureSrc(texture), backup: '', fallbackSvg };
+  }
+  const primary = resolveVanillaTextureUrl(material);
+  const backup = resolveVanillaBackupUrl(material);
+  if (primary) {
+    return { primary, backup, fallbackSvg };
+  }
+  return { primary: fallbackSvg, backup: '', fallbackSvg };
+}
+
+function buildImgErrorHandler(backupUrl, fallbackSvg) {
+  if (backupUrl) {
+    return `if(!this.dataset.fb){this.dataset.fb='1';this.src='${escapeHtml(backupUrl)}';}else{this.onerror=null;this.src='${fallbackSvg}';}`;
+  }
+  return `this.onerror=null;this.src='${fallbackSvg}'`;
 }
 
 export function renderItemSlotHtml({
@@ -147,16 +175,17 @@ export function renderItemSlotHtml({
   if (texture) {
     const src = resolveTextureSrc(texture);
     return `<span class="${slotClass}">
-      <img src="${escapeHtml(src)}" alt="${escapeHtml(name)}" class="pixel-art" onerror="this.onerror=null;this.src='${fallbackSvg}'">
+      <img src="${escapeHtml(src)}" alt="${escapeHtml(name)}" class="pixel-art" onerror="${buildImgErrorHandler('', fallbackSvg)}">
       ${qtyBadge}
     </span>`;
   }
 
-  // Tier 3: Verified Vanilla Minecraft 1.21.4 PNG (with Tier 4 Vintage Pixel SVG onerror fallback)
+  // Tier 3: Verified Vanilla Minecraft 1.21.4 PNG (jsDelivr CDN -> raw.githubusercontent.com -> Vintage Pixel SVG)
   const vanillaUrl = resolveVanillaTextureUrl(material);
   if (vanillaUrl) {
+    const backupUrl = resolveVanillaBackupUrl(material);
     return `<span class="${slotClass}" title="${escapeHtml(name)}（原版外觀：${escapeHtml(material || '')}）">
-      <img src="${escapeHtml(vanillaUrl)}" alt="${escapeHtml(name)}" class="pixel-art" loading="lazy" onerror="this.onerror=null;this.src='${fallbackSvg}'">
+      <img src="${escapeHtml(vanillaUrl)}" alt="${escapeHtml(name)}" class="pixel-art" loading="lazy" onerror="${buildImgErrorHandler(backupUrl, fallbackSvg)}">
       ${qtyBadge}
     </span>`;
   }
