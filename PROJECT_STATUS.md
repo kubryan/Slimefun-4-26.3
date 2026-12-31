@@ -1,6 +1,6 @@
 # SFUtilityBridge — PROJECT_STATUS.md
 
-> 最後更新：**2026-12-31**｜全專案共 **87 個 Java 套件**、`93` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
+> 最後更新：**2026-12-31**｜全專案共 **88 個 Java 套件**、`97` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
 > 常駐規則見 [AGENTS.md](./AGENTS.md)。本檔**不常駐載入**，採「**每個模組獨立一條、原地更新**」原則，只記錄經程式碼／設定確認的注意事項，不堆疊流水帳（完整歷史請查 `git log`）。
 
 ---
@@ -9,7 +9,7 @@
 
 - **`afk/`** — 智慧 AFK 掛機保護（`gameplay/afk-protection.yml`，預設啟用；1 測試）
   - 主來源依賴軟依賴 `Essentials`（`AfkStatusChangeEvent`／`isAfk()`），缺插件須維持降級運作；已掛 `ModuleRegistry`。
-- **`bedrock/`** — Floodgate / Cumulus 基岩版原生表單門面與 23 支領域表單 + `PlayerPingResolver`（1 測試）
+- **`bedrock/`** — Floodgate / Cumulus 基岩版原生表單門面與 24 支領域表單 + `PlayerPingResolver`（1 測試）
   - `BedrockFormManager` 為薄門面，新增 Java GUI 互動須同步補對應表單與委派方法；`Bedrock*Forms` 常見 CRLF 換行。
   - 基岩真實延遲一律走 `PlayerPingResolver`；避開 Geyser 不相容的複雜巢狀 Component。
 - **`chat/`** — 聊天室物品／背包展示（`[item]`/`[i]`、`[inv]`，可轉發摘要至 Discord）
@@ -95,7 +95,7 @@
 
 ---
 
-## 3. 生存便利、世界互動與裝飾（27 模組）
+## 3. 生存便利、世界互動與裝飾（28 模組）
 
 - **`alchemy/`** — 靈魂火焰世界內轉化（`gameplay/survival.yml` `soul-fire-alchemy`；1 測試）
   - 留意 `SOUL_SAND` 碰撞箱高度 `0.875`，偵測上方 `SOUL_FIRE` 不可只寫死整格 `dy = +1` 偏移。
@@ -117,6 +117,9 @@
   - `DurabilityGuardManager` **必須維持 `EventPriority.LOWEST`**，搶在 Slimefun4／擴充工具監聽器之前攔截（多格爆發鎬按 27 點安全門檻保護）。
 - **`filter/`** — 隨身雜物過濾器（`gameplay/survival.yml` `trash-filter`）
   - 鍵值標準為 `sf:<ID>` 或 `vanilla:<MATERIAL>`；保守過濾，避免誤刪背包／界伏盒／終端等重要物。
+- **`furniture/`** — 傢俱裝潢系統 `/furniture`、木工工作台與 22 款五主題精選套組（`gameplay/furniture.yml`，預設啟用；4 測試）
+  - 採複合 `BlockDisplay`/`ItemDisplay` 拼裝＋預留 `item_model` 資源包覆蓋、分級佔位（`BARRIER`／真實 `LIGHT`／隱形小型互動錨點）、48 格視距休眠與單區塊上限 24 件；所有實體 `setPersistent(false)`＋啟動／關服孤兒清理。
+  - 支援 11 木種（耗 1 木板）／16 配色（耗 1 染料）切換與收回保留 PDC、單／雙人座（與 `pose/` 互斥）、1–3 格展示架（直立／平放）、花盆插花、壁爐點火、落地鐘報時、留聲機掛載 `MusicModule`（優先級 250）；Slimefun 研究 `850027`＋指南子分類 `FURNITURE`＋雙端 GUI／`BedrockFurnitureForms`＋網頁圖鑑同步。
 - **`harvest/`** — 農作物右鍵收割與自動補種（`gameplay/survival.yml` `right-click-harvest`；1 測試）
   - 含 `VanillaCropAdapter` 與 `SlimefunCropAdapter` 雙適配器；預設 `require-seed-in-drops: true`。
 - **`leafdecay/`** — 樹葉快速腐爛（`gameplay/survival.yml` `fast-leaf-decay`；1 測試）
@@ -209,11 +212,11 @@
 
 ## 5. 近期已完成里程碑（維持最近 5 筆）
 
+- **傢俱裝潢系統 `/furniture` 與 22 款五主題套組**（`2026-12-31`）：木工工作台＋傢俱扳手＋五主題 22 款複合 Display Entity 傢俱（支援 `item_model` 資源包覆蓋與 YAML 擴充）、分級佔位與真實光源、單／雙人座椅、11 木種／16 色微耗切換與收回 PDC 保留、展示架直立／平放與花盆、壁爐／落地鐘／留聲機（掛載 `MusicModule` 優先級 250）、領地／防複製防線、研究 `850027`、Java GUI＋基岩 `BedrockFurnitureForms` 與網頁圖鑑 258 筆同步（4 支新測試通過）。
 - **生存光源方塊 `SFU_LIGHT_BLOCK` 與 `/sfu light`**（`2026-12-31`）：Slimefun TOOLS 增強型工作檯合成（8 玻璃＋1 螢光石 → 4 個）、亮度 0～15 綁定堆疊、水下含水、Java GUI／基岩表單雙端編輯與一鍵回收、覆蓋／外力破壞統一退還亮度 15、雙端顯示模式與網頁圖鑑同步。
 - **模組級進度檔重構**（`2026-12-31`）：將 `PROJECT_STATUS.md` 改為全部 86 模組獨立條列並核對程式碼注意事項；舊版兩份規則檔已整合移除。
 - **村民交易無縫刷新 `/vt`**（`93320e4`）：Java 交易內 `F` 鍵、`MerchantView` 動態標題與 3 秒倒數、村民背包第 9 格綠寶石一鍵刷新、個人關注附魔（上限 5、無價 cap）與 8 秒二次確認、基岩表單、`VillagerTradeCatalogTest`。
 - **圖鑑站視覺精修與真實材質**（`c4076a0`、`864385b`、`773e18f`）：胡桃木＋黃銅＋羊皮紙配色、統一圖示框、結構藍圖真實方塊材質與等角示意、配方樹連線、雙端響應式驗證部署。
-- **配方規劃器 × 網頁圖鑑連動**（`3255f79`、`d8a4d84`）：Java／基岩雙端購物車產生連結並於圖鑑站自動解碼載入，內建官方圖鑑網址預設值。
 
 ## 6. 待確認／設計中文件
 

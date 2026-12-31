@@ -326,15 +326,38 @@ final class MainMenuCategoryRenderer {
     }
 
     void setupCollectionTab() {
-        // 上排（任務與雙圖鑑，3 顆透氣置中：20 / 22 / 24）
-        registerQuestsButton(20);
-        registerFishingCodexButton(22);
-        registerGourmetCodexButton(24);
+        // 上排（任務與三圖鑑，4 顆透氣排版：19 / 21 / 23 / 25）
+        registerQuestsButton(19);
+        registerFishingCodexButton(21);
+        registerGourmetCodexButton(23);
+        registerFurnitureCatalogButton(25);
 
-        // 下排（技能、榮譽排行與休閒，3 顆透氣置中：38 / 40 / 42，與上排呈 3＋3 完美對稱）
+        // 下排（技能、榮譽排行與休閒，3 顆透氣置中：38 / 40 / 42）
         registerMcMmoButton(38);
         registerHonorLeaderboardButton(40);
         registerMusicButton(42);
+    }
+
+    private void registerFurnitureCatalogButton(int slot) {
+        var fm = plugin.getFurnitureManager();
+        boolean on = fm != null && fm.isEnabled();
+        int totalModels = on ? fm.getRegistry().catalogDefinitions().size() : 0;
+        boolean layoutOn = on && fm.isLayoutMode(viewer);
+        placeCustomIcon(
+                slot,
+                "furniture-catalog",
+                Material.OAK_STAIRS,
+                "&6&l傢俱裝潢圖鑑 &7(/furniture)",
+                List.of(
+                        "&7五大主題共 &f" + totalModels + " &7款精選實戰傢俱：",
+                        "&8• &e可坐椅凳沙發 &8| &b真實光源燈具與壁爐",
+                        "&8• &a展示架／花盆 &8| &d復古留聲機音樂聯動",
+                        "&7目前佈置模式：" + (layoutOn ? "&a開啟中" : "&7已關閉"),
+                        "",
+                        on ? "&e▸ 單擊開啟傢俱圖鑑與佈置模式開關" : "&c目前尚未啟用（gameplay/furniture.yml）"
+                ),
+                on
+        );
     }
 
     private void registerHonorLeaderboardButton(int slot) {

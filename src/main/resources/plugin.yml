@@ -141,6 +141,11 @@ commands:
     usage: /vt [toggle|target [add|remove|list|clear]|help]
     aliases: [ villagertrade, reroll ]
     permission: sfutilitybridge.use
+  furniture:
+    description: 傢俱裝潢圖鑑、佈置模式切換與單件傢俱編輯（支援 Java GUI 與基岩版表單）
+    usage: /furniture [catalog|mode|edit|give|stats|reload]
+    aliases: [ furn ]
+    permission: sfutilitybridge.furniture.use
 
 permissions:
   sfutilitybridge.use:
@@ -214,6 +219,15 @@ permissions:
     default: op
   sfutilitybridge.crusher.bypass:
     description: 繞過個人巨型雙齒輪粉碎磨坊放置數量上限
+    default: op
+  sfutilitybridge.furniture.use:
+    description: 允許使用傢俱系統、木工工作台與 /furniture 圖鑑與佈置模式
+    default: true
+  sfutilitybridge.furniture.admin:
+    description: 允許管理員使用 /furniture give、stats 與 reload
+    default: op
+  sfutilitybridge.furniture.bypass:
+    description: 繞過單區塊傢俱數量上限、領地限制與 Slimefun 研究檢查
     default: op
   sfutilitybridge.land.use:
     description: 允許使用領地保護系統相關功能

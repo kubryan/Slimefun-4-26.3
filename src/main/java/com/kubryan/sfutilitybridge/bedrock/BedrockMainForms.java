@@ -519,6 +519,18 @@ final class BedrockMainForms {
                     });
                 }
 
+                var furnMgr = plugin.getFurnitureManager();
+                if (furnMgr != null && furnMgr.isEnabled()) {
+                    int totalFurn = furnMgr.getRegistry().catalogDefinitions().size();
+                    boolean layoutOn = furnMgr.isLayoutMode(player);
+                    buttons.add("§6§l[傢俱] 傢俱裝潢圖鑑 §7(" + totalFurn + " 款)§r\n§8佈置模式：" + (layoutOn ? "§a開" : "§7關")
+                            + " §8· 查看 5 大主題傢俱與快速切換佈置模式");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        furnMgr.openCatalogUI(player, com.kubryan.sfutilitybridge.furniture.FurnitureCategory.LIVING_ROOM);
+                    });
+                }
+
                 var mcmmoMgr = plugin.getMcMmoBridgeManager();
                 if (mcmmoMgr != null && mcmmoMgr.isAvailable()) {
                     int power = mcmmoMgr.getPowerLevel(player);

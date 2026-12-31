@@ -49,6 +49,7 @@ public class BedrockFormManager {
     private final BedrockCrushingMillForms crushingMillForms;
     private final BedrockModularForms modularForms;
     private final BedrockVillagerTradeForms villagerTradeForms;
+    private final BedrockFurnitureForms furnitureForms;
 
     public BedrockFormManager(SFUtilityBridge plugin) {
         this.support = new BedrockFormSupport(plugin);
@@ -75,6 +76,7 @@ public class BedrockFormManager {
         this.crushingMillForms = new BedrockCrushingMillForms(plugin, support);
         this.modularForms = new BedrockModularForms(plugin, support);
         this.villagerTradeForms = new BedrockVillagerTradeForms(support);
+        this.furnitureForms = new BedrockFurnitureForms(support);
     }
 
     // ==================== 生命週期與可用性 ====================
@@ -455,5 +457,25 @@ public class BedrockFormManager {
 
     public boolean openVillagerTradeForm(Player player) {
         return villagerTradeForms.openVillagerTradeForm(player);
+    }
+
+    public boolean openFurnitureCatalogForm(
+            Player player,
+            com.kubryan.sfutilitybridge.furniture.FurnitureCategory category,
+            boolean craftMode
+    ) {
+        return furnitureForms.openCatalogOrWorkbenchForm(player, category, craftMode);
+    }
+
+    public boolean openFurnitureEditForm(Player player, java.util.UUID instanceId) {
+        return furnitureForms.openEditForm(player, instanceId);
+    }
+
+    public boolean openFurnitureDisplayForm(Player player, java.util.UUID instanceId) {
+        return furnitureForms.openDisplaySlotForm(player, instanceId);
+    }
+
+    public boolean openFurnitureMusicForm(Player player, java.util.UUID instanceId) {
+        return furnitureForms.openMusicForm(player, instanceId);
     }
 }

@@ -315,8 +315,26 @@ public final class SfuResearchRegistry {
                                 ModularModels.ME_OUTPUT_HATCH_ID,
                                 ModularModels.ME_PATTERN_HATCH_ID
                         )
+                ),
+                new ResearchSpec(
+                        "furniture_carpentry",
+                        850027,
+                        "木工與室內裝潢",
+                        12,
+                        buildFurnitureResearchIds()
                 )
         );
+    }
+
+    private static List<String> buildFurnitureResearchIds() {
+        List<String> ids = new ArrayList<>();
+        ids.add(com.kubryan.sfutilitybridge.furniture.FurnitureBuiltinDefinitions.WORKBENCH_SF_ID);
+        ids.add(com.kubryan.sfutilitybridge.furniture.FurnitureBuiltinDefinitions.WRENCH_SF_ID);
+        for (com.kubryan.sfutilitybridge.furniture.FurnitureDefinition def :
+                com.kubryan.sfutilitybridge.furniture.FurnitureBuiltinDefinitions.createAllCatalogDefinitions()) {
+            ids.add(def.slimefunId());
+        }
+        return List.copyOf(ids);
     }
 
     /**

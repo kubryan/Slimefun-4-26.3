@@ -321,6 +321,7 @@ function extractCategories() {
     SKY_TRANSIT: '空中纜車系統',
     KINETIC_ENERGY: '風車與水車發電',
     HEAVY_INDUSTRY: '大型模塊化機器',
+    FURNITURE: '傢俱裝潢工坊',
   };
 
   const re = /([A-Z_]+)\s*\(/g;
@@ -1367,6 +1368,109 @@ function extractAllSfuItems(constMap, modelToTexture, fishingData) {
         }
       }
     }
+  }
+
+  // G2. Furniture System (Workbench, Wrench + 22 builtin catalog pieces)
+  try {
+    const furnSrc = readJava('furniture/FurnitureBuiltinDefinitions.java');
+    putItem({
+      id: 'SFU_FURNITURE_WORKBENCH',
+      rawName: '&6&l木工傢俱工作台',
+      name: '木工傢俱工作台',
+      material: 'CRAFTING_TABLE',
+      lore: [
+        '&7放置後點擊開啟雙端分類傢俱製作介面',
+        '&7支援原版與 Slimefun 材料一鍵打造 22+ 款精選傢俱',
+        '&8• 也可輸入 /furniture 隨時遠端瀏覽圖鑑',
+      ],
+      category: 'FURNITURE',
+      source: 'SFU',
+      sourceFile: 'src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureSlimefunRegistry.java',
+      recipeType: 'ENHANCED_CRAFTING_TABLE',
+      outputAmount: 1,
+      texture: null,
+      recipe: [
+        { kind: 'VANILLA', id: 'OAK_PLANKS', amount: 1 },
+        { kind: 'VANILLA', id: 'IRON_AXE', amount: 1 },
+        { kind: 'VANILLA', id: 'OAK_PLANKS', amount: 1 },
+        { kind: 'VANILLA', id: 'CRAFTING_TABLE', amount: 1 },
+        { kind: 'SF', id: 'STEEL_INGOT', amount: 1 },
+        { kind: 'VANILLA', id: 'CRAFTING_TABLE', amount: 1 },
+        { kind: 'VANILLA', id: 'OAK_LOG', amount: 1 },
+        { kind: 'VANILLA', id: 'OAK_PLANKS', amount: 1 },
+        { kind: 'VANILLA', id: 'OAK_LOG', amount: 1 },
+      ],
+    });
+    putItem({
+      id: 'SFU_FURNITURE_WRENCH',
+      rawName: '&e&l傢俱調整扳手',
+      name: '傢俱調整扳手',
+      material: 'BLAZE_ROD',
+      lore: [
+        '&7手持點擊任意已放置傢俱直開編輯面板',
+        '&7支援旋轉 ±15°/±90°、三軸微調、換木種／換色與收回',
+        '&8• 點擊空氣可快速切換「佈置模式」',
+      ],
+      category: 'FURNITURE',
+      source: 'SFU',
+      sourceFile: 'src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureSlimefunRegistry.java',
+      recipeType: 'ENHANCED_CRAFTING_TABLE',
+      outputAmount: 1,
+      texture: null,
+      recipe: [
+        null,
+        { kind: 'VANILLA', id: 'GOLD_INGOT', amount: 1 },
+        { kind: 'VANILLA', id: 'IRON_INGOT', amount: 1 },
+        null,
+        { kind: 'VANILLA', id: 'STICK', amount: 1 },
+        { kind: 'VANILLA', id: 'GOLD_INGOT', amount: 1 },
+        { kind: 'VANILLA', id: 'STICK', amount: 1 },
+        null,
+        null,
+      ],
+    });
+
+    const defRe = /new\s+FurnitureDefinition\s*\(/g;
+    let fm;
+    while ((fm = defRe.exec(furnSrc)) !== null) {
+      const bal = extractBalanced(furnSrc, fm.index + fm[0].length - 1);
+      if (!bal) continue;
+      const args = splitTopLevelArgs(bal.content);
+      if (args.length < 26) continue;
+      const sfId = parseJavaStringExpr(args[1], constMap);
+      if (!sfId || sfId === 'SFU_FURNITURE_WORKBENCH') continue;
+      const displayName = parseJavaStringExpr(args[2], constMap) || sfId;
+      const iconMaterial = parseJavaStringExpr(args[4], constMap) || 'OAK_STAIRS';
+      const desc = parseJavaStringExpr(args[5], constMap) || '';
+      const recipeArg = args[25] || '';
+      const grid = [];
+      for (const im of recipeArg.matchAll(/RecipeIngredient\.(vanilla|slimefun)\s*\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*(\d+)\s*\)/g)) {
+        if (grid.length >= 9) break;
+        grid.push({
+          kind: im[1] === 'slimefun' ? 'SF' : 'VANILLA',
+          id: im[2],
+          amount: parseInt(im[4], 10) || 1,
+        });
+      }
+      while (grid.length < 9) grid.push(null);
+
+      putItem({
+        id: sfId,
+        rawName: `&6${displayName}`,
+        name: displayName,
+        material: iconMaterial,
+        lore: desc ? [`&7${desc}`, '&8• 於木工傢俱工作台製作'] : ['&8• 於木工傢俱工作台製作'],
+        category: 'FURNITURE',
+        source: 'SFU',
+        sourceFile: 'src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java',
+        recipeType: 'SFU_FURNITURE_WORKBENCH',
+        outputAmount: 1,
+        texture: null,
+        recipe: grid,
+      });
+    }
+  } catch (err) {
+    console.warn('[extract-data] Failed to extract furniture definitions:', err.message);
   }
 
   // H. Add Slimefun4 RC-37 core items (only if not already present)

@@ -16,6 +16,7 @@ export const RECIPE_TYPE_LABELS = {
   GEO_MINER: '地質開採機',
   ANCIENT_ALTAR: '古代祭壇',
   MULTIBLOCK: '多方塊結構藍圖',
+  SFU_FURNITURE_WORKBENCH: '木工傢俱工作台',
   NULL: '特殊取得／副產物',
 };
 

@@ -270,6 +270,16 @@ final class MainMenuClickRouter {
                     openSubMenu(player, () -> mgr.openCodex(player));
                 }
             }
+            case "furniture-catalog" -> {
+                var mgr = plugin.getFurnitureManager();
+                if (mgr != null && mgr.isEnabled()) {
+                    playClickSound(player);
+                    openSubMenu(player, () -> mgr.openCatalogUI(player, com.kubryan.sfutilitybridge.furniture.FurnitureCategory.LIVING_ROOM));
+                } else {
+                    playErrorSound(player);
+                    player.sendMessage(colorizeItemText("&e傢俱系統目前尚未啟用（gameplay/furniture.yml）。"));
+                }
+            }
             case "preferences-hub" -> {
                 var pm = plugin.getPlayerPreferencesManager();
                 if (pm != null) {

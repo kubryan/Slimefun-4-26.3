@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T07:42:25.790Z",
+  "generatedAt": "2026-12-31T11:50:30.990Z",
   "project": {
     "name": "SFUtilityBridge",
     "mcVersion": "Purpur / Paper 26.3",
@@ -7,10 +7,10 @@
     "repo": "kubryan/Slimefun-4-26.3"
   },
   "stats": {
-    "totalItems": 234,
-    "sfuItems": 119,
+    "totalItems": 258,
+    "sfuItems": 143,
     "coreItems": 115,
-    "craftableItems": 203,
+    "craftableItems": 227,
     "fishSpecies": 36,
     "rodModules": 12,
     "textures": 89,
@@ -251,6 +251,24 @@
       "lorePlain": [
         "SFU 模塊化工業機械系統：共用外殼＋5 類 15 款自由倉室＋Mek 裝甲覆膜",
         "四大巨型廠房：自動組裝線、煉金發酵槽、5×5×5 電弧高爐、雙齒輪粉碎磨坊"
+      ]
+    },
+    {
+      "id": "FURNITURE",
+      "keyName": "sfu_sub_furniture",
+      "tier": 14,
+      "iconMaterial": "OAK_STAIRS",
+      "modelPath": null,
+      "rawName": "&6&l傢俱裝潢工坊",
+      "originalName": "傢俱裝潢工坊",
+      "name": "傢俱裝潢工坊",
+      "lore": [
+        "&7木工傢俱工作台、傢俱調整扳手與 22 款五主題精選傢俱",
+        "&7支援 11 種木種／16 色換色、微調旋轉、真實光照、展示架與留聲機音樂聯動"
+      ],
+      "lorePlain": [
+        "木工傢俱工作台、傢俱調整扳手與 22 款五主題精選傢俱",
+        "支援 11 種木種／16 色換色、微調旋轉、真實光照、展示架與留聲機音樂聯動"
       ]
     },
     {
@@ -7963,6 +7981,1074 @@
       "lorePlain": [
         "3×3×3 大型旋轉水車河岸石基多方塊結構",
         "▸ 前方掛載 1～8 枚模組化水車斗組（直徑 4m → 10m）"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURNITURE_WORKBENCH",
+      "rawName": "&6&l木工傢俱工作台",
+      "name": "木工傢俱工作台",
+      "material": "CRAFTING_TABLE",
+      "lore": [
+        "&7放置後點擊開啟雙端分類傢俱製作介面",
+        "&7支援原版與 Slimefun 材料一鍵打造 22+ 款精選傢俱",
+        "&8• 也可輸入 /furniture 隨時遠端瀏覽圖鑑"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureSlimefunRegistry.java",
+      "recipeType": "ENHANCED_CRAFTING_TABLE",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_AXE",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "CRAFTING_TABLE",
+          "amount": 1
+        },
+        {
+          "kind": "SF",
+          "id": "STEEL_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "CRAFTING_TABLE",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "OAK_LOG",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "OAK_LOG",
+          "amount": 1
+        }
+      ],
+      "lorePlain": [
+        "放置後點擊開啟雙端分類傢俱製作介面",
+        "支援原版與 Slimefun 材料一鍵打造 22+ 款精選傢俱",
+        "• 也可輸入 /furniture 隨時遠端瀏覽圖鑑"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURNITURE_WRENCH",
+      "rawName": "&e&l傢俱調整扳手",
+      "name": "傢俱調整扳手",
+      "material": "BLAZE_ROD",
+      "lore": [
+        "&7手持點擊任意已放置傢俱直開編輯面板",
+        "&7支援旋轉 ±15°/±90°、三軸微調、換木種／換色與收回",
+        "&8• 點擊空氣可快速切換「佈置模式」"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureSlimefunRegistry.java",
+      "recipeType": "ENHANCED_CRAFTING_TABLE",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        null,
+        {
+          "kind": "VANILLA",
+          "id": "GOLD_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        },
+        null,
+        {
+          "kind": "VANILLA",
+          "id": "STICK",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GOLD_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "STICK",
+          "amount": 1
+        },
+        null,
+        null
+      ],
+      "lorePlain": [
+        "手持點擊任意已放置傢俱直開編輯面板",
+        "支援旋轉 ±15°/±90°、三軸微調、換木種／換色與收回",
+        "• 點擊空氣可快速切換「佈置模式」"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_ARMCHAIR",
+      "rawName": "&6木質扶手椅",
+      "name": "木質扶手椅",
+      "material": "OAK_STAIRS",
+      "lore": [
+        "&7溫潤木框搭配厚實軟墊的單人扶手椅，點擊即可入座",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 6
+        },
+        {
+          "kind": "VANILLA",
+          "id": "WHITE_WOOL",
+          "amount": 2
+        },
+        {
+          "kind": "VANILLA",
+          "id": "STICK",
+          "amount": 4
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "溫潤木框搭配厚實軟墊的單人扶手椅，點擊即可入座",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_SOFA",
+      "rawName": "&6雙人布面沙發",
+      "name": "雙人布面沙發",
+      "material": "RED_WOOL",
+      "lore": [
+        "&7寬敞舒適的雙格布面沙發，可供兩位玩家並肩同坐",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 8
+        },
+        {
+          "kind": "VANILLA",
+          "id": "WHITE_WOOL",
+          "amount": 6
+        },
+        {
+          "kind": "VANILLA",
+          "id": "STRING",
+          "amount": 4
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "寬敞舒適的雙格布面沙發，可供兩位玩家並肩同坐",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_COFFEE_TABLE",
+      "rawName": "&6實木茶几",
+      "name": "實木茶几",
+      "material": "OAK_SLAB",
+      "lore": [
+        "&7兩格寬低矮客廳茶几，桌面支援擺放 2 件物品展示（可切直立／平放）",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 8
+        },
+        {
+          "kind": "VANILLA",
+          "id": "STICK",
+          "amount": 4
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "兩格寬低矮客廳茶几，桌面支援擺放 2 件物品展示（可切直立／平放）",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_FIREPLACE",
+      "rawName": "&6經典石砌壁爐",
+      "name": "經典石砌壁爐",
+      "material": "CAMPFIRE",
+      "lore": [
+        "&7點擊點火或熄滅爐火，燃燒時釋放溫暖火焰粒子、柴火劈啪聲與真實亮度 14 光源",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "BRICKS",
+          "amount": 8
+        },
+        {
+          "kind": "VANILLA",
+          "id": "STONE_BRICKS",
+          "amount": 6
+        },
+        {
+          "kind": "VANILLA",
+          "id": "CAMPFIRE",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 4
+        },
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "點擊點火或熄滅爐火，燃燒時釋放溫暖火焰粒子、柴火劈啪聲與真實亮度 14 光源",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_WOVEN_RUG",
+      "rawName": "&6手工編織地毯",
+      "name": "手工編織地毯",
+      "material": "RED_CARPET",
+      "lore": [
+        "&7無碰撞寬幅編織地毯，支援 16 色換色、微調與任意角度旋轉而不阻擋移動",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "WHITE_WOOL",
+          "amount": 6
+        },
+        {
+          "kind": "VANILLA",
+          "id": "STRING",
+          "amount": 4
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "無碰撞寬幅編織地毯，支援 16 色換色、微調與任意角度旋轉而不阻擋移動",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_DINING_CHAIR",
+      "rawName": "&6經典餐椅",
+      "name": "經典餐椅",
+      "material": "SPRUCE_STAIRS",
+      "lore": [
+        "&7俐落簡約的實木高背餐椅，適合搭配長條餐桌成組擺放",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 4
+        },
+        {
+          "kind": "VANILLA",
+          "id": "STICK",
+          "amount": 4
+        },
+        {
+          "kind": "VANILLA",
+          "id": "WHITE_WOOL",
+          "amount": 1
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "俐落簡約的實木高背餐椅，適合搭配長條餐桌成組擺放",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_DINING_TABLE",
+      "rawName": "&6長條餐桌",
+      "name": "長條餐桌",
+      "material": "DARK_OAK_PLANKS",
+      "lore": [
+        "&7兩格寬厚實長條餐桌，桌面提供 3 格展示位可擺放佳餚與餐具",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 10
+        },
+        {
+          "kind": "VANILLA",
+          "id": "OAK_LOG",
+          "amount": 4
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "兩格寬厚實長條餐桌，桌面提供 3 格展示位可擺放佳餚與餐具",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_BAR_STOOL",
+      "rawName": "&6高腳吧台椅",
+      "name": "高腳吧台椅",
+      "material": "BAMBOO_FENCE",
+      "lore": [
+        "&7搭配吧台與中島的高腳圓凳，坐姿略高於一般餐椅",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 3
+        },
+        {
+          "kind": "VANILLA",
+          "id": "STICK",
+          "amount": 4
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "WHITE_WOOL",
+          "amount": 1
+        },
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "搭配吧台與中島的高腳圓凳，坐姿略高於一般餐椅",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_DISPLAY_CABINET",
+      "rawName": "&6橡木展示置物架",
+      "name": "橡木展示置物架",
+      "material": "BARREL",
+      "lore": [
+        "&7兩格高三層實木展示架，可陳列 3 件珍藏物品或料理並獨立切換姿勢",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 10
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GLASS_PANE",
+          "amount": 4
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "兩格高三層實木展示架，可陳列 3 件珍藏物品或料理並獨立切換姿勢",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_STUDY_DESK",
+      "rawName": "&6書房寫字桌",
+      "name": "書房寫字桌",
+      "material": "LECTERN",
+      "lore": [
+        "&7右側附抽屜櫃的雙格書房寫字桌，桌面提供 2 格展示位擺放書籍或文具",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 10
+        },
+        {
+          "kind": "VANILLA",
+          "id": "CHEST",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GOLD_NUGGET",
+          "amount": 4
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "右側附抽屜櫃的雙格書房寫字桌，桌面提供 2 格展示位擺放書籍或文具",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_STUDY_CHAIR",
+      "rawName": "&6高背書房椅",
+      "name": "高背書房椅",
+      "material": "DARK_OAK_STAIRS",
+      "lore": [
+        "&7具優雅高背與軟墊的單人書房椅，適合搭配書桌使用",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 5
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 2
+        },
+        {
+          "kind": "VANILLA",
+          "id": "WHITE_WOOL",
+          "amount": 2
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "具優雅高背與軟墊的單人書房椅，適合搭配書桌使用",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_GRANDFATHER_CLOCK",
+      "rawName": "&6古典落地鐘",
+      "name": "古典落地鐘",
+      "material": "CLOCK",
+      "lore": [
+        "&7兩格高古典實木落地鐘，點擊播報當前遊戲時間與晝夜階段，整點發出清脆報時鐘聲",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 8
+        },
+        {
+          "kind": "VANILLA",
+          "id": "CLOCK",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GOLD_INGOT",
+          "amount": 2
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "兩格高古典實木落地鐘，點擊播報當前遊戲時間與晝夜階段，整點發出清脆報時鐘聲",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_GRAMOPHONE",
+      "rawName": "&6復古留聲機",
+      "name": "復古留聲機",
+      "material": "JUKEBOX",
+      "lore": [
+        "&7深度整合伺服器音樂系統（MusicModule）：點擊切換播放或開啟選曲面板，為半徑內玩家播放音樂",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "JUKEBOX",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GOLD_INGOT",
+          "amount": 3
+        },
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 4
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "深度整合伺服器音樂系統（MusicModule）：點擊切換播放或開啟選曲面板，為半徑內玩家播放音樂",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_WALL_SHELF",
+      "rawName": "&6壁掛裝飾架",
+      "name": "壁掛裝飾架",
+      "material": "OAK_TRAPDOOR",
+      "lore": [
+        "&7不擋路的懸空實木壁掛層架，支援 2 格展示位可擺放小物與紀念品",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "OAK_SLAB",
+          "amount": 3
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_NUGGET",
+          "amount": 4
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "不擋路的懸空實木壁掛層架，支援 2 格展示位可擺放小物與紀念品",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_TABLE_LAMP",
+      "rawName": "&6復古檯燈",
+      "name": "復古檯燈",
+      "material": "LANTERN",
+      "lore": [
+        "&7溫馨布面燈罩檯燈，點擊開關真實亮度 12 光源與燈罩暖光",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 2
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GLOWSTONE_DUST",
+          "amount": 2
+        },
+        {
+          "kind": "VANILLA",
+          "id": "WHITE_WOOL",
+          "amount": 1
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "溫馨布面燈罩檯燈，點擊開關真實亮度 12 光源與燈罩暖光",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_FLOOR_LAMP",
+      "rawName": "&6歐式落地燈",
+      "name": "歐式落地燈",
+      "material": "REDSTONE_LAMP",
+      "lore": [
+        "&7兩格高優雅落地燈，點擊開關真實亮度 14 光源，適合擺放於沙發或書桌旁",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 4
+        },
+        {
+          "kind": "VANILLA",
+          "id": "STICK",
+          "amount": 4
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GLOWSTONE",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "WHITE_WOOL",
+          "amount": 2
+        },
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "兩格高優雅落地燈，點擊開關真實亮度 14 光源，適合擺放於沙發或書桌旁",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_WALL_SCONCE",
+      "rawName": "&6鐵藝壁燈",
+      "name": "鐵藝壁燈",
+      "material": "SOUL_LANTERN",
+      "lore": [
+        "&7懸掛於牆面的鍛鐵壁燈，不擋路且可點擊開關真實亮度 13 光源",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 2
+        },
+        {
+          "kind": "VANILLA",
+          "id": "LANTERN",
+          "amount": 1
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "懸掛於牆面的鍛鐵壁燈，不擋路且可點擊開關真實亮度 13 光源",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_CHANDELIER",
+      "rawName": "&6水晶吊燈",
+      "name": "水晶吊燈",
+      "material": "END_ROD",
+      "lore": [
+        "&7懸吊於天花板的華麗四臂水晶吊燈，點擊開關真實亮度 15 全室照明",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "GOLD_INGOT",
+          "amount": 4
+        },
+        {
+          "kind": "VANILLA",
+          "id": "AMETHYST_SHARD",
+          "amount": 4
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GLOWSTONE",
+          "amount": 2
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "懸吊於天花板的華麗四臂水晶吊燈，點擊開關真實亮度 15 全室照明",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_GARDEN_BENCH",
+      "rawName": "&6庭園木長椅",
+      "name": "庭園木長椅",
+      "material": "OAK_FENCE",
+      "lore": [
+        "&7鐵藝腳架與實木條板組成的戶外雙人長椅，適合公園與花園步道",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 8
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 2
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "鐵藝腳架與實木條板組成的戶外雙人長椅，適合公園與花園步道",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_PICNIC_TABLE",
+      "rawName": "&6戶外野餐桌",
+      "name": "戶外野餐桌",
+      "material": "CAMPFIRE",
+      "lore": [
+        "&7結合桌面 2 格食物展示與前後雙人座位的戶外實木野餐桌",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 12
+        },
+        {
+          "kind": "VANILLA",
+          "id": "OAK_LOG",
+          "amount": 4
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "結合桌面 2 格食物展示與前後雙人座位的戶外實木野餐桌",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_LARGE_PLANTER",
+      "rawName": "&6典雅大花盆",
+      "name": "典雅大花盆",
+      "material": "FLOWER_POT",
+      "lore": [
+        "&7可插入任意原版花朵、樹苗、蕨類或菌類並即時立體呈現的大型裝飾花盆",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "TERRACOTTA",
+          "amount": 4
+        },
+        {
+          "kind": "VANILLA",
+          "id": "DIRT",
+          "amount": 2
+        },
+        {
+          "kind": "VANILLA",
+          "id": "OAK_PLANKS",
+          "amount": 2
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "可插入任意原版花朵、樹苗、蕨類或菌類並即時立體呈現的大型裝飾花盆",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_FURN_STONE_LANTERN",
+      "rawName": "&6庭院石燈籠",
+      "name": "庭院石燈籠",
+      "material": "STONE_BRICKS",
+      "lore": [
+        "&7日式石雕庭園燈籠，點擊開關真實亮度 12 暖光與微光粒子",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": null,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "STONE_BRICKS",
+          "amount": 8
+        },
+        {
+          "kind": "VANILLA",
+          "id": "LANTERN",
+          "amount": 1
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "日式石雕庭園燈籠，點擊開關真實亮度 12 暖光與微光粒子",
+        "• 於木工傢俱工作台製作"
       ],
       "textureSource": "vanilla"
     },

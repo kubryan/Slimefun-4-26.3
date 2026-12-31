@@ -362,6 +362,8 @@ final class PluginLifecycleCoordinator {
         plugin.moduleRegistry.register(plugin.vehicleQoLManager);
         plugin.signWaypointManager = new SignWaypointManager(plugin);
         plugin.moduleRegistry.register(plugin.signWaypointManager);
+        plugin.furnitureManager = new com.kubryan.sfutilitybridge.furniture.FurnitureManager(plugin);
+        plugin.moduleRegistry.register(plugin.furnitureManager);
     }
 
     /** 階段 3：顯式註冊所有事件監聽器（維持既有優先順序） */
@@ -501,6 +503,10 @@ final class PluginLifecycleCoordinator {
         if (plugin.signWaypointManager != null) {
             pm.registerEvents(plugin.signWaypointManager, plugin);
         }
+        if (plugin.furnitureManager != null) {
+            pm.registerEvents(new com.kubryan.sfutilitybridge.furniture.FurnitureListener(plugin.furnitureManager), plugin);
+            pm.registerEvents(plugin.furnitureManager.getSeatManager(), plugin);
+        }
         if (pm.isPluginEnabled("Slimefun")) {
             plugin.fishingManager.registerSlimefunItems();
             if (plugin.cardboardBoxModule != null) {
@@ -520,6 +526,9 @@ final class PluginLifecycleCoordinator {
             }
             if (plugin.hopperCounterManager != null) {
                 plugin.hopperCounterManager.registerSlimefunItems();
+            }
+            if (plugin.furnitureManager != null) {
+                plugin.furnitureManager.registerSlimefunItems();
             }
         }
         pm.registerEvents(new LinkedInventoryMenu.MenuListener(plugin, plugin.linkedInventoryManager), plugin);
@@ -658,6 +667,12 @@ final class PluginLifecycleCoordinator {
             rankCommand.setExecutor(rc);
             rankCommand.setTabCompleter(rc);
         }
+        PluginCommand furnitureCommand = plugin.getCommand("furniture");
+        if (furnitureCommand != null && plugin.furnitureManager != null) {
+            var fc = new com.kubryan.sfutilitybridge.furniture.FurnitureCommand(plugin.furnitureManager);
+            furnitureCommand.setExecutor(fc);
+            furnitureCommand.setTabCompleter(fc);
+        }
         PluginCommand fluxCommand = plugin.getCommand("flux");
         if (fluxCommand != null) {
             var fc = new FluxCommand(plugin);
@@ -759,6 +774,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.gourmetCodexManager != null) {
             plugin.gourmetCodexManager.start();
+        }
+        if (plugin.furnitureManager != null) {
+            plugin.furnitureManager.start();
         }
     }
 
@@ -948,6 +966,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.hopperCounterManager != null) plugin.hopperCounterManager.reload();
         if (plugin.vehicleQoLManager != null) plugin.vehicleQoLManager.reload();
         if (plugin.signWaypointManager != null) plugin.signWaypointManager.reload();
+        if (plugin.furnitureManager != null) plugin.furnitureManager.reload();
     }
 
     boolean reloadSingleModule(String moduleId) {
@@ -1136,6 +1155,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.lightBlockManager != null) {
             runShutdownSafely("LightBlockManager", plugin.lightBlockManager::shutdown);
+        }
+        if (plugin.furnitureManager != null) {
+            runShutdownSafely("FurnitureManager", plugin.furnitureManager::shutdown);
         }
         if (plugin.furnaceIngredientGuardManager != null) {
             runShutdownSafely("FurnaceIngredientGuardManager", plugin.furnaceIngredientGuardManager::shutdown);

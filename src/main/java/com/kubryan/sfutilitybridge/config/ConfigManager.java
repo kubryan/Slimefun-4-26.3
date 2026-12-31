@@ -58,6 +58,7 @@ public final class ConfigManager {
     public static final String KINETIC_ENERGY_PATH = "gameplay/kinetic-energy.yml";
     public static final String CRUSHING_MILL_PATH = "gameplay/crushing-mill.yml";
     public static final String MODULAR_MACHINERY_PATH = "gameplay/modular-machinery.yml";
+    public static final String FURNITURE_PATH = "gameplay/furniture.yml";
 
     /** 舊版根目錄檔案 -> 新版分類子路徑 */
     private static final Map<String, String> LEGACY_FILE_MOVES = new LinkedHashMap<>();
@@ -117,6 +118,7 @@ public final class ConfigManager {
         MODULE_SECTIONS.put(KINETIC_ENERGY_PATH, List.of("kinetic-energy"));
         MODULE_SECTIONS.put(CRUSHING_MILL_PATH, List.of("crushing-mill"));
         MODULE_SECTIONS.put(MODULAR_MACHINERY_PATH, List.of("modular-machinery"));
+        MODULE_SECTIONS.put(FURNITURE_PATH, List.of("furniture"));
     }
 
     private final SFUtilityBridge plugin;

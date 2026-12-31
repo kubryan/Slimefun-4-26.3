@@ -176,6 +176,17 @@ public final class SfuGuideCategoryRegistry {
                         "&7SFU 模塊化工業機械系統：共用外殼＋5 類 15 款自由倉室＋Mek 裝甲覆膜",
                         "&7四大巨型廠房：自動組裝線、煉金發酵槽、5×5×5 電弧高爐、雙齒輪粉碎磨坊"
                 )
+        ),
+        FURNITURE(
+                "sfu_sub_furniture",
+                14,
+                Material.OAK_STAIRS,
+                null,
+                "&6&l傢俱裝潢工坊",
+                List.of(
+                        "&7木工傢俱工作台、傢俱調整扳手與 22 款五主題精選傢俱",
+                        "&7支援 11 種木種／16 色換色、微調旋轉、真實光照、展示架與留聲機音樂聯動"
+                )
         );
 
         private final String keyName;
