@@ -1,6 +1,6 @@
 # SFUtilityBridge — PROJECT_STATUS.md
 
-> 最後更新：**2026-12-31**｜全專案共 **88 個 Java 套件**、`97` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
+> 最後更新：**2026-12-31**｜全專案共 **88 個 Java 套件**、`98` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
 > 常駐規則見 [AGENTS.md](./AGENTS.md)。本檔**不常駐載入**，採「**每個模組獨立一條、原地更新**」原則，只記錄經程式碼／設定確認的注意事項，不堆疊流水帳（完整歷史請查 `git log`）。
 
 ---
@@ -31,8 +31,8 @@
   - **刻意不改原版食物、不寫 `DataComponentTypes.FOOD`**，確保免模組 Java 與基岩版皆可見且新舊物品可正常堆疊。
 - **`gui/`** — Java 版箱子 GUI 基礎與 30+ 選單（`ui/gui.yml`、`ConvenienceGuideMenu`、`MainMenu` 等；3 測試）
   - `MainMenu`、`BaseMenu`、`WarpMenu` 等檔可能為 CRLF；改動選單互動時須確認基岩版同步路徑與點擊類型防誤觸。
-- **`hud/`** — Jade 頂部 HUD、側邊欄資訊板與 SlimeHUD 橋接（`ui/display.yml`，預設啟用；3 測試）
-  - 優先顯示 SFU 核心機器進階 HUD（避免被 `EnergyNetComponent`／`yield-to-slimehud` 蓋掉）；注意排程頻率勿每 tick 昂貴掃描。
+- **`hud/`** — Jade 頂部 HUD、側邊欄資訊板與 SlimeHUD 橋接（`ui/display.yml`，預設啟用；4 測試）
+  - 優先顯示 SFU 核心機器進階 HUD（避免被 `EnergyNetComponent`／`yield-to-slimehud` 蓋掉）；透過 `SlimeHudSuppressor`（純反射軟依賴）在 SFU BossBar 顯示期間暫時抑制 `SlimeHUD` `PlayerWAILA` 防雙重 BossBar 疊加，禮讓或隱藏時清空 `previousFacing` 並無閃現即時恢復，同時尊重玩家 `/slimehud toggle` 與世界停用設定。
 - **`input/`** — 聊天輸入等待與零阻塞玩家名稱解析（`ChatInputManager`、`InputValidator`）
   - 解析玩家名須先查線上再查 Paper 本地快取（`getOfflinePlayerIfCached`），**禁止在主執行緒同步打 Mojang HTTP API**。
 - **`listener/`** — 全域 GUI 與選單快捷監聽（`GUIListener`、`MenuShortcutListener`）

@@ -80,6 +80,7 @@ public class JadeHudManager implements Listener {
 
     private final SFUtilityBridge plugin;
     private final NamespacedKey hudEnabledKey;
+    private final SlimeHudSuppressor slimeHudSuppressor;
     private static final int HIDE_GRACE_POLLS = 2;
     private final Map<UUID, BossBar> activeBars = new ConcurrentHashMap<>();
     private final Map<UUID, HudSnapshot> lastSnapshots = new ConcurrentHashMap<>();
@@ -100,6 +101,7 @@ public class JadeHudManager implements Listener {
     public JadeHudManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
         this.hudEnabledKey = new NamespacedKey(plugin, "jade_hud_enabled");
+        this.slimeHudSuppressor = new SlimeHudSuppressor(plugin.getLogger());
     }
 
     public void start() {
@@ -214,6 +216,7 @@ public class JadeHudManager implements Listener {
     public void onPlayerQuit(PlayerQuitEvent event) {
         UUID uuid = event.getPlayer().getUniqueId();
         miningSessions.remove(uuid);
+        slimeHudSuppressor.clearPlayer(uuid);
         hideBar(event.getPlayer());
     }
 
@@ -221,6 +224,7 @@ public class JadeHudManager implements Listener {
         for (Player online : Bukkit.getOnlinePlayers()) {
             hideBar(online);
         }
+        slimeHudSuppressor.restoreAll(Bukkit.getOnlinePlayers());
         activeBars.clear();
         lastSnapshots.clear();
         missCounts.clear();
@@ -237,6 +241,7 @@ public class JadeHudManager implements Listener {
         if (bar != null) {
             player.hideBossBar(bar);
         }
+        slimeHudSuppressor.restore(player);
     }
 
     private void tickAllPlayers() {
@@ -256,8 +261,12 @@ public class JadeHudManager implements Listener {
                 continue;
             }
 
-            HudSnapshot snapshot = inspectTarget(player, maxDistance, yieldToSlimeHud);
-            if (snapshot == null) {
+            InspectOutcome outcome = inspectTarget(player, maxDistance, yieldToSlimeHud);
+            if (outcome.status() == InspectStatus.YIELD_TO_SLIMEHUD) {
+                hideBar(player);
+                continue;
+            }
+            if (outcome.status() != InspectStatus.SHOW || outcome.snapshot() == null) {
                 if (activeBars.containsKey(uuid)) {
                     int misses = missCounts.getOrDefault(uuid, 0) + 1;
                     if (misses < HIDE_GRACE_POLLS) {
@@ -270,11 +279,13 @@ public class JadeHudManager implements Listener {
             }
 
             missCounts.remove(uuid);
-            showOrUpdateBar(player, snapshot);
+            showOrUpdateBar(player, outcome.snapshot());
         }
     }
 
     private void showOrUpdateBar(Player player, HudSnapshot snapshot) {
+        slimeHudSuppressor.suppress(player);
+
         UUID uuid = player.getUniqueId();
         float clampedProgress = Math.max(0.0f, Math.min(1.0f, snapshot.progress()));
         HudSnapshot normalized = new HudSnapshot(snapshot.title(), clampedProgress, snapshot.color());
@@ -307,7 +318,7 @@ public class JadeHudManager implements Listener {
         existing.color(normalized.color());
     }
 
-    private HudSnapshot inspectTarget(Player player, double maxDistance, boolean yieldToSlimeHud) {
+    private InspectOutcome inspectTarget(Player player, double maxDistance, boolean yieldToSlimeHud) {
         boolean showItems = plugin.getConfig().getBoolean("hud.show-dropped-items", true);
         boolean showEntities = plugin.getConfig().getBoolean("hud.show-entities", true);
 
@@ -326,17 +337,17 @@ public class JadeHudManager implements Listener {
 
         if (result == null) {
             miningSessions.remove(player.getUniqueId());
-            return null;
+            return InspectOutcome.NONE;
         }
 
         Entity hitEntity = result.getHitEntity();
         if (hitEntity != null) {
             miningSessions.remove(player.getUniqueId());
             if (hitEntity instanceof Item droppedItem && showItems) {
-                return buildDroppedItemSnapshot(droppedItem);
+                return InspectOutcome.show(buildDroppedItemSnapshot(droppedItem));
             }
             if (hitEntity instanceof LivingEntity living && showEntities) {
-                return buildLivingEntitySnapshot(living);
+                return InspectOutcome.show(buildLivingEntitySnapshot(living));
             }
         }
 
@@ -345,11 +356,11 @@ public class JadeHudManager implements Listener {
             SlimefunItem sfBlock = resolveSlimefunItem(hitBlock.getLocation());
             if (sfBlock != null || isSlimefunBlock(hitBlock.getLocation())) {
                 // 1. SFU 自家高階機器（通量／鑄魂／區塊加載／粉碎磨坊／動能工坊／區塊破壞器／農牧機）
-                //    SlimeHUD 無法呈現其專屬狀態，故始終由 SFU 優先顯示 BossBar 進階 HUD
+                //    SlimeHUD 無法呈現其專屬狀態，故始終由 SFU 優先顯示 BossBar 進階 HUD（並同步抑制 SlimeHUD 防重疊）
                 if (sfBlock != null && plugin.getConfig().getBoolean("hud.show-sfu-module-details", true)) {
                     HudSnapshot sfuSnap = tryBuildSfuModuleSnapshot(hitBlock, sfBlock);
                     if (sfuSnap != null) {
-                        return sfuSnap;
+                        return InspectOutcome.show(sfuSnap);
                     }
                 }
 
@@ -359,28 +370,28 @@ public class JadeHudManager implements Listener {
                 if (sfBlock != null && showAddonDetails && (!yieldToSlimeHud || addonOverrideSlimeHud)) {
                     HudSnapshot addonSnap = tryBuildSlimefunAddonSnapshot(hitBlock, sfBlock);
                     if (addonSnap != null) {
-                        return addonSnap;
+                        return InspectOutcome.show(addonSnap);
                     }
                 }
 
                 // 3. 一般第三方黏液方塊：依設定禮讓 SlimeHUD，避免雙重重複顯示
                 if (yieldToSlimeHud) {
                     miningSessions.remove(player.getUniqueId());
-                    return null;
+                    return InspectOutcome.YIELD;
                 }
                 if (sfBlock != null) {
-                    return buildSlimefunBlockSnapshot(player, hitBlock, sfBlock);
+                    return InspectOutcome.show(buildSlimefunBlockSnapshot(player, hitBlock, sfBlock));
                 }
             }
             SlimefunItem multiBlockItem = resolveMultiBlock(hitBlock);
             if (multiBlockItem != null) {
-                return buildMultiBlockSnapshot(player, hitBlock, multiBlockItem);
+                return InspectOutcome.show(buildMultiBlockSnapshot(player, hitBlock, multiBlockItem));
             }
-            return buildBlockSnapshot(player, hitBlock);
+            return InspectOutcome.show(buildBlockSnapshot(player, hitBlock));
         }
 
         miningSessions.remove(player.getUniqueId());
-        return null;
+        return InspectOutcome.NONE;
     }
 
     private Float resolveMiningProgress(Player player, Block block) {
@@ -1716,6 +1727,21 @@ public class JadeHudManager implements Listener {
                     && block.getX() == x
                     && block.getY() == y
                     && block.getZ() == z;
+        }
+    }
+
+    private enum InspectStatus {
+        SHOW,
+        YIELD_TO_SLIMEHUD,
+        NONE
+    }
+
+    private record InspectOutcome(InspectStatus status, HudSnapshot snapshot) {
+        private static final InspectOutcome NONE = new InspectOutcome(InspectStatus.NONE, null);
+        private static final InspectOutcome YIELD = new InspectOutcome(InspectStatus.YIELD_TO_SLIMEHUD, null);
+
+        private static InspectOutcome show(HudSnapshot snapshot) {
+            return snapshot != null ? new InspectOutcome(InspectStatus.SHOW, snapshot) : NONE;
         }
     }
 
