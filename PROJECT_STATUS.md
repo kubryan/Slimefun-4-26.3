@@ -1,31 +1,220 @@
 # SFUtilityBridge — PROJECT_STATUS.md
 
-> 最後更新：**2026-12-31**｜此檔為專案**模組盤點、里程碑與待辦清單**（不常駐載入，按需查閱）。  
-> 常駐開發與協作規則見 [AGENTS.md](./AGENTS.md)。維護時請保留精簡摘要，舊條目適時合併收合，詳細 commit 歷史交給 `git log`。
+> 最後更新：**2026-12-31**｜全專案共 **86 個 Java 套件**、`92` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
+> 常駐規則見 [AGENTS.md](./AGENTS.md)。本檔**不常駐載入**，採「**每個模組獨立一條、原地更新**」原則，只記錄經程式碼／設定確認的注意事項，不堆疊流水帳（完整歷史請查 `git log`）。
 
-## 1. 目前模組盤點（依實際套件）
+---
 
-- **測試規模**：`92` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite，無 Mockito/ByteBuddy）。
-- **基建與介面**：`config/`、`database/`、`module/`、`service/`、`provider/`、`command/`、`cooldown/`、`input/`、`listener/`、`manager/`、`gui/`、`bedrock/`、`hud/`、`food/`、`lore/`、`preferences/`、`ranking/`、`resourcepack/`、`system/`、`cleanup/`、`afk/`、`chat/`、`discord/`、`quiz/`、`mcmmo/`。
-- **傳送、探索與領地**：`teleport/`、`tpa/`、`waypoint/`、`signwaypoint/`、`portal/`、`soul/`、`nether/`、`compass/`、`land/`、`squad/`、`vehicle/`、`cableway/`。
-- **生存便利與裝飾**：`chop/`、`mining/`、`leafdecay/`、`harvest/`、`restock/`、`sort/`、`filter/`、`durability/`、`tool/`、`alchemy/`、`anvil/`、`beehive/`、`copper/`、`door/`、`decor/`、`leash/`、`naming/`、`phantom/`、`placement/`、`pose/`、`shulker/`、`wool/`、`workbench/`、`villager/`、`xp/`、`backpack/`。
-- **Slimefun 整合與工業擴充**：`slimefun/`、`research/`、`quest/`、`tutorial/`、`planner/`、`multiblock/`、`debugstick/`、`storage/`、`logistics/`、`cardboard/`、`chunkloader/`、`chunkdestroyer/`、`farm/`、`flux/`、`kinetic/`、`crusher/`、`modular/`、`inscription/`、`slimeae/`、`jei/`、`fishing/`、`gourmet/`、`music/`。
+## 1. 基建、資料庫、介面與系統（25 模組）
 
-## 2. 近期已完成里程碑
+- **`afk/`** — 智慧 AFK 掛機保護（`gameplay/afk-protection.yml`，預設啟用；1 測試）
+  - 主來源依賴軟依賴 `Essentials`（`AfkStatusChangeEvent`／`isAfk()`），缺插件須維持降級運作；已掛 `ModuleRegistry`。
+- **`bedrock/`** — Floodgate / Cumulus 基岩版原生表單門面與 23 支領域表單 + `PlayerPingResolver`（1 測試）
+  - `BedrockFormManager` 為薄門面，新增 Java GUI 互動須同步補對應表單與委派方法；`Bedrock*Forms` 常見 CRLF 換行。
+  - 基岩真實延遲一律走 `PlayerPingResolver`；避開 Geyser 不相容的複雜巢狀 Component。
+- **`chat/`** — 聊天室物品／背包展示（`[item]`/`[i]`、`[inv]`，可轉發摘要至 Discord）
+  - 快照與冷卻須在玩家離線／`shutdown()`／`reload()` 時正確清理，並遵守聊天非同步執行緒邊界。
+- **`cleanup/`** — 內建地面清理（取代外部 `ClearLag`）與舊 RPG 道具回滾（`system/cleanup.yml`，預設啟用；2 測試）
+  - 僅清理掉落物、插地箭矢（排除三叉戟）與經驗球，**絕不殺怪或動物**；正式服無 `ClearLag`。
+- **`command/`** — 獨立共用指令（`MainCommand`、`MenuCommand`、`LandCommand`、`LinkedInventoryCommand`、`SoulCommand`、`OffhandCommand`、`TopCommand`；1 測試）
+  - `/top` 預設開放全體玩家（`sfutilitybridge.top`），冷卻 5 秒（`cooldowns.top`）；改指令或權限須同步 `plugin.yml` 與 `PluginLifecycleCoordinator`。
+- **`config/`** — 分資料夾設定檔管理與註解保留合併（`ConfigManager`、`CommentPreservingYamlMerger`；1 測試）
+  - 新增任何 YAML 區段**必須同步加入 `ConfigManager.MODULE_SECTIONS`**，否則不會被合併進 `getConfig()` 檢視。
+- **`cooldown/`** — 統一冷卻管理（`CooldownManager`）
+  - 回傳剩餘冷卻秒數（無條件進位）；具繞過權限或已過期時回傳 `0`。
+- **`database/`** — 統一 SQLite / MySQL / MariaDB 資料庫層與版本化遷移（`system/database.yml`；1 測試）
+  - 結構異動一律新增版本化 `DatabaseMigration`；`DatabaseManager` 用 `withConnection(...)` 與 `getConfig().tablePrefix()`（無 `getProvider()`）；連線失敗時降級本地 YAML。
+  - 已套用 SQLite RAM `temp_store`／WAL 上限與錯誤 Log 節流，降低 SSD 寫入放大。
+- **`discord/`** — Discord 雙向橋接、斜線指令、帳號綁定與健康監控（`system/discord.yml`，**預設 `enabled: false`**；1 測試）
+  - `JDA` 為 `compileOnly`（由 `plugin.yml` `libraries` 載入）；Log **嚴禁輸出 Token**；6 位數配對碼需限時且持久化於 `DiscordLinkRepository`。
+- **`food/`** — Slimefun／擴充食物飽食度與飽和度純 Lore 標示（`ui/display.yml`）
+  - **刻意不改原版食物、不寫 `DataComponentTypes.FOOD`**，確保免模組 Java 與基岩版皆可見且新舊物品可正常堆疊。
+- **`gui/`** — Java 版箱子 GUI 基礎與 30+ 選單（`ui/gui.yml`、`ConvenienceGuideMenu`、`MainMenu` 等；3 測試）
+  - `MainMenu`、`BaseMenu`、`WarpMenu` 等檔可能為 CRLF；改動選單互動時須確認基岩版同步路徑與點擊類型防誤觸。
+- **`hud/`** — Jade 頂部 HUD、側邊欄資訊板與 SlimeHUD 橋接（`ui/display.yml`，預設啟用；3 測試）
+  - 優先顯示 SFU 核心機器進階 HUD（避免被 `EnergyNetComponent`／`yield-to-slimehud` 蓋掉）；注意排程頻率勿每 tick 昂貴掃描。
+- **`input/`** — 聊天輸入等待與零阻塞玩家名稱解析（`ChatInputManager`、`InputValidator`）
+  - 解析玩家名須先查線上再查 Paper 本地快取（`getOfflinePlayerIfCached`），**禁止在主執行緒同步打 Mojang HTTP API**。
+- **`listener/`** — 全域 GUI 與選單快捷監聽（`GUIListener`、`MenuShortcutListener`）
+  - `onDisable()` 與熱重載時必須呼叫 `GUIListener.closeAllMenus()`，防止物品殘留玩家游標。
+- **`lore/`** — `LoreSectionCoordinator` 物品 Lore 區段協調器（1 測試）
+  - 固定區段順序與冪等覆寫，各模組新增 Lore 應走協調器，避免互蓋或重複疊加。
+- **`manager/`** — 雙向帳號綁定與跨線上／離線共享背包（`gameplay/survival.yml` `linked-inventory`、`AccountLinkManager`）
+  - reload 前須呼叫 `closeAllSessionsForReload()` 防複製；`block-soulbound` 預設阻擋靈魂綁定物品。
+- **`mcmmo/`** — mcMMO 軟依賴橋接與防衝突（`gameplay/survival.yml` `mcmmo-bridge`）
+  - 零硬編譯依賴，未裝 mcMMO 自動休眠；在他人無權限領地攔截爆破／伐木等破壞技能，禁 PvP 領地攔截 `Disarm`。
+- **`module/`** — `BridgeModule` 與 `ModuleRegistry` 分模組熱重載框架（1 測試）
+  - 新支援 `/sfbridge reload <模組>` 的子系統請掛入 `PluginLifecycleCoordinator` 的註冊表。
+- **`preferences/`** — 個人功能總控面板與 DB 持久化（`PlayerPreferencesManager`）
+  - 首次開啟會自動同步既有 PDC 個人設定（無痛遷移不重置）；同時維護 Java 選單與基岩表單。
+- **`provider/`** — `Essentials`／`LuckPerms`／`NoOp` 服務實作與降級層（1 測試）
+  - 缺軟依賴時自動切到 `NoOp*Service`，不可假設 provider 必為非 null 或已安裝。
+- **`quiz/`** — 全服彈藥教冊快問快答搶答（`content/quiz.yml`）
+  - 攔截聊天室 `A/B/C/D` 作答訊息，避免洗頻或誤轉發至 Discord。
+- **`ranking/`** — 跨端榮譽排行榜 `/rank`（純榮譽無經濟；1 測試）
+  - 聚合 mcMMO 戰力、有效遊玩時數、釣魚／美食圖鑑與 SFU 任務進度。
+- **`resourcepack/`** — Paper 26.3 原生多材質包疊加推送（`config.yml` `resource-pack`）
+  - 使用獨立 `pack-id` UUID 透過 `Player#addResourcePack` 疊加，不覆蓋 `server.properties` 的 Slimefun 主材質包。
+- **`service/`** — 核心服務介面與 `ServiceResult`（`Home`/`Warp`/`Back`/`Rtp`/`PlayerInfo`）
+  - **`ServiceResult` 方法名為 `ok(...)` / `fail(...)`**（不是 `success`/`failure`）。
+- **`system/`** — 定時自動重啟管理（`config.yml` `auto-restart`，預設啟用）
+  - 預設運行 4 小時（240 分鐘）前依序倒數提醒並存檔重啟，支援管理員延後／取消／立即倒數。
+- **禁忌保留類別（根套件／既有引用）** — `MenuSessionManager` 除非明確要求，**勿刪除、初始化或擴充**。
 
-- **文件結構瘦身與常駐規則分離**（`2026-12-31`）：將舊版 `SFUtilityBridge-Gemini-agy-rules.md` 與 `SFUtilityBridge-Gemini-memory-prompt.md` 整合並移除，改為常駐規則 `AGENTS.md` + 按需進度檔 `PROJECT_STATUS.md`，避免常駐規則檔膨脹吃 token。
-- **村民交易無縫刷新（`/vt`）**（`93320e4`）：純伺服器端類 Trade Cycling 系統——Java 交易視窗按 `F` 刷新、`MerchantView` 動態標題列提示與 3 秒冷卻倒數、村民背包第 9 格綠寶石一鍵刷新、個人關注附魔（最多 5 項、無價格上限）與 8 秒二次確認防刷過頭保護、基岩 Floodgate 表單與 `VillagerTradeCatalogTest`。
-- **圖鑑站視覺精修與真實材質**（`c4076a0`、`864385b`、`773e18f`）：胡桃木＋黃銅＋羊皮紙配色、統一圖示框與去標籤噪音、結構藍圖真實方塊材質與等角示意、配方樹連線、桌機／手機響應式驗證並部署至 GitHub Pages。
-- **配方規劃器 × 網頁圖鑑連動**（`3255f79`、`d8a4d84`）：Java／基岩雙端購物車產生規劃連結並自動於圖鑑站解碼載入，內建官方圖鑑網址預設值。
-- **儲存效能優化**（`705b3b9`）：降低 SSD 寫入放大（60s 機器自動存檔、30s 漏斗 PDC 寫回、SQLite RAM `temp_store`/WAL 上限、DB 錯誤節流）。
+---
 
-## 3. 待確認／設計中文件
+## 2. 傳送、探索與領地小隊（12 模組）
+
+- **`cableway/`** — 空中纜車與觀光交通網 `/cableway`（`gameplay/cableway.yml`，預設啟用；1 測試）
+  - 1～4 人共乘、支援接電 2× 超頻與 `MusicModule` 路線 BGM；關服或重載需清殘留載具顯示實體。
+- **`compass/`** — 生態域指南針 `SFU_BIOME_COMPASS`（`gameplay/biome-compass.yml`，預設啟用；1 測試）
+  - 註冊於 Slimefun `TOOLS` 分類；同時維護 Java 與 `BedrockBiomeCompassForms`。
+- **`land/`** — 完整領地系統 `/land`（`gameplay/land.yml`，預設啟用；5 測試）
+  - 對齊 Residence 63 項 Flags；`ClaimManager` 可能為 CRLF。Slimefun 保護模組採延遲註冊（最多重試 5 次）。
+  - 改動領地保護邏輯時須確認 `LandFlag`、雙端 UI、`SquadAccessService` 與 `SlimefunLandProtectionModule` 同步。
+- **`nether/`** — 地獄上層基岩穿透（`gameplay/survival.yml` `nether-roof-pass`）
+  - **僅限地獄 `Y = 123~127` 上層基岩**，絕不觸及底層基岩與虛空；需避開岩漿與窒息並相容栓繩跟隨。
+- **`portal/`** — 跨維度科技傳送門網路（`gameplay/portal.yml`，**預設 `enabled: false`**；3 測試）
+  - 未啟用時不註冊事件監聽器以維持零開銷；待實機切 `enabled: true` 驗證 P0。
+  - 涉 `BlockDisplay` 16 色同步、雙層持久化與寵物／栓繩跟隨，關服需清理顯示實體。
+- **`signwaypoint/`** — 快捷路牌 `/signwp`（`gameplay/teleport.yml` `sign-waypoints`，預設啟用；1 測試）
+  - 以 TileState PDC 獨立儲存正／反兩面；寫 `[?]` 可開互動精靈，尊重領地權限且跨領地公開觸發傳送。
+- **`soul/`** — 靈魂出竅 `/soul`（`gameplay/teleport.yml` `soul-projection`，預設啟用；1 測試）
+  - 使用帶玩家頭顱與裝備的假人 `ArmorStand`；限 64 格球形旁觀範圍，關服／斷線必須自動還原真身與清除假人。
+  - 多項互動系統（如村民背包／交易刷新）需主動排除 `isProjecting(player)` 狀態。
+- **`squad/`** — 統一小隊／共居群組 `/squad`、`/sqc`（`gameplay/squad.yml`，預設啟用；1 測試）
+  - 透過 `SquadAccessService` 與 `squad_links` 選擇性聯動領地／路徑點／傳送門；退隊／踢人／解散時同步撤銷權限。
+- **`teleport/`** — 家園／地標／RTP 歸航無縫傳送動畫（`gameplay/teleport.yml` `home-teleport-animation`；2 測試）
+  - 含 3 秒倒數、淡出切換與防卡狀態恢復；玩家處於動畫期間基岩表單會被暫時攔截（`isBlockedByHomeAnimation`）。
+- **`tpa/`** — TPA 請求管理與 `Essentials` 監聽整合（`gameplay/teleport.yml` `tpa-notify`）
+  - 與基岩 `ModalForm` 彈窗連動（`isTpaPopupEnabled()`）；請求過期與離線須清理。
+- **`vehicle/`** — 載具體驗優化（`gameplay/teleport.yml` `vehicle-qol`，預設啟用；1 測試）
+  - 船／空礦車破壞直接回包（滿格掉腳邊）；**含物品的儲物船／儲物礦車維持原版掉落**，嚴防遺失或複製。
+- **`waypoint/`** — 個人探索路徑點與 ActionBar 導航（`gameplay/teleport.yml` `waypoints`；1 測試）
+  - 高優先即時通知（耐久警告／TPA）時會暫時讓位 ActionBar，逾時自動恢復追蹤。
+
+---
+
+## 3. 生存便利、世界互動與裝飾（26 模組）
+
+- **`alchemy/`** — 靈魂火焰世界內轉化（`gameplay/survival.yml` `soul-fire-alchemy`；1 測試）
+  - 留意 `SOUL_SAND` 碰撞箱高度 `0.875`，偵測上方 `SOUL_FIRE` 不可只寫死整格 `dy = +1` 偏移。
+- **`anvil/`** — 鐵砧懲罰查詢 `/rct`、解除 40 級上限、純改名免懲罰與彩色文字（`gameplay/survival.yml` `anvil-penalty`；2 測試）
+  - 含超過原版上限附魔時預設不繞過 40 級上限（保留 Slimefun 自動鐵砧價值）；阻擋 `&k` 亂碼。
+- **`backpack/`** — 黏液背包快速開啟 `/sfbridge bp`（`BackpackQuickService`）
+  - 掃描主背包／快捷欄／副手所有 `SlimefunBackpack`；1 個直開，≥2 個開雙端選擇介面。
+- **`beehive/`** — 蜂箱／蜂窩內部資訊檢視與絲綢 Lore（`gameplay/survival.yml` `beehive-info`）
+  - 蹲下＋右鍵僅限空手或非方塊／非剪刀／非玻璃瓶，避免誤吃剪蜂巢／取蜜動作。
+- **`chop/`** — 連鎖砍樹（`gameplay/survival.yml` `tree-chop`）
+  - 與 `mining/SlimefunToolCompatPolicy` 共用邏輯，自動避開 `SlimyTreeTaps` 樹液龍頭與擴充神斧；完成後銜接 `leafdecay/`。
+- **`copper/`** — 原版斧頭蹲下調整未上蠟銅塊氧化階級（`gameplay/survival.yml` `copper-oxidation`）
+  - 已上蠟銅方塊受保護不可改；耗耐久需遵守耐久附魔與剩 1 耐久防爆。
+- **`decor/`** — 盔甲座／展示框編輯器、畫作切換器、裝飾調整工具與玻璃展示封裝 `/encase`（`gameplay/decor-and-building.yml`；3 測試）
+  - 畫作切換需驗證牆面空位且絕不掉落原畫；裝飾工具僅主手有效；玻璃展示分流 Java/基岩視覺。
+- **`door/`** — 雙扇木門同步開關（`gameplay/decor-and-building.yml` `double-door-sync`；1 測試）
+  - 僅針對木門（含緋紅／扭曲木門），排除鐵門／銅門／柵欄門／活板門；蹲下右鍵改單開。
+- **`durability/`** — 工具耐久防爆與頭飾防誤戴（`gameplay/survival.yml`；1 測試）
+  - `DurabilityGuardManager` **必須維持 `EventPriority.LOWEST`**，搶在 Slimefun4／擴充工具監聽器之前攔截（多格爆發鎬按 27 點安全門檻保護）。
+- **`filter/`** — 隨身雜物過濾器（`gameplay/survival.yml` `trash-filter`）
+  - 鍵值標準為 `sf:<ID>` 或 `vanilla:<MATERIAL>`；保守過濾，避免誤刪背包／界伏盒／終端等重要物。
+- **`harvest/`** — 農作物右鍵收割與自動補種（`gameplay/survival.yml` `right-click-harvest`；1 測試）
+  - 含 `VanillaCropAdapter` 與 `SlimefunCropAdapter` 雙適配器；預設 `require-seed-in-drops: true`。
+- **`leafdecay/`** — 樹葉快速腐爛（`gameplay/survival.yml` `fast-leaf-decay`；1 測試）
+  - 支援 Slimefun／ExoticGarden 樹葉與樹苗上限防爆噴（預設 4 顆）；事件後清方塊防浮空。
+- **`leash/`** — 栓繩優化（`gameplay/survival.yml` `leash-enhancement`）
+  - 允許牽引村民／熊貓／烏龜等友善生物（排除 Boss 與 NPC）；傳送跟隨與防斷繩拉近。
+- **`mining/`** — 連鎖挖礦與擴充工具相容策略（`gameplay/survival.yml` `vein-miner`；1 測試）
+  - `SlimefunToolCompatPolicy` 為零 Bukkit `Registry` 純邏輯，可離線 JUnit 測試；排除 Slimefun／FluffyMachines／ExtraTools／InfinityExpansion／SlimeTinker 特殊鎬斧。
+- **`naming/`** — 生物特化命名標籤（`gameplay/survival.yml` `special-naming`；1 測試）
+  - `nd`／`ned`／`natk`／`nmove` 預設限領地內生效；`nbr` 預設限凋零怪；`silent` 完全靜音。
+- **`phantom/`** — 個人夜魅開關 `/pt`（`gameplay/survival.yml` `phantom-control`）
+  - 個人預設開啟生成；與領地 `PHANTOM_SPAWN` Flag 連動。
+- **`placement/`** — Litematica Easy Place (V2/V3) 與 Tweakeroo 精準方塊放置（`AccurateBlockPlacementManager`；1 測試）
+  - 依賴 `compileOnly("io.netty:netty-transport")` 封包攔截；**完全不碰 `servux:*` 頻道**，避免與 Servux 衝突。
+- **`pose/`** — 坐下 `/sit` 與趴下 `/crawl`（`gameplay/survival.yml` `pose`）
+  - 使用非持久化隱形 Marker `ArmorStand`，離線／起身／方塊破壞／關服須徹底清除。
+- **`restock/`** — 快捷欄自動補貨（`gameplay/survival.yml` `auto-restock`）
+  - 注意勿誤補綁定／容器類物品與破壞堆疊狀態。
+- **`shulker/`** — 界伏盒免放置開啟 `/shulker`（`gameplay/survival.yml` `shulker-open-in-hand`；1 測試）
+  - 僅主手右鍵空氣觸發（右鍵方塊照原版放置、副手不觸發）；開盒期間須防止取出或移動自己造成複製。
+- **`sort/`** — 自動整理與擴充食物／藥水分類（`gameplay/survival.yml` `auto-sort`；1 測試）
+  - 會將 ExoticGarden／Gastronomicon／PotionExpansion／AlchimiaVitae 等物品歸位至「食物」或「藥水」。
+- **`tool/`** — 自動切換最快工具 `/bt` 與工具防誤改方塊保護（`ToolTransformGuardManager`；2 測試）
+  - `/bt` 跳過剩 1 耐久瀕危工具；防誤改支援蹲下右鍵放行原版去皮／刮氧／鏟徑／耕地。
+- **`villager/`** — 村民背包檢視（`Shift+右鍵`）與交易無縫刷新 `/vt`（`gameplay/survival.yml`；1 測試）
+  - 背包第 9 格綠寶石兼一鍵刷新（基岩／跨端友好）；Java 交易視窗按 `F` 觸發 `SWAP_OFFHAND` 刷新並重開 `MerchantView`（動態標題列倒數 3 秒與 8 秒防刷過頭確認）。
+  - 重置交易前**必須先退回 `MerchantInventory` 0/1 格內物品**防吃物／複製；嚴格限制成年未鎖定（XP=0、Lv.1）且綁定有效 `JOB_SITE` 的村民＋領地 `CONTAINER` 權限；個人關注附魔上限 5 項且不限價格（PDC 持久化）。
+- **`wool/`** — 原地直接染色（`gameplay/decor-and-building.yml` `wool-dye-in-place`；1 測試）
+  - 支援羊毛三形態／地毯／玻璃／玻璃片／蠟燭免蹲下單格染色，完整保留 `BlockData` 並檢查領地權限。
+- **`workbench/`** — 原版工作檯物品留存（`PersistentWorkbenchManager`；1 測試）
+  - 關閉原版工作檯時 3×3 材料留存該方塊，破壞／卸載／關服須確保安全處理不遺失或複製。
+- **`xp/`** — 經驗銀行與經驗球合併／智慧修補（`gameplay/survival.yml` `xp-bank`、`xp-orb`；1 測試）
+  - 經驗銀行預設上限 1,000,000；經驗球合併上限預設 2,000 XP 並附浮字顯示。
+
+---
+
+## 4. Slimefun 整合、物流與工業擴充（23 模組）
+
+- **`cardboard/`** — 領地搬家「方塊打包箱」（`gameplay/cardboard-box.yml`，預設啟用；1 測試）
+  - 限領地內白名單容器（DB `WRAPPED`）；**嚴禁界伏盒／背包套娃**。
+- **`chunkdestroyer/`** — T1～T5 區塊破壞器（`gameplay/storage.yml` `chunk-destroyer`，預設啟用；1 測試）
+  - 固定 1×1 區塊（16×16），單一共享排程器每 10 ticks 輪巡，受全服每批破壞格數預算保護防掉 TPS。
+- **`chunkloader/`** — 區塊加載器與燃料緩存預警（`gameplay/storage.yml` `chunk-loader`，預設啟用；2 測試）
+  - 27 格燃料緩存自動續航；低燃料／耗盡自動遊戲內與已綁定 Discord 私訊提醒。
+- **`crusher/`** — 巨型雙齒輪粉碎磨坊 `/crusher`（`gameplay/crushing-mill.yml`，預設啟用；1 測試）
+  - 含 2-tick 3D 齒輪視覺、20-tick 加工與雙口箱子吸推、10-tick 掉物吸料；與 `modular/` 支援倉室共掛橋接。
+- **`debugstick/`** — 生存安全調試棒 `SFU_DEBUG_STICK`（`gameplay/survival.yml` `debug-stick`）
+  - 僅調整安全外觀屬性，須遵守領地與防刷檢查。
+- **`farm/`** — 自動化農牧系統（農場／農田／林業／溫室灑水器／牧場／自動漁網，`gameplay/survival.yml`；2 測試）
+  - 林業管理器預設半徑 10、共用 `SlimyTreeTaps` 保護；灑水器預設 6 秒催熟且有 4 秒單格冷卻防重疊；自動存檔已拉長至 60s 降 SSD 寫入放大。
+- **`fishing/`** — 生態釣魚與圖鑑系統（`gameplay/fishing.yml`，預設啟用；1 測試）
+  - 含魚群生態池、Rarity 色階、釣竿模組與魚料理；圖鑑站 `web/` 同步顯示對應材質與稀有度色階。
+- **`flux/`** — 通量無線電力網路 `/flux`（`gameplay/storage.yml` `flux-energy`，預設啟用；1 測試）
+  - 跨世界傳電、防同網迴路、支援私人／小隊／密碼共享與遠端監控表單。
+- **`gourmet/`** — 跨插件美食料理圖鑑（`gameplay/gourmet-codex.yml`，預設啟用；1 測試）
+  - **延遲 25 ticks** 掃描 Slimefun / ExoticGarden / Gastronomicon / 生態魚料理與 YAML 補錄清單，確保外部插件已載入完成。
+- **`inscription/`** — 鑄魂銘刻台（`gameplay/storage.yml` `soul-inscription`，預設啟用；1 測試）
+  - 3×3×2 多方塊驗證、斷電暫停續跑進度、原子化鎖料防複製。
+- **`jei/`** — 純伺服器端 JEI 協議橋接（`system/integrations.yml` `jei-bridge`，預設啟用；1 測試）
+  - 註冊原生 Plugin Channel（含 `jei:delete_player_item` 握手）；作弊模式僅限 OP 且預設需由設定開啟。
+- **`kinetic/`** — 動能綠能工坊（風力風車／水力水車）`/kinetic`（`gameplay/kinetic-energy.yml`，預設啟用；1 測試）
+  - 每 5 秒環境評估、2-tick 3D 旋轉與電網即時供電；關服／卸載需清理 `Display` 實體。
+- **`logistics/`** — 熔爐原料格守衛、漏斗過濾／黏貼板、漏斗計數器（`gameplay/logistics.yml`，預設啟用；3 測試）
+  - 漏斗計數器 PDC 寫回已節流為 **30s** 降 SSD 寫入；熔爐守衛攔截上方推入不可燒物與 Slimefun 物品。
+- **`modular/`** — SFU 模塊化工業機械 `/mm`（`gameplay/modular-machinery.yml`，預設啟用；2 測試）
+  - 5 類 15 款通用倉室＋多擴充自動組裝線／工業煉金與發酵蒸餾槽，並與 `crusher/` 共掛橋接。
+- **`multiblock/`** — 多方塊結構基底、診斷扳手與 Ponder 3D 投影 `/ponder`（2 測試）
+  - `BlockDisplay` 投影需在離線／停止／關服時徹底清理；與基岩 `BedrockPonderForms` 同步。
+- **`music/`** — 音樂系統與歌單／NBS／`.ogg` 播放引擎 `/music`（`gameplay/music.yml`，預設啟用；6 測試）
+  - 已含 `MusicEngine`、`MusicMenu`、`NbsParser`、`NbsPlaybackEngine`、`SoundTrackEngine` 與 `MusicRepository`；詳見待結案規格書 `SFUtilityBridge-music-playlists-design.md`。
+- **`planner/`** — 製作材料規劃器與網頁圖鑑連動（`gameplay/survival.yml` `material-planner`；2 測試）
+  - `web-url` 內建預設 `"https://kubryan.github.io/Slimefun-4-26.3/"`；支援 Java 購物車（`PlannerWebCartMenu`）與基岩表單輸出連結。
+  - **材質清單同步**：`src/main/resources/planner-web-catalog-ids.txt` 須與圖鑑站 `web/` 同步。
+- **`quest/`** — SFU 任務書進度追蹤（`gameplay/survival.yml` `quests`、`content/quests.yml`）
+  - 監聽多方塊使用事件時**刻意不設 `ignoreCancelled = true`**，確保潛行批次合成也能正常紀錄進度。
+- **`research/`** — 科技研究同步與 SFU 自訂研究註冊（`gameplay/survival.yml` `research`/`research-sync`；1 測試）
+  - **`SfuResearchRegistry` 固定使用研究 ID 區段 `850001..850015`**，勿與原版 Slimefun 或擴充插件衝突；成本改為 `0` 即免研究。
+- **`slimeae/`** — AE2 風格丟水冒泡催化合成福魯伊克斯水晶（`system/integrations.yml` `slimeae-integration`；1 測試）
+  - 充能賽特斯石英水晶＋下界石英＋紅石粉丟入同一格水催化。
+- **`slimefun/`** — 指南分類統一註冊、多方塊批次合成、等價材料引擎（`system/integrations.yml` `recipe-equivalence`；1 測試）
+  - **指南分類一律走 `SfuGuideCategoryRegistry`**（勿自行 `new ItemGroup(...)`）；等價材料預設僅啟用「原版銅錠 ↔ 黏液銅錠」。
+- **`storage/`** — 簡易儲物網路（免電力，仿 Tom's Storage）（`gameplay/storage.yml` `storage-network`，預設啟用；5 測試）
+  - 整合原版箱／木桶／無盡儲存／量子儲存等；強制防溢出銷毀與禁界伏盒套娃，機器自動存檔已優化為 60s 週期。
+- **`tutorial/`** — 遊戲內 Slimefun 新手教學（`content/tutorial.yml`，預設啟用）
+  - Java 走 `TutorialDialog`、基岩走 `BedrockTutorialForms`。
+
+---
+
+## 5. 近期已完成里程碑（維持最近 5 筆）
+
+- **模組級進度檔重構**（`2026-12-31`）：將 `PROJECT_STATUS.md` 改為全部 86 模組獨立條列並核對程式碼注意事項；舊版兩份規則檔已整合移除。
+- **村民交易無縫刷新 `/vt`**（`93320e4`）：Java 交易內 `F` 鍵、`MerchantView` 動態標題與 3 秒倒數、村民背包第 9 格綠寶石一鍵刷新、個人關注附魔（上限 5、無價 cap）與 8 秒二次確認、基岩表單、`VillagerTradeCatalogTest`。
+- **圖鑑站視覺精修與真實材質**（`c4076a0`、`864385b`、`773e18f`）：胡桃木＋黃銅＋羊皮紙配色、統一圖示框、結構藍圖真實方塊材質與等角示意、配方樹連線、雙端響應式驗證部署。
+- **配方規劃器 × 網頁圖鑑連動**（`3255f79`、`d8a4d84`）：Java／基岩雙端購物車產生連結並於圖鑑站自動解碼載入，內建官方圖鑑網址預設值。
+- **儲存效能優化**（`705b3b9`）：60s 機器自動存檔、30s 漏斗 PDC 寫回、SQLite RAM `temp_store`/WAL 上限、DB 錯誤節流。
+
+## 6. 待確認／設計中文件
 
 - [SFUtilityBridge-visual-conveyor-design.md](./SFUtilityBridge-visual-conveyor-design.md) — CargoNet 純視覺 3D 輸送帶設計定稿，待排程實作。
 - [SFUtilityBridge-music-playlists-design.md](./SFUtilityBridge-music-playlists-design.md) — 音樂歌單與復古木質視覺改版規格書（檢視實作／資源包進度後結案）。
 - [SFUtilityBridge-planner-web-bridge-design.md](./SFUtilityBridge-planner-web-bridge-design.md) — 規劃器網頁連動設計文件 v2（核心已上線，待實機確認後結案）。
-
-## 4. 更新紀錄慣例
-
-1. 每次完成功能新增、重大修改、修復或架構變更並驗證通過後，更新上方「最後更新」日期、對應模組清單與「近期已完成里程碑」。
-2. 「近期已完成里程碑」建議維持最近 **5～10 筆**重點；更早期的項目可視情況收合或刪除（完整紀錄請查 `git log`）。
