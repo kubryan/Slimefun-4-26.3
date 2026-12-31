@@ -114,11 +114,29 @@ export function materialColor(material) {
 
 import catalog from '../data/catalog.json';
 import textureMap from '../data/textureMap.json';
-import { PIXEL_SVGS, pickVintageFallbackSvg } from './pixelIcons.js';
+import { SPECIAL_VANILLA_SVGS, pickVintageFallbackSvg } from './pixelIcons.js';
 
 const VANILLA_CDN_PRIMARY = 'https://cdn.jsdelivr.net/gh/InventivetalentDev/minecraft-assets@1.21.4/assets/minecraft/textures/';
 const VANILLA_CDN_BACKUP = 'https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.4/assets/minecraft/textures/';
 const VANILLA_TEX_MAP = catalog.vanillaTextureMap || {};
+const TEXTURE_SCALE_MAP = catalog.textureScaleMap || {};
+
+/**
+ * 移除品名中的系統 Emoji（⚡🍀🔥🤖📥 等），讓字體與像素材質語言統一。
+ */
+export function cleanDisplayName(str) {
+  return String(str ?? '')
+    .replace(/[\p{Extended_Pictographic}\u2600-\u27BF\uFE0F\u200D]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+export function isSfuFramedTexture(texturePath) {
+  if (!texturePath) return false;
+  if (texturePath.startsWith('textures/slimefun/')) return false;
+  if (texturePath.startsWith('textures/fish/')) return false;
+  return true;
+}
 
 export function resolveTextureSrc(texturePath) {
   if (!texturePath) return '';
@@ -128,16 +146,23 @@ export function resolveTextureSrc(texturePath) {
 export function resolveVanillaTextureUrl(material) {
   const m = String(material || '').toUpperCase();
   if (!m || m === 'AIR') return '';
-  if (m === 'CHEST') return PIXEL_SVGS.chest;
+  if (SPECIAL_VANILLA_SVGS[m]) return SPECIAL_VANILLA_SVGS[m];
   const rel = VANILLA_TEX_MAP[m];
   return rel ? `${VANILLA_CDN_PRIMARY}${rel}` : '';
 }
 
 export function resolveVanillaBackupUrl(material) {
   const m = String(material || '').toUpperCase();
-  if (!m || m === 'AIR' || m === 'CHEST') return '';
+  if (!m || m === 'AIR' || SPECIAL_VANILLA_SVGS[m]) return '';
   const rel = VANILLA_TEX_MAP[m];
   return rel ? `${VANILLA_CDN_BACKUP}${rel}` : '';
+}
+
+export function isVanillaBlockTexture(material) {
+  const m = String(material || '').toUpperCase();
+  if (!m || SPECIAL_VANILLA_SVGS[m]) return false;
+  const rel = VANILLA_TEX_MAP[m] || '';
+  return rel.startsWith('block/');
 }
 
 export function resolveBlockTextureInfo({ texture = null, material = '', category = '' }) {
@@ -168,14 +193,22 @@ export function renderItemSlotHtml({
   amount = 1,
   slotClass = 'item-slot',
 }) {
+  const cleanName = cleanDisplayName(name);
   const qtyBadge = amount > 1 ? `<span class="slot-qty">×${amount}</span>` : '';
   const fallbackSvg = pickVintageFallbackSvg(material, category);
 
   // Tier 1 & 2: Bundled SFU Resourcepack PNG or Slimefun-PC-26.3-v5 PNG
   if (texture) {
     const src = resolveTextureSrc(texture);
-    return `<span class="${slotClass}">
-      <img src="${escapeHtml(src)}" alt="${escapeHtml(name)}" class="pixel-art" onerror="${buildImgErrorHandler('', fallbackSvg)}">
+    const framed = isSfuFramedTexture(texture);
+    const scaleInfo = TEXTURE_SCALE_MAP[texture];
+    const isFullSquare = Boolean(scaleInfo?.fullSquare);
+    const scale = scaleInfo?.scale || 1;
+    const classes = `${slotClass}${framed ? ' is-sfu-framed' : ''}`;
+    const imgClass = `pixel-art ${isFullSquare ? 'icon-is-block' : 'icon-is-sprite'}`;
+    const styleAttr = scale !== 1 ? ` style="--icon-scale:${scale};"` : '';
+    return `<span class="${classes}">
+      <img src="${escapeHtml(src)}" alt="${escapeHtml(cleanName)}" class="${imgClass}"${styleAttr} onerror="${buildImgErrorHandler('', fallbackSvg)}">
       ${qtyBadge}
     </span>`;
   }
@@ -184,15 +217,16 @@ export function renderItemSlotHtml({
   const vanillaUrl = resolveVanillaTextureUrl(material);
   if (vanillaUrl) {
     const backupUrl = resolveVanillaBackupUrl(material);
-    return `<span class="${slotClass}" title="${escapeHtml(name)}（原版外觀：${escapeHtml(material || '')}）">
-      <img src="${escapeHtml(vanillaUrl)}" alt="${escapeHtml(name)}" class="pixel-art" loading="lazy" onerror="${buildImgErrorHandler(backupUrl, fallbackSvg)}">
+    const imgClass = `pixel-art ${isVanillaBlockTexture(material) ? 'icon-is-block' : 'icon-is-sprite'}`;
+    return `<span class="${slotClass}" title="${escapeHtml(cleanName)}">
+      <img src="${escapeHtml(vanillaUrl)}" alt="${escapeHtml(cleanName)}" class="${imgClass}" loading="lazy" onerror="${buildImgErrorHandler(backupUrl, fallbackSvg)}">
       ${qtyBadge}
     </span>`;
   }
 
-  // Tier 4: Vintage Pixel SVG Fallback (e.g. PLAYER_HEAD without pack PNG)
-  return `<span class="${slotClass}" title="${escapeHtml(name)}（像素類別圖示）">
-    <img src="${fallbackSvg}" alt="${escapeHtml(name)}" class="pixel-art">
+  // Tier 4: Vintage Pixel SVG Fallback
+  return `<span class="${slotClass}" title="${escapeHtml(cleanName)}">
+    <img src="${fallbackSvg}" alt="${escapeHtml(cleanName)}" class="pixel-art icon-is-sprite">
     ${qtyBadge}
   </span>`;
 }

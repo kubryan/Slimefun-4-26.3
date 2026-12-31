@@ -1,5 +1,4 @@
 import catalog from './data/catalog.json';
-import { resolveTextureSrc } from './lib/format.js';
 import { decodePlannerPayload } from './lib/plannerBridge.js';
 import { RecipePlannerEngine } from './lib/recipeCalculator.js';
 import { createItemsView, renderItemDetailContent } from './views/itemsView.js';
@@ -8,9 +7,6 @@ import { createFishingView, renderTextureDetailContent } from './views/fishingVi
 import { createStructuresView } from './views/structuresView.js';
 
 const engine = new RecipePlannerEngine(catalog);
-
-const brandImg = document.querySelector('.brand-icon-slot img');
-if (brandImg) brandImg.src = resolveTextureSrc('textures/bridge_terminal.png');
 
 // ==================== Toast Helper ====================
 const toastRegion = document.getElementById('toast-region');
@@ -180,10 +176,13 @@ document.getElementById('count-fishing').textContent = String(catalog.stats.fish
 document.getElementById('count-structures').textContent = String(catalog.stats.structures);
 
 document.getElementById('banner-metrics').innerHTML = `
-  <div class="metric-chip"><span class="metric-val">${catalog.stats.sfuItems}</span><span class="metric-lbl">SFU 自訂物品</span></div>
-  <div class="metric-chip"><span class="metric-val">${plannableCount}</span><span class="metric-lbl">可拆解配方</span></div>
-  <div class="metric-chip"><span class="metric-val">${catalog.stats.textures}</span><span class="metric-lbl">專屬貼圖 PNG</span></div>
-  <div class="metric-chip"><span class="metric-val">${catalog.stats.structures}</span><span class="metric-lbl">結構藍圖</span></div>
+  <span class="nameplate-entry">自訂物品 <strong class="num">${catalog.stats.sfuItems}</strong> 項</span>
+  <span class="nameplate-sep" aria-hidden="true">·</span>
+  <span class="nameplate-entry">可拆解配方 <strong class="num">${plannableCount}</strong> 組</span>
+  <span class="nameplate-sep" aria-hidden="true">·</span>
+  <span class="nameplate-entry">專屬貼圖 <strong class="num">${catalog.stats.textures}</strong> 張</span>
+  <span class="nameplate-sep" aria-hidden="true">·</span>
+  <span class="nameplate-entry">結構藍圖 <strong class="num">${catalog.stats.structures}</strong> 座</span>
 `;
 
 const genDate = new Date(catalog.generatedAt).toLocaleDateString('zh-TW');

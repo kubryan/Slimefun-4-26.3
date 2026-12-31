@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { SLIMEFUN_CORE_ITEMS, VANILLA_ZH } from './slimefun-core-data.mjs';
 
@@ -32,6 +33,111 @@ function walkFiles(dir, extFilter = null) {
 function stripMcColors(str) {
   if (!str) return '';
   return str.replace(/[&§][0-9a-fk-orA-FK-OR]/g, '').trim();
+}
+
+function stripDisplayEmoji(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/[\p{Extended_Pictographic}\u2600-\u27BF\uFE0F\u200D]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function analyzePngScale(buf) {
+  try {
+    if (!buf || buf.length < 33 || buf.readUInt32BE(0) !== 0x89504e47) {
+      return { fullSquare: false, scale: 1 };
+    }
+    let w = 0, h = 0, bitDepth = 0, colorType = 0, trns = null;
+    const idats = [];
+    let off = 8;
+    while (off + 8 <= buf.length) {
+      const len = buf.readUInt32BE(off);
+      const type = buf.toString('ascii', off + 4, off + 8);
+      const data = buf.subarray(off + 8, off + 8 + len);
+      if (type === 'IHDR') {
+        w = data.readUInt32BE(0);
+        h = data.readUInt32BE(4);
+        bitDepth = data[8];
+        colorType = data[9];
+      } else if (type === 'IDAT') {
+        idats.push(data);
+      } else if (type === 'tRNS') {
+        trns = data;
+      } else if (type === 'IEND') {
+        break;
+      }
+      off += 12 + len;
+    }
+    if (!w || !h || bitDepth !== 8 || ![2, 3, 4, 6].includes(colorType)) {
+      return { fullSquare: false, scale: 1 };
+    }
+    const raw = zlib.inflateSync(Buffer.concat(idats));
+    const bpp = colorType === 6 ? 4 : colorType === 2 ? 3 : colorType === 4 ? 2 : 1;
+    const stride = w * bpp;
+    const recon = Buffer.alloc(h * stride);
+    const paeth = (a, b, c) => {
+      const p = a + b - c;
+      const pa = Math.abs(p - a);
+      const pb = Math.abs(p - b);
+      const pc = Math.abs(p - c);
+      return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+    };
+    for (let y = 0; y < h; y++) {
+      const f = raw[y * (stride + 1)];
+      const rowIn = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+      const rowOut = recon.subarray(y * stride, (y + 1) * stride);
+      const prev = y > 0 ? recon.subarray((y - 1) * stride, y * stride) : null;
+      for (let x = 0; x < stride; x++) {
+        const a = x >= bpp ? rowOut[x - bpp] : 0;
+        const b = prev ? prev[x] : 0;
+        const c = x >= bpp && prev ? prev[x - bpp] : 0;
+        let v = rowIn[x];
+        if (f === 1) v = (v + a) & 255;
+        else if (f === 2) v = (v + b) & 255;
+        else if (f === 3) v = (v + ((a + b) >> 1)) & 255;
+        else if (f === 4) v = (v + paeth(a, b, c)) & 255;
+        rowOut[x] = v;
+      }
+    }
+    let minX = w, minY = h, maxX = -1, maxY = -1, opaque = 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = y * stride + x * bpp;
+        let alpha = 255;
+        if (colorType === 6) alpha = recon[idx + 3];
+        else if (colorType === 4) alpha = recon[idx + 1];
+        else if (colorType === 3 && trns) {
+          const pi = recon[idx];
+          alpha = pi < trns.length ? trns[pi] : 255;
+        }
+        if (alpha > 16) {
+          opaque++;
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < minX) return { fullSquare: false, scale: 1 };
+    const bw = maxX - minX + 1;
+    const bh = maxY - minY + 1;
+    const spanRatio = Math.max(bw / w, bh / h);
+    const fillDensity = opaque / (w * h);
+    if (spanRatio >= 0.94 && fillDensity >= 0.78) {
+      return { fullSquare: true, scale: 1 };
+    }
+    // Safe non-clipping scale around center to bring small sprites up toward ~0.88 span
+    const maxDistX = Math.max(Math.abs(minX - w / 2), Math.abs(maxX + 1 - w / 2)) / (w / 2);
+    const maxDistY = Math.max(Math.abs(minY - h / 2), Math.abs(maxY + 1 - h / 2)) / (h / 2);
+    const maxSafe = 0.96 / Math.max(maxDistX, maxDistY, 0.25);
+    const desired = 0.88 / Math.max(spanRatio, 0.35);
+    const scale = Math.max(0.95, Math.min(1.42, desired, maxSafe));
+    return { fullSquare: false, scale: Number(scale.toFixed(2)) };
+  } catch {
+    return { fullSquare: false, scale: 1 };
+  }
 }
 
 function readJava(relPath) {
@@ -343,10 +449,13 @@ function copyAndIndexTextures() {
 
   const itemTexDir = path.join(RP_TEXTURES_ROOT, 'item');
   const textureDataMap = {};
+  const textureScaleMap = {};
 
   const recordDataUri = (relPath, fullPath) => {
-    const b64 = fs.readFileSync(fullPath).toString('base64');
-    textureDataMap[`textures/${relPath}`] = `data:image/png;base64,${b64}`;
+    const buf = fs.readFileSync(fullPath);
+    const key = `textures/${relPath}`;
+    textureDataMap[key] = `data:image/png;base64,${buf.toString('base64')}`;
+    textureScaleMap[key] = analyzePngScale(buf);
   };
 
   for (const full of walkFiles(itemTexDir, '.png')) {
@@ -402,8 +511,9 @@ function copyAndIndexTextures() {
       const file = path.basename(full);
       const idUpper = file.replace(/\.png$/i, '').toUpperCase();
       const relKey = `textures/slimefun/${file}`;
-      const b64 = fs.readFileSync(full).toString('base64');
-      textureDataMap[relKey] = `data:image/png;base64,${b64}`;
+      const buf = fs.readFileSync(full);
+      textureDataMap[relKey] = `data:image/png;base64,${buf.toString('base64')}`;
+      textureScaleMap[relKey] = analyzePngScale(buf);
       sfPackTextureById[idUpper] = relKey;
     }
   }
@@ -412,7 +522,7 @@ function copyAndIndexTextures() {
   fs.mkdirSync(path.dirname(outTexMapPath), { recursive: true });
   fs.writeFileSync(outTexMapPath, JSON.stringify(textureDataMap), 'utf8');
 
-  return { textures, modelToTexture, sfPackTextureById };
+  return { textures, modelToTexture, sfPackTextureById, textureScaleMap };
 }
 
 // ==================== 4. 抽取生態釣魚（36魚 + 12模組 + fishing.yml + T1~T5升階） ====================
@@ -1698,14 +1808,15 @@ function extractStructures(constMap, cdTiers, modelToTexture) {
 function main() {
   const constMap = collectJavaStringConstants();
   const categories = extractCategories();
-  const { textures, modelToTexture, sfPackTextureById } = copyAndIndexTextures();
+  const { textures, modelToTexture, sfPackTextureById, textureScaleMap } = copyAndIndexTextures();
   const fishing = extractFishingData(modelToTexture);
   const equivalenceGroups = extractEquivalenceGroups();
   const { items, cdTiers } = extractAllSfuItems(constMap, modelToTexture, fishing);
   const structures = extractStructures(constMap, cdTiers, modelToTexture);
 
-  // Assign Slimefun4 pack textures & explicit textureSource provenance to all items
+  // Assign Slimefun4 pack textures, explicit textureSource provenance, and emoji-free display names
   for (const it of items) {
+    it.name = stripDisplayEmoji(it.name);
     if (it.texture) {
       it.textureSource = 'sfu';
     } else if (sfPackTextureById[it.id.toUpperCase()]) {
@@ -1713,6 +1824,20 @@ function main() {
       it.textureSource = 'slimefun-pack';
     } else {
       it.textureSource = 'vanilla';
+    }
+  }
+
+  for (const s of structures) {
+    s.name = stripDisplayEmoji(s.name);
+    if (s.blueprint?.legend) {
+      for (const info of Object.values(s.blueprint.legend)) {
+        if (info?.label) info.label = stripDisplayEmoji(info.label);
+      }
+    }
+    if (s.blueprint?.materialsSummary) {
+      for (const m of s.blueprint.materialsSummary) {
+        if (m?.label) m.label = stripDisplayEmoji(m.label);
+      }
     }
   }
 
@@ -1795,6 +1920,7 @@ function main() {
     items,
     vanillaZh: VANILLA_ZH,
     vanillaTextureMap,
+    textureScaleMap,
     equivalenceGroups,
     fishing,
     textures,

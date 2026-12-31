@@ -1,7 +1,13 @@
-import { attachImeSafeEnter, escapeHtml, renderItemSlotHtml, resolveTextureSrc } from '../lib/format.js';
+import {
+  attachImeSafeEnter,
+  escapeHtml,
+  isSfuFramedTexture,
+  renderItemSlotHtml,
+  resolveTextureSrc,
+} from '../lib/format.js';
 
 export function createFishingView(container, ctx) {
-  const { catalog, openItemDialog, openInPlanner, openTextureDialog, showToast } = ctx;
+  const { catalog, openItemDialog, openInPlanner, openTextureDialog } = ctx;
   const { species, modules, rodTiers, config } = catalog.fishing;
 
   const state = {
@@ -121,7 +127,7 @@ export function createFishingView(container, ctx) {
 
     stage.innerHTML = `
       <details class="sim-panel" open>
-        <summary style="cursor:pointer; font-weight:700; font-size:0.98rem; margin-bottom:12px;">
+        <summary class="sim-summary">
           互動釣獲率與魚池試算器（同步 gameplay/fishing.yml 參數）
         </summary>
         <div class="sim-grid">
@@ -148,20 +154,20 @@ export function createFishingView(container, ctx) {
           </div>
           <div class="field-group" style="margin:0;">
             <span class="field-label">環境條件</span>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; padding-top:4px; font-size:0.84rem;">
-              <label><input type="checkbox" id="sim-night" ${state.simNight ? 'checked' : ''}> 夜間</label>
-              <label><input type="checkbox" id="sim-rain" ${state.simRain ? 'checked' : ''}> 雨／雪</label>
-              <label><input type="checkbox" id="sim-deep" ${state.simDeep ? 'checked' : ''}> 深水≥6格</label>
+            <div class="check-row">
+              <label class="check-label"><input type="checkbox" id="sim-night" ${state.simNight ? 'checked' : ''}><span>夜間</span></label>
+              <label class="check-label"><input type="checkbox" id="sim-rain" ${state.simRain ? 'checked' : ''}><span>雨／雪</span></label>
+              <label class="check-label"><input type="checkbox" id="sim-deep" ${state.simDeep ? 'checked' : ''}><span>深水≥6格</span></label>
             </div>
           </div>
           <div class="field-group" style="margin:0;">
             <span class="field-label">魚餌與模組覆寫</span>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; padding-top:4px; font-size:0.84rem;">
-              <label><input type="checkbox" id="sim-bait" ${state.simBait ? 'checked' : ''}> 秘境魚餌</label>
-              <label><input type="checkbox" id="sim-mod-night" ${state.simModNight ? 'checked' : ''}> 夜釣</label>
-              <label><input type="checkbox" id="sim-mod-rain" ${state.simModRain ? 'checked' : ''}> 雨天</label>
-              <label><input type="checkbox" id="sim-mod-deep" ${state.simModDeep ? 'checked' : ''}> 深水</label>
-              <label><input type="checkbox" id="sim-mod-biome" ${state.simModBiome ? 'checked' : ''}> 生態</label>
+            <div class="check-row">
+              <label class="check-label"><input type="checkbox" id="sim-bait" ${state.simBait ? 'checked' : ''}><span>秘境魚餌</span></label>
+              <label class="check-label"><input type="checkbox" id="sim-mod-night" ${state.simModNight ? 'checked' : ''}><span>夜釣</span></label>
+              <label class="check-label"><input type="checkbox" id="sim-mod-rain" ${state.simModRain ? 'checked' : ''}><span>雨天</span></label>
+              <label class="check-label"><input type="checkbox" id="sim-mod-deep" ${state.simModDeep ? 'checked' : ''}><span>深水</span></label>
+              <label class="check-label"><input type="checkbox" id="sim-mod-biome" ${state.simModBiome ? 'checked' : ''}><span>生態</span></label>
             </div>
           </div>
         </div>
@@ -182,7 +188,7 @@ export function createFishingView(container, ctx) {
             <div class="summary-box-val num rarity-EPIC">${(sim.real.epic * 100).toFixed(2)}%</div>
             <div class="summary-box-lbl">史詩實得率</div>
           </div>
-          <div class="summary-box">
+          <div class="summary-box summary-box-legendary">
             <div class="summary-box-val num rarity-LEGENDARY">${(sim.real.legendary * 100).toFixed(2)}%</div>
             <div class="summary-box-lbl">傳說實得率（封頂 ${(config.maxLegendaryRealChance * 100).toFixed(2)}%）</div>
           </div>
@@ -193,7 +199,7 @@ export function createFishingView(container, ctx) {
             sim.eligible.length
               ? sim.eligible
                   .map(
-                    (f) => `<span class="badge"><span class="rarity-${f.rarity}">${escapeHtml(f.name)}</span></span>`
+                    (f) => `<span class="badge rarity-badge-${f.rarity}">${escapeHtml(f.name)}</span>`
                   )
                   .join('')
               : '<span>此生態域／條件目前無啟用魚種（地獄熔岩魚預留於 Phase 3）。</span>'
@@ -237,27 +243,27 @@ export function createFishingView(container, ctx) {
         ${filtered
           .map(
             (f) => `
-          <article class="fish-card" data-fish-tex="${escapeHtml(f.texture || '')}" data-fish-id="${escapeHtml(f.id)}" style="cursor:pointer;">
+          <article class="fish-card ${f.rarity === 'LEGENDARY' ? 'is-legendary' : ''}" data-fish-tex="${escapeHtml(f.texture || '')}" data-fish-id="${escapeHtml(f.id)}" style="cursor:pointer;">
             <div class="fish-head">
-              <div class="fish-slot">
-                ${
-                  f.texture
-                    ? `<img src="${escapeHtml(resolveTextureSrc(f.texture))}" alt="${escapeHtml(f.name)}" class="pixel-art">`
-                    : `<span class="mono">#${f.index}</span>`
-                }
-              </div>
+              ${renderItemSlotHtml({
+                texture: f.texture,
+                material: 'COD',
+                category: 'FISHING',
+                name: f.name,
+                slotClass: 'fish-slot',
+              })}
               <div style="min-width:0; flex:1;">
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <strong class="rarity-${f.rarity}" style="font-size:0.98rem;">${escapeHtml(f.name)}</strong>
-                  ${!f.active ? `<span class="badge badge-copper">Phase 3 預留</span>` : ''}
+                  <strong class="fish-name rarity-${f.rarity}">${escapeHtml(f.name)}</strong>
+                  ${!f.active ? `<span class="badge badge-ochre">Phase 3 預留</span>` : ''}
                 </div>
-                <div class="mono" style="font-size:0.72rem; color:var(--ink-muted);">#${String(f.index).padStart(2, '0')} · ${escapeHtml(f.id)}</div>
+                <div class="fish-index-sub">圖鑑 No.${String(f.index).padStart(2, '0')}</div>
               </div>
             </div>
             <div style="display:flex; gap:5px; flex-wrap:wrap;">
-              <span class="badge"><span class="rarity-${f.rarity}">${escapeHtml(f.rarityLabel)}</span></span>
-              <span class="badge badge-teal">${escapeHtml(f.poolLabel)}</span>
-              <span class="badge">${escapeHtml(f.conditionLabel)}</span>
+              <span class="badge rarity-badge-${f.rarity}">${escapeHtml({ COMMON: '普通', RARE: '稀有', EPIC: '史詩', LEGENDARY: '傳說' }[f.rarity] || f.rarityLabel)}</span>
+              <span class="badge">${escapeHtml(f.poolLabel)}</span>
+              ${f.condition !== 'ANY' ? `<span class="badge">${escapeHtml(f.conditionLabel)}</span>` : ''}
             </div>
             <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:var(--ink-secondary); padding-top:6px; border-top:1px solid var(--border-subtle);">
               <span>體長範圍</span>
@@ -326,7 +332,7 @@ export function createFishingView(container, ctx) {
 
   function renderRodsTab() {
     stage.innerHTML = `
-      <h2 style="font-size:1.05rem; margin:0 0 12px;">五階生態釣竿升階階梯（保留所有附魔與已裝模組）</h2>
+      <h2 style="font-size:1.05rem; margin:0 0 12px; font-family:var(--font-serif);">五階生態釣竿升階階梯（保留所有附魔與已裝模組）</h2>
       <div class="rod-ladder">
         ${rodTiers
           .map(
@@ -336,12 +342,12 @@ export function createFishingView(container, ctx) {
               ${renderItemSlotHtml({ texture: r.texture, material: 'FISHING_ROD', name: r.name, slotClass: 'fish-slot' })}
               <div>
                 <div style="font-weight:700;">${escapeHtml(r.name)}</div>
-                <div class="mono" style="font-size:0.74rem; color:var(--ink-muted);">${escapeHtml(r.id)}</div>
+                <div style="font-size:0.78rem; color:var(--ink-muted);">第 ${r.tier} 階釣竿</div>
               </div>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <span class="badge badge-teal">觸發率 ${Math.round(r.triggerChance * 100)}%</span>
-              <span class="badge badge-copper">模組槽 ${r.moduleSlots} 格</span>
+              <span class="badge badge-cat">觸發率 ${Math.round(r.triggerChance * 100)}%</span>
+              <span class="badge">模組槽 ${r.moduleSlots} 格</span>
             </div>
             <div style="font-size:0.82rem; color:var(--ink-secondary); border-top:1px solid var(--border-subtle); padding-top:8px;">
               ${
@@ -353,7 +359,7 @@ export function createFishingView(container, ctx) {
             ${
               r.tier === 1
                 ? `<div style="display:flex; gap:6px; margin-top:auto;">
-                    <button type="button" class="btn btn-sm" data-view-sf="SFU_FISHING_ROD_T1">看配方</button>
+                    <button type="button" class="btn btn-sm btn-link" data-view-sf="SFU_FISHING_ROD_T1">查看配方</button>
                     <button type="button" class="btn btn-sm btn-primary" data-plan-sf="SFU_FISHING_ROD_T1">規劃 T1</button>
                   </div>`
                 : `<div style="display:flex; gap:6px; margin-top:auto;">
@@ -365,22 +371,19 @@ export function createFishingView(container, ctx) {
           .join('')}
       </div>
 
-      <h2 style="font-size:1.05rem; margin:6px 0 12px;">12 種釣竿功能模組（Phase 2A 核心 8 種 + Phase 2B 便利 4 種）</h2>
+      <h2 style="font-size:1.05rem; margin:6px 0 12px; font-family:var(--font-serif);">12 種釣竿功能模組（核心 8 種 + 便利 4 種）</h2>
       <div class="item-grid">
         ${modules
           .map(
             (m) => `
           <div class="item-card">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-              <div>
-                <h3 class="item-card-name">${escapeHtml(m.name)}</h3>
-                <div class="item-card-id">${escapeHtml(m.slimefunId)}</div>
-              </div>
-              <span class="badge ${m.coreModule ? 'badge-teal' : 'badge-copper'}">${m.coreModule ? '核心模組' : '便利模組'}</span>
+              <h3 class="item-card-name" style="margin:0;">${escapeHtml(m.name)}</h3>
+              <span class="badge ${m.coreModule ? 'badge-cat' : ''}">${m.coreModule ? '核心模組' : '便利模組'}</span>
             </div>
             <p class="item-card-lore" style="-webkit-line-clamp:3;">${escapeHtml(m.description)}</p>
             <div class="item-card-footer">
-              <button type="button" class="btn btn-sm btn-ghost" data-view-sf="${escapeHtml(m.slimefunId)}">查看配方</button>
+              <button type="button" class="btn btn-sm btn-link" data-view-sf="${escapeHtml(m.slimefunId)}">查看配方</button>
               <button type="button" class="btn btn-sm btn-primary" data-plan-sf="${escapeHtml(m.slimefunId)}">加入規劃器</button>
             </div>
           </div>`
@@ -404,6 +407,7 @@ export function createFishingView(container, ctx) {
       if (q && !`${t.name} ${t.id} ${t.fileName} ${t.groupLabel}`.toLowerCase().includes(q)) return false;
       return true;
     });
+    const showGroupBadge = state.texGroup === 'ALL';
 
     stage.innerHTML = `
       <div class="toolbar">
@@ -430,22 +434,22 @@ export function createFishingView(container, ctx) {
 
       <div class="result-bar">
         <span>顯示 ${filtered.length} / ${catalog.textures.length} 張專案 PNG 像素材質</span>
-        <span>點擊材質開啟像素倍率放大檢視與路徑複製</span>
+        <span>點擊材質開啟像素倍率放大檢視與下載</span>
       </div>
 
       <div class="texture-grid">
         ${filtered
-          .map(
-            (t) => `
+          .map((t) => `
           <button type="button" class="texture-card" data-tex-id="${escapeHtml(t.id)}" title="${escapeHtml(t.fileName)}">
-            <span class="texture-preview-box">
-              <img src="${escapeHtml(resolveTextureSrc(t.path))}" alt="${escapeHtml(t.name)}" class="pixel-art">
-            </span>
+            ${renderItemSlotHtml({
+              texture: t.path,
+              material: 'PAPER',
+              name: t.name,
+              slotClass: 'texture-preview-box',
+            })}
             <strong style="font-size:0.86rem; line-height:1.25;">${escapeHtml(t.name)}</strong>
-            <span class="badge">${escapeHtml(t.groupLabel)}</span>
-            <span class="texture-filename">${escapeHtml(t.fileName)}</span>
-          </button>`
-          )
+            ${showGroupBadge ? `<span class="badge">${escapeHtml(t.groupLabel)}</span>` : ''}
+          </button>`)
           .join('')}
       </div>
     `;
@@ -502,13 +506,19 @@ export function createFishingView(container, ctx) {
 
 export function renderTextureDetailContent(tex, showToast) {
   const src = resolveTextureSrc(tex.path);
+  const framed = isSfuFramedTexture(tex.path);
   return {
-    iconHtml: `<img src="${escapeHtml(src)}" alt="${escapeHtml(tex.name)}" class="pixel-art">`,
+    iconHtml: renderItemSlotHtml({
+      texture: tex.path,
+      material: 'PAPER',
+      name: tex.name,
+      slotClass: 'inner-slot',
+    }),
     title: tex.name,
-    subHtml: `<span class="badge badge-teal">${escapeHtml(tex.groupLabel)}</span><span class="mono">${escapeHtml(tex.fileName)}</span>`,
+    subHtml: `<span class="badge badge-cat">${escapeHtml(tex.groupLabel)}</span><span class="dialog-sub-id mono">${escapeHtml(tex.fileName)}</span>`,
     bodyHtml: `
       <div style="display:flex; flex-direction:column; align-items:center; gap:14px; padding:18px; background:var(--bg-surface-2); border-radius:var(--radius-md); border:1px solid var(--border-subtle);">
-        <div id="tex-zoom-stage" style="width:200px; height:200px; display:grid; place-items:center; background:var(--bg-slot); border-radius:var(--radius-md); border:1px solid var(--border-strong);">
+        <div id="tex-zoom-stage" class="tex-zoom-stage ${framed ? 'is-sfu-framed' : ''}">
           <img id="tex-zoom-img" src="${escapeHtml(src)}" alt="${escapeHtml(tex.name)}" class="pixel-art" style="width:128px; height:128px;">
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;" id="tex-zoom-controls">
@@ -518,14 +528,17 @@ export function renderTextureDetailContent(tex, showToast) {
           <button type="button" class="btn btn-sm" data-size="192">6× (192px)</button>
         </div>
       </div>
-      <div style="display:flex; flex-direction:column; gap:8px; font-size:0.86rem;">
-        <div><strong>資源包路徑：</strong> <span class="code-inline">${escapeHtml(tex.resourcepackPath)}</span></div>
-        <div><strong>Item Model Key：</strong> <span class="code-inline">sfutilitybridge:${escapeHtml(tex.id)}</span></div>
-        <div style="display:flex; gap:8px; padding-top:4px;">
-          <button type="button" class="btn btn-sm btn-primary" id="copy-tex-path">複製資源包路徑</button>
-          <a class="btn btn-sm" href="${escapeHtml(src)}" download="${escapeHtml(tex.fileName)}" style="text-decoration:none;">下載 PNG 原圖</a>
-        </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; padding-top:4px;">
+        <button type="button" class="btn btn-sm btn-primary" id="copy-tex-path">複製資源包路徑</button>
+        <a class="btn btn-sm" href="${escapeHtml(src)}" download="${escapeHtml(tex.fileName)}" style="text-decoration:none;">下載 PNG 原圖</a>
       </div>
+      <details class="dev-meta-disclosure">
+        <summary>開發者資訊</summary>
+        <div class="dev-meta-grid">
+          <span>資源包路徑</span><span class="mono">${escapeHtml(tex.resourcepackPath)}</span>
+          <span>Item Model Key</span><span class="mono">sfutilitybridge:${escapeHtml(tex.id)}</span>
+        </div>
+      </details>
     `,
     wire(bodyEl) {
       const img = bodyEl.querySelector('#tex-zoom-img');

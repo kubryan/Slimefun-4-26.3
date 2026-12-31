@@ -27,9 +27,9 @@ export function createItemsView(container, ctx) {
 
   container.innerHTML = `
     <details class="onboarding-card" id="home-onboarding" open>
-      <summary class="onboarding-head" style="cursor:pointer; list-style:none;">
-        <h2 class="onboarding-title">新手三步驟：怎麼查物品、算材料、看蓋法？</h2>
-        <span class="badge badge-gold">展開／收合導覽</span>
+      <summary class="onboarding-head">
+        <h2 class="onboarding-title">新手三步驟：查物品、算材料、看蓋法</h2>
+        <span class="onboarding-toggle-hint">收合／展開</span>
       </summary>
       <div class="onboarding-steps">
         <div class="onboarding-step">
@@ -43,13 +43,13 @@ export function createItemsView(container, ctx) {
           <div class="step-num"><span class="step-badge">2</span><span>丟進配方規劃器算總料</span></div>
           <p class="step-desc">點卡片上的「加入規劃器」會自動把所有前置合金、電路板一路拆到底層原料，也能輸入背包已有零件自動扣除。</p>
           <div class="step-action">
-            <button type="button" class="btn btn-sm btn-primary" id="guide-try-planner">試算無線合成終端</button>
+            <button type="button" class="btn btn-sm" id="guide-try-planner">試算無線合成終端</button>
           </div>
         </div>
         <div class="onboarding-step">
           <div class="step-num"><span class="step-badge">3</span><span>查多方塊蓋法與釣魚條件</span></div>
           <p class="step-desc">要蓋高爐、風車或區塊破壞器，進「結構藍圖」一層一層照著擺；釣魚玩家到「釣魚與材質」查水域條件與機率。</p>
-          <div class="step-action" style="display:flex; gap:6px; flex-wrap:wrap;">
+          <div class="step-action" style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn btn-sm" id="guide-go-structures">看結構藍圖</button>
             <button type="button" class="btn btn-sm" id="guide-go-fishing">看釣魚圖鑑</button>
           </div>
@@ -98,7 +98,7 @@ export function createItemsView(container, ctx) {
 
     <div class="result-bar">
       <span id="items-result-summary"></span>
-      <span>圖示整合：SFU 資源包 ＋ Slimefun 材質包 ＋ 原版 Minecraft 貼圖</span>
+      <span>點任一卡片檢視完整 3×3 配方、原料與用途</span>
     </div>
 
     <div class="item-grid" id="items-grid"></div>
@@ -174,18 +174,10 @@ export function createItemsView(container, ctx) {
 
     gridEl.innerHTML = filtered
       .map((item) => {
-        const hasRecipe = Boolean(item.recipe && item.recipe.some(Boolean));
         const catLabel = categoryNameById[item.category] || item.category;
         const loreLines = (item.lorePlain || []).filter(Boolean);
         const lorePreview = loreLines.length ? loreLines.slice(0, 2).join(' · ') : '（尚未撰寫遊戲內說明）';
-        const rtypeLabel = RECIPE_TYPE_LABELS[item.recipeType] || item.recipeType;
         const canPlan = engine.parseRecipe(item).valid;
-        const texBadge =
-          item.textureSource === 'sfu'
-            ? `<span class="badge badge-gold">SFU 貼圖</span>`
-            : item.textureSource === 'slimefun-pack'
-              ? `<span class="badge badge-ok">Slimefun 材質</span>`
-              : `<span class="badge" title="原版外觀基底：${escapeHtml(item.material)}">原版外觀</span>`;
 
         return `
           <article class="item-card" data-item-id="${escapeHtml(item.id)}">
@@ -199,22 +191,16 @@ export function createItemsView(container, ctx) {
               })}
               <div class="item-card-info">
                 <h3 class="item-card-name">${escapeHtml(item.name)}</h3>
-                <div class="item-card-id" title="${escapeHtml(item.id)}">${escapeHtml(item.id)}</div>
+                <span class="badge ${item.source === 'SFU' ? 'badge-cat' : ''}">${escapeHtml(catLabel)}</span>
               </div>
             </div>
             <p class="item-card-lore">${escapeHtml(lorePreview)}</p>
-            <div style="display:flex; gap:5px; flex-wrap:wrap;">
-              <span class="badge ${item.source === 'SFU' ? 'badge-teal' : ''}">${escapeHtml(catLabel)}</span>
-              <span class="badge">${escapeHtml(rtypeLabel)}</span>
-              ${texBadge}
-              ${hasRecipe && item.outputAmount > 1 ? `<span class="badge badge-copper">產出 ×${item.outputAmount}</span>` : ''}
-            </div>
             <div class="item-card-footer">
-              <button type="button" class="btn btn-sm btn-ghost" data-action="inspect">查看配方</button>
+              <button type="button" class="btn btn-sm btn-link" data-action="inspect">查看配方</button>
               ${
                 canPlan
                   ? `<button type="button" class="btn btn-sm btn-primary" data-action="plan">加入規劃器</button>`
-                  : `<span class="badge">基礎／藍圖</span>`
+                  : `<span class="item-card-hint">${item.recipeType === 'MULTIBLOCK' ? '多方塊藍圖' : '基礎材料'}</span>`
               }
             </div>
           </article>
@@ -330,7 +316,7 @@ export function renderItemDetailContent(item, ctx) {
         <div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
             <strong>合成配方（${escapeHtml(rtypeLabel)}）</strong>
-            <span class="badge badge-teal">單次產出 ×${item.outputAmount || 1}</span>
+            <span class="badge badge-cat">單次產出 ×${item.outputAmount || 1}</span>
           </div>
           <div class="crafting-stage">
             <div class="crafting-grid" role="grid" aria-label="3×3 合成配方格">
@@ -345,11 +331,10 @@ export function renderItemDetailContent(item, ctx) {
                     name: desc.name,
                     amount: slot.amount || 1,
                     slotClass: 'inner-slot',
-                    showLabelIfUntextured: true,
                   });
                   return `<button type="button" class="craft-cell ${clickable ? 'is-clickable' : ''}"
                     ${clickable ? `data-jump-sf="${escapeHtml(slot.id)}"` : 'disabled'}
-                    title="${escapeHtml(desc.name)} (${escapeHtml(slot.kind)}:${escapeHtml(slot.id)})">
+                    title="${escapeHtml(desc.name)}">
                     ${inner}
                   </button>`;
                 })
@@ -368,7 +353,6 @@ export function renderItemDetailContent(item, ctx) {
                 name: item.name,
                 amount: item.outputAmount || 1,
                 slotClass: 'inner-slot',
-                showLabelIfUntextured: true,
               })}
             </div>
 
@@ -380,7 +364,7 @@ export function renderItemDetailContent(item, ctx) {
                     clickable ? `data-jump-sf="${escapeHtml(ing.id)}"` : 'disabled'
                   }>
                     <span>${escapeHtml(ing.name)}</span>
-                    <span class="mono" style="color:var(--accent-teal);font-weight:600;">×${ing.qty}</span>
+                    <span class="mono" style="color:var(--accent-primary);font-weight:700;">×${ing.qty}</span>
                   </button>`;
                 })
                 .join('')}
@@ -397,12 +381,12 @@ export function renderItemDetailContent(item, ctx) {
   const equivHtml = equivTokens.length
     ? `
       <div>
-        <strong style="display:block; margin-bottom:6px;">等價材料互換（RecipeEquivalenceManager）</strong>
+        <strong style="display:block; margin-bottom:6px;">等價材料互換</strong>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           ${equivTokens
             .map((t) => {
               const d = engine.describeToken(t);
-              return `<span class="badge badge-gold">⇄ ${escapeHtml(d.name)} (${escapeHtml(t)})</span>`;
+              return `<span class="badge badge-gold">⇄ ${escapeHtml(d.name)}</span>`;
             })
             .join('')}
         </div>
@@ -439,6 +423,13 @@ export function renderItemDetailContent(item, ctx) {
     `
     : '';
 
+  const texSourceLabel =
+    item.textureSource === 'sfu'
+      ? 'SFUtilityBridge 專屬資源包'
+      : item.textureSource === 'slimefun-pack'
+        ? 'Slimefun4 材質包'
+        : `原版外觀（${item.material}）`;
+
   const actionsHtml = `
     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding-top:4px;">
       ${
@@ -448,11 +439,19 @@ export function renderItemDetailContent(item, ctx) {
       }
       ${
         matchingStruct
-          ? `<button type="button" class="btn btn-copper" data-dialog-struct="${escapeHtml(matchingStruct.id)}">開啟多方塊逐層藍圖</button>`
+          ? `<button type="button" class="btn" data-dialog-struct="${escapeHtml(matchingStruct.id)}">開啟多方塊逐層藍圖</button>`
           : ''
       }
-      <span class="code-inline" style="margin-left:auto;">${escapeHtml(item.sourceFile || '')}</span>
     </div>
+    <details class="dev-meta-disclosure">
+      <summary>開發者資訊</summary>
+      <div class="dev-meta-grid">
+        <span>物品 ID</span><span class="mono">${escapeHtml(item.id)}</span>
+        <span>基底方塊／物品</span><span class="mono">${escapeHtml(item.material)}</span>
+        <span>材質來源</span><span>${escapeHtml(texSourceLabel)}</span>
+        ${item.sourceFile ? `<span>原始碼檔案</span><span class="mono">${escapeHtml(item.sourceFile)}</span>` : ''}
+      </div>
+    </details>
   `;
 
   return {
@@ -465,9 +464,9 @@ export function renderItemDetailContent(item, ctx) {
     }),
     title: item.name,
     subHtml: `
-      <span class="mono">${escapeHtml(item.id)}</span>
-      <span class="badge badge-teal">${escapeHtml(catName)}</span>
-      <span class="badge">基底：${escapeHtml(item.material)}</span>
+      <span class="badge badge-cat">${escapeHtml(catName)}</span>
+      <span class="badge">${escapeHtml(rtypeLabel)}</span>
+      <span class="dialog-sub-id mono">${escapeHtml(item.id)}</span>
     `,
     bodyHtml: `${recipeHtml}${loreHtml}${equivHtml}${usedInHtml}${actionsHtml}`,
     wire(bodyEl, closeDialog) {

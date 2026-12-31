@@ -1,6 +1,7 @@
 import {
   RECIPE_TYPE_LABELS,
   attachImeSafeEnter,
+  cleanDisplayName,
   escapeHtml,
   formatNumber,
   formatStacks,
@@ -31,7 +32,7 @@ function renderResearchBadge(status, { compact = false } = {}) {
     return `<span class="badge badge-locked" title="玩家於遊戲內尚未解鎖此 Slimefun 研究，需先累積經驗解鎖">${compact ? '✖ 未解鎖' : '✖ 未解鎖研究'}</span>`;
   }
   if (status === 'NONE' && !compact) {
-    return `<span class="badge" title="此物品無研究需求">○ 無研究需求</span>`;
+    return `<span class="badge" title="此物品無研究需求">無研究需求</span>`;
   }
   return '';
 }
@@ -95,11 +96,11 @@ export function createPlannerView(container, ctx) {
         <div class="panel-card">
           <h2 class="panel-title">
             <span>規劃目標設定</span>
-            <span class="badge badge-teal">RecipeCalculator</span>
+            <span class="panel-title-meta">${craftableItems.length} 項可拆解</span>
           </h2>
 
           <div class="field-group">
-            <label class="field-label" for="planner-picker-search">搜尋目標物品（${craftableItems.length} 項可拆解）</label>
+            <label class="field-label" for="planner-picker-search">搜尋目標物品</label>
             <input type="search" id="planner-picker-search" class="input" placeholder="輸入物品名稱或 ID...">
             <div class="picker-dropdown" id="planner-picker-list" role="listbox" aria-label="可規劃物品清單"></div>
           </div>
@@ -121,12 +122,12 @@ export function createPlannerView(container, ctx) {
               <button type="button" class="btn btn-sm" data-qty-delta="16">+16</button>
               <button type="button" class="btn btn-sm" data-qty-delta="64">+64</button>
               <button type="button" class="btn btn-sm" data-qty-mul="2">×2</button>
-              <button type="button" class="btn btn-sm btn-ghost" data-qty-set="1">歸 1</button>
+              <button type="button" class="btn btn-sm btn-link" data-qty-set="1">歸 1</button>
             </div>
           </div>
 
           <div class="field-group">
-            <span class="field-label">拆解計算模式（PlanMode）</span>
+            <span class="field-label">拆解計算模式</span>
             <div class="mode-switch" id="planner-mode-switch">
               <button type="button" class="mode-option ${state.mode === 'BASE' ? 'is-active' : ''}" data-mode="BASE">
                 <strong>基礎材料 (BASE)</strong>
@@ -139,8 +140,8 @@ export function createPlannerView(container, ctx) {
             </div>
           </div>
 
-          <label style="display:flex; align-items:flex-start; gap:8px; font-size:0.84rem; color:var(--ink-secondary); cursor:pointer;">
-            <input type="checkbox" id="planner-equiv-toggle" ${state.useEquivalence ? 'checked' : ''} style="margin-top:3px;">
+          <label class="check-label check-label-block">
+            <input type="checkbox" id="planner-equiv-toggle" ${state.useEquivalence ? 'checked' : ''}>
             <span>啟用<strong>原版 ↔ 黏液等價材料折抵</strong>（如原版銅錠 ⇄ 黏液銅錠、料理食材群組）</span>
           </label>
         </div>
@@ -148,9 +149,9 @@ export function createPlannerView(container, ctx) {
         <div class="panel-card">
           <div class="panel-title">
             <span>模擬背包／儲物網路庫存</span>
-            <button type="button" class="btn btn-sm btn-ghost" id="planner-clear-inv">清空庫存</button>
+            <button type="button" class="btn btn-sm btn-link" id="planner-clear-inv">清空庫存</button>
           </div>
-          <p style="margin:0 0 10px; font-size:0.8rem; color:var(--ink-muted);">
+          <p style="margin:0 0 10px; font-size:0.8rem; color:var(--ink-secondary);">
             可新增您已持有的<strong>中間產物</strong>（例：T3 區塊破壞核心、強化合金錠）或原版材料，引擎將依波次<strong>單次扣除</strong>並省略其子配方。
           </p>
           <div class="field-group" style="margin-bottom:8px;">
@@ -206,7 +207,7 @@ export function createPlannerView(container, ctx) {
 
   function resolvePlanDisplayName(plan) {
     const item = engine.getItem(plan.targetId);
-    return item?.name || plan.targetName || plan.targetId;
+    return cleanDisplayName(item?.name || plan.targetName || plan.targetId);
   }
 
   function loadSavedPlan(plan) {
@@ -225,7 +226,7 @@ export function createPlannerView(container, ctx) {
             exportedAtMs: plan.savedAtMs || Date.now(),
             researchStatus: plan.researchStatus || 'NONE',
             materialResearch: plan.materialResearch || {},
-            targetName: plan.targetName || null,
+            targetName: plan.targetName ? cleanDisplayName(plan.targetName) : null,
             targetMaterial: plan.targetMaterial || null,
             snapshot: plan.snapshot || null,
           }
@@ -246,7 +247,7 @@ export function createPlannerView(container, ctx) {
       .filter(Boolean)
       .map(
         (it) => `<button type="button" class="chip ${it.id === state.targetId ? 'is-active' : ''}" data-pick-id="${escapeHtml(it.id)}">${escapeHtml(
-          it.name.replace(/^[^\u4e00-\u9fffA-Za-z0-9]+/, '').slice(0, 12)
+          cleanDisplayName(it.name).slice(0, 12)
         )}</button>`
       )
       .join('');
@@ -266,8 +267,8 @@ export function createPlannerView(container, ctx) {
     pickerList.innerHTML = matches
       .map(
         (i) => `<button type="button" class="picker-row ${i.id === state.targetId ? 'is-selected' : ''}" data-pick-id="${escapeHtml(i.id)}">
-          <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(i.name)}</span>
-          <span class="badge">${i.source === 'SFU' ? 'SFU' : 'Core'}</span>
+          <span class="picker-row-name">${escapeHtml(i.name)}</span>
+          ${i.source === 'SLIMEFUN_CORE' ? `<span class="picker-row-origin">基礎</span>` : ''}
         </button>`
       )
       .join('');
@@ -287,7 +288,7 @@ export function createPlannerView(container, ctx) {
             <span style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(token)}">${escapeHtml(desc.name)}</span>
             <div style="display:flex; align-items:center; gap:5px;">
               <input type="number" class="owned-input" min="0" max="999999" value="${qty}" data-inv-token="${escapeHtml(token)}" aria-label="${escapeHtml(desc.name)} 庫存數量">
-              <button type="button" class="btn btn-sm btn-ghost" data-inv-del="${escapeHtml(token)}" aria-label="移除 ${escapeHtml(desc.name)}" style="padding:0 6px;">✕</button>
+              <button type="button" class="btn btn-sm btn-link" data-inv-del="${escapeHtml(token)}" aria-label="移除 ${escapeHtml(desc.name)}" style="padding:0 6px;">✕</button>
             </div>
           </div>`;
       })
@@ -309,16 +310,16 @@ export function createPlannerView(container, ctx) {
         const rsBadge = isGame ? renderResearchBadge(p.researchStatus, { compact: true }) : '';
         return `
           <div class="saved-plan-row ${isActive ? 'is-active' : ''}">
-            <button type="button" class="btn-ghost" data-load-plan="${escapeHtml(p.planId)}" style="border:0; background:transparent; text-align:left; cursor:pointer; color:inherit; padding:0; flex:1; min-width:0; font-family:inherit;">
+            <button type="button" class="saved-plan-load" data-load-plan="${escapeHtml(p.planId)}">
               <div style="font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(name)}</div>
               <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-top:3px;">
-                <span class="mono" style="font-size:0.73rem; color:var(--ink-muted);">×${formatNumber(p.targetAmount)} · ${p.mode === 'BASE' ? '基礎材料' : '直接材料'}</span>
-                ${isGame ? `<span class="badge badge-gold">🎮 ${escapeHtml(p.playerName || '玩家')}</span>` : ''}
+                <span class="mono" style="font-size:0.73rem; color:var(--ink-secondary);">×${formatNumber(p.targetAmount)} · ${p.mode === 'BASE' ? '基礎材料' : '直接材料'}</span>
+                ${isGame ? `<span class="badge badge-gold">遊戲：${escapeHtml(p.playerName || '玩家')}</span>` : ''}
                 ${rsBadge}
                 ${!inCatalog ? `<span class="badge badge-snapshot">擴充快照</span>` : ''}
               </div>
             </button>
-            <button type="button" class="btn btn-sm btn-ghost" data-del-plan="${escapeHtml(p.planId)}" aria-label="刪除規劃 ${escapeHtml(name)}" style="padding:0 6px;">✕</button>
+            <button type="button" class="btn btn-sm btn-link" data-del-plan="${escapeHtml(p.planId)}" aria-label="刪除規劃 ${escapeHtml(name)}" style="padding:0 6px;">✕</button>
           </div>`;
       })
       .join('');
@@ -327,31 +328,35 @@ export function createPlannerView(container, ctx) {
   function renderTreeNodes(node, isRoot = false) {
     const rLabel = node.recipeType && node.recipeType !== 'VANILLA' ? RECIPE_TYPE_LABELS[node.recipeType] || node.recipeType : '';
     const hasKids = node.children && node.children.length > 0;
+    const nodeKindClass = isRoot ? 'is-root' : hasKids ? 'is-branch' : 'is-leaf';
     return `
-      <li class="tree-node">
-        <div class="tree-row" style="${isRoot ? 'border-color:var(--accent-teal); background:var(--accent-teal-soft);' : ''}">
-          <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+      <li class="tree-node ${isRoot ? 'is-root-node' : ''}">
+        <div class="tree-row ${nodeKindClass}">
+          <div class="tree-row-main">
             ${renderItemSlotHtml({
               texture: node.texture,
               material: node.material,
               name: node.name,
-              slotClass: 'item-slot',
+              slotClass: 'item-slot item-slot-sm',
             })}
-            <div>
-              <div style="font-weight:600;">${escapeHtml(node.name)} <span class="mono" style="color:var(--accent-teal);">×${formatNumber(node.amount)}</span></div>
-              <div style="font-size:0.75rem; color:var(--ink-muted);">
+            <div class="tree-row-text">
+              <div class="tree-row-title">
+                <span>${escapeHtml(cleanDisplayName(node.name))}</span>
+                <span class="tree-row-qty num">×${formatNumber(node.amount)}</span>
+              </div>
+              <div class="tree-row-meta">
                 ${
                   hasKids
-                    ? `${escapeHtml(rLabel)} · 需合成 ${formatNumber(node.batches)} 批${node.surplus > 0 ? `（餘數 +${node.surplus}）` : ''}`
-                    : escapeHtml(node.leafReason || '基礎原料')
+                    ? `${escapeHtml(rLabel)} · ${formatNumber(node.batches)} 批${node.surplus > 0 ? `（餘 +${node.surplus}）` : ''}`
+                    : escapeHtml(node.leafReason || '原版基礎原料')
                 }
               </div>
             </div>
           </div>
           ${
             node.kind === 'SF' && engine.getItem(node.id)
-              ? `<button type="button" class="btn btn-sm btn-ghost" data-inspect-sf="${escapeHtml(node.id)}">配方</button>`
-              : `<span class="badge">原版原料</span>`
+              ? `<button type="button" class="btn btn-sm btn-link tree-row-action" data-inspect-sf="${escapeHtml(node.id)}">配方</button>`
+              : ''
           }
         </div>
         ${
@@ -365,7 +370,7 @@ export function createPlannerView(container, ctx) {
 
   function buildMarkdownChecklist(result, gameMeta) {
     const lines = [
-      `# SFUtilityBridge 配方規劃：${result.targetName} ×${result.targetAmount}`,
+      `# SFUtilityBridge 配方規劃：${cleanDisplayName(result.targetName)} ×${result.targetAmount}`,
       `- 模式：${result.mode === 'BASE' ? '基礎材料（遞迴拆解）' : '直接材料（第一層）'}`,
     ];
     if (gameMeta?.playerName) {
@@ -387,7 +392,7 @@ export function createPlannerView(container, ctx) {
       '## 材料採購清單',
       ...result.materials.map((m) => {
         const rsNote = m.researchStatus === 'LOCKED' ? ' **[未解鎖研究]**' : '';
-        return `- [${m.missing === 0 ? 'x' : ' '}] **${m.name}** (\`${m.token}\`)：需求 ${m.required} / 已有 ${m.owned} / 尚缺 **${m.missing}**（${formatStacks(m.missing)}）${rsNote}${
+        return `- [${m.missing === 0 ? 'x' : ' '}] **${cleanDisplayName(m.name)}** (\`${m.token}\`)：需求 ${m.required} / 已有 ${m.owned} / 尚缺 **${m.missing}**（${formatStacks(m.missing)}）${rsNote}${
           m.unresolvable ? ` _[${m.unresolvableReason}]_` : ''
         }`;
       })
@@ -395,7 +400,7 @@ export function createPlannerView(container, ctx) {
     if (result.deductedIntermediates?.length) {
       lines.push('', '## 已智慧扣除中間產物');
       for (const d of result.deductedIntermediates) {
-        lines.push(`- ${d.name} ×${d.amount}`);
+        lines.push(`- ${cleanDisplayName(d.name)} ×${d.amount}`);
       }
     }
     return lines.join('\n');
@@ -421,7 +426,7 @@ export function createPlannerView(container, ctx) {
         token: row.token,
         kind,
         id,
-        name: desc.kind === 'SF' && engine.getItem(id) ? desc.name : row.name || desc.name,
+        name: cleanDisplayName(desc.kind === 'SF' && engine.getItem(id) ? desc.name : row.name || desc.name),
         material: desc.material || (kind === 'VANILLA' ? id : null),
         texture: desc.texture || null,
         required: row.required,
@@ -437,7 +442,7 @@ export function createPlannerView(container, ctx) {
     return {
       isSnapshot: true,
       targetId: state.targetId,
-      targetName: meta.targetName || state.targetId,
+      targetName: cleanDisplayName(meta.targetName || state.targetId),
       targetAmount: state.amount,
       mode: state.mode,
       targetUnresolvable: Boolean(snap?.unresolvableReason) && materials.length === 0,
@@ -455,9 +460,9 @@ export function createPlannerView(container, ctx) {
       <div class="import-error-banner" role="alert">
         <div>
           <strong>無法匯入遊戲規劃連結：</strong>${escapeHtml(state.importError)}
-          <span style="color:var(--ink-muted);">（原有儲存清單未受影響；請確認連結未遭截斷，或減少擴充品項後重新產生）</span>
+          <span style="color:var(--ink-secondary);">（原有儲存清單未受影響；請確認連結未遭截斷，或減少擴充品項後重新產生）</span>
         </div>
-        <button type="button" class="btn btn-sm btn-ghost" id="planner-dismiss-import-err" aria-label="關閉錯誤訊息">✕</button>
+        <button type="button" class="btn btn-sm btn-link" id="planner-dismiss-import-err" aria-label="關閉錯誤訊息">✕</button>
       </div>
     `;
   }
@@ -468,8 +473,8 @@ export function createPlannerView(container, ctx) {
     return `
       <div class="game-meta-bar">
         <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
-          <span>🎮 來自遊戲玩家：<strong>${escapeHtml(meta.playerName)}</strong></span>
-          ${syncTime ? `<span class="mono" style="font-size:0.75rem; color:var(--ink-muted);">同步於 ${escapeHtml(syncTime)}</span>` : ''}
+          <span>來自遊戲玩家：<strong>${escapeHtml(meta.playerName)}</strong></span>
+          ${syncTime ? `<span class="mono" style="font-size:0.75rem; color:var(--ink-secondary);">同步於 ${escapeHtml(syncTime)}</span>` : ''}
           ${isSnapshot ? `<span class="badge badge-snapshot">第三方擴充快照</span>` : ''}
         </div>
         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -552,53 +557,61 @@ export function createPlannerView(container, ctx) {
                     const isDone = m.missing === 0;
                     const canInspect = m.kind === 'SF' && Boolean(engine.getItem(m.id));
                     const mResearch = getMaterialResearchStatus(m);
+                    const cleanName = cleanDisplayName(m.name);
+
+                    const statusPills = [];
+                    if (isDone) statusPills.push(`<span class="badge badge-ok">✔ 已備妥</span>`);
+                    const rBadge = renderResearchBadge(mResearch, { compact: true });
+                    if (rBadge) statusPills.push(rBadge);
+                    if (m.unresolvable) {
+                      statusPills.push(
+                        `<span class="badge badge-ochre" title="${escapeHtml(m.unresolvableReason)}">${escapeHtml(m.unresolvableReason)}</span>`
+                      );
+                    }
+                    if (m.equivalents?.length) {
+                      statusPills.push(
+                        `<span class="badge badge-gold" title="等價可折抵：${escapeHtml(m.equivalents.map((e) => e.name).join('、'))}">⇄ 等價互通</span>`
+                      );
+                    }
+
                     return `
                       <tr class="${isDone ? 'is-done' : ''}">
                         <td>
-                          <div style="display:flex; align-items:center; gap:9px;">
+                          <div style="display:flex; align-items:center; gap:9px;" title="${escapeHtml(m.token)}">
                             ${renderItemSlotHtml({
                               texture: m.texture,
                               material: m.material,
-                              name: m.name,
+                              name: cleanName,
                               slotClass: 'item-slot',
                             })}
-                            <div>
-                              <div style="font-weight:600; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                                ${
-                                  canInspect
-                                    ? `<button type="button" class="btn-ghost" data-inspect-sf="${escapeHtml(m.id)}" style="border:0; background:transparent; padding:0; font:inherit; font-weight:600; color:var(--accent-teal); cursor:pointer; text-align:left;">${escapeHtml(m.name)}</button>`
-                                    : `<span>${escapeHtml(m.name)}</span>`
-                                }
-                                ${m.kind === 'VANILLA' ? `<span class="badge">原版</span>` : `<span class="badge badge-teal">SF</span>`}
-                              </div>
-                              <div class="mono" style="font-size:0.71rem; color:var(--ink-muted);">${escapeHtml(m.token)}</div>
+                            <div style="font-weight:600; min-width:0;">
+                              ${
+                                canInspect
+                                  ? `<button type="button" class="table-item-link" data-inspect-sf="${escapeHtml(m.id)}">${escapeHtml(cleanName)}</button>`
+                                  : `<span>${escapeHtml(cleanName)}</span>`
+                              }
                             </div>
                           </div>
                         </td>
                         <td class="mono" style="text-align:right; font-weight:600;">${formatNumber(m.required)}</td>
                         <td style="text-align:right;">
                           <div style="display:inline-flex; align-items:center; gap:4px;">
-                            <input type="number" class="owned-input" min="0" max="999999" value="${directOwned}" data-row-inv="${escapeHtml(m.token)}" aria-label="${escapeHtml(m.name)} 已有數量">
-                            <button type="button" class="btn btn-sm btn-ghost" data-row-fill="${escapeHtml(m.token)}" data-row-req="${m.required}" title="${isDone ? '重設為 0' : '標記為已全數備妥'}" style="padding:0 6px;">${isDone ? '↺' : '✓'}</button>
+                            <input type="number" class="owned-input" min="0" max="999999" value="${directOwned}" data-row-inv="${escapeHtml(m.token)}" aria-label="${escapeHtml(cleanName)} 已有數量">
+                            <button type="button" class="btn btn-sm btn-link" data-row-fill="${escapeHtml(m.token)}" data-row-req="${m.required}" title="${isDone ? '重設為 0' : '標記為已全數備妥'}" style="padding:0 6px;">${isDone ? '↺' : '✓'}</button>
                           </div>
                         </td>
-                        <td class="mono" style="text-align:right; font-weight:700; color:${isDone ? 'var(--accent-ok)' : 'var(--accent-copper)'};">
+                        <td class="mono" style="text-align:right; font-weight:700; color:${isDone ? 'var(--accent-ok)' : 'var(--accent-ochre)'};">
                           ${isDone ? '0' : formatNumber(m.missing)}
                         </td>
                         <td class="mono" style="font-size:0.8rem; color:var(--ink-secondary); white-space:nowrap;">
                           ${isDone ? '—' : formatStacks(m.missing)}
                         </td>
                         <td>
-                          <div style="display:flex; gap:4px; flex-wrap:wrap;">
-                            ${isDone ? `<span class="badge badge-ok">✔ 已備妥</span>` : `<span class="badge badge-copper">尚缺</span>`}
-                            ${renderResearchBadge(mResearch, { compact: true })}
-                            ${m.unresolvable ? `<span class="badge badge-warn" title="${escapeHtml(m.unresolvableReason)}">${escapeHtml(m.unresolvableReason)}</span>` : ''}
-                            ${
-                              m.equivalents?.length
-                                ? `<span class="badge badge-gold" title="等價可折抵：${escapeHtml(m.equivalents.map((e) => e.name).join('、'))}">⇄ 等價互通</span>`
-                                : ''
-                            }
-                          </div>
+                          ${
+                            statusPills.length
+                              ? `<div style="display:flex; gap:4px; flex-wrap:wrap;">${statusPills.join('')}</div>`
+                              : `<span style="color:var(--ink-muted); font-size:0.8rem;">—</span>`
+                          }
                         </td>
                       </tr>`;
                   })
@@ -611,42 +624,44 @@ export function createPlannerView(container, ctx) {
     } else if (effectiveTab === 'tree') {
       const tree = engine.buildRecipeTree(state.targetId, state.amount, 5);
       tabBodyHtml = `
-        <p style="margin:0 0 10px; font-size:0.82rem; color:var(--ink-muted);">
+        <p style="margin:0 0 12px; font-size:0.82rem; color:var(--ink-secondary);">
           顯示完整階層拆解樹（最多展開 5 層；批次與單批產出餘數皆同步自專案配方）。
         </p>
-        <ul class="recipe-tree">${renderTreeNodes(tree, true)}</ul>
+        <div class="recipe-tree-wrap">
+          <ul class="recipe-tree">${renderTreeNodes(tree, true)}</ul>
+        </div>
       `;
     } else {
       tabBodyHtml = `
         <div style="display:grid; gap:14px;">
           <div>
-            <h3 style="margin:0 0 8px; font-size:0.95rem;">智慧單次扣除之中間產物（deductedIntermediates）</h3>
+            <h3 style="margin:0 0 8px; font-size:0.95rem;">智慧單次扣除之中間產物</h3>
             ${
               result.deductedIntermediates.length
                 ? `<div style="display:flex; gap:8px; flex-wrap:wrap;">
                     ${result.deductedIntermediates
-                      .map((d) => `<span class="badge badge-ok">${escapeHtml(d.name)} ×${formatNumber(d.amount)}</span>`)
+                      .map((d) => `<span class="badge badge-ok">${escapeHtml(cleanDisplayName(d.name))} ×${formatNumber(d.amount)}</span>`)
                       .join('')}
                   </div>`
-                : `<p style="margin:0; font-size:0.84rem; color:var(--ink-muted);">本次計算未觸發中間產物扣除。試著在左側「模擬背包庫存」新增一個中階零件（例如強化合金錠或低階核心）即可觀察即時波次折抵效果。</p>`
+                : `<p style="margin:0; font-size:0.84rem; color:var(--ink-secondary);">本次計算未觸發中間產物扣除。試著在左側「模擬背包庫存」新增一個中階零件（例如強化合金錠或低階核心）即可觀察即時波次折抵效果。</p>`
             }
           </div>
 
           <div>
-            <h3 style="margin:0 0 8px; font-size:0.95rem;">多產出批次餘數（surplusOutputs）</h3>
+            <h3 style="margin:0 0 8px; font-size:0.95rem;">多產出批次餘數</h3>
             ${
               result.surplusOutputs.length
                 ? `<div style="display:flex; gap:8px; flex-wrap:wrap;">
                     ${result.surplusOutputs
-                      .map((s) => `<span class="badge badge-teal">${escapeHtml(s.name)} 多產出 +${formatNumber(s.amount)}</span>`)
+                      .map((s) => `<span class="badge badge-cat">${escapeHtml(cleanDisplayName(s.name))} 多產出 +${formatNumber(s.amount)}</span>`)
                       .join('')}
                   </div>`
-                : `<p style="margin:0; font-size:0.84rem; color:var(--ink-muted);">本次配方批次剛好整除，無額外剩餘產出。</p>`
+                : `<p style="margin:0; font-size:0.84rem; color:var(--ink-secondary);">本次配方批次剛好整除，無額外剩餘產出。</p>`
             }
           </div>
 
           <div>
-            <h3 style="margin:0 0 8px; font-size:0.95rem;">啟用中之等價材料群組（RecipeEquivalenceManager）</h3>
+            <h3 style="margin:0 0 8px; font-size:0.95rem;">啟用中之等價材料群組</h3>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               ${catalog.equivalenceGroups
                 .map(
@@ -664,14 +679,15 @@ export function createPlannerView(container, ctx) {
     const snapshotNoticeHtml = snapshotMode
       ? `
         <div class="snapshot-notice">
-          <span>📦</span>
           <div>
-            <strong>第三方擴充物品快照</strong>：此物品未收錄於靜態圖鑑 233 項核心清單中，目前顯示由遊戲伺服器端 <code>RecipeCalculator</code> 預先拆解的結果。您仍可在下表輸入模擬「背包已有」與複製採購清單；若要修改目標數量或拆解模式，請回遊戲內調整後重新產生連結。
-            ${result.truncated ? '<br/><strong style="color:var(--accent-amber);">⚠ 注意：此快照因網址長度保護已經過精簡裁切。</strong>' : ''}
+            <strong>第三方擴充物品快照</strong>：此物品未收錄於靜態圖鑑核心清單中，目前顯示由遊戲伺服器端 <code>RecipeCalculator</code> 預先拆解的結果。您仍可在下表輸入模擬「背包已有」與複製採購清單；若要修改目標數量或拆解模式，請回遊戲內調整後重新產生連結。
+            ${result.truncated ? '<br/><strong style="color:var(--accent-ochre);">注意：此快照因網址長度保護已經過精簡裁切。</strong>' : ''}
           </div>
         </div>
       `
       : '';
+
+    const cleanTargetName = cleanDisplayName(result.targetName);
 
     workspace.innerHTML = `
       ${errBanner}
@@ -684,30 +700,29 @@ export function createPlannerView(container, ctx) {
             ${renderItemSlotHtml({
               texture: target?.texture || null,
               material: target?.material || meta?.targetMaterial || null,
-              name: result.targetName,
+              name: cleanTargetName,
               amount: result.targetAmount,
               slotClass: 'fish-slot',
             })}
             <div>
               <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
-                <h2 style="margin:0; font-size:1.25rem;">${escapeHtml(result.targetName)}</h2>
-                <span class="badge badge-teal mono">×${formatNumber(result.targetAmount)}</span>
+                <h2 style="margin:0; font-size:1.25rem; font-family:var(--font-serif);">${escapeHtml(cleanTargetName)}</h2>
+                <span class="badge badge-cat mono">×${formatNumber(result.targetAmount)}</span>
                 <span class="badge">${result.mode === 'BASE' ? '基礎材料模式' : '直接材料模式'}</span>
               </div>
-              <div style="font-size:0.82rem; color:var(--ink-muted); margin-top:4px;">
-                <span class="mono">${escapeHtml(result.targetId)}</span>
+              <div style="font-size:0.82rem; color:var(--ink-secondary); margin-top:4px;">
                 ${
                   snapshotMode
-                    ? ' · 伺服器即時拆解快照'
-                    : ` · 需製作 <strong>${formatNumber(result.rootBatches)}</strong> 批（單批 ×${result.outputAmount}）· 共展開 ${result.wavesExecuted} 波次`
+                    ? '伺服器即時拆解快照'
+                    : `需製作 <strong>${formatNumber(result.rootBatches)}</strong> 批（單批 ×${result.outputAmount}）· 共展開 ${result.wavesExecuted} 波次`
                 }
               </div>
             </div>
           </div>
 
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
             ${target ? `<button type="button" class="btn btn-sm" id="planner-open-recipe">查看 3×3 配方</button>` : ''}
-            <button type="button" class="btn btn-sm btn-copper" id="planner-copy-md">複製採購清單</button>
+            <button type="button" class="btn btn-sm btn-primary" id="planner-copy-md">複製採購清單</button>
           </div>
         </div>
 
@@ -717,11 +732,11 @@ export function createPlannerView(container, ctx) {
             <div class="summary-box-lbl">材料種類數</div>
           </div>
           <div class="summary-box">
-            <div class="summary-box-val num">${formatNumber(totalMissingUnits)}</div>
+            <div class="summary-box-val num" style="color:var(--accent-ochre);">${formatNumber(totalMissingUnits)}</div>
             <div class="summary-box-lbl">尚缺總件數（共需 ${formatNumber(totalRequiredUnits)}）</div>
           </div>
           <div class="summary-box">
-            <div class="summary-box-val num" style="color:var(--accent-teal);">${pct}%</div>
+            <div class="summary-box-val num" style="color:var(--accent-primary);">${pct}%</div>
             <div class="summary-box-lbl">備料完成進度</div>
           </div>
           <div class="summary-box">
@@ -853,7 +868,7 @@ export function createPlannerView(container, ctx) {
           <div class="import-preview-row">
             <div style="font-weight:600; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
               ${escapeHtml(name)}
-              <span class="mono" style="color:var(--accent-teal);">×${formatNumber(entry.targetAmount)}</span>
+              <span class="mono" style="color:var(--accent-primary);">×${formatNumber(entry.targetAmount)}</span>
             </div>
             <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
               <span class="badge">${entry.mode === 'BASE' ? '基礎材料' : '直接材料'}</span>
@@ -869,7 +884,7 @@ export function createPlannerView(container, ctx) {
       diff.overflowCount > 0
         ? `
           <div class="import-warning-box" role="alert">
-            <strong>⚠ 合併後將超過 ${MAX_SAVED_PLANS} 筆上限（共 ${diff.mergedPlans.length + diff.overflowCount} 筆）</strong>：
+            <strong>合併後將超過 ${MAX_SAVED_PLANS} 筆上限（共 ${diff.mergedPlans.length + diff.overflowCount} 筆）</strong>：
             若選擇「合併加入」，本次匯入的 ${diff.importedCount} 項會完整保留於最上方，並自動移除最舊的 <strong>${diff.overflowCount}</strong> 筆舊紀錄：
             <ul>
               ${diff.evictedPlans
@@ -886,7 +901,7 @@ export function createPlannerView(container, ctx) {
     const syncTime = formatSyncTime(decoded.exportedAtMs);
 
     openCustomDialog?.({
-      iconHtml: `<div class="item-slot" style="font-size:1.25rem;" aria-hidden="true">🛒</div>`,
+      iconHtml: `<div class="inner-slot" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></div>`,
       title: `匯入遊戲配方規劃（共 ${diff.importedCount} 項）`,
       subHtml: `來自遊戲玩家 <strong>${escapeHtml(decoded.playerName)}</strong>${syncTime ? ` · 同步於 ${escapeHtml(syncTime)}` : ''} · 網頁目前已有 ${state.savedPlans.length} 筆紀錄`,
       bodyHtml: `
@@ -898,8 +913,8 @@ export function createPlannerView(container, ctx) {
         </div>
         ${overflowWarningHtml}
         <div class="import-dialog-actions">
-          <button type="button" class="btn btn-ghost" id="import-cancel-btn">取消</button>
-          <button type="button" class="btn btn-copper" id="import-replace-btn">覆蓋取代（僅保留本次 ${diff.importedCount} 項）</button>
+          <button type="button" class="btn btn-link" id="import-cancel-btn">取消</button>
+          <button type="button" class="btn" id="import-replace-btn">覆蓋取代（僅保留本次 ${diff.importedCount} 項）</button>
           <button type="button" class="btn btn-primary" id="import-merge-btn">合併加入（新增 ${diff.addedCount}・更新 ${diff.updatedCount}）</button>
         </div>
       `,
@@ -1024,7 +1039,7 @@ export function createPlannerView(container, ctx) {
         .map(
           (h) => `<button type="button" class="picker-row" data-add-inv="${escapeHtml(h.token)}">
             <span>${escapeHtml(h.name)}</span>
-            <span class="mono" style="font-size:0.7rem; color:var(--ink-muted);">＋加入</span>
+            <span class="mono" style="font-size:0.7rem; color:var(--ink-secondary);">＋加入</span>
           </button>`
         )
         .join('');

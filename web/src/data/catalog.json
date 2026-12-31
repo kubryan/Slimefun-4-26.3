@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T09:48:46.785Z",
+  "generatedAt": "2026-12-31T01:19:39.475Z",
   "project": {
     "name": "SFUtilityBridge",
     "mcVersion": "Purpur / Paper 26.3",
@@ -3310,7 +3310,7 @@
     {
       "id": "SFU_CRUSHER_OVERCLOCK",
       "rawName": "&e&l⚡ 超頻液壓驅動軸",
-      "name": "⚡ 超頻液壓驅動軸",
+      "name": "超頻液壓驅動軸",
       "material": "PISTON",
       "lore": [
         "&7巨型雙齒輪粉碎磨坊專屬升級模組（可插於控制台升級槽）",
@@ -3384,7 +3384,7 @@
     {
       "id": "SFU_CRUSHER_FORTUNE",
       "rawName": "&a&l🍀 精選磁力分選芯",
-      "name": "🍀 精選磁力分選芯",
+      "name": "精選磁力分選芯",
       "material": "COMPASS",
       "lore": [
         "&7巨型雙齒輪粉碎磨坊專屬升級模組（可插於控制台升級槽）",
@@ -3458,7 +3458,7 @@
     {
       "id": "SFU_CRUSHER_SMELTER",
       "rawName": "&c&l🔥 高溫電弧燒結模塊",
-      "name": "🔥 高溫電弧燒結模塊",
+      "name": "高溫電弧燒結模塊",
       "material": "BLAST_FURNACE",
       "lore": [
         "&7巨型雙齒輪粉碎磨坊專屬升級模組（可插於控制台升級槽）",
@@ -3532,7 +3532,7 @@
     {
       "id": "SFU_CRUSHING_MILL_CORE",
       "rawName": "&6&l⚙️ 巨型雙齒輪粉碎磨坊核心",
-      "name": "⚙️ 巨型雙齒輪粉碎磨坊核心",
+      "name": "巨型雙齒輪粉碎磨坊核心",
       "material": "WAXED_CHISELED_COPPER",
       "lore": [
         "&75×5×4 巨型雙向咬合旋轉齒輪實景工廠之主驅動核心",
@@ -3609,7 +3609,7 @@
     {
       "id": "SFU_CRUSHING_MILL_RIG",
       "rawName": "&6&l⚙️ 巨型雙齒輪粉碎磨坊 &8(5×5×4 機座藍圖)",
-      "name": "⚙️ 巨型雙齒輪粉碎磨坊 (5×5×4 機座藍圖)",
+      "name": "巨型雙齒輪粉碎磨坊 (5×5×4 機座藍圖)",
       "material": "DEEPSLATE_BRICKS",
       "lore": [
         "&7點擊展開查看 5×5×4 逐層建造圖與材料總表",
@@ -3634,7 +3634,7 @@
     {
       "id": "SFU_MM_CASING",
       "rawName": "&7&l🧱 工業機械外殼",
-      "name": "🧱 工業機械外殼",
+      "name": "工業機械外殼",
       "material": "DEEPSLATE_TILES",
       "lore": [
         "&7SFU 模塊化工業機械系統共用外牆方塊",
@@ -3704,7 +3704,7 @@
     {
       "id": "SFU_MM_GLASS",
       "rawName": "&b&l🪟 強化工業觀察玻璃",
-      "name": "🪟 強化工業觀察玻璃",
+      "name": "強化工業觀察玻璃",
       "material": "LIGHT_GRAY_STAINED_GLASS",
       "lore": [
         "&7SFU 模塊化無塵觀察窗方塊",
@@ -3774,7 +3774,7 @@
     {
       "id": "SFU_MM_ASSEMBLY_CONTROLLER",
       "rawName": "&b&l🤖 多擴充自動組裝線控制器",
-      "name": "🤖 多擴充自動組裝線控制器",
+      "name": "多擴充自動組裝線控制器",
       "material": "OBSERVER",
       "lore": [
         "&75×5×4 模塊化玻璃無塵自動組裝廠房之主控核心（前置：基礎自動合成機）",
@@ -3850,7 +3850,7 @@
     {
       "id": "SFU_MM_ALCHEMY_CONTROLLER",
       "rawName": "&d&l⚗ 工業煉金與發酵蒸餾槽控制器",
-      "name": "⚗ 工業煉金與發酵蒸餾槽控制器",
+      "name": "工業煉金與發酵蒸餾槽控制器",
       "material": "BLAST_FURNACE",
       "lore": [
         "&75×5×4 銅骨玻璃巨型反應蒸餾槽之主控核心（前置：自動釀藥機）",
@@ -3926,7 +3926,7 @@
     {
       "id": "SFU_MM_BLAST_FURNACE_CONTROLLER",
       "rawName": "&6&l🔥 工業電弧高爐控制器",
-      "name": "🔥 工業電弧高爐控制器",
+      "name": "工業電弧高爐控制器",
       "material": "SMOKER",
       "lore": [
         "&75×5×5 煙囪式模塊化煉鋼與合金高爐之主控核心（前置：電動冶煉爐 I）",
@@ -4002,7 +4002,7 @@
     {
       "id": "SFU_MM_WASHER_CONTROLLER",
       "rawName": "&3&l🌊 工業離心洗礦廠控制器",
-      "name": "🌊 工業離心洗礦廠控制器",
+      "name": "工業離心洗礦廠控制器",
       "material": "CAULDRON",
       "lore": [
         "&75×5×4 高速水幕離心洗礦廠之主控核心（前置：電動洗礦機 I ＋ 電動淘金機 I）",
@@ -4076,7 +4076,7 @@
     {
       "id": "SFU_MM_GREENHOUSE_CONTROLLER",
       "rawName": "&a&l🌱 巨型無塵水培溫室控制器",
-      "name": "🌱 巨型無塵水培溫室控制器",
+      "name": "巨型無塵水培溫室控制器",
       "material": "MOSS_BLOCK",
       "lore": [
         "&75×5×5 全採光天窗無塵水培溫室之主控核心（前置：作物生長加速器 I ＋ 流體泵）",
@@ -4150,7 +4150,7 @@
     {
       "id": "SFU_MM_SOUL_SIMULATOR_CONTROLLER",
       "rawName": "&5&l👻 電磁靈魂模擬塔控制器",
-      "name": "👻 電磁靈魂模擬塔控制器",
+      "name": "電磁靈魂模擬塔控制器",
       "material": "SOUL_LANTERN",
       "lore": [
         "&75×5×5 零實體高壓電磁拘束模擬塔之主控核心（前置：修復刷怪籠 ＋ 強化合金）",
@@ -4224,7 +4224,7 @@
     {
       "id": "SFU_MM_ASSEMBLY_RIG",
       "rawName": "&b&l🤖 模塊化自動組裝線 &8(5×5×4 參考藍圖)",
-      "name": "🤖 模塊化自動組裝線 (5×5×4 參考藍圖)",
+      "name": "模塊化自動組裝線 (5×5×4 參考藍圖)",
       "material": "CRAFTING_TABLE",
       "lore": [
         "&7點擊展開查看 5×5×4 無塵廠房逐層建造圖",
@@ -4249,7 +4249,7 @@
     {
       "id": "SFU_MM_ALCHEMY_RIG",
       "rawName": "&d&l⚗ 工業煉金與發酵蒸餾槽 &8(5×5×4 參考藍圖)",
-      "name": "⚗ 工業煉金與發酵蒸餾槽 (5×5×4 參考藍圖)",
+      "name": "工業煉金與發酵蒸餾槽 (5×5×4 參考藍圖)",
       "material": "BREWING_STAND",
       "lore": [
         "&7點擊展開查看 5×5×4 銅骨玻璃巨槽逐層建造圖",
@@ -4274,7 +4274,7 @@
     {
       "id": "SFU_MM_BLAST_FURNACE_RIG",
       "rawName": "&6&l🔥 工業電弧高爐 &8(5×5×5 煙囪式參考藍圖)",
-      "name": "🔥 工業電弧高爐 (5×5×5 煙囪式參考藍圖)",
+      "name": "工業電弧高爐 (5×5×5 煙囪式參考藍圖)",
       "material": "BLAST_FURNACE",
       "lore": [
         "&7點擊展開查看 5×5×5 煙囪高爐逐層建造圖",
@@ -4299,7 +4299,7 @@
     {
       "id": "SFU_MM_WASHER_RIG",
       "rawName": "&3&l🌊 工業離心洗礦廠 &8(5×5×4 參考藍圖)",
-      "name": "🌊 工業離心洗礦廠 (5×5×4 參考藍圖)",
+      "name": "工業離心洗礦廠 (5×5×4 參考藍圖)",
       "material": "CAULDRON",
       "lore": [
         "&7點擊展開查看 5×5×4 高速離心洗礦廠逐層建造圖",
@@ -4324,7 +4324,7 @@
     {
       "id": "SFU_MM_GREENHOUSE_RIG",
       "rawName": "&a&l🌱 巨型無塵水培溫室 &8(5×5×5 參考藍圖)",
-      "name": "🌱 巨型無塵水培溫室 (5×5×5 參考藍圖)",
+      "name": "巨型無塵水培溫室 (5×5×5 參考藍圖)",
       "material": "MOSS_BLOCK",
       "lore": [
         "&7點擊展開查看 5×5×5 全採光無塵溫室逐層建造圖",
@@ -4349,7 +4349,7 @@
     {
       "id": "SFU_MM_SOUL_SIMULATOR_RIG",
       "rawName": "&5&l👻 電磁靈魂模擬塔 &8(5×5×5 參考藍圖)",
-      "name": "👻 電磁靈魂模擬塔 (5×5×5 參考藍圖)",
+      "name": "電磁靈魂模擬塔 (5×5×5 參考藍圖)",
       "material": "SOUL_LANTERN",
       "lore": [
         "&7點擊展開查看 5×5×5 高壓電磁拘束塔逐層建造圖",
@@ -4374,7 +4374,7 @@
     {
       "id": "SFU_MM_ME_INPUT_HATCH",
       "rawName": "&b&l📥 ME 輸入倉 &8[SlimeAE 智慧直連]",
-      "name": "📥 ME 輸入倉 [SlimeAE 智慧直連]",
+      "name": "ME 輸入倉 [SlimeAE 智慧直連]",
       "material": "LIGHT_BLUE_CONCRETE",
       "lore": [
         "&7模塊化專屬 AE2 倉室：裝在廠房牆上，外貼 ME 線纜／介面即直連 ME 硬碟",
@@ -4446,7 +4446,7 @@
     {
       "id": "SFU_MM_ME_OUTPUT_HATCH",
       "rawName": "&d&l📤 ME 輸出倉 &8[SlimeAE 零延遲直寫]",
-      "name": "📤 ME 輸出倉 [SlimeAE 零延遲直寫]",
+      "name": "ME 輸出倉 [SlimeAE 零延遲直寫]",
       "material": "PURPLE_CONCRETE",
       "lore": [
         "&7模塊化專屬 AE2 倉室：裝在廠房牆上，外貼 ME 線纜／介面即直連 ME 硬碟",
@@ -4518,7 +4518,7 @@
     {
       "id": "SFU_MM_ME_PATTERN_HATCH",
       "rawName": "&3&l⚡ ME 樣板聯動倉 &8[SlimeAE 自動合成驅動]",
-      "name": "⚡ ME 樣板聯動倉 [SlimeAE 自動合成驅動]",
+      "name": "ME 樣板聯動倉 [SlimeAE 自動合成驅動]",
       "material": "CYAN_CONCRETE",
       "lore": [
         "&7模塊化 AE2 自動合成核心：同時滿足輸入倉＋輸出倉資格！",
@@ -6798,7 +6798,7 @@
     {
       "id": "SFU_MM_INPUT_BUS_T1",
       "rawName": "&a&l📥 物品輸入倉 &8[T1 基礎]",
-      "name": "📥 物品輸入倉 [T1 基礎]",
+      "name": "物品輸入倉 [T1 基礎]",
       "material": "CHEST",
       "lore": [
         "&7模塊化通用倉室：&f9 格&7進料暫存（前置：Slimefun 貨運輸入節點）",
@@ -6868,7 +6868,7 @@
     {
       "id": "SFU_MM_INPUT_BUS_T2",
       "rawName": "&b&l📥 物品輸入倉 &8[T2 進階]",
-      "name": "📥 物品輸入倉 [T2 進階]",
+      "name": "物品輸入倉 [T2 進階]",
       "material": "CHEST",
       "lore": [
         "&7模塊化通用倉室：&f18 格&7進料暫存（前置：貨運馬達）",
@@ -6938,7 +6938,7 @@
     {
       "id": "SFU_MM_INPUT_BUS_T3",
       "rawName": "&d&l📥 物品輸入倉 &8[T3 終局]",
-      "name": "📥 物品輸入倉 [T3 終局]",
+      "name": "物品輸入倉 [T3 終局]",
       "material": "ENDER_CHEST",
       "lore": [
         "&7模塊化通用倉室：&f27 格&7大容量進料暫存（前置：貨運總管）",
@@ -7008,7 +7008,7 @@
     {
       "id": "SFU_MM_OUTPUT_BUS_T1",
       "rawName": "&6&l📤 物品輸出倉 &8[T1 基礎]",
-      "name": "📤 物品輸出倉 [T1 基礎]",
+      "name": "物品輸出倉 [T1 基礎]",
       "material": "BARREL",
       "lore": [
         "&7模塊化通用倉室：&f9 格&7成品輸出（前置：Slimefun 貨運輸出節點）",
@@ -7078,7 +7078,7 @@
     {
       "id": "SFU_MM_OUTPUT_BUS_T2",
       "rawName": "&e&l📤 物品輸出倉 &8[T2 進階]",
-      "name": "📤 物品輸出倉 [T2 進階]",
+      "name": "物品輸出倉 [T2 進階]",
       "material": "BARREL",
       "lore": [
         "&7模塊化通用倉室：&f18 格&7成品輸出（前置：進階貨運輸出節點）",
@@ -7148,7 +7148,7 @@
     {
       "id": "SFU_MM_OUTPUT_BUS_T3",
       "rawName": "&c&l📤 物品輸出倉 &8[T3 終局]",
-      "name": "📤 物品輸出倉 [T3 終局]",
+      "name": "物品輸出倉 [T3 終局]",
       "material": "SHULKER_BOX",
       "lore": [
         "&7模塊化通用倉室：&f27 格&7大容量成品輸出（前置：貨運總管）",
@@ -7218,7 +7218,7 @@
     {
       "id": "SFU_MM_ENERGY_HATCH_T1",
       "rawName": "&e&l⚡ 能源輸入倉 &8[T1 低壓]",
-      "name": "⚡ 能源輸入倉 [T1 低壓]",
+      "name": "能源輸入倉 [T1 低壓]",
       "material": "WAXED_COPPER_BULB",
       "lore": [
         "&7原生接入 Slimefun 電網、EcoPower 發電與磁通輸出點",
@@ -7288,7 +7288,7 @@
     {
       "id": "SFU_MM_ENERGY_HATCH_T2",
       "rawName": "&6&l⚡ 能源輸入倉 &8[T2 中壓]",
-      "name": "⚡ 能源輸入倉 [T2 中壓]",
+      "name": "能源輸入倉 [T2 中壓]",
       "material": "REDSTONE_LAMP",
       "lore": [
         "&7原生接入 Slimefun 電網與磁通輸出點",
@@ -7358,7 +7358,7 @@
     {
       "id": "SFU_MM_ENERGY_HATCH_T3",
       "rawName": "&b&l⚡ 能源輸入倉 &8[T3 高壓]",
-      "name": "⚡ 能源輸入倉 [T3 高壓]",
+      "name": "能源輸入倉 [T3 高壓]",
       "material": "SEA_LANTERN",
       "lore": [
         "&7終局高壓電源接入倉（前置：能源調節器＋大型電容）",
@@ -7428,7 +7428,7 @@
     {
       "id": "SFU_MM_PARALLEL_HATCH_T1",
       "rawName": "&a&l⚙ 並行控制倉 &8[T1 · 2×]",
-      "name": "⚙ 並行控制倉 [T1 · 2×]",
+      "name": "並行控制倉 [T1 · 2×]",
       "material": "IRON_BLOCK",
       "lore": [
         "&7單座工廠同時並行處理 &a2× &7組配方（單座限裝 1 個）",
@@ -7498,7 +7498,7 @@
     {
       "id": "SFU_MM_PARALLEL_HATCH_T2",
       "rawName": "&e&l⚙ 並行控制倉 &8[T2 · 4×]",
-      "name": "⚙ 並行控制倉 [T2 · 4×]",
+      "name": "並行控制倉 [T2 · 4×]",
       "material": "GOLD_BLOCK",
       "lore": [
         "&7單座工廠同時並行處理 &e4× &7組配方（單座限裝 1 個）",
@@ -7568,7 +7568,7 @@
     {
       "id": "SFU_MM_PARALLEL_HATCH_T3",
       "rawName": "&d&l⚙ 並行控制倉 &8[T3 · 8×]",
-      "name": "⚙ 並行控制倉 [T3 · 8×]",
+      "name": "並行控制倉 [T3 · 8×]",
       "material": "DIAMOND_BLOCK",
       "lore": [
         "&7終局並行核心：單座同時並行處理 &d8× &7組配方（限裝 1 個）",
@@ -7638,7 +7638,7 @@
     {
       "id": "SFU_MM_FLUID_HATCH_T1",
       "rawName": "&9&l💧 流體／觸媒倉 &8[T1 基礎]",
-      "name": "💧 流體／觸媒倉 [T1 基礎]",
+      "name": "流體／觸媒倉 [T1 基礎]",
       "material": "CAULDRON",
       "lore": [
         "&7煉金槽必備＆電弧高爐選配助燃：&b8,000 mB &7液槽 ＋ &e3 格觸媒槽",
@@ -7708,7 +7708,7 @@
     {
       "id": "SFU_MM_FLUID_HATCH_T2",
       "rawName": "&3&l💧 流體／觸媒倉 &8[T2 進階]",
-      "name": "💧 流體／觸媒倉 [T2 進階]",
+      "name": "流體／觸媒倉 [T2 進階]",
       "material": "CAULDRON",
       "lore": [
         "&7進階流體倉：&b32,000 mB &7液槽 ＋ &e6 格觸媒槽（前置：冷卻單元）",
@@ -7776,7 +7776,7 @@
     {
       "id": "SFU_MM_FLUID_HATCH_T3",
       "rawName": "&b&l💧 流體／觸媒倉 &8[T3 終局]",
-      "name": "💧 流體／觸媒倉 [T3 終局]",
+      "name": "流體／觸媒倉 [T3 終局]",
       "material": "CAULDRON",
       "lore": [
         "&7終局流體巨槽：&b128,000 mB &7液槽 ＋ &e9 格觸媒槽",
@@ -13798,6 +13798,824 @@
     "WHITE_BANNER": "block/white_wool.png",
     "WHITE_WOOL": "block/white_wool.png",
     "WRITABLE_BOOK": "item/writable_book.png"
+  },
+  "textureScaleMap": {
+    "textures/accessory/feather_cloak.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/accessory/magma_heart.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/accessory/mithril_ring.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/accessory/night_goggles.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/accessory/obsidian_necklace.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/accessory/restock_bracelet.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/accessory/strider_anklet.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/accessory/tidal_shell.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/accessory/xp_bracelet.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/bridge_terminal.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/fish/amethyst_bass.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/aurora_herring.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/basalt_eel.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/blaze_bass.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/blind_cave_fish.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/blizzard_ice_dragonfish.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/chorus_bass.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/deep_sea_night_legendary.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/enderman_fish.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/firefly_trout.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/glowmoss_catfish.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/kelp_mackerel.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/lantern_fish.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/magma_carp.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/moontide_tuna.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/mud_goby.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/night_catfish.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/rain_swordfish.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/rainbow_trout.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/reed_crucian.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/reef_damselfish.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/rust_perch.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/shallow_herring.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/snowfield_white_salmon.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/soul_sand_catfish.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/spore_puffer.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/star_river_eel.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/stone_scale_loach.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/stream_grouper.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/swamp_gold_legendary.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/under_ice_cod.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/void_ray.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/void_star_legendary.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/waterfall_carp.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/wave_flying_fish.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/fish/wither_lava_dragonfish.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/flux_controller.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/flux_plug.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/flux_point.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/gem/gem_amethyst_gem.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/gem/gem_dust.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/gem/gem_ruby.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/gem/gem_sapphire.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/gem/gem_topaz.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/modular/casing.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/controller_alchemy.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/controller_assembly.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/controller_blast_furnace.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/controller_crusher.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/controller_greenhouse.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/controller_soul_simulator.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/controller_washer.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/frame_beam.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/frame_pillar.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/glass.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/hatch_energy.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/hatch_fluid.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/hatch_input.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/hatch_me_input.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/hatch_me_output.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/hatch_me_pattern.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/hatch_output.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/hatch_parallel.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/status_boost.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/status_error.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/status_idle.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/modular/status_running.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/rod/rod_t1.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/rod/rod_t2.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/rod/rod_t3.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/rod/rod_t4.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/rod/rod_t5.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/soul_forge_core.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/soul_inscription_forge.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/storage/crafting_terminal.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/storage/storage_terminal.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/storage/storage_terminal_casing.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/storage/wireless_crafting_terminal.png": {
+      "fullSquare": false,
+      "scale": 1.1
+    },
+    "textures/storage/wireless_storage_terminal.png": {
+      "fullSquare": false,
+      "scale": 1.13
+    },
+    "textures/slimefun/advanced_circuit_board.png": {
+      "fullSquare": false,
+      "scale": 1.17
+    },
+    "textures/slimefun/advanced_industrial_miner.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/aluminum_brass_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/aluminum_bronze_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/aluminum_dust.png": {
+      "fullSquare": false,
+      "scale": 0.96
+    },
+    "textures/slimefun/aluminum_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/android_memory_core.png": {
+      "fullSquare": false,
+      "scale": 1.41
+    },
+    "textures/slimefun/auto_brewer.png": {
+      "fullSquare": false,
+      "scale": 1.17
+    },
+    "textures/slimefun/backpack.png": {
+      "fullSquare": false,
+      "scale": 1.08
+    },
+    "textures/slimefun/basic_circuit_board.png": {
+      "fullSquare": false,
+      "scale": 1.17
+    },
+    "textures/slimefun/battery.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/slimefun/big_capacitor.png": {
+      "fullSquare": false,
+      "scale": 1.08
+    },
+    "textures/slimefun/billon_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/blistering_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/blistering_ingot_2.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/blistering_ingot_3.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/boosted_uranium.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/brass_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/bronze_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/carbon.png": {
+      "fullSquare": false,
+      "scale": 1.42
+    },
+    "textures/slimefun/carbon_chunk.png": {
+      "fullSquare": false,
+      "scale": 1.17
+    },
+    "textures/slimefun/carbonado.png": {
+      "fullSquare": false,
+      "scale": 1.17
+    },
+    "textures/slimefun/carbonado_edged_capacitor.png": {
+      "fullSquare": false,
+      "scale": 1.08
+    },
+    "textures/slimefun/cargo_input_node.png": {
+      "fullSquare": false,
+      "scale": 1.41
+    },
+    "textures/slimefun/cargo_manager.png": {
+      "fullSquare": false,
+      "scale": 1.41
+    },
+    "textures/slimefun/cargo_motor.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/slimefun/cargo_output_node.png": {
+      "fullSquare": false,
+      "scale": 1.41
+    },
+    "textures/slimefun/cargo_output_node_2.png": {
+      "fullSquare": false,
+      "scale": 1.41
+    },
+    "textures/slimefun/cloth.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/compressed_carbon.png": {
+      "fullSquare": false,
+      "scale": 1.41
+    },
+    "textures/slimefun/cooling_unit.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/copper_dust.png": {
+      "fullSquare": false,
+      "scale": 0.96
+    },
+    "textures/slimefun/copper_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/copper_wire.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/corinthian_bronze_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/crafting_motor.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/slimefun/crop_growth_accelerator.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/slimefun/damascus_steel_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/duralumin_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/electric_dust_washer.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/slimefun/electric_gold_pan.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/slimefun/electric_motor.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/electric_ore_grinder.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/slimefun/electric_smeltery.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/slimefun/electro_magnet.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/ender_lump_1.png": {
+      "fullSquare": false,
+      "scale": 1.42
+    },
+    "textures/slimefun/ender_lump_2.png": {
+      "fullSquare": false,
+      "scale": 1.17
+    },
+    "textures/slimefun/energized_capacitor.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/slimefun/energy_connector.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/energy_regulator.png": {
+      "fullSquare": false,
+      "scale": 1.17
+    },
+    "textures/slimefun/enriched_nether_ice.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/ferrosilicon.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/fluid_pump.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/slimefun/gilded_backpack.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/slimefun/gold_10k.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/gold_12k.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/gold_14k.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/gold_16k.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/gold_18k.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/gold_20k.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/gold_22k.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/gold_24k.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/gold_24k_block.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/gold_4k.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/gold_6k.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/gold_8k.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/gold_dust.png": {
+      "fullSquare": false,
+      "scale": 0.96
+    },
+    "textures/slimefun/gps_transmitter_4.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/hardened_metal_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/heating_coil.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/industrial_miner.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/iron_dust.png": {
+      "fullSquare": false,
+      "scale": 0.96
+    },
+    "textures/slimefun/large_backpack.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/slimefun/large_capacitor.png": {
+      "fullSquare": false,
+      "scale": 1.08
+    },
+    "textures/slimefun/lead_dust.png": {
+      "fullSquare": false,
+      "scale": 0.96
+    },
+    "textures/slimefun/lead_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/magic_lump_1.png": {
+      "fullSquare": false,
+      "scale": 1.42
+    },
+    "textures/slimefun/magic_lump_2.png": {
+      "fullSquare": false,
+      "scale": 1.17
+    },
+    "textures/slimefun/magic_lump_3.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/magnesium_dust.png": {
+      "fullSquare": false,
+      "scale": 0.96
+    },
+    "textures/slimefun/magnesium_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/magnet.png": {
+      "fullSquare": false,
+      "scale": 1.08
+    },
+    "textures/slimefun/medium_capacitor.png": {
+      "fullSquare": false,
+      "scale": 1.08
+    },
+    "textures/slimefun/neptunium.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/nether_ice.png": {
+      "fullSquare": false,
+      "scale": 1.17
+    },
+    "textures/slimefun/plutonium.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/power_crystal.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/radiant_backpack.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/slimefun/raw_carbonado.png": {
+      "fullSquare": false,
+      "scale": 1.17
+    },
+    "textures/slimefun/redstone_alloy.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/reinforced_alloy_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/reinforced_cloth.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/reinforced_plate.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/repaired_spawner.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/slimefun/sifted_ore.png": {
+      "fullSquare": false,
+      "scale": 1.28
+    },
+    "textures/slimefun/silicon.png": {
+      "fullSquare": false,
+      "scale": 1.42
+    },
+    "textures/slimefun/silver_dust.png": {
+      "fullSquare": false,
+      "scale": 0.96
+    },
+    "textures/slimefun/silver_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/small_backpack.png": {
+      "fullSquare": false,
+      "scale": 1.28
+    },
+    "textures/slimefun/small_capacitor.png": {
+      "fullSquare": false,
+      "scale": 1.08
+    },
+    "textures/slimefun/solder_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/steel_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/steel_plate.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/stone_chunk.png": {
+      "fullSquare": false,
+      "scale": 1.42
+    },
+    "textures/slimefun/sulfate.png": {
+      "fullSquare": false,
+      "scale": 0.96
+    },
+    "textures/slimefun/synthetic_diamond.png": {
+      "fullSquare": false,
+      "scale": 1.41
+    },
+    "textures/slimefun/tin_dust.png": {
+      "fullSquare": false,
+      "scale": 0.96
+    },
+    "textures/slimefun/tin_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/uranium.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/slimefun/vanilla_auto_crafter.png": {
+      "fullSquare": false,
+      "scale": 1.08
+    },
+    "textures/slimefun/wither_proof_glass.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/slimefun/wither_proof_obsidian.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/slimefun/woven_backpack.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/slimefun/zinc_dust.png": {
+      "fullSquare": false,
+      "scale": 0.96
+    },
+    "textures/slimefun/zinc_ingot.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    }
   },
   "equivalenceGroups": [
     {

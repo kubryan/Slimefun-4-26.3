@@ -93,11 +93,79 @@ const PIXEL_SVGS = {
     <rect x="3" y="7" width="10" height="6" fill="#8C5A35"/>
     <rect x="4" y="4" width="8" height="2" fill="#E3C578"/>
   </svg>`),
+
+  lightningRod: svgToDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <rect x="3" y="11" width="3" height="3" fill="#8C4A27"/>
+    <rect x="5" y="9" width="3" height="3" fill="#B86435"/>
+    <rect x="7" y="7" width="3" height="3" fill="#D17A45"/>
+    <rect x="9" y="4" width="4" height="4" fill="#E5985A"/>
+    <rect x="10" y="3" width="4" height="4" fill="#F2B872"/>
+    <rect x="11" y="4" width="2" height="2" fill="#FCE0B0"/>
+  </svg>`),
+
+  tripwireHook: svgToDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <rect x="4" y="2" width="8" height="5" fill="#7D5430"/>
+    <rect x="5" y="3" width="6" height="3" fill="#A67444"/>
+    <rect x="6" y="7" width="4" height="3" fill="#8D959E"/>
+    <rect x="5" y="10" width="6" height="4" fill="#68707A"/>
+    <rect x="7" y="11" width="2" height="2" fill="#EFE3C8"/>
+  </svg>`),
+
+  endRod: svgToDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <rect x="3" y="10" width="4" height="4" fill="#6D4B78"/>
+    <rect x="4" y="11" width="2" height="2" fill="#8E679C"/>
+    <rect x="6" y="7" width="4" height="4" fill="#DDD2E0"/>
+    <rect x="9" y="4" width="4" height="4" fill="#F5EEF8"/>
+    <rect x="11" y="2" width="3" height="3" fill="#FFFFFF"/>
+  </svg>`),
+
+  lever: svgToDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <rect x="3" y="10" width="10" height="4" fill="#6E7075"/>
+    <rect x="4" y="11" width="8" height="2" fill="#8C8F96"/>
+    <rect x="7" y="7" width="3" height="4" fill="#7D5430"/>
+    <rect x="9" y="4" width="3" height="4" fill="#9E6C3E"/>
+    <rect x="10" y="2" width="3" height="3" fill="#B8804C"/>
+  </svg>`),
+
+  torch: svgToDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <rect x="4" y="10" width="3" height="4" fill="#6B4226"/>
+    <rect x="6" y="7" width="3" height="4" fill="#8C5A35"/>
+    <rect x="8" y="4" width="4" height="4" fill="#F29422"/>
+    <rect x="9" y="2" width="4" height="4" fill="#FFD15C"/>
+    <rect x="10" y="3" width="2" height="2" fill="#FFF7D6"/>
+  </svg>`),
+
+  redstoneTorch: svgToDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <rect x="4" y="10" width="3" height="4" fill="#6B4226"/>
+    <rect x="6" y="7" width="3" height="4" fill="#8C5A35"/>
+    <rect x="8" y="4" width="4" height="4" fill="#B82A1E"/>
+    <rect x="9" y="2" width="4" height="4" fill="#E84B3C"/>
+    <rect x="10" y="3" width="2" height="2" fill="#FFABA3"/>
+  </svg>`),
+
+  fire: svgToDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <rect x="3" y="8" width="10" height="6" fill="#C94418"/>
+    <rect x="4" y="5" width="8" height="7" fill="#E87220"/>
+    <rect x="6" y="3" width="4" height="7" fill="#F5A623"/>
+    <rect x="7" y="6" width="2" height="5" fill="#FFE07D"/>
+  </svg>`),
+};
+
+export const SPECIAL_VANILLA_SVGS = {
+  CHEST: PIXEL_SVGS.chest,
+  LIGHTNING_ROD: PIXEL_SVGS.lightningRod,
+  TRIPWIRE_HOOK: PIXEL_SVGS.tripwireHook,
+  END_ROD: PIXEL_SVGS.endRod,
+  LEVER: PIXEL_SVGS.lever,
+  TORCH: PIXEL_SVGS.torch,
+  REDSTONE_TORCH: PIXEL_SVGS.redstoneTorch,
+  FIRE: PIXEL_SVGS.fire,
 };
 
 export function pickVintageFallbackSvg(material = '', category = '') {
   const m = String(material || '').toUpperCase();
   const c = String(category || '').toUpperCase();
+  if (SPECIAL_VANILLA_SVGS[m]) return SPECIAL_VANILLA_SVGS[m];
   if (m === 'CHEST' || m === 'BARREL' || m === 'SHULKER_BOX' || c === 'STORAGE') return PIXEL_SVGS.chest;
   if (m.includes('MINECART') || m.includes('RAIL') || c === 'SKY_TRANSIT') return PIXEL_SVGS.rail;
   if (m.includes('FISH') || m.includes('COD') || m.includes('SALMON') || c === 'FISHING') return PIXEL_SVGS.fish;

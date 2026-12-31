@@ -1,4 +1,11 @@
-import { escapeHtml, materialColor, renderItemSlotHtml, resolveBlockTextureInfo } from '../lib/format.js';
+import {
+  cleanDisplayName,
+  escapeHtml,
+  isSfuFramedTexture,
+  materialColor,
+  renderItemSlotHtml,
+  resolveBlockTextureInfo,
+} from '../lib/format.js';
 
 export function createStructuresView(container, ctx) {
   const { catalog, engine, openItemDialog, openInPlanner, showToast } = ctx;
@@ -39,7 +46,7 @@ export function createStructuresView(container, ctx) {
       <aside class="panel-card" style="padding:12px;">
         <div class="panel-title" style="margin-bottom:8px;">
           <span>結構清單</span>
-          <span class="mono" id="struct-count-label" style="font-size:0.78rem; color:var(--ink-muted);"></span>
+          <span class="mono" id="struct-count-label" style="font-size:0.78rem; color:var(--ink-secondary);"></span>
         </div>
         <div class="structure-list" id="struct-list"></div>
       </aside>
@@ -99,7 +106,7 @@ export function createStructuresView(container, ctx) {
             <div style="min-width:0; flex:1;">
               <div style="font-weight:600; font-size:0.89rem; line-height:1.25;">${escapeHtml(s.name)}</div>
               <div style="display:flex; gap:5px; margin-top:4px; flex-wrap:wrap;">
-                <span class="badge ${s.category === 'SFU_MULTIBLOCK' ? 'badge-teal' : s.category === 'WILD_STRUCTURE' ? 'badge-copper' : ''}">${escapeHtml(dim)}</span>
+                <span class="badge ${s.category === 'SFU_MULTIBLOCK' ? 'badge-cat' : s.category === 'WILD_STRUCTURE' ? 'badge-ochre' : ''}">${escapeHtml(dim)}</span>
                 ${s.blueprint ? `<span class="badge">${s.blueprint.totalBlocks} 格</span>` : `<span class="badge">Datapack</span>`}
               </div>
             </div>
@@ -121,8 +128,8 @@ export function createStructuresView(container, ctx) {
         <div class="panel-card">
           <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
             <div>
-              <span class="badge badge-copper" style="margin-bottom:6px;">${escapeHtml(s.categoryLabel)}</span>
-              <h2 style="margin:0 0 6px; font-size:1.3rem;">${escapeHtml(s.name)}</h2>
+              <span class="badge badge-ochre" style="margin-bottom:6px;">${escapeHtml(s.categoryLabel)}</span>
+              <h2 style="margin:0 0 6px; font-size:1.3rem; font-family:var(--font-serif);">${escapeHtml(s.name)}</h2>
               <p style="margin:0; color:var(--ink-secondary); font-size:0.9rem;">${escapeHtml(s.description)}</p>
             </div>
             <button type="button" class="btn btn-primary" id="copy-locate-cmd">複製 /locate 指令</button>
@@ -148,11 +155,9 @@ export function createStructuresView(container, ctx) {
           </div>
 
           <div style="display:flex; flex-direction:column; gap:10px; font-size:0.88rem;">
-            <div><strong>結構 ID：</strong> <span class="code-inline">${escapeHtml(w.structureId)}</span></div>
             <div><strong>搜尋指令：</strong> <span class="code-inline">${escapeHtml(w.locateCommand)}</span></div>
             <div><strong>地形貼合：</strong> <span class="code-inline">${escapeHtml(w.terrainAdaptation)}</span> · 生成階段 <span class="code-inline">${escapeHtml(w.step)}</span></div>
             <div><strong>守衛喚醒標記：</strong> <span class="code-inline">${escapeHtml(w.markerTag)}</span></div>
-            <div><strong>戰利品箱表：</strong> <span class="code-inline">${escapeHtml(w.lootTableId || '')}</span></div>
           </div>
         </div>
 
@@ -174,7 +179,14 @@ export function createStructuresView(container, ctx) {
               </tbody>
             </table>
           </div>
-          <p style="margin:12px 0 0; font-size:0.8rem; color:var(--ink-muted);">來源檔案：${escapeHtml(s.sourceFile)}</p>
+          <details class="dev-meta-disclosure" style="margin-top:12px;">
+            <summary>開發者資訊</summary>
+            <div class="dev-meta-grid">
+              <span>結構 ID</span><span class="mono">${escapeHtml(w.structureId)}</span>
+              <span>戰利品箱表</span><span class="mono">${escapeHtml(w.lootTableId || '')}</span>
+              <span>來源檔案</span><span class="mono">${escapeHtml(s.sourceFile)}</span>
+            </div>
+          </details>
         </div>
       `;
 
@@ -202,7 +214,7 @@ export function createStructuresView(container, ctx) {
         ? bp.legend[state.highlightSymbol]
         : null;
 
-    const renderBlockBgImg = (info, sfItem) => {
+    const renderBlockBgImg = (info, sfItem, cls = 'bp-cell-tex') => {
       const texInfo = resolveBlockTextureInfo({
         texture: sfItem?.texture || null,
         material: info.material || sfItem?.material || 'STONE',
@@ -210,18 +222,27 @@ export function createStructuresView(container, ctx) {
       const onErr = texInfo.backup
         ? `if(!this.dataset.fb){this.dataset.fb='1';this.src='${escapeHtml(texInfo.backup)}';}else{this.onerror=null;this.src='${texInfo.fallbackSvg}';}`
         : `this.onerror=null;this.src='${texInfo.fallbackSvg}'`;
-      return `<img src="${escapeHtml(texInfo.primary)}" alt="" class="bp-cell-tex pixel-art" loading="lazy" onerror="${onErr}">`;
+      return `<img src="${escapeHtml(texInfo.primary)}" alt="" class="${cls} pixel-art" loading="lazy" onerror="${onErr}">`;
     };
+
+    const compactBlockLabel = (raw) => {
+      const clean = cleanDisplayName(raw || '');
+      return clean.replace(/（[^）]*）/g, '').replace(/\([^)]*\)/g, '').trim() || clean;
+    };
+
+    const maxIsoCols = Math.max(1, ...bp.layers.flatMap((rows) => rows.map((r) => r.length)));
+    const maxIsoRows = Math.max(1, ...bp.layers.map((rows) => rows.length));
+    const isoTilePx = maxIsoCols >= 5 || maxIsoRows >= 5 ? 36 : 46;
 
     const canvasInner =
       state.viewMode === 'layer'
         ? `
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div class="bp-layer-controls">
             <button type="button" class="btn btn-sm" id="bp-prev-layer" ${state.activeLayer <= 0 ? 'disabled' : ''}>◀ 下一層 (Y-1)</button>
-            <span class="badge badge-teal mono" style="font-size:0.85rem; padding:5px 12px;">第 ${state.activeLayer + 1} / ${totalLayers} 層（Y+${state.activeLayer}）</span>
+            <span class="badge badge-cat mono" style="font-size:0.84rem; padding:5px 12px;">第 ${state.activeLayer + 1} / ${totalLayers} 層（Y+${state.activeLayer}）</span>
             <button type="button" class="btn btn-sm" id="bp-next-layer" ${state.activeLayer >= totalLayers - 1 ? 'disabled' : ''}>上一層 (Y+1) ▶</button>
           </div>
-          <div class="layer-grid" style="grid-template-columns: repeat(${maxCols}, 54px);" role="grid" aria-label="第 ${state.activeLayer + 1} 層藍圖">
+          <div class="layer-grid" style="--bp-cols:${maxCols};" role="grid" aria-label="第 ${state.activeLayer + 1} 層藍圖">
             ${currentLayerRows
               .map((row) =>
                 row
@@ -229,62 +250,80 @@ export function createStructuresView(container, ctx) {
                   .split('')
                   .map((ch) => {
                     if (ch === ' ' || ch === '_') {
-                      return `<div class="bp-cell is-empty" title="空氣／留空"></div>`;
+                      return `<div class="bp-cell is-empty" title="空氣／留空" aria-label="空氣"><span class="bp-empty-dot" aria-hidden="true"></span></div>`;
                     }
                     const info = bp.legend[ch] || { label: ch, material: 'STONE' };
                     const sfItem = info.sfId ? engine.getItem(info.sfId) : null;
                     const bg = materialColor(info.material);
                     const isTrig = ch === bp.triggerKey;
                     const dimmed = state.highlightSymbol && state.highlightSymbol !== ch;
-                    return `<button type="button" class="bp-cell is-block ${isTrig ? 'is-trigger' : ''}"
+                    const isSelected = state.highlightSymbol === ch;
+                    const framed = Boolean(sfItem?.texture && isSfuFramedTexture(sfItem.texture));
+                    const shortLabel = compactBlockLabel(info.label);
+                    return `<button type="button" class="bp-cell is-block ${isTrig ? 'is-trigger' : ''} ${isSelected ? 'is-selected' : ''}"
                       data-sym="${escapeHtml(ch)}"
-                      style="background:${bg}; ${dimmed ? 'opacity:0.28;' : ''}"
-                      title="${escapeHtml(info.label)}${isTrig ? '（右鍵觸發核心）' : ''}">
-                      ${renderBlockBgImg(info, sfItem)}
-                      <span class="bp-cell-sym">${escapeHtml(ch)}</span>
-                      <span class="bp-cell-lbl">${escapeHtml(info.label.slice(0, 4))}</span>
+                      style="${dimmed ? 'opacity:0.3;' : ''}"
+                      title="[${escapeHtml(ch)}] ${escapeHtml(info.label)}${isTrig ? '（右鍵觸發核心）' : ''}">
+                      <span class="bp-cell-stage ${framed ? 'is-sfu-framed' : ''}" style="--block-bg:${bg};">
+                        ${renderBlockBgImg(info, sfItem)}
+                      </span>
+                      <span class="bp-cell-caption">
+                        <span class="bp-cell-key">${escapeHtml(ch)}</span>
+                        <span class="bp-cell-name">${escapeHtml(shortLabel)}</span>
+                      </span>
                     </button>`;
                   })
                   .join('')
               )
               .join('')}
           </div>
-          <div style="font-size:0.82rem; color:var(--ink-secondary); text-align:center;">
+          <div class="bp-hint-line">
             ${
               highlightedInfo
                 ? `已選取 <strong>[${escapeHtml(state.highlightSymbol)}] ${escapeHtml(highlightedInfo.label)}</strong>（基底：<span class="mono">${escapeHtml(highlightedInfo.material)}</span>${highlightedInfo.facing ? ` · 朝向 ${escapeHtml(highlightedInfo.facing)}` : ''}）`
-                : '點擊任一方塊高亮同類方塊；金框標記為右鍵觸發核心。'
+                : '點擊任一方塊高亮同類方塊；黃銅雙框標記為右鍵觸發核心。'
             }
           </div>
         `
         : `
-          <div style="font-size:0.82rem; color:var(--ink-secondary);">
-            等角全層堆疊預覽（共 ${totalLayers} 層，由底至頂堆疊，滑鼠移至單層可聚焦）
+          <div class="bp-hint-line">
+            等角立體示意（共 ${totalLayers} 層，由底至頂立體堆疊；點任一層可切回該層平面圖）
           </div>
-          <div class="iso-stack">
-            ${bp.layers
-              .map((rows, lIdx) => {
-                const cols = Math.max(1, ...rows.map((r) => r.length));
-                return `<div class="iso-layer" style="grid-template-columns:repeat(${cols}, 34px); opacity:${lIdx === state.activeLayer ? 1 : 0.88};" title="第 ${lIdx + 1} 層 (Y+${lIdx})">
-                  ${rows
-                    .map((row) =>
-                      row
-                        .padEnd(cols, ' ')
-                        .split('')
-                        .map((ch) => {
-                          if (ch === ' ' || ch === '_') return `<div class="iso-cell is-empty"></div>`;
-                          const info = bp.legend[ch] || { label: ch, material: 'STONE' };
-                          const sfItem = info.sfId ? engine.getItem(info.sfId) : null;
-                          const bg = materialColor(info.material);
-                          const isTrig = ch === bp.triggerKey;
-                          return `<div class="iso-cell ${isTrig ? 'is-trigger' : ''}" style="background:${bg};" title="Y+${lIdx} · ${escapeHtml(info.label)}">${renderBlockBgImg(info, sfItem)}<span class="iso-cell-sym">${escapeHtml(ch)}</span></div>`;
-                        })
-                        .join('')
-                    )
-                    .join('')}
-                </div>`;
-              })
-              .join('')}
+          <div class="iso-scene" style="--iso-tile:${isoTilePx}px; --iso-cols:${maxIsoCols}; --iso-rows:${maxIsoRows};">
+            <div class="iso-ground-plate" aria-hidden="true"></div>
+            <div class="iso-stack">
+              ${bp.layers
+                .map((rows, lIdx) => {
+                  const cols = Math.max(1, ...rows.map((r) => r.length));
+                  const isFocused = lIdx === state.activeLayer;
+                  return `<div class="iso-layer-wrap" style="--layer-idx:${lIdx};">
+                    <button type="button" class="iso-layer-tag ${isFocused ? 'is-active' : ''}" data-iso-jump="${lIdx}" title="切回第 ${lIdx + 1} 層平面圖">Y+${lIdx}</button>
+                    <div class="iso-layer ${isFocused ? 'is-focused' : ''}" style="grid-template-columns:repeat(${cols}, var(--iso-tile));" data-iso-jump="${lIdx}" title="第 ${lIdx + 1} 層 (Y+${lIdx})">
+                      ${rows
+                        .map((row) =>
+                          row
+                            .padEnd(cols, ' ')
+                            .split('')
+                            .map((ch) => {
+                              if (ch === ' ' || ch === '_') return `<div class="iso-cell is-empty"></div>`;
+                              const info = bp.legend[ch] || { label: ch, material: 'STONE' };
+                              const sfItem = info.sfId ? engine.getItem(info.sfId) : null;
+                              const bg = materialColor(info.material);
+                              const isTrig = ch === bp.triggerKey;
+                              return `<div class="iso-cell is-solid ${isTrig ? 'is-trigger' : ''}" style="--block-color:${bg};" title="Y+${lIdx} · [${escapeHtml(ch)}] ${escapeHtml(info.label)}">
+                                <span class="iso-face-top">${renderBlockBgImg(info, sfItem, 'iso-cell-tex')}</span>
+                                <span class="iso-face-left" aria-hidden="true"></span>
+                                <span class="iso-face-right" aria-hidden="true"></span>
+                              </div>`;
+                            })
+                            .join('')
+                        )
+                        .join('')}
+                    </div>
+                  </div>`;
+                })
+                .join('')}
+            </div>
           </div>
         `;
 
@@ -293,16 +332,16 @@ export function createStructuresView(container, ctx) {
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
           <div>
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-              <span class="badge badge-teal">${escapeHtml(s.categoryLabel)}</span>
+              <span class="badge badge-cat">${escapeHtml(s.categoryLabel)}</span>
               <span class="badge mono">${bp.dimensions.width} × ${bp.dimensions.depth} × ${bp.dimensions.height}</span>
               <span class="badge">總計 ${bp.totalBlocks} 格方塊</span>
             </div>
-            <h2 style="margin:0 0 6px; font-size:1.3rem;">${escapeHtml(s.name)}</h2>
+            <h2 style="margin:0 0 6px; font-size:1.3rem; font-family:var(--font-serif);">${escapeHtml(s.name)}</h2>
             <p style="margin:0; color:var(--ink-secondary); font-size:0.89rem;">${escapeHtml(s.description)}</p>
           </div>
           <div class="sub-tabs" style="margin:0;">
             <button type="button" class="sub-tab ${state.viewMode === 'layer' ? 'is-active' : ''}" data-bp-mode="layer">逐層平面圖</button>
-            <button type="button" class="sub-tab ${state.viewMode === 'iso' ? 'is-active' : ''}" data-bp-mode="iso">3D 等角堆疊</button>
+            <button type="button" class="sub-tab ${state.viewMode === 'iso' ? 'is-active' : ''}" data-bp-mode="iso">等角立體示意</button>
           </div>
         </div>
 
@@ -316,8 +355,8 @@ export function createStructuresView(container, ctx) {
           <span>結構材料總表與圖例</span>
           ${
             state.highlightSymbol
-              ? `<button type="button" class="btn btn-sm btn-ghost" id="bp-clear-hl">清除高亮</button>`
-              : `<span style="font-size:0.78rem; color:var(--ink-muted);">點擊 Slimefun 核心或倉室可直接規劃</span>`
+              ? `<button type="button" class="btn btn-sm btn-link" id="bp-clear-hl">清除高亮</button>`
+              : `<span style="font-size:0.78rem; color:var(--ink-secondary);">點擊核心或倉室可直接看配方或規劃</span>`
           }
         </div>
         <div class="legend-grid">
@@ -326,25 +365,28 @@ export function createStructuresView(container, ctx) {
               const bg = materialColor(m.material);
               const sfItem = m.sfId ? engine.getItem(m.sfId) : null;
               const canPlan = sfItem && engine.parseRecipe(sfItem).valid;
+              const framed = Boolean(sfItem?.texture && isSfuFramedTexture(sfItem.texture));
               return `
-                <div class="legend-item" style="${state.highlightSymbol === m.symbol ? 'border-color:var(--accent-teal); background:var(--accent-teal-soft);' : ''}">
-                  <span class="legend-swatch" style="background:${bg}; ${m.isTrigger ? 'outline:2px solid var(--accent-gold);' : ''}">
+                <div class="legend-item ${state.highlightSymbol === m.symbol ? 'is-highlighted' : ''}" data-legend-sym="${escapeHtml(m.symbol)}">
+                  <span class="legend-swatch ${framed ? 'is-sfu-framed' : ''}" style="background:${bg}; ${m.isTrigger ? 'outline:2px solid var(--brass-base); outline-offset:1px;' : ''}">
                     ${renderBlockBgImg(m, sfItem)}
-                    <span class="legend-swatch-sym">${escapeHtml(m.symbol)}</span>
                   </span>
                   <div style="min-width:0; flex:1;">
-                    <div style="font-weight:600; line-height:1.25;">${escapeHtml(m.label)}</div>
-                    <div style="display:flex; gap:6px; align-items:center; margin-top:3px; flex-wrap:wrap;">
-                      <span class="mono" style="font-size:0.78rem; color:var(--accent-teal); font-weight:700;">×${m.count}</span>
+                    <div style="font-weight:600; line-height:1.28; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                      <span class="legend-key-pill">${escapeHtml(m.symbol)}</span>
+                      <span>${escapeHtml(m.label)}</span>
+                    </div>
+                    <div style="display:flex; gap:6px; align-items:center; margin-top:4px; flex-wrap:wrap;">
+                      <span class="mono" style="font-size:0.78rem; color:var(--accent-primary); font-weight:700;">×${m.count}</span>
                       ${m.isTrigger ? `<span class="badge badge-gold">觸發核心</span>` : ''}
                       ${
                         sfItem
-                          ? `<button type="button" class="btn btn-sm btn-ghost" style="height:22px; padding:0 6px; font-size:0.73rem;" data-open-sf="${escapeHtml(sfItem.id)}">看配方</button>`
+                          ? `<button type="button" class="btn btn-sm btn-link" style="height:24px; padding:0 5px; font-size:0.74rem;" data-open-sf="${escapeHtml(sfItem.id)}">看配方</button>`
                           : ''
                       }
                       ${
                         canPlan
-                          ? `<button type="button" class="btn btn-sm btn-primary" style="height:22px; padding:0 6px; font-size:0.73rem;" data-plan-sf="${escapeHtml(sfItem.id)}" data-plan-qty="${m.count}">規劃 ×${m.count}</button>`
+                          ? `<button type="button" class="btn btn-sm btn-primary" style="height:24px; padding:0 8px; font-size:0.74rem;" data-plan-sf="${escapeHtml(sfItem.id)}" data-plan-qty="${m.count}">規劃 ×${m.count}</button>`
                           : ''
                       }
                     </div>
@@ -353,7 +395,13 @@ export function createStructuresView(container, ctx) {
             })
             .join('')}
         </div>
-        <p style="margin:12px 0 0; font-size:0.78rem; color:var(--ink-muted);">來源檔案：${escapeHtml(s.sourceFile)}</p>
+        <details class="dev-meta-disclosure" style="margin-top:12px;">
+          <summary>開發者資訊</summary>
+          <div class="dev-meta-grid">
+            <span>結構 ID</span><span class="mono">${escapeHtml(s.id)}</span>
+            <span>來源檔案</span><span class="mono">${escapeHtml(s.sourceFile)}</span>
+          </div>
+        </details>
       </div>
     `;
 
@@ -383,11 +431,24 @@ export function createStructuresView(container, ctx) {
         renderDetail();
       });
     });
+    detailEl.querySelectorAll('[data-iso-jump]').forEach((el) => {
+      el.addEventListener('click', () => {
+        state.activeLayer = Number(el.dataset.isoJump) || 0;
+        state.viewMode = 'layer';
+        renderDetail();
+      });
+    });
     detailEl.querySelectorAll('[data-open-sf]').forEach((b) => {
-      b.addEventListener('click', () => openItemDialog(b.dataset.openSf));
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openItemDialog(b.dataset.openSf);
+      });
     });
     detailEl.querySelectorAll('[data-plan-sf]').forEach((b) => {
-      b.addEventListener('click', () => openInPlanner(b.dataset.planSf, Number(b.dataset.planQty) || 1));
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openInPlanner(b.dataset.planSf, Number(b.dataset.planQty) || 1);
+      });
     });
   }
 
