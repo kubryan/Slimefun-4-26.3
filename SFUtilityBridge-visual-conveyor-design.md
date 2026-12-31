@@ -3,7 +3,7 @@
 > **文件狀態**：設計定稿（2026-12-28 討論定案）  
 > **目標專案**：`SFUtilityBridge`（`kubryan/Slimefun-4-26.3`）  
 > **目標平台**：Paper / Purpur 26.3（Java 25）、Slimefun4 RC-37、Java + 基岩版（Geyser / Floodgate）、GCP 生存伺服器  
-> **架構原則**：遵循 `SFUtilityBridge-Gemini-agy-rules.md`，零新增主依賴、無 Vault 金錢經濟、100% 只讀零侵入、完全尊重 Slimefun 原版物流機制。
+> **架構原則**：遵循 `AGENTS.md`，零新增主依賴、無 Vault 金錢經濟、100% 只讀零侵入、完全尊重 Slimefun 原版物流機制。
 
 ## 1. 功能定位與核心原則
 
