@@ -934,6 +934,7 @@ function extractAllSfuItems(constMap, modelToTexture, fishingData) {
   parseRegistryFile('multiblock/MultiblockWrenchItem.java', 'TOOLS');
   parseRegistryFile('debugstick/DebugStickManager.java', 'TOOLS');
   parseRegistryFile('decor/DecorToolManager.java', 'TOOLS');
+  parseRegistryFile('lightblock/LightBlockManager.java', 'TOOLS');
   parseRegistryFile('compass/BiomeCompassManager.java', 'TOOLS');
   parseRegistryFile('farm/FarmManagerService.java', 'FARMING');
   parseRegistryFile('fishing/FishingSlimefunRegistry.java', 'FISHING');

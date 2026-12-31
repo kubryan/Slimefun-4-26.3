@@ -26,6 +26,7 @@ import com.kubryan.sfutilitybridge.database.DatabaseManager;
 import com.kubryan.sfutilitybridge.debugstick.DebugStickManager;
 import com.kubryan.sfutilitybridge.decor.DecorEditorManager;
 import com.kubryan.sfutilitybridge.decor.DecorToolManager;
+import com.kubryan.sfutilitybridge.lightblock.LightBlockManager;
 import com.kubryan.sfutilitybridge.logistics.FurnaceIngredientGuardManager;
 import com.kubryan.sfutilitybridge.logistics.HopperCounterManager;
 import com.kubryan.sfutilitybridge.logistics.HopperFilterManager;
@@ -202,6 +203,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     ToolTransformGuardManager toolTransformGuardManager;
     ShulkerOpenInHandManager shulkerOpenInHandManager;
     DecorToolManager decorToolManager;
+    LightBlockManager lightBlockManager;
     FurnaceIngredientGuardManager furnaceIngredientGuardManager;
     HopperFilterManager hopperFilterManager;
     HopperCounterManager hopperCounterManager;
@@ -342,6 +344,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public ToolTransformGuardManager getToolTransformGuardManager() { return toolTransformGuardManager; }
     public ShulkerOpenInHandManager getShulkerOpenInHandManager() { return shulkerOpenInHandManager; }
     public DecorToolManager getDecorToolManager() { return decorToolManager; }
+    public LightBlockManager getLightBlockManager() { return lightBlockManager; }
     public FurnaceIngredientGuardManager getFurnaceIngredientGuardManager() { return furnaceIngredientGuardManager; }
     public HopperFilterManager getHopperFilterManager() { return hopperFilterManager; }
     public HopperCounterManager getHopperCounterManager() { return hopperCounterManager; }

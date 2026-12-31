@@ -257,10 +257,34 @@ final class MainMenuCategoryRenderer {
         registerSquadButton(22);
         registerSoulProjectionButton(24, false);
 
-        // 下排（隨身實用工具，3 顆透氣置中：38 / 40 / 42，與上排呈 3＋3 完美對稱）
-        registerQuickSortButton(38);
-        registerXpBankButton(40);
-        registerAnvilPenaltyButton(42);
+        // 下排（隨身實用工具，4 顆透氣間隔：37 / 39 / 41 / 43）
+        registerQuickSortButton(37);
+        registerXpBankButton(39);
+        registerAnvilPenaltyButton(41);
+        registerLightVisionButton(43);
+    }
+
+    private void registerLightVisionButton(int slot) {
+        var mgr = plugin.getLightBlockManager();
+        if (mgr == null || !mgr.isFeatureEnabled()) {
+            return;
+        }
+        boolean visionOn = mgr.isVisionEnabled(viewer);
+        placeCustomIcon(
+                slot,
+                "light-vision",
+                Material.LIGHT,
+                (visionOn ? "&e&l" : "&7&l") + "周圍光源顯示 &7[" + (visionOn ? "&a開啟中" : "&8已關閉") + "&7]",
+                List.of(
+                        "&7顯示半徑 &e" + mgr.getVisionRadius() + " &7格內所有已放置的隱形光源方塊",
+                        "&7Java 顯示原版光泡與亮度數字；基岩分色粒子＋準星提示",
+                        "&8合成入口：黏液指南「建築與探索工具」（8 玻璃＋1 螢光石）",
+                        "&8指令快捷：/sfu light（開關）｜/sfu light <0-15>（調手上亮度）",
+                        "",
+                        visionOn ? "&e▸ 點擊關閉周圍光源顯示" : "&e▸ 點擊開啟周圍光源顯示"
+                ),
+                visionOn
+        );
     }
 
     void setupSlimefunTab() {

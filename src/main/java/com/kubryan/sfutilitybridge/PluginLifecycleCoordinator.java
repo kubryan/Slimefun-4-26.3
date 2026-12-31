@@ -44,6 +44,7 @@ import com.kubryan.sfutilitybridge.database.DatabaseManager;
 import com.kubryan.sfutilitybridge.debugstick.DebugStickManager;
 import com.kubryan.sfutilitybridge.decor.DecorEditorManager;
 import com.kubryan.sfutilitybridge.decor.DecorToolManager;
+import com.kubryan.sfutilitybridge.lightblock.LightBlockManager;
 import com.kubryan.sfutilitybridge.logistics.FurnaceIngredientGuardManager;
 import com.kubryan.sfutilitybridge.logistics.HopperCounterManager;
 import com.kubryan.sfutilitybridge.logistics.HopperFilterManager;
@@ -343,6 +344,8 @@ final class PluginLifecycleCoordinator {
         plugin.moduleRegistry.register(plugin.shulkerOpenInHandManager);
         plugin.decorToolManager = new DecorToolManager(plugin);
         plugin.moduleRegistry.register(plugin.decorToolManager);
+        plugin.lightBlockManager = new LightBlockManager(plugin);
+        plugin.moduleRegistry.register(plugin.lightBlockManager);
         plugin.furnaceIngredientGuardManager = new FurnaceIngredientGuardManager(plugin);
         plugin.moduleRegistry.register(plugin.furnaceIngredientGuardManager);
         plugin.persistentWorkbenchManager = new PersistentWorkbenchManager(plugin);
@@ -470,6 +473,9 @@ final class PluginLifecycleCoordinator {
         if (plugin.decorToolManager != null) {
             pm.registerEvents(plugin.decorToolManager, plugin);
         }
+        if (plugin.lightBlockManager != null) {
+            pm.registerEvents(plugin.lightBlockManager, plugin);
+        }
         if (plugin.furnaceIngredientGuardManager != null) {
             pm.registerEvents(plugin.furnaceIngredientGuardManager, plugin);
         }
@@ -505,6 +511,9 @@ final class PluginLifecycleCoordinator {
             }
             if (plugin.decorToolManager != null) {
                 plugin.decorToolManager.registerSlimefunItems();
+            }
+            if (plugin.lightBlockManager != null) {
+                plugin.lightBlockManager.registerSlimefunItems();
             }
             if (plugin.hopperFilterManager != null) {
                 plugin.hopperFilterManager.registerSlimefunItems();
@@ -931,6 +940,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.toolTransformGuardManager != null) plugin.toolTransformGuardManager.reload();
         if (plugin.shulkerOpenInHandManager != null) plugin.shulkerOpenInHandManager.reload();
         if (plugin.decorToolManager != null) plugin.decorToolManager.reload();
+        if (plugin.lightBlockManager != null) plugin.lightBlockManager.reload();
         if (plugin.furnaceIngredientGuardManager != null) plugin.furnaceIngredientGuardManager.reload();
         if (plugin.persistentWorkbenchManager != null) plugin.persistentWorkbenchManager.reload();
         if (plugin.accurateBlockPlacementManager != null) plugin.accurateBlockPlacementManager.reload();
@@ -1123,6 +1133,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.decorToolManager != null) {
             runShutdownSafely("DecorToolManager", plugin.decorToolManager::shutdown);
+        }
+        if (plugin.lightBlockManager != null) {
+            runShutdownSafely("LightBlockManager", plugin.lightBlockManager::shutdown);
         }
         if (plugin.furnaceIngredientGuardManager != null) {
             runShutdownSafely("FurnaceIngredientGuardManager", plugin.furnaceIngredientGuardManager::shutdown);

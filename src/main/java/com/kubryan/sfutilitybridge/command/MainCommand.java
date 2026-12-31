@@ -227,6 +227,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         if (args.length > 0) {
             String sub = args[0].toLowerCase(Locale.ROOT);
             switch (sub) {
+                case "light" -> {
+                    handleLightSubcommand(player, args);
+                    return true;
+                }
                 case "invview" -> {
                     if (args.length >= 2 && plugin.getChatItemShowcaseManager() != null) {
                         plugin.getChatItemShowcaseManager().openSnapshot(player, args[1]);
@@ -751,7 +755,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             if ("shortcuts".startsWith(prefix)) {
                 suggestions.add("shortcuts");
             }
-            for (String extra : List.of("prefs", "wp", "tutorial", "planner", "multiblock", "bp", "abp")) {
+            for (String extra : List.of("light", "prefs", "wp", "tutorial", "planner", "multiblock", "bp", "abp")) {
                 if (extra.startsWith(prefix)) {
                     suggestions.add(extra);
                 }
@@ -882,6 +886,20 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             }
             return opts;
         }
+        if (args.length == 2 && args[0].equalsIgnoreCase("light")) {
+            String prefix = args[1].toLowerCase(Locale.ROOT);
+            List<String> opts = new ArrayList<>(17);
+            if ("toggle".startsWith(prefix)) {
+                opts.add("toggle");
+            }
+            for (int lv = 15; lv >= 0; lv--) {
+                String s = String.valueOf(lv);
+                if (s.startsWith(prefix)) {
+                    opts.add(s);
+                }
+            }
+            return opts;
+        }
         if (args.length == 3 && args[0].equalsIgnoreCase("abp") && args[1].equalsIgnoreCase("mode")) {
             String prefix = args[2].toLowerCase(Locale.ROOT);
             List<String> opts = new ArrayList<>(3);
@@ -891,6 +909,24 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return opts;
         }
         return Collections.emptyList();
+    }
+
+    private void handleLightSubcommand(Player player, String[] args) {
+        var mgr = plugin.getLightBlockManager();
+        if (mgr == null || !mgr.isFeatureEnabled()) {
+            BaseMenu.sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
+            return;
+        }
+        if (args.length == 1 || args[1].equalsIgnoreCase("toggle")) {
+            mgr.toggleVision(player);
+            return;
+        }
+        var parsed = com.kubryan.sfutilitybridge.lightblock.LightBlockPolicy.parseLevel(args[1]);
+        if (parsed.isPresent()) {
+            mgr.updateHeldStackLevel(player, parsed.getAsInt());
+            return;
+        }
+        player.sendMessage(BaseMenu.colorizeItemText("&e用法：&f/sfu light &7（切換周圍光源顯示）或 &f/sfu light <0-15> &7（調整主手光源預設亮度）"));
     }
 
     private void handleFishingSubcommand(CommandSender sender, String[] args) {

@@ -1,6 +1,6 @@
 # SFUtilityBridge — PROJECT_STATUS.md
 
-> 最後更新：**2026-12-31**｜全專案共 **86 個 Java 套件**、`92` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
+> 最後更新：**2026-12-31**｜全專案共 **87 個 Java 套件**、`93` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
 > 常駐規則見 [AGENTS.md](./AGENTS.md)。本檔**不常駐載入**，採「**每個模組獨立一條、原地更新**」原則，只記錄經程式碼／設定確認的注意事項，不堆疊流水帳（完整歷史請查 `git log`）。
 
 ---
@@ -95,7 +95,7 @@
 
 ---
 
-## 3. 生存便利、世界互動與裝飾（26 模組）
+## 3. 生存便利、世界互動與裝飾（27 模組）
 
 - **`alchemy/`** — 靈魂火焰世界內轉化（`gameplay/survival.yml` `soul-fire-alchemy`；1 測試）
   - 留意 `SOUL_SAND` 碰撞箱高度 `0.875`，偵測上方 `SOUL_FIRE` 不可只寫死整格 `dy = +1` 偏移。
@@ -123,6 +123,8 @@
   - 支援 Slimefun／ExoticGarden 樹葉與樹苗上限防爆噴（預設 4 顆）；事件後清方塊防浮空。
 - **`leash/`** — 栓繩優化（`gameplay/survival.yml` `leash-enhancement`）
   - 允許牽引村民／熊貓／烏龜等友善生物（排除 Boss 與 NPC）；傳送跟隨與防斷繩拉近。
+- **`lightblock/`** — 生存光源方塊 `SFU_LIGHT_BLOCK` 與顯示模式 `/sfu light`（`gameplay/decor-and-building.yml` `light-block`，預設啟用；1 測試）
+  - 採 `NotPlaceableSlimefunItem` 避免寫入 `BlockStorage`；增強型工作檯 8 玻璃＋1 螢光石產 4 個；亮度 0～15 綁定於物品堆疊，支援水下含水、雙端編輯／回收、覆蓋與外力破壞統一退還亮度 15，並將 `Material.LIGHT` 列入 `DebugStickManager` 黑名單。
 - **`mining/`** — 連鎖挖礦與擴充工具相容策略（`gameplay/survival.yml` `vein-miner`；1 測試）
   - `SlimefunToolCompatPolicy` 為零 Bukkit `Registry` 純邏輯，可離線 JUnit 測試；排除 Slimefun／FluffyMachines／ExtraTools／InfinityExpansion／SlimeTinker 特殊鎬斧。
 - **`naming/`** — 生物特化命名標籤（`gameplay/survival.yml` `special-naming`；1 測試）
@@ -207,11 +209,11 @@
 
 ## 5. 近期已完成里程碑（維持最近 5 筆）
 
+- **生存光源方塊 `SFU_LIGHT_BLOCK` 與 `/sfu light`**（`2026-12-31`）：Slimefun TOOLS 增強型工作檯合成（8 玻璃＋1 螢光石 → 4 個）、亮度 0～15 綁定堆疊、水下含水、Java GUI／基岩表單雙端編輯與一鍵回收、覆蓋／外力破壞統一退還亮度 15、雙端顯示模式與網頁圖鑑同步。
 - **模組級進度檔重構**（`2026-12-31`）：將 `PROJECT_STATUS.md` 改為全部 86 模組獨立條列並核對程式碼注意事項；舊版兩份規則檔已整合移除。
 - **村民交易無縫刷新 `/vt`**（`93320e4`）：Java 交易內 `F` 鍵、`MerchantView` 動態標題與 3 秒倒數、村民背包第 9 格綠寶石一鍵刷新、個人關注附魔（上限 5、無價 cap）與 8 秒二次確認、基岩表單、`VillagerTradeCatalogTest`。
 - **圖鑑站視覺精修與真實材質**（`c4076a0`、`864385b`、`773e18f`）：胡桃木＋黃銅＋羊皮紙配色、統一圖示框、結構藍圖真實方塊材質與等角示意、配方樹連線、雙端響應式驗證部署。
 - **配方規劃器 × 網頁圖鑑連動**（`3255f79`、`d8a4d84`）：Java／基岩雙端購物車產生連結並於圖鑑站自動解碼載入，內建官方圖鑑網址預設值。
-- **儲存效能優化**（`705b3b9`）：60s 機器自動存檔、30s 漏斗 PDC 寫回、SQLite RAM `temp_store`/WAL 上限、DB 錯誤節流。
 
 ## 6. 待確認／設計中文件
 

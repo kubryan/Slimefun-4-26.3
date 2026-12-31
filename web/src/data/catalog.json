@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T01:19:39.475Z",
+  "generatedAt": "2026-12-31T07:42:25.790Z",
   "project": {
     "name": "SFUtilityBridge",
     "mcVersion": "Purpur / Paper 26.3",
@@ -7,10 +7,10 @@
     "repo": "kubryan/Slimefun-4-26.3"
   },
   "stats": {
-    "totalItems": 233,
-    "sfuItems": 118,
+    "totalItems": 234,
+    "sfuItems": 119,
     "coreItems": 115,
-    "craftableItems": 202,
+    "craftableItems": 203,
     "fishSpecies": 36,
     "rodModules": 12,
     "textures": 89,
@@ -1887,6 +1887,85 @@
         "▸ 蹲下右鍵展示框／盔甲座／告示牌：直接套用",
         "※ 僅主手有效；與裝飾編輯 GUI 狀態完全同步",
         "※ 手持靠近空的隱形展示框將顯示粒子提示"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_LIGHT_BLOCK",
+      "rawName": "&e&l光源方塊 &7[亮度 &e&l15&7]",
+      "name": "光源方塊 [亮度 15]",
+      "material": "LIGHT",
+      "lore": [
+        "&7可於生存模式自由放置的隱形光源方塊（支援水下含水）",
+        "&7預設放置亮度：&e&l15 &8/ 15 &7（不同亮度分開堆疊）",
+        "",
+        "&e▸ 右鍵方塊面：&f以目前預設亮度放置光源方塊",
+        "&e▸ 右鍵空氣：&f開啟選單修改此疊預設亮度（0～15）",
+        "&e▸ 點擊已放置光源：&f開啟編輯介面調整亮度或一鍵回收",
+        "&e▸ 顯示周圍光源：&f輸入 &b/sfu light &f或透過 /sfu 選單切換",
+        "&8※ 回收、被其他方塊覆蓋或遭外力破壞時，統一退還亮度 15 光源方塊"
+      ],
+      "category": "TOOLS",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/lightblock/LightBlockManager.java",
+      "recipeType": "ENHANCED_CRAFTING_TABLE",
+      "outputAmount": 4,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "GLASS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GLASS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GLASS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GLASS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GLOWSTONE",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GLASS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GLASS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GLASS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GLASS",
+          "amount": 1
+        }
+      ],
+      "texture": null,
+      "lorePlain": [
+        "可於生存模式自由放置的隱形光源方塊（支援水下含水）",
+        "預設放置亮度：15 / 15 （不同亮度分開堆疊）",
+        "▸ 右鍵方塊面：以目前預設亮度放置光源方塊",
+        "▸ 右鍵空氣：開啟選單修改此疊預設亮度（0～15）",
+        "▸ 點擊已放置光源：開啟編輯介面調整亮度或一鍵回收",
+        "▸ 顯示周圍光源：輸入 /sfu light 或透過 /sfu 選單切換",
+        "※ 回收、被其他方塊覆蓋或遭外力破壞時，統一退還亮度 15 光源方塊"
       ],
       "textureSource": "vanilla"
     },
@@ -13680,6 +13759,7 @@
     "LEATHER": "item/leather.png",
     "LECTERN": "block/lectern_front.png",
     "LEVER": "block/lever.png",
+    "LIGHT": "item/light_15.png",
     "LIGHTNING_ROD": "block/lightning_rod.png",
     "LIGHT_BLUE_CONCRETE": "block/light_blue_concrete.png",
     "LIGHT_GRAY_STAINED_GLASS": "block/light_gray_stained_glass.png",

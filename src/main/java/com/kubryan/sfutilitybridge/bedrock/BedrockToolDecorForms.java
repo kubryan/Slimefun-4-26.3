@@ -387,4 +387,101 @@ final class BedrockToolDecorForms {
                 () -> openPaintingSwitchForm(player, painting)
         );
     }
+
+    boolean openLightBlockHeldForm(Player player, int currentLevel) {
+        var mgr = plugin.getLightBlockManager();
+        if (mgr == null || !mgr.isFeatureEnabled() || !support.isAvailableFor(player)) {
+            return false;
+        }
+        int clamped = com.kubryan.sfutilitybridge.lightblock.LightBlockPolicy.clampLevel(currentLevel);
+        boolean visionOn = mgr.isVisionEnabled(player);
+
+        List<String> buttons = new ArrayList<>(18);
+        buttons.add(visionOn
+                ? "§a§l[顯示] 周圍光源顯示：§a開啟中§r\n§8點擊關閉（半徑 " + mgr.getVisionRadius() + " 格）"
+                : "§b§l[顯示] 周圍光源顯示：§7已關閉§r\n§8點擊開啟標示周圍光源（/sfu light）");
+        for (int lv = 15; lv >= 0; lv--) {
+            String prefix = (lv == clamped) ? "§a§l✔ " : "§e§l";
+            String suffix = (lv == clamped) ? "§r\n§a目前預設亮度" : "§r\n§8點擊設為此疊預設放置亮度";
+            buttons.add(prefix + "亮度 " + lv + suffix);
+        }
+        buttons.add("§7關閉");
+
+        return support.sendSimpleForm(
+                player,
+                "§e§l光源方塊 · 預設亮度",
+                "§7目前主手此疊預設亮度：§e§l" + clamped + " §7/ 15\n§7點擊下方亮度即可套用至此疊光源方塊（不同亮度分開堆疊）：",
+                buttons,
+                idx -> {
+                    if (idx == 0) {
+                        mgr.toggleVision(player);
+                        int refreshed = mgr.readItemLevel(player.getInventory().getItemInMainHand());
+                        openLightBlockHeldForm(player, refreshed);
+                    } else if (idx >= 1 && idx <= 16) {
+                        int chosen = 15 - (idx - 1);
+                        if (mgr.updateHeldStackLevel(player, chosen)) {
+                            openLightBlockHeldForm(player, chosen);
+                        }
+                    }
+                },
+                null
+        );
+    }
+
+    boolean openLightBlockPlacedForm(Player player, org.bukkit.block.Block block) {
+        var mgr = plugin.getLightBlockManager();
+        if (mgr == null || !mgr.isFeatureEnabled() || block == null || !support.isAvailableFor(player)) {
+            return false;
+        }
+        if (!mgr.isValidReachableLightBlock(player, block)) {
+            player.sendMessage(BaseMenu.colorizeItemText("&c[光源方塊] 目標光源方塊已失效或距離過遠。"));
+            return false;
+        }
+        int currentLevel = com.kubryan.sfutilitybridge.lightblock.LightBlockPolicy.DEFAULT_LEVEL;
+        boolean waterlogged = false;
+        if (block.getBlockData() instanceof org.bukkit.block.data.type.Light lightData) {
+            currentLevel = lightData.getLevel();
+            waterlogged = lightData.isWaterlogged();
+        }
+        boolean visionOn = mgr.isVisionEnabled(player);
+
+        List<String> buttons = new ArrayList<>(19);
+        buttons.add("§c§l[回收] 拆下並回收光源方塊§r\n§8移除此格光源並退還 1 個預設亮度 15 光源方塊");
+        buttons.add(visionOn
+                ? "§a§l[顯示] 周圍光源顯示：§a開啟中§r\n§8點擊關閉（半徑 " + mgr.getVisionRadius() + " 格）"
+                : "§b§l[顯示] 周圍光源顯示：§7已關閉§r\n§8點擊開啟標示周圍光源（/sfu light）");
+        for (int lv = 15; lv >= 0; lv--) {
+            String prefix = (lv == currentLevel) ? "§a§l✔ " : "§e§l";
+            String suffix = (lv == currentLevel) ? "§r\n§a目前亮度" : "§r\n§8點擊立即套用此亮度";
+            buttons.add(prefix + "亮度 " + lv + suffix);
+        }
+        buttons.add("§7關閉");
+
+        String content = "§7座標：§f(" + block.getX() + ", " + block.getY() + ", " + block.getZ() + ")"
+                + "\n§7目前亮度：§e§l" + currentLevel + " §7/ 15"
+                + (waterlogged ? " §8| §b含水中" : "");
+
+        return support.sendSimpleForm(
+                player,
+                "§e§l光源方塊編輯器",
+                content,
+                buttons,
+                idx -> {
+                    if (idx == 0) {
+                        mgr.retrievePlacedBlock(player, block);
+                    } else if (idx == 1) {
+                        mgr.toggleVision(player);
+                        if (block.getType() == Material.LIGHT) {
+                            openLightBlockPlacedForm(player, block);
+                        }
+                    } else if (idx >= 2 && idx <= 17) {
+                        int chosen = 15 - (idx - 2);
+                        if (mgr.updatePlacedBlockLevel(player, block, chosen)) {
+                            openLightBlockPlacedForm(player, block);
+                        }
+                    }
+                },
+                null
+        );
+    }
 }

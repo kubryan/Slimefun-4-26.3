@@ -71,7 +71,7 @@ public final class DebugStickManager implements Listener {
             Material.BREWING_STAND, Material.LECTERN, Material.JUKEBOX,
             Material.CHISELED_BOOKSHELF, Material.SCULK_SHRIEKER, Material.SCULK_CATALYST,
             Material.TNT, Material.FARMLAND, Material.TURTLE_EGG, Material.SNIFFER_EGG,
-            Material.SEA_PICKLE, Material.ENDER_CHEST
+            Material.SEA_PICKLE, Material.ENDER_CHEST, Material.LIGHT
     );
 
     private final SFUtilityBridge plugin;

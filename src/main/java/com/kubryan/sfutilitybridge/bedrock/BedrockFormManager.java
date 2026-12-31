@@ -404,6 +404,14 @@ public class BedrockFormManager {
         return toolDecorForms.openPaintingSwitchForm(player, painting);
     }
 
+    public boolean openLightBlockHeldForm(Player player, int currentLevel) {
+        return toolDecorForms.openLightBlockHeldForm(player, currentLevel);
+    }
+
+    public boolean openLightBlockPlacedForm(Player player, Block block) {
+        return toolDecorForms.openLightBlockPlacedForm(player, block);
+    }
+
     public boolean openPortalForm(Player player, com.kubryan.sfutilitybridge.portal.PortalModels.PortalNode node) {
         return portalForms.openPortalForm(player, node);
     }

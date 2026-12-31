@@ -41,3 +41,17 @@ decor-tool:
   hint-radius: 8.0
   # 空隱形展示框粒子提示掃描間隔（tick，預設 20 = 每秒 1 次）
   hint-interval-ticks: 20
+
+# 生存光源方塊（Slimefun TOOLS：8 玻璃 + 1 螢光石 → 4 個隱形光源方塊，支援 0~15 亮度、水下含水與 /sfu light 顯示）
+light-block:
+  enabled: true
+  # /sfu light 周圍光源顯示水平掃描半徑（格，4~32，預設 16）
+  vision-radius: 16
+  # /sfu light 周圍光源顯示垂直掃描半徑（格，4~24，預設 12）
+  vision-vertical-radius: 12
+  # 顯示粒子更新間隔（tick，5~60，預設 15）
+  vision-interval-ticks: 15
+  # 每位玩家單次更新最多繪製的光源標記數量（防封包過載，32~1024）
+  max-markers-per-tick: 256
+  # 互動防連點冷卻（毫秒，50~2000）
+  interact-cooldown-ms: 150

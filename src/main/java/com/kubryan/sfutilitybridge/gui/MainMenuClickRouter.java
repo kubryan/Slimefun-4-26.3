@@ -235,6 +235,16 @@ final class MainMenuClickRouter {
                 player.closeInventory();
                 player.performCommand("rct");
             }
+            case "light-vision" -> {
+                var mgr = plugin.getLightBlockManager();
+                if (mgr == null || !mgr.isFeatureEnabled()) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e此功能目前已停用。");
+                    return;
+                }
+                mgr.toggleVision(player);
+                menu.open();
+            }
             case "convenience-guide" -> {
                 playClickSound(player);
                 openSubMenu(player, () -> new ConvenienceGuideMenu(plugin, player).open());

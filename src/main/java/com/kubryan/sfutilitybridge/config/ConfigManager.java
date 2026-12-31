@@ -108,7 +108,7 @@ public final class ConfigManager {
         MODULE_SECTIONS.put(INTEGRATIONS_PATH, List.of("jei-bridge", "recipe-equivalence", "slimeae-integration"));
         MODULE_SECTIONS.put(DECOR_BUILDING_PATH, List.of(
                 "wool-dye-in-place", "glass-display", "double-door-sync",
-                "tool-transform-guard", "painting-switch", "decor-tool"
+                "tool-transform-guard", "painting-switch", "decor-tool", "light-block"
         ));
         MODULE_SECTIONS.put(LOGISTICS_PATH, List.of(
                 "furnace-ingredient-guard", "hopper-filter", "hopper-counter"

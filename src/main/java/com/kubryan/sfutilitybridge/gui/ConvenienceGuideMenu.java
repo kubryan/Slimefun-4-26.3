@@ -331,11 +331,19 @@ public final class ConvenienceGuideMenu extends BaseMenu {
     private List<GuideCard> buildDecorCards() {
         boolean paintingOn = plugin.getDecorEditorManager() != null && plugin.getDecorEditorManager().isPaintingSwitchEnabled();
         boolean toolOn = plugin.getDecorToolManager() != null && plugin.getDecorToolManager().isFeatureEnabled();
+        boolean lightOn = plugin.getLightBlockManager() != null && plugin.getLightBlockManager().isFeatureEnabled();
         boolean editorOn = plugin.getDecorEditorManager() != null && plugin.getDecorEditorManager().isFeatureEnabled();
         boolean encaseOn = plugin.getGlassDisplayManager() != null && plugin.getGlassDisplayManager().isEnabled();
         boolean anvilColorOn = plugin.getAnvilPenaltyManager() != null && plugin.getAnvilPenaltyManager().isFeatureEnabled();
 
         return List.of(
+                new GuideCard(Material.LIGHT, "&e&l生存光源方塊 &7(/sfu light)", lightOn, List.of(
+                        "&7於黏液指南「&e建築與探索工具&7」合成（8 玻璃＋1 螢光石 → 4 個）：",
+                        "&f▪ 右鍵方塊面 &7→ 以該疊預設亮度放置隱形光源（支援水下含水）",
+                        "&f▪ 右鍵空氣 / /sfu light <0-15> &7→ 修改手上此疊預設亮度",
+                        "&f▪ 點擊已放置光源 &7→ 開啟編輯介面調亮度或一鍵回收",
+                        "&8輸入 /sfu light 切換周圍顯示；覆蓋／回收／外力破壞均退還亮度 15"
+                ), null, true),
                 new GuideCard(Material.PAINTING, "&6&l畫作切換器", paintingOn, List.of(
                         "&7空手對已掛好的畫作 &f蹲下 + 右鍵 &7開啟畫廊選圖：",
                         "&f▪ &7依尺寸分組（1×1 ～ 4×4），自動涵蓋 26.3 新畫作",
