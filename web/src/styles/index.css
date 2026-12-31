@@ -524,6 +524,8 @@ body {
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--accent-brass);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .onboarding-steps {
@@ -1735,7 +1737,8 @@ input[type="checkbox"] {
     width: 16px;
   }
   .tree-row {
-    min-width: min(230px, 100%);
+    min-width: 225px;
+    max-width: 320px;
   }
 }
 
