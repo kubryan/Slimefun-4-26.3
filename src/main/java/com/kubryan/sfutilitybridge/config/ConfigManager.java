@@ -87,7 +87,7 @@ public final class ConfigManager {
                 "auto-sort", "right-click-harvest", "trash-filter", "ammo-quiz",
                 "soul-fire-alchemy", "shulker-open-in-hand",
                 "material-planner", "debug-stick", "leash-enhancement",
-                "farm-manager", "agro-machines", "villager-inventory",
+                "farm-manager", "agro-machines", "villager-inventory", "villager-trade-cycle",
                 "special-naming", "copper-oxidation", "beehive-info",
                 "auto-best-tool", "nether-roof-pass", "phantom-control",
                 "anvil-penalty", "chat-showcase", "decor-editor",

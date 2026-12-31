@@ -117,6 +117,8 @@ import com.kubryan.sfutilitybridge.tpa.EssentialsTpaListener;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
 import com.kubryan.sfutilitybridge.tutorial.TutorialManager;
 import com.kubryan.sfutilitybridge.villager.VillagerInventoryManager;
+import com.kubryan.sfutilitybridge.villager.VillagerTradeCommand;
+import com.kubryan.sfutilitybridge.villager.VillagerTradeCycleManager;
 import com.kubryan.sfutilitybridge.wool.WoolDyeInPlaceManager;
 import com.kubryan.sfutilitybridge.workbench.PersistentWorkbenchManager;
 import com.kubryan.sfutilitybridge.placement.AccurateBlockPlacementManager;
@@ -272,6 +274,7 @@ final class PluginLifecycleCoordinator {
 
         // 世界便利功能與外部軟依賴橋接
         plugin.villagerInventoryManager = new VillagerInventoryManager(plugin);
+        plugin.villagerTradeCycleManager = new VillagerTradeCycleManager(plugin);
         plugin.specialNamingManager = new SpecialNamingManager(plugin);
         plugin.copperOxidationManager = new CopperOxidationManager(plugin);
         plugin.beehiveInfoManager = new BeehiveInfoManager(plugin);
@@ -411,6 +414,7 @@ final class PluginLifecycleCoordinator {
         pm.registerEvents(plugin.chatItemShowcaseManager, plugin);
         pm.registerEvents(plugin.multiblockHologramManager, plugin);
         pm.registerEvents(plugin.villagerInventoryManager, plugin);
+        pm.registerEvents(plugin.villagerTradeCycleManager, plugin);
         pm.registerEvents(plugin.specialNamingManager, plugin);
         pm.registerEvents(plugin.copperOxidationManager, plugin);
         pm.registerEvents(plugin.beehiveInfoManager, plugin);
@@ -681,6 +685,12 @@ final class PluginLifecycleCoordinator {
             mmCommand.setExecutor(mc);
             mmCommand.setTabCompleter(mc);
         }
+        PluginCommand vtCommand = plugin.getCommand("vt");
+        if (vtCommand != null) {
+            var vtc = new VillagerTradeCommand(plugin);
+            vtCommand.setExecutor(vtc);
+            vtCommand.setTabCompleter(vtc);
+        }
     }
 
     private void startScheduledModules() {
@@ -788,6 +798,7 @@ final class PluginLifecycleCoordinator {
             if (plugin.phantomControlManager != null) plugin.phantomControlManager.reload();
             if (plugin.anvilPenaltyManager != null) plugin.anvilPenaltyManager.reload();
             if (plugin.villagerInventoryManager != null) plugin.villagerInventoryManager.reload();
+            if (plugin.villagerTradeCycleManager != null) plugin.villagerTradeCycleManager.reload();
             if (plugin.leashEnhancementManager != null) plugin.leashEnhancementManager.reload();
             if (plugin.decorEditorManager != null) plugin.decorEditorManager.reload();
             if (plugin.poseManager != null) plugin.poseManager.reload();
@@ -881,6 +892,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.farmManagerService != null) plugin.farmManagerService.reload();
         if (plugin.agroMachineService != null) plugin.agroMachineService.reload();
         if (plugin.villagerInventoryManager != null) plugin.villagerInventoryManager.reload();
+        if (plugin.villagerTradeCycleManager != null) plugin.villagerTradeCycleManager.reload();
         if (plugin.specialNamingManager != null) plugin.specialNamingManager.reload();
         if (plugin.copperOxidationManager != null) plugin.copperOxidationManager.reload();
         if (plugin.beehiveInfoManager != null) plugin.beehiveInfoManager.reload();
@@ -994,6 +1006,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.villagerInventoryManager != null) {
             runShutdownSafely("VillagerInventoryManager", plugin.villagerInventoryManager::shutdown);
+        }
+        if (plugin.villagerTradeCycleManager != null) {
+            runShutdownSafely("VillagerTradeCycleManager", plugin.villagerTradeCycleManager::shutdown);
         }
         if (plugin.specialNamingManager != null) {
             runShutdownSafely("SpecialNamingManager", plugin.specialNamingManager::shutdown);

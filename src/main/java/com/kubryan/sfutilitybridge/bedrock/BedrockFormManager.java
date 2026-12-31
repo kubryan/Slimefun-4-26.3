@@ -48,6 +48,7 @@ public class BedrockFormManager {
     private final BedrockKineticForms kineticForms;
     private final BedrockCrushingMillForms crushingMillForms;
     private final BedrockModularForms modularForms;
+    private final BedrockVillagerTradeForms villagerTradeForms;
 
     public BedrockFormManager(SFUtilityBridge plugin) {
         this.support = new BedrockFormSupport(plugin);
@@ -73,6 +74,7 @@ public class BedrockFormManager {
         this.kineticForms = new BedrockKineticForms(support);
         this.crushingMillForms = new BedrockCrushingMillForms(plugin, support);
         this.modularForms = new BedrockModularForms(plugin, support);
+        this.villagerTradeForms = new BedrockVillagerTradeForms(support);
     }
 
     // ==================== 生命週期與可用性 ====================
@@ -441,5 +443,9 @@ public class BedrockFormManager {
 
     public boolean openModularOverviewForm(Player player) {
         return modularForms.openOverviewForm(player);
+    }
+
+    public boolean openVillagerTradeForm(Player player) {
+        return villagerTradeForms.openVillagerTradeForm(player);
     }
 }

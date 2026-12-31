@@ -136,6 +136,11 @@ commands:
     usage: /mm [list|addons|help|cleanup]
     aliases: [ modular, modularmachinery ]
     permission: sfutilitybridge.use
+  vt:
+    description: 村民交易無縫刷新與防刷過頭關注附魔設定（Java 交易視窗按 F、基岩版支援原生表單與綠寶石按鈕）
+    usage: /vt [toggle|target [add|remove|list|clear]|help]
+    aliases: [ villagertrade, reroll ]
+    permission: sfutilitybridge.use
 
 permissions:
   sfutilitybridge.use:

@@ -148,8 +148,8 @@ public final class VillagerInventoryManager implements Listener {
             gui.setItem(i, (item != null && !item.getType().isAir()) ? item.clone() : null);
         }
 
-        // Slot 8：村民資訊鎖定格
-        gui.setItem(INFO_SLOT, createInfoIcon(villager));
+        // Slot 8：村民資訊與一鍵刷新交易格（基岩版／跨端點按直達）
+        gui.setItem(INFO_SLOT, createInfoIcon(player, villager));
 
         activeSessions.put(villager.getUniqueId(), holder);
         player.playSound(villager.getLocation(), Sound.BLOCK_CHEST_OPEN, 0.6f, 1.2f);
@@ -167,8 +167,25 @@ public final class VillagerInventoryManager implements Listener {
         if (!(event.getView().getTopInventory().getHolder() instanceof VillagerInvHolder holder)) {
             return;
         }
-        // 永遠禁止點擊第 9 格資訊槽，或在唯讀模式下禁止一切更動
-        if (readOnly || (event.getClickedInventory() == holder.getInventory() && event.getRawSlot() == INFO_SLOT)) {
+        // 第 9 格綠寶石永遠不可拿取；若目標為職業村民且已啟用交易刷新系統，點擊即同步關閉並無縫刷新開啟原生交易視窗
+        if (event.getClickedInventory() == holder.getInventory() && event.getRawSlot() == INFO_SLOT) {
+            event.setCancelled(true);
+            VillagerTradeCycleManager tradeCycle = plugin.getVillagerTradeCycleManager();
+            if (tradeCycle != null && tradeCycle.isFeatureEnabled()
+                    && event.getWhoClicked() instanceof Player player
+                    && holder.villager instanceof Villager v) {
+                syncToVillager(holder);
+                player.closeInventory();
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (player.isOnline()) {
+                        tradeCycle.tryCycleTrade(player, v, true);
+                    }
+                });
+            }
+            return;
+        }
+        // 唯讀模式下禁止一切更動
+        if (readOnly) {
             event.setCancelled(true);
             return;
         }
@@ -260,14 +277,24 @@ public final class VillagerInventoryManager implements Listener {
         }
     }
 
-    private ItemStack createInfoIcon(AbstractVillager villager) {
+    private ItemStack createInfoIcon(Player viewer, AbstractVillager villager) {
         ItemStack icon = new ItemStack(Material.EMERALD);
         ItemMeta meta = icon.getItemMeta();
         if (meta != null) {
-            meta.displayName(BaseMenu.colorizeItemText("&a&l村民背包資訊"));
+            VillagerTradeCycleManager tradeCycle = plugin.getVillagerTradeCycleManager();
+            boolean cycleFeatureOn = tradeCycle != null && tradeCycle.isFeatureEnabled();
+            VillagerTradeCycleManager.EligibilityResult eligibility =
+                    (cycleFeatureOn && villager instanceof Villager v)
+                            ? tradeCycle.checkEligibility(viewer, v)
+                            : null;
+
+            meta.displayName(BaseMenu.colorizeItemText(
+                    (eligibility != null && eligibility.eligible())
+                            ? "&a&l村民資訊 &7| &e點擊刷新交易"
+                            : "&a&l村民背包資訊"));
             List<Component> lore = new ArrayList<>();
             if (villager instanceof Villager v) {
-                lore.add(BaseMenu.colorizeItemText("&7職業：&e" + v.getProfession().getKey().getKey()));
+                lore.add(BaseMenu.colorizeItemText("&7職業：&e" + VillagerTradeCatalog.formatProfession(v.getProfession())));
                 lore.add(BaseMenu.colorizeItemText("&7等級：&bLv." + v.getVillagerLevel()));
             } else {
                 lore.add(BaseMenu.colorizeItemText("&7類型：&e流浪商人"));
@@ -277,8 +304,19 @@ public final class VillagerInventoryManager implements Listener {
             lore.add(BaseMenu.colorizeItemText(readOnly
                     ? "&c目前為唯讀檢視模式"
                     : "&a可直接放入食物／種子或取出多餘物品"));
+            if (eligibility != null) {
+                lore.add(Component.empty());
+                if (eligibility.eligible()) {
+                    lore.add(BaseMenu.colorizeItemText("&e▸ 點擊立即刷新此村民交易並開啟交易視窗"));
+                    lore.add(BaseMenu.colorizeItemText("&8冷卻 " + String.format("%.1f", tradeCycle.getCooldownMs() / 1000.0)
+                            + " 秒｜珍稀／關注附魔自動雙重確認防刷過頭"));
+                    meta.setEnchantmentGlintOverride(true);
+                } else {
+                    lore.add(BaseMenu.colorizeItemText("&8無法刷新交易：" + eligibility.reasonMessage()));
+                }
+            }
             meta.lore(lore);
-            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS);
             icon.setItemMeta(meta);
         }
         return icon;
@@ -286,7 +324,7 @@ public final class VillagerInventoryManager implements Listener {
 
     private static String buildTitle(AbstractVillager villager) {
         if (villager instanceof Villager v) {
-            return "&8&l村民背包 &7| &e" + v.getProfession().getKey().getKey();
+            return "&8&l村民背包 &7| &e" + VillagerTradeCatalog.formatProfession(v.getProfession());
         }
         return "&8&l流浪商人背包";
     }

@@ -246,6 +246,7 @@ public final class ConvenienceGuideMenu extends BaseMenu {
         boolean hiveOn = plugin.getBeehiveInfoManager() != null && plugin.getBeehiveInfoManager().isFeatureEnabled();
         boolean roofOn = plugin.getNetherRoofPassManager() != null && plugin.getNetherRoofPassManager().isFeatureEnabled();
         boolean villagerOn = plugin.getVillagerInventoryManager() != null && plugin.getVillagerInventoryManager().isFeatureEnabled();
+        boolean villagerTradeOn = plugin.getVillagerTradeCycleManager() != null && plugin.getVillagerTradeCycleManager().isFeatureEnabled();
         boolean leashOn = plugin.getLeashEnhancementManager() != null && plugin.getLeashEnhancementManager().isFeatureEnabled();
         boolean namingOn = plugin.getSpecialNamingManager() != null && plugin.getSpecialNamingManager().isFeatureEnabled();
         boolean alchemyOn = plugin.getSoulFireAlchemyManager() != null && plugin.getSoulFireAlchemyManager().isFeatureEnabled();
@@ -297,8 +298,16 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                 new GuideCard(Material.EMERALD, "&a&l村民背包檢視與編輯", villagerOn, List.of(
                         "&7對村民按 &fShift + 右鍵 &7（非手持栓繩）：",
                         "&f▪ &7開啟村民原生 8 格內部背包檢視或整理種子／麵包",
+                        "&f▪ &7點擊第 9 格綠寶石可一鍵刷新未鎖定村民交易（基岩友好）",
                         "&8整合領地容器權限，排除 NPC，單人鎖定防複製"
                 ), null, false),
+                new GuideCard(Material.LECTERN, "&a&l村民交易無縫刷新 &7(/vt)", villagerTradeOn, List.of(
+                        "&7類 Trade Cycling 模組，免拆講台直接重抽未鎖定村民交易：",
+                        "&f▪ Java 版 &7→ 交易視窗內按 &aF 鍵 &7即時刷新並重開（/vt toggle 可關閉）",
+                        "&f▪ 基岩版／跨端 &7→ 蹲下右鍵開背包點第 9 格&a綠寶石&7，或看準輸入 &a/vt",
+                        "&f▪ 防刷過頭保護 &7→ 命中珍稀附魔或 &d/vt target &7個人關注自動 8 秒二次確認",
+                        "&8限成年未交易且有工作方塊的村民（不限時段），冷卻 3 秒"
+                ), null, true),
                 new GuideCard(Material.LEAD, "&d&l栓繩優化", leashOn, List.of(
                         "&f▪ &7可直接用栓繩牽引&a村民&7與更多友善生物",
                         "&f▪ &7傳送（Home／Warp／基岩穿透）時拴著的生物自動跟隨",

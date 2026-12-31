@@ -80,6 +80,7 @@ import com.kubryan.sfutilitybridge.tool.AutoBestToolManager;
 import com.kubryan.sfutilitybridge.tpa.TpaRequestManager;
 import com.kubryan.sfutilitybridge.tutorial.TutorialManager;
 import com.kubryan.sfutilitybridge.villager.VillagerInventoryManager;
+import com.kubryan.sfutilitybridge.villager.VillagerTradeCycleManager;
 import com.kubryan.sfutilitybridge.workbench.PersistentWorkbenchManager;
 import com.kubryan.sfutilitybridge.placement.AccurateBlockPlacementManager;
 import com.kubryan.sfutilitybridge.afk.AfkProtectionManager;
@@ -168,6 +169,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     MultiblockHologramManager multiblockHologramManager;
     ModuleRegistry moduleRegistry;
     VillagerInventoryManager villagerInventoryManager;
+    VillagerTradeCycleManager villagerTradeCycleManager;
     SpecialNamingManager specialNamingManager;
     CopperOxidationManager copperOxidationManager;
     BeehiveInfoManager beehiveInfoManager;
@@ -307,6 +309,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public MultiblockHologramManager getMultiblockHologramManager() { return multiblockHologramManager; }
     public ModuleRegistry getModuleRegistry() { return moduleRegistry; }
     public VillagerInventoryManager getVillagerInventoryManager() { return villagerInventoryManager; }
+    public VillagerTradeCycleManager getVillagerTradeCycleManager() { return villagerTradeCycleManager; }
     public SpecialNamingManager getSpecialNamingManager() { return specialNamingManager; }
     public CopperOxidationManager getCopperOxidationManager() { return copperOxidationManager; }
     public BeehiveInfoManager getBeehiveInfoManager() { return beehiveInfoManager; }
