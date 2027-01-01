@@ -10,9 +10,11 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -43,6 +45,8 @@ public class StorageTerminalMenu extends BaseMenu {
     private static final int SLOT_INFO_REFRESH = 51;
     private static final int SLOT_CLEAR_SEARCH = 52;
     private static final int SLOT_NEXT = 53;
+    private static final long NETWORK_RESCAN_TTL_MS = 1500L;
+    private static final long DEBOUNCED_SYNC_TICKS = 10L;
 
     private final StorageNetworkManager networkManager;
     private final Block connectorBlock;
@@ -51,9 +55,14 @@ public class StorageTerminalMenu extends BaseMenu {
     private String searchQuery;
 
     private StorageNetworkManager.StorageNetwork currentNetwork;
+    private long lastNetworkScanMs = 0L;
     private List<StorageNetworkManager.AggregatedItem> currentItems = List.of();
+    private Map<ItemStack, List<StorageEndpoint>> itemEndpointIndex = Map.of();
     private List<ItemStack> lockedOrderTemplates = null;
     private int totalPages = 1;
+    private BukkitTask pendingSyncTask = null;
+    private boolean menuClosed = false;
+    private final NumberFormat numberFormat = NumberFormat.getIntegerInstance(Locale.US);
 
     public StorageTerminalMenu(
             SFUtilityBridge plugin,
@@ -86,18 +95,28 @@ public class StorageTerminalMenu extends BaseMenu {
             return;
         }
         currentNetwork = networkManager.scanNetwork(connectorBlock, viewer);
+        lastNetworkScanMs = System.currentTimeMillis();
         if (currentNetwork == null) {
             sendConfigMessage(plugin, viewer, "messages.storage-connector-lost",
                     "&c容器連接方塊已失效或所在區塊未加載，無法開啟終端。");
             return;
         }
+        menuClosed = false;
         super.open();
     }
 
     @Override
     protected void setupItems() {
-        currentNetwork = networkManager.scanNetwork(connectorBlock, viewer);
+        renderFromCurrentNetwork(false);
+    }
+
+    private void renderFromCurrentNetwork(boolean forceRescanNetwork) {
+        if (forceRescanNetwork || currentNetwork == null) {
+            currentNetwork = networkManager.scanNetwork(connectorBlock, viewer);
+            lastNetworkScanMs = System.currentTimeMillis();
+        }
         if (currentNetwork == null) {
+            cancelPendingSync();
             viewer.closeInventory();
             sendConfigMessage(plugin, viewer, "messages.storage-connector-lost",
                     "&c容器連接方塊已失效或所在區塊未加載，終端已自動關閉。");
@@ -108,36 +127,26 @@ public class StorageTerminalMenu extends BaseMenu {
         StorageNetworkManager.WithdrawMode withdrawMode = networkManager.getWithdrawMode(viewer);
         StorageNetworkManager.CategoryFilter activeCategory = networkManager.getCategoryFilter(viewer);
 
-        List<StorageNetworkManager.AggregatedItem> allMatching =
-                networkManager.aggregateItems(currentNetwork, searchQuery, sortMode, StorageNetworkManager.CategoryFilter.ALL);
-        Map<StorageNetworkManager.CategoryFilter, Integer> categoryCounts = networkManager.countCategories(allMatching);
+        boolean hasLockedOrder = lockedOrderTemplates != null;
+        StorageNetworkManager.TerminalAggregation agg = networkManager.aggregateForTerminal(
+                currentNetwork, searchQuery, sortMode, activeCategory, hasLockedOrder
+        );
+        Map<StorageNetworkManager.CategoryFilter, Integer> categoryCounts = agg.categoryCounts();
+        List<StorageNetworkManager.AggregatedItem> freshItems = agg.filteredItems();
+        itemEndpointIndex = agg.itemEndpointIndex();
 
-        List<StorageNetworkManager.AggregatedItem> freshItems;
-        if (activeCategory == StorageNetworkManager.CategoryFilter.ALL) {
-            freshItems = allMatching;
-        } else {
-            List<StorageNetworkManager.AggregatedItem> filtered = new ArrayList<>();
-            for (StorageNetworkManager.AggregatedItem entry : allMatching) {
-                if (StorageNetworkManager.matchesCategory(entry.template(), activeCategory)) {
-                    filtered.add(entry);
-                }
-            }
-            freshItems = filtered;
-        }
-
-        // 開啟期間鎖定格位順序：僅於初次開啟、手動點擊刷新／切換排序／切換分類／搜尋時重算序列
-        if (lockedOrderTemplates == null) {
+        // 開啟期間鎖定格位順序：僅於初次開啟、手動點擊刷新／切換排序／切換分類／搜尋時重算序列（O(N) 雜湊匹配）
+        if (!hasLockedOrder) {
             lockedOrderTemplates = new ArrayList<>(freshItems.size());
             for (StorageNetworkManager.AggregatedItem item : freshItems) {
-                lockedOrderTemplates.add(item.template().clone());
+                lockedOrderTemplates.add(item.template().asOne());
             }
-            currentItems = freshItems;
+            currentItems = new ArrayList<>(freshItems);
         } else {
-            currentItems = StorageNetworkManager.applyLockedDisplayOrder(
+            currentItems = StorageNetworkManager.applyLockedDisplayOrderByKey(
                     lockedOrderTemplates,
                     freshItems,
-                    StorageNetworkManager.AggregatedItem::template,
-                    ItemStack::isSimilar
+                    StorageNetworkManager.AggregatedItem::template
             );
         }
 
@@ -149,33 +158,42 @@ public class StorageTerminalMenu extends BaseMenu {
         }
 
         int start = page * PAGE_SIZE;
-        int end = Math.min(start + PAGE_SIZE, currentItems.size());
-        NumberFormat nf = NumberFormat.getIntegerInstance(Locale.US);
-
-        for (int i = start; i < end; i++) {
-            int slot = ITEM_START_SLOT + (i - start);
-            StorageNetworkManager.AggregatedItem entry = currentItems.get(i);
+        for (int offset = 0; offset < PAGE_SIZE; offset++) {
+            int slot = ITEM_START_SLOT + offset;
+            int idx = start + offset;
+            StorageNetworkManager.AggregatedItem entry = (idx < currentItems.size()) ? currentItems.get(idx) : null;
             if (entry == null) {
+                inventory.setItem(slot, null);
+                slotActions.remove(slot);
                 continue;
             }
-            ItemStack display = entry.template().clone();
-            display.setAmount((int) Math.min(64L, Math.max(1L, entry.totalAmount())));
-            ItemMeta meta = display.getItemMeta();
-            if (meta != null) {
-                List<Component> lore = meta.lore() != null ? new ArrayList<>(meta.lore()) : new ArrayList<>();
-                lore.add(Component.empty());
-                lore.add(colorizeItemText("&8&m────────────────────"));
-                lore.add(colorizeItemText("&7庫存數量：&e&l" + nf.format(entry.totalAmount())));
-                lore.add(colorizeItemText("&e▸ 左鍵：&f領取 " + withdrawMode.getLabel() + " &8（可於下方切換）"));
-                lore.add(colorizeItemText("&e▸ 右鍵：&f領取 1 個 &8| &eShift+左鍵：&f領取半組"));
-                meta.lore(lore);
-                display.setItemMeta(meta);
-            }
-            inventory.setItem(slot, display);
-            slotActions.put(slot, "item:" + i);
+            renderSingleItemSlot(slot, idx, entry, withdrawMode);
         }
 
         renderControlBar(sortMode, withdrawMode, activeCategory);
+    }
+
+    private void renderSingleItemSlot(
+            int slot,
+            int itemIndex,
+            StorageNetworkManager.AggregatedItem entry,
+            StorageNetworkManager.WithdrawMode withdrawMode
+    ) {
+        ItemStack display = entry.template().clone();
+        display.setAmount((int) Math.min(64L, Math.max(1L, entry.totalAmount())));
+        ItemMeta meta = display.getItemMeta();
+        if (meta != null) {
+            List<Component> lore = meta.lore() != null ? new ArrayList<>(meta.lore()) : new ArrayList<>();
+            lore.add(Component.empty());
+            lore.add(colorizeItemText("&8&m────────────────────"));
+            lore.add(colorizeItemText("&7庫存數量：&e&l" + numberFormat.format(entry.totalAmount())));
+            lore.add(colorizeItemText("&e▸ 左鍵：&f領取 " + withdrawMode.getLabel() + " &8（可於下方切換）"));
+            lore.add(colorizeItemText("&e▸ 右鍵：&f領取 1 個 &8| &eShift+左鍵：&f領取半組"));
+            meta.lore(lore);
+            display.setItemMeta(meta);
+        }
+        inventory.setItem(slot, display);
+        slotActions.put(slot, "item:" + itemIndex);
     }
 
     private void renderCategoryTabs(
@@ -346,8 +364,9 @@ public class StorageTerminalMenu extends BaseMenu {
             return;
         }
 
-        // 每次操作前重新驗證連接方塊與領地權限
-        if (!validateNetworkAlive()) {
+        // 每次操作前驗證連接方塊與領地權限（使用短 TTL 拓撲快取，避免高頻點擊每次整網 BFS）
+        boolean forceRescan = "refresh".equals(action);
+        if (!validateNetworkAlive(forceRescan)) {
             return;
         }
 
@@ -398,23 +417,51 @@ public class StorageTerminalMenu extends BaseMenu {
             }
 
             int actualRequest = Math.min(requested, availableSpace);
-            List<ItemStack> extracted = networkManager.extractItems(currentNetwork, entry.template(), actualRequest);
+            List<ItemStack> extracted = networkManager.extractItems(
+                    currentNetwork,
+                    entry.template(),
+                    actualRequest,
+                    itemEndpointIndex.get(entry.template())
+            );
             if (extracted.isEmpty()) {
                 playErrorSound(viewer);
-                refresh();
+                refresh(false);
                 return;
             }
+            int totalExtracted = 0;
+            int returnedToNetwork = 0;
             for (ItemStack stack : extracted) {
+                totalExtracted += stack.getAmount();
                 HashMap<Integer, ItemStack> overflow = viewer.getInventory().addItem(stack);
                 for (ItemStack leftover : overflow.values()) {
                     ItemStack notReturned = networkManager.insertItem(currentNetwork, leftover);
+                    int leftoverAmt = leftover.getAmount();
+                    int notReturnedAmt = notReturned != null ? notReturned.getAmount() : 0;
+                    returnedToNetwork += Math.max(0, leftoverAmt - notReturnedAmt);
                     if (notReturned != null) {
                         StorageNetworkManager.giveOrDrop(viewer, notReturned);
                     }
                 }
             }
             playClickSound(viewer);
-            refresh();
+            int netWithdrawn = Math.max(0, totalExtracted - returnedToNetwork);
+            if (netWithdrawn > 0 && totalExtracted == actualRequest && returnedToNetwork == 0) {
+                // 熱路徑原地更新單格顯示＋防抖延遲同步，避免連續領取大量物品時每點一下重掃全網 128 箱
+                long remainingAmount = entry.totalAmount() - netWithdrawn;
+                int clickedSlot = event.getRawSlot();
+                if (remainingAmount > 0L) {
+                    StorageNetworkManager.AggregatedItem updated = entry.withAmount(remainingAmount);
+                    currentItems.set(idx, updated);
+                    renderSingleItemSlot(clickedSlot, idx, updated, networkManager.getWithdrawMode(viewer));
+                } else {
+                    currentItems.set(idx, null);
+                    inventory.setItem(clickedSlot, null);
+                    slotActions.remove(clickedSlot);
+                }
+                scheduleDebouncedSync();
+            } else {
+                refresh(false);
+            }
             return;
         }
 
@@ -475,7 +522,7 @@ public class StorageTerminalMenu extends BaseMenu {
             case "refresh" -> {
                 lockedOrderTemplates = null;
                 playClickSound(viewer);
-                refresh();
+                refresh(false);
             }
             case "clear_search" -> {
                 searchQuery = "";
@@ -500,7 +547,7 @@ public class StorageTerminalMenu extends BaseMenu {
         if (clicked == null || clicked.getType().isAir() || clicked.getAmount() <= 0) {
             return;
         }
-        if (!validateNetworkAlive()) {
+        if (!validateNetworkAlive(false)) {
             return;
         }
 
@@ -513,7 +560,7 @@ public class StorageTerminalMenu extends BaseMenu {
                 clicked.setAmount(clicked.getAmount() - 1);
                 viewer.getInventory().setItem(slot, clicked);
                 playClickSound(viewer);
-                refresh();
+                applyIncrementalDepositOrRefresh(one, 1);
             } else {
                 playErrorSound(viewer);
                 sendConfigMessage(plugin, viewer, "messages.storage-network-full",
@@ -523,16 +570,70 @@ public class StorageTerminalMenu extends BaseMenu {
         }
 
         int originalAmount = clicked.getAmount();
+        ItemStack depositedKey = clicked.asOne();
         ItemStack leftover = networkManager.insertItem(currentNetwork, clicked);
         int leftoverAmount = (leftover == null) ? 0 : leftover.getAmount();
-        if (leftoverAmount < originalAmount) {
+        int moved = originalAmount - leftoverAmount;
+        if (moved > 0) {
             viewer.getInventory().setItem(slot, leftover);
             playClickSound(viewer);
-            refresh();
+            applyIncrementalDepositOrRefresh(depositedKey, moved);
         } else {
             playErrorSound(viewer);
             sendConfigMessage(plugin, viewer, "messages.storage-network-full",
                     "&c儲物網路空間已滿，無法繼續存入！");
+        }
+    }
+
+    @Override
+    public void handleClose(InventoryCloseEvent event) {
+        menuClosed = true;
+        cancelPendingSync();
+    }
+
+    private void applyIncrementalDepositOrRefresh(ItemStack depositedKey, int moved) {
+        int start = page * PAGE_SIZE;
+        int end = start + PAGE_SIZE;
+        StorageNetworkManager.WithdrawMode withdrawMode = networkManager.getWithdrawMode(viewer);
+        for (int i = 0; i < currentItems.size(); i++) {
+            StorageNetworkManager.AggregatedItem entry = currentItems.get(i);
+            if (entry != null && entry.template().equals(depositedKey)) {
+                StorageNetworkManager.AggregatedItem updated = entry.withAmount(entry.totalAmount() + moved);
+                currentItems.set(i, updated);
+                if (i >= start && i < end) {
+                    renderSingleItemSlot(ITEM_START_SLOT + (i - start), i, updated, withdrawMode);
+                }
+                scheduleDebouncedSync();
+                return;
+            }
+        }
+        refresh(false);
+    }
+
+    private void scheduleDebouncedSync() {
+        cancelPendingSync();
+        if (menuClosed || !viewer.isOnline()) {
+            return;
+        }
+        pendingSyncTask = plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            pendingSyncTask = null;
+            if (menuClosed || !viewer.isOnline()) {
+                return;
+            }
+            if (viewer.getOpenInventory().getTopInventory().getHolder() != this) {
+                return;
+            }
+            if (!validateNetworkAlive(false)) {
+                return;
+            }
+            renderFromCurrentNetwork(false);
+        }, DEBOUNCED_SYNC_TICKS);
+    }
+
+    private void cancelPendingSync() {
+        if (pendingSyncTask != null) {
+            pendingSyncTask.cancel();
+            pendingSyncTask = null;
         }
     }
 
@@ -550,24 +651,41 @@ public class StorageTerminalMenu extends BaseMenu {
         };
     }
 
-    private boolean validateNetworkAlive() {
+    private boolean validateNetworkAlive(boolean forceRescan) {
         if (!networkManager.canAccessLocation(viewer, connectorBlock.getLocation())) {
+            cancelPendingSync();
             viewer.closeInventory();
             sendConfigMessage(plugin, viewer, "messages.storage-no-land-permission",
                     "&c你已失去此領地的容器存取權限，終端已自動關閉。");
             return false;
         }
-        currentNetwork = networkManager.scanNetwork(connectorBlock, viewer);
-        if (currentNetwork == null) {
+        if (!networkManager.isConnectorAlive(connectorBlock)) {
+            cancelPendingSync();
             viewer.closeInventory();
             sendConfigMessage(plugin, viewer, "messages.storage-connector-lost",
                     "&c容器連接方塊已失效或所在區塊未加載，終端已自動關閉。");
             return false;
         }
+        long now = System.currentTimeMillis();
+        if (forceRescan
+                || currentNetwork == null
+                || (now - lastNetworkScanMs) >= NETWORK_RESCAN_TTL_MS
+                || !networkManager.areEndpointChunksLoaded(currentNetwork)) {
+            currentNetwork = networkManager.scanNetwork(connectorBlock, viewer);
+            lastNetworkScanMs = now;
+            if (currentNetwork == null) {
+                cancelPendingSync();
+                viewer.closeInventory();
+                sendConfigMessage(plugin, viewer, "messages.storage-connector-lost",
+                        "&c容器連接方塊已失效或所在區塊未加載，終端已自動關閉。");
+                return false;
+            }
+        }
         return true;
     }
 
     private void promptSearchInput() {
+        cancelPendingSync();
         playClickSound(viewer);
         BedrockFormManager bedrock = plugin.getBedrockFormManager();
         if (bedrock != null && bedrock.isAvailableFor(viewer)) {
@@ -594,8 +712,11 @@ public class StorageTerminalMenu extends BaseMenu {
     }
 
     private void refresh() {
-        inventory.clear();
-        slotActions.clear();
-        setupItems();
+        refresh(false);
+    }
+
+    private void refresh(boolean forceRescanNetwork) {
+        cancelPendingSync();
+        renderFromCurrentNetwork(forceRescanNetwork);
     }
 }

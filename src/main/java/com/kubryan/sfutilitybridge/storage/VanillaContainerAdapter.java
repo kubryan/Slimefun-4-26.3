@@ -49,11 +49,44 @@ public class VanillaContainerAdapter implements StorageContainerAdapter {
     }
 
     @Override
+    public @org.jetbrains.annotations.Nullable ResolvedContainer resolve(Block block) {
+        return resolveInternal(block, true);
+    }
+
+    /**
+     * 當呼叫端已確認該方塊不具 Slimefun {@code BlockStorage} 資料時，可略過重複查詢。
+     */
+    public @org.jetbrains.annotations.Nullable ResolvedContainer resolveKnownVanilla(Block block) {
+        return resolveInternal(block, false);
+    }
+
+    private @org.jetbrains.annotations.Nullable ResolvedContainer resolveInternal(Block block, boolean checkSlimefun) {
+        if (block == null || !isSupportedVanillaStorageMaterial(block.getType())) {
+            return null;
+        }
+        if (checkSlimefun) {
+            try {
+                if (BlockStorage.check(block) != null) {
+                    return null;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        BlockState state = block.getState(false);
+        if (!(state instanceof Container container)) {
+            return null;
+        }
+        Inventory inv = container.getInventory();
+        String canonicalKey = computeCanonicalKey(block, inv);
+        return new ResolvedContainer(canonicalKey, List.of(new VanillaInventoryEndpoint(inv, block)));
+    }
+
+    @Override
     public List<Inventory> getInventories(Block block) {
         if (!supports(block)) {
             return Collections.emptyList();
         }
-        BlockState state = block.getState();
+        BlockState state = block.getState(false);
         if (!(state instanceof Container container)) {
             return Collections.emptyList();
         }
@@ -62,26 +95,36 @@ public class VanillaContainerAdapter implements StorageContainerAdapter {
     }
 
     @Override
+    public List<StorageEndpoint> getEndpoints(Block block) {
+        ResolvedContainer resolved = resolveInternal(block, true);
+        return resolved != null ? resolved.endpoints() : Collections.emptyList();
+    }
+
+    @Override
     public String getCanonicalKey(Block block) {
         if (block == null) {
             return "";
         }
-        BlockState state = block.getState();
+        BlockState state = block.getState(false);
         if (state instanceof Container container) {
-            Inventory inv = container.getInventory();
-            if (inv instanceof DoubleChestInventory doubleInv) {
-                Location left = doubleInv.getLeftSide().getLocation();
-                Location right = doubleInv.getRightSide().getLocation();
-                if (left != null && right != null) {
-                    String a = formatLoc(left);
-                    String b = formatLoc(right);
-                    return a.compareTo(b) <= 0 ? "dc:" + a + "|" + b : "dc:" + b + "|" + a;
-                }
+            return computeCanonicalKey(block, container.getInventory());
+        }
+        return "b:" + formatLoc(block.getLocation());
+    }
+
+    private static String computeCanonicalKey(Block block, Inventory inv) {
+        if (inv instanceof DoubleChestInventory doubleInv) {
+            Location left = doubleInv.getLeftSide().getLocation();
+            Location right = doubleInv.getRightSide().getLocation();
+            if (left != null && right != null) {
+                String a = formatLoc(left);
+                String b = formatLoc(right);
+                return a.compareTo(b) <= 0 ? "dc:" + a + "|" + b : "dc:" + b + "|" + a;
             }
-            InventoryHolder holder = inv.getHolder();
-            if (holder instanceof DoubleChest dc && dc.getLocation() != null) {
-                return "dc:" + formatLoc(dc.getLocation());
-            }
+        }
+        InventoryHolder holder = inv.getHolder();
+        if (holder instanceof DoubleChest dc && dc.getLocation() != null) {
+            return "dc:" + formatLoc(dc.getLocation());
         }
         return "b:" + formatLoc(block.getLocation());
     }

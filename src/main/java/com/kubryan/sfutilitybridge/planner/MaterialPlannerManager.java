@@ -444,8 +444,17 @@ public final class MaterialPlannerManager {
 
         Map<MaterialKey, Long> backpackWorking = new HashMap<>(RecipeCalculator.scanPlayerInventory(player));
         Map<ItemStack, Long> rawStorage = new LinkedHashMap<>();
+        Map<ItemStack, List<StorageEndpoint>> endpointIndex = new HashMap<>();
+        Map<ItemStack, Long> epTemp = new LinkedHashMap<>();
         for (StorageEndpoint ep : network.endpoints()) {
-            ep.collectItems(rawStorage);
+            epTemp.clear();
+            ep.collectItems(epTemp);
+            for (Map.Entry<ItemStack, Long> entry : epTemp.entrySet()) {
+                long amt = entry.getValue() != null ? entry.getValue() : 0L;
+                if (amt <= 0L) continue;
+                rawStorage.merge(entry.getKey(), amt, Long::sum);
+                endpointIndex.computeIfAbsent(entry.getKey(), k -> new ArrayList<>(2)).add(ep);
+            }
         }
         // 建立 MaterialKey -> 可提取真實範本清單
         Map<MaterialKey, List<ItemStack>> templatesByKey = new HashMap<>();
@@ -490,7 +499,7 @@ public final class MaterialPlannerManager {
                     int want = (int) Math.min(need, freeCap);
                     if (want <= 0) continue;
 
-                    List<ItemStack> extracted = storageMgr.extractItems(network, tpl, want);
+                    List<ItemStack> extracted = storageMgr.extractItems(network, tpl, want, endpointIndex.get(tpl));
                     for (ItemStack stack : extracted) {
                         if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) continue;
                         int before = stack.getAmount();

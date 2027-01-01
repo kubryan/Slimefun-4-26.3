@@ -16,9 +16,29 @@ import java.util.List;
 public interface StorageContainerAdapter {
 
     /**
+     * 單次解析結果：同時包含標準化去重鍵與端點清單，避免對同一方塊重複呼叫 {@code BlockStorage} 或 {@code Block#getState}。
+     */
+    record ResolvedContainer(String canonicalKey, List<StorageEndpoint> endpoints) {
+    }
+
+    /**
      * 適配器唯一識別名稱（用於除錯與日誌）。
      */
     String getAdapterId();
+
+    /**
+     * 一次完成支援檢查、去重鍵計算與端點建立；不支援時回傳 {@code null}。
+     */
+    default @org.jetbrains.annotations.Nullable ResolvedContainer resolve(Block block) {
+        if (!supports(block)) {
+            return null;
+        }
+        List<StorageEndpoint> endpoints = getEndpoints(block);
+        if (endpoints == null || endpoints.isEmpty()) {
+            return null;
+        }
+        return new ResolvedContainer(getCanonicalKey(block), endpoints);
+    }
 
     /**
      * 判斷指定方塊是否可由本適配器納入儲存網路。

@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 黏液科技＆擴充插件深度儲物適配器（零編譯硬依賴，執行期安全反射橋接）：
@@ -38,6 +39,39 @@ import java.util.Set;
  * </ul>
  */
 public final class SlimefunAddonStorageAdapter implements StorageContainerAdapter {
+
+    private static final @Nullable Method STORAGE_CACHE_GET_SF_ITEM;
+    private static final @Nullable Method STORAGE_CACHE_GET_MENU;
+    private static final @Nullable Method STORAGE_CACHE_GET_DATA;
+    private static final @Nullable Method STORAGE_CACHE_HAS_BLOCK;
+
+    private static final Map<Class<?>, FluffyReflect> FLUFFY_REFLECT_CACHE = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, InfinityReflect> INFINITY_REFLECT_CACHE = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, Method> INFINITY_CACHE_AMOUNT_METHOD = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, Method> INFINITY_CACHE_DEPOSIT_METHOD = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, Method> INFINITY_CACHE_REFRESH_METHOD = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, QuantumReflect> QUANTUM_REFLECT_CACHE = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, QuantumCacheReflect> QUANTUM_CACHE_REFLECT = new ConcurrentHashMap<>();
+
+    static {
+        Method getSf = null;
+        Method getMenu = null;
+        Method getData = null;
+        Method hasBlock = null;
+        try {
+            Class<?> util = Class.forName("com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils");
+            try { getSf = util.getMethod("getSfItem", Location.class); } catch (Throwable ignored) {}
+            try { getMenu = util.getMethod("getMenu", Location.class); } catch (Throwable ignored) {}
+            try { getData = util.getMethod("getData", Location.class, String.class); } catch (Throwable ignored) {}
+            try { hasBlock = util.getMethod("hasBlock", Location.class); } catch (Throwable ignored) {}
+        } catch (Throwable ignored) {
+            // 官方 Slimefun4 RC-37 不含 StorageCacheUtils，僅於類載入時探測一次，避免執行期重複拋 ClassNotFoundException
+        }
+        STORAGE_CACHE_GET_SF_ITEM = getSf;
+        STORAGE_CACHE_GET_MENU = getMenu;
+        STORAGE_CACHE_GET_DATA = getData;
+        STORAGE_CACHE_HAS_BLOCK = hasBlock;
+    }
 
     private final SFUtilityBridge plugin;
 
@@ -75,6 +109,38 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
     }
 
     @Override
+    public @Nullable ResolvedContainer resolve(Block block) {
+        if (!enabled || block == null || !Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+            return null;
+        }
+        SlimefunItem sf = resolveSlimefunBlock(block);
+        if (sf == null) return null;
+        return resolveKnownSlimefun(block, sf);
+    }
+
+    /**
+     * 當呼叫端已取得該方塊的 {@link SlimefunItem} 時直接分類並建構端點，避免重複查詢 BlockStorage。
+     */
+    public @Nullable ResolvedContainer resolveKnownSlimefun(Block block, @Nullable SlimefunItem sf) {
+        if (!enabled || block == null || sf == null) {
+            return null;
+        }
+        SlimefunStorageKind kind = classifyItem(sf);
+        if (kind == SlimefunStorageKind.NONE) {
+            return null;
+        }
+        BlockMenu menu = resolveBlockMenu(block);
+        if (menu == null) {
+            return null;
+        }
+        List<StorageEndpoint> endpoints = createEndpoints(block, sf, menu, kind);
+        if (endpoints.isEmpty()) {
+            return null;
+        }
+        return new ResolvedContainer(getCanonicalKey(block), endpoints);
+    }
+
+    @Override
     public boolean supports(Block block) {
         if (!enabled || block == null || !Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
             return false;
@@ -86,15 +152,11 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
     @Override
     public List<StorageEndpoint> getEndpoints(Block block) {
-        if (!enabled || block == null || !Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
-            return List.of();
-        }
-        SlimefunItem sf = resolveSlimefunBlock(block);
-        if (sf == null) return List.of();
-        BlockMenu menu = resolveBlockMenu(block);
-        if (menu == null) return List.of();
+        ResolvedContainer resolved = resolve(block);
+        return resolved != null ? resolved.endpoints() : List.of();
+    }
 
-        SlimefunStorageKind kind = classifyItem(sf);
+    private List<StorageEndpoint> createEndpoints(Block block, SlimefunItem sf, BlockMenu menu, SlimefunStorageKind kind) {
         return switch (kind) {
             case FLUFFY_BARREL -> List.of(new FluffyBarrelEndpoint(block, sf, menu));
             case INFINITY_STORAGE -> List.of(new InfinityStorageEndpoint(block, sf, menu));
@@ -137,12 +199,12 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
             if (sf != null) return sf;
         } catch (Throwable ignored) {
         }
-        try {
-            Class<?> util = Class.forName("com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils");
-            Method m = util.getMethod("getSfItem", Location.class);
-            Object res = m.invoke(null, block.getLocation());
-            if (res instanceof SlimefunItem sf) return sf;
-        } catch (Throwable ignored) {
+        if (STORAGE_CACHE_GET_SF_ITEM != null) {
+            try {
+                Object res = STORAGE_CACHE_GET_SF_ITEM.invoke(null, block.getLocation());
+                if (res instanceof SlimefunItem sf) return sf;
+            } catch (Throwable ignored) {
+            }
         }
         return null;
     }
@@ -153,12 +215,12 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
             if (menu != null) return menu;
         } catch (Throwable ignored) {
         }
-        try {
-            Class<?> util = Class.forName("com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils");
-            Method m = util.getMethod("getMenu", Location.class);
-            Object res = m.invoke(null, block.getLocation());
-            if (res instanceof BlockMenu menu) return menu;
-        } catch (Throwable ignored) {
+        if (STORAGE_CACHE_GET_MENU != null) {
+            try {
+                Object res = STORAGE_CACHE_GET_MENU.invoke(null, block.getLocation());
+                if (res instanceof BlockMenu menu) return menu;
+            } catch (Throwable ignored) {
+            }
         }
         return null;
     }
@@ -169,14 +231,34 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
             if (v != null) return v;
         } catch (Throwable ignored) {
         }
-        try {
-            Class<?> util = Class.forName("com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils");
-            Method m = util.getMethod("getData", Location.class, String.class);
-            Object res = m.invoke(null, loc, key);
-            if (res instanceof String s) return s;
-        } catch (Throwable ignored) {
+        if (STORAGE_CACHE_GET_DATA != null) {
+            try {
+                Object res = STORAGE_CACHE_GET_DATA.invoke(null, loc, key);
+                if (res instanceof String s) return s;
+            } catch (Throwable ignored) {
+            }
         }
         return null;
+    }
+
+    private static boolean isSlimefunBlockStillPresent(Block block) {
+        if (block == null || block.getWorld() == null
+                || !block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)) {
+            return false;
+        }
+        try {
+            if (BlockStorage.hasBlockInfo(block)) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        if (STORAGE_CACHE_HAS_BLOCK != null) {
+            try {
+                return Boolean.TRUE.equals(STORAGE_CACHE_HAS_BLOCK.invoke(null, block.getLocation()));
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
     }
 
     private static int[] resolveTransportSlots(BlockMenu menu, ItemTransportFlow flow) {
@@ -210,15 +292,33 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
     // ==================== 1. 蓬鬆科技（FluffyMachines）大木桶端點 ====================
 
+    private record FluffyReflect(
+            @Nullable Method getStoredItem,
+            @Nullable Method getStored,
+            @Nullable Method getCapacity,
+            @Nullable Method updateMenu
+    ) {
+        static FluffyReflect forClass(Class<?> cls) {
+            return FLUFFY_REFLECT_CACHE.computeIfAbsent(cls, c -> new FluffyReflect(
+                    findPublicMethod(c, "getStoredItem", Block.class),
+                    findPublicMethod(c, "getStored", Block.class),
+                    findPublicMethod(c, "getCapacity", Block.class),
+                    findPublicMethod(c, "updateMenu", Block.class, BlockMenu.class, boolean.class, int.class)
+            ));
+        }
+    }
+
     private static final class FluffyBarrelEndpoint implements StorageEndpoint {
         private final Block block;
         private final SlimefunItem barrelItem;
         private final BlockMenu menu;
+        private final FluffyReflect reflect;
 
         FluffyBarrelEndpoint(Block block, SlimefunItem barrelItem, BlockMenu menu) {
             this.block = block;
             this.barrelItem = barrelItem;
             this.menu = menu;
+            this.reflect = FluffyReflect.forClass(barrelItem.getClass());
         }
 
         @Override
@@ -229,6 +329,9 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
         @Override
         public Location location() { return block.getLocation(); }
+
+        @Override
+        public boolean isStillValid() { return isSlimefunBlockStillPresent(block); }
 
         @Override
         public int usedSlots() { return getStoredCount() > 0 ? 1 : 0; }
@@ -246,7 +349,7 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
         @Override
         public boolean matchesNonEmptyBulk(ItemStack candidate) {
-            if (isBulkProhibitedItem(candidate)) return false;
+            if (!isStillValid() || isBulkProhibitedItem(candidate)) return false;
             ItemStack tpl = getStoredTemplate();
             if (tpl == null || tpl.getType().isAir()) return false;
             long stored = getStoredCount();
@@ -271,7 +374,7 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
         @Override
         public @Nullable ItemStack insertIntoEmpty(ItemStack remaining) {
-            if (!isEmptyBulk() || isBulkProhibitedItem(remaining)) return remaining;
+            if (!isStillValid() || !isEmptyBulk() || isBulkProhibitedItem(remaining)) return remaining;
             return pushSafe(remaining);
         }
 
@@ -329,9 +432,9 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
         @Override
         public int extract(ItemStack template, int requestedAmount, List<ItemStack> extractedOut) {
-            if (template == null || template.getType().isAir() || requestedAmount <= 0) return 0;
+            if (!isStillValid() || template == null || template.getType().isAir() || requestedAmount <= 0) return 0;
             ItemStack tpl = getStoredTemplate();
-            if (tpl == null || !tpl.isSimilar(template)) return 0;
+            if (tpl == null || tpl.getType() != template.getType() || !tpl.isSimilar(template)) return 0;
 
             int cap = getCapacity();
             int[] outSlots = resolveTransportSlots(menu, ItemTransportFlow.WITHDRAW);
@@ -341,12 +444,11 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
             int totalTaken = 0;
             int guard = 0;
             while (remaining > 0 && guard++ < 64) {
-                invokeUpdateMenu(cap);
                 int takenThisRound = 0;
                 for (int slot : outSlots) {
                     if (remaining <= 0) break;
                     ItemStack cur = menu.getItemInSlot(slot);
-                    if (cur == null || cur.getType().isAir() || cur.getAmount() <= 0) continue;
+                    if (cur == null || cur.getType() != template.getType() || cur.getAmount() <= 0) continue;
                     if (!cur.isSimilar(template)) continue;
                     int take = Math.min(remaining, cur.getAmount());
                     ItemStack piece = cur.clone();
@@ -357,28 +459,37 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
                     takenThisRound += take;
                     totalTaken += take;
                 }
-                if (takenThisRound <= 0) break;
+                if (takenThisRound <= 0) {
+                    if (guard == 1) {
+                        // 首輪若輸出槽尚未補齊，補呼叫一次 updateMenu 後再試
+                        invokeUpdateMenu(cap);
+                        continue;
+                    }
+                    break;
+                }
                 invokeUpdateMenu(cap);
             }
             return totalTaken;
         }
 
         private @Nullable ItemStack getStoredTemplate() {
-            try {
-                Method m = barrelItem.getClass().getMethod("getStoredItem", Block.class);
-                Object res = m.invoke(barrelItem, block);
-                if (res instanceof ItemStack s && !s.getType().isAir()) return s;
-            } catch (Throwable ignored) {
+            if (reflect.getStoredItem != null) {
+                try {
+                    Object res = reflect.getStoredItem.invoke(barrelItem, block);
+                    if (res instanceof ItemStack s && !s.getType().isAir()) return s;
+                } catch (Throwable ignored) {
+                }
             }
             return null;
         }
 
         private int getStoredCount() {
-            try {
-                Method m = barrelItem.getClass().getMethod("getStored", Block.class);
-                Object res = m.invoke(barrelItem, block);
-                if (res instanceof Number n) return Math.max(0, n.intValue());
-            } catch (Throwable ignored) {
+            if (reflect.getStored != null) {
+                try {
+                    Object res = reflect.getStored.invoke(barrelItem, block);
+                    if (res instanceof Number n) return Math.max(0, n.intValue());
+                } catch (Throwable ignored) {
+                }
             }
             String raw = resolveBlockData(block.getLocation(), "stored");
             if (raw != null) {
@@ -391,25 +502,39 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
         }
 
         private int getCapacity() {
-            try {
-                Method m = barrelItem.getClass().getMethod("getCapacity", Block.class);
-                Object res = m.invoke(barrelItem, block);
-                if (res instanceof Number n && n.intValue() > 0) return n.intValue();
-            } catch (Throwable ignored) {
+            if (reflect.getCapacity != null) {
+                try {
+                    Object res = reflect.getCapacity.invoke(barrelItem, block);
+                    if (res instanceof Number n && n.intValue() > 0) return n.intValue();
+                } catch (Throwable ignored) {
+                }
             }
             return 1728000;
         }
 
         private void invokeUpdateMenu(int limit) {
-            try {
-                Method m = barrelItem.getClass().getMethod("updateMenu", Block.class, BlockMenu.class, boolean.class, int.class);
-                m.invoke(barrelItem, block, menu, true, limit);
-            } catch (Throwable ignored) {
+            if (reflect.updateMenu != null) {
+                try {
+                    reflect.updateMenu.invoke(barrelItem, block, menu, true, limit);
+                } catch (Throwable ignored) {
+                }
             }
         }
     }
 
     // ==================== 2. 無盡擴充（InfinityExpansion）儲存單元端點 ====================
+
+    private record InfinityReflect(@Nullable Method getCache, @Nullable Field maxField) {
+        static InfinityReflect forClass(Class<?> cls) {
+            return INFINITY_REFLECT_CACHE.computeIfAbsent(cls, c -> {
+                Field f = findField(c, "max");
+                if (f != null) {
+                    try { f.setAccessible(true); } catch (Throwable ignored) {}
+                }
+                return new InfinityReflect(findPublicMethod(c, "getCache", Location.class), f);
+            });
+        }
+    }
 
     private static final class InfinityStorageEndpoint implements StorageEndpoint {
         private static final NamespacedKey INFINITY_DISPLAY_KEY = new NamespacedKey("infinityexpansion", "display");
@@ -417,11 +542,13 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
         private final Block block;
         private final SlimefunItem unitItem;
         private final BlockMenu menu;
+        private final InfinityReflect reflect;
 
         InfinityStorageEndpoint(Block block, SlimefunItem unitItem, BlockMenu menu) {
             this.block = block;
             this.unitItem = unitItem;
             this.menu = menu;
+            this.reflect = InfinityReflect.forClass(unitItem.getClass());
         }
 
         @Override
@@ -434,6 +561,9 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
         public Location location() { return block.getLocation(); }
 
         @Override
+        public boolean isStillValid() { return isSlimefunBlockStillPresent(block); }
+
+        @Override
         public int usedSlots() { return getStoredCount() > 0 ? 1 : 0; }
 
         @Override
@@ -444,24 +574,24 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
         @Override
         public boolean isEmptyBulk() {
-            return getStoredCount() <= 0L && getStoredTemplate() == null;
+            return getStoredCount() <= 0L && getStoredTemplateKnownPositive() == null;
         }
 
         @Override
         public boolean matchesNonEmptyBulk(ItemStack candidate) {
-            if (isBulkProhibitedItem(candidate)) return false;
+            if (!isStillValid() || isBulkProhibitedItem(candidate)) return false;
             long stored = getStoredCount();
             long cap = getCapacity();
             if (stored <= 0L || stored >= cap) return false;
-            ItemStack tpl = getStoredTemplate();
-            return tpl != null && tpl.isSimilar(candidate);
+            ItemStack tpl = getStoredTemplateKnownPositive();
+            return tpl != null && tpl.getType() == candidate.getType() && tpl.isSimilar(candidate);
         }
 
         @Override
         public void collectItems(Map<ItemStack, Long> totals) {
             long stored = getStoredCount();
             if (stored <= 0L) return;
-            ItemStack tpl = getStoredTemplate();
+            ItemStack tpl = getStoredTemplateKnownPositive();
             if (tpl == null || tpl.getType().isAir()) return;
             totals.merge(tpl.asOne(), stored, Long::sum);
         }
@@ -474,7 +604,7 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
         @Override
         public @Nullable ItemStack insertIntoEmpty(ItemStack remaining) {
-            if (!isEmptyBulk() || isBulkProhibitedItem(remaining)) return remaining;
+            if (!isStillValid() || !isEmptyBulk() || isBulkProhibitedItem(remaining)) return remaining;
             return pushSafe(remaining);
         }
 
@@ -491,7 +621,11 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
             clamped.setAmount(safeAmt);
             ItemStack[] arr = new ItemStack[]{clamped};
             try {
-                Method m = cache.getClass().getMethod("depositAll", ItemStack[].class, boolean.class);
+                Method m = INFINITY_CACHE_DEPOSIT_METHOD.computeIfAbsent(
+                        cache.getClass(),
+                        c -> findPublicMethod(c, "depositAll", ItemStack[].class, boolean.class)
+                );
+                if (m == null) return remaining;
                 m.invoke(cache, (Object) arr, true);
             } catch (Throwable ignored) {
                 return remaining;
@@ -506,9 +640,10 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
         @Override
         public int extract(ItemStack template, int requestedAmount, List<ItemStack> extractedOut) {
-            if (template == null || template.getType().isAir() || requestedAmount <= 0) return 0;
-            ItemStack tpl = getStoredTemplate();
-            if (tpl == null || !tpl.isSimilar(template)) return 0;
+            if (!isStillValid() || template == null || template.getType().isAir() || requestedAmount <= 0) return 0;
+            if (getStoredCount() <= 0L) return 0;
+            ItemStack tpl = getStoredTemplateKnownPositive();
+            if (tpl == null || tpl.getType() != template.getType() || !tpl.isSimilar(template)) return 0;
 
             Object cache = getCache();
             int remaining = requestedAmount;
@@ -517,7 +652,7 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
             while (remaining > 0 && guard++ < 64) {
                 ItemStack outSlot = menu.getItemInSlot(16);
-                if (outSlot == null || outSlot.getType().isAir() || outSlot.getAmount() <= 0 || !outSlot.isSimilar(template)) {
+                if (outSlot == null || outSlot.getType() != template.getType() || outSlot.getAmount() <= 0 || !outSlot.isSimilar(template)) {
                     if (guard == 1 && cache != null) {
                         invokeCacheRefresh(cache);
                         continue;
@@ -539,9 +674,9 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
         }
 
         private @Nullable Object getCache() {
+            if (reflect.getCache == null) return null;
             try {
-                Method m = unitItem.getClass().getMethod("getCache", Location.class);
-                return m.invoke(unitItem, block.getLocation());
+                return reflect.getCache.invoke(unitItem, block.getLocation());
             } catch (Throwable ignored) {
                 return null;
             }
@@ -557,31 +692,31 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
             }
             Object cache = getCache();
             if (cache != null) {
-                try {
-                    Method m = cache.getClass().getMethod("amount");
-                    Object res = m.invoke(cache);
-                    if (res instanceof Number n) return Math.max(0L, n.longValue());
-                } catch (Throwable ignored) {
+                Method m = INFINITY_CACHE_AMOUNT_METHOD.computeIfAbsent(
+                        cache.getClass(), c -> findPublicMethod(c, "amount"));
+                if (m != null) {
+                    try {
+                        Object res = m.invoke(cache);
+                        if (res instanceof Number n) return Math.max(0L, n.longValue());
+                    } catch (Throwable ignored) {
+                    }
                 }
             }
             return 0L;
         }
 
         private long getCapacity() {
-            try {
-                Field f = findField(unitItem.getClass(), "max");
-                if (f != null) {
-                    f.setAccessible(true);
-                    Object v = f.get(unitItem);
+            if (reflect.maxField != null) {
+                try {
+                    Object v = reflect.maxField.get(unitItem);
                     if (v instanceof Number n && n.longValue() > 0) return n.longValue();
+                } catch (Throwable ignored) {
                 }
-            } catch (Throwable ignored) {
             }
             return 6400L;
         }
 
-        private @Nullable ItemStack getStoredTemplate() {
-            if (getStoredCount() <= 0L) return null;
+        private @Nullable ItemStack getStoredTemplateKnownPositive() {
             // 優先讀取 slot 16（真實輸出物，完全沒有 display PDC 標籤）
             ItemStack out = menu.getItemInSlot(16);
             if (out != null && !out.getType().isAir()) {
@@ -601,12 +736,20 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
         }
 
         private void invokeCacheRefresh(Object cache) {
-            for (String methodName : new String[]{"reloadData", "updateDisplay"}) {
+            Method m = INFINITY_CACHE_REFRESH_METHOD.computeIfAbsent(cache.getClass(), c -> {
+                for (String methodName : new String[]{"reloadData", "updateDisplay"}) {
+                    try {
+                        Method found = c.getDeclaredMethod(methodName);
+                        found.setAccessible(true);
+                        return found;
+                    } catch (Throwable ignored) {
+                    }
+                }
+                return null;
+            });
+            if (m != null) {
                 try {
-                    Method m = cache.getClass().getDeclaredMethod(methodName);
-                    m.setAccessible(true);
                     m.invoke(cache);
-                    return;
                 } catch (Throwable ignored) {
                 }
             }
@@ -615,15 +758,57 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
     // ==================== 3. 網路（Networks / NetworksExpansion）量子儲存端點 ====================
 
+    private record QuantumReflect(
+            @Nullable Method getCaches,
+            @Nullable Method setItemLong,
+            @Nullable Method setItemInt
+    ) {
+        static QuantumReflect forClass(Class<?> cls) {
+            return QUANTUM_REFLECT_CACHE.computeIfAbsent(cls, c -> new QuantumReflect(
+                    findStaticMethod(c, "getCaches"),
+                    findStaticMethod(c, "setItem", BlockMenu.class, ItemStack.class, long.class),
+                    findStaticMethod(c, "setItem", BlockMenu.class, ItemStack.class, int.class)
+            ));
+        }
+    }
+
+    private record QuantumCacheReflect(
+            @Nullable Method getItemStack,
+            @Nullable Method getAmount,
+            @Nullable Method getLimit,
+            @Nullable Method tryInputItem,
+            @Nullable Method updateDisplayItem,
+            @Nullable Method staticGetItemStack
+    ) {
+        static QuantumCacheReflect forClasses(Class<?> quantumClass, Class<?> cacheClass) {
+            return QUANTUM_CACHE_REFLECT.computeIfAbsent(cacheClass, cc -> {
+                Method amt = findPublicMethod(cc, "getAmountLong");
+                if (amt == null) amt = findPublicMethod(cc, "getAmount");
+                Method lim = findPublicMethod(cc, "getLimitLong");
+                if (lim == null) lim = findPublicMethod(cc, "getLimit");
+                return new QuantumCacheReflect(
+                        findPublicMethod(cc, "getItemStack"),
+                        amt,
+                        lim,
+                        findStaticMethod(quantumClass, "tryInputItem", Location.class, ItemStack[].class, cc),
+                        findStaticMethod(quantumClass, "updateDisplayItem", BlockMenu.class, cc),
+                        findStaticMethod(quantumClass, "getItemStack", cc, BlockMenu.class, int.class)
+                );
+            });
+        }
+    }
+
     private static final class NetworksQuantumEndpoint implements StorageEndpoint {
         private final Block block;
         private final SlimefunItem quantumItem;
         private final BlockMenu menu;
+        private final QuantumReflect reflect;
 
         NetworksQuantumEndpoint(Block block, SlimefunItem quantumItem, BlockMenu menu) {
             this.block = block;
             this.quantumItem = quantumItem;
             this.menu = menu;
+            this.reflect = QuantumReflect.forClass(quantumItem.getClass());
         }
 
         @Override
@@ -634,6 +819,9 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
         @Override
         public Location location() { return block.getLocation(); }
+
+        @Override
+        public boolean isStillValid() { return isSlimefunBlockStillPresent(block); }
 
         @Override
         public int usedSlots() { return getStoredCount() > 0L ? 1 : 0; }
@@ -648,18 +836,20 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
         public boolean isEmptyBulk() {
             Object cache = getQuantumCache();
             if (cache == null) return false;
-            return getStoredTemplate(cache) == null && getStoredCount(cache) <= 0L;
+            QuantumCacheReflect cr = QuantumCacheReflect.forClasses(quantumItem.getClass(), cache.getClass());
+            return getStoredTemplate(cache, cr) == null && getStoredCount(cache, cr) <= 0L;
         }
 
         @Override
         public boolean matchesNonEmptyBulk(ItemStack candidate) {
-            if (isBulkProhibitedItem(candidate)) return false;
+            if (!isStillValid() || isBulkProhibitedItem(candidate)) return false;
             Object cache = getQuantumCache();
             if (cache == null) return false;
-            ItemStack tpl = getStoredTemplate(cache);
-            if (tpl == null || tpl.getType().isAir()) return false;
-            long stored = getStoredCount(cache);
-            long cap = getCapacity(cache);
+            QuantumCacheReflect cr = QuantumCacheReflect.forClasses(quantumItem.getClass(), cache.getClass());
+            ItemStack tpl = getStoredTemplate(cache, cr);
+            if (tpl == null || tpl.getType() != candidate.getType()) return false;
+            long stored = getStoredCount(cache, cr);
+            long cap = getCapacity(cache, cr);
             return stored < cap && tpl.isSimilar(candidate);
         }
 
@@ -667,9 +857,10 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
         public void collectItems(Map<ItemStack, Long> totals) {
             Object cache = getQuantumCache();
             if (cache == null) return;
-            long stored = getStoredCount(cache);
+            QuantumCacheReflect cr = QuantumCacheReflect.forClasses(quantumItem.getClass(), cache.getClass());
+            long stored = getStoredCount(cache, cr);
             if (stored <= 0L) return;
-            ItemStack tpl = getStoredTemplate(cache);
+            ItemStack tpl = getStoredTemplate(cache, cr);
             if (tpl == null || tpl.getType().isAir()) return;
             totals.merge(tpl.asOne(), stored, Long::sum);
         }
@@ -682,7 +873,7 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
         @Override
         public @Nullable ItemStack insertIntoEmpty(ItemStack remaining) {
-            if (!isEmptyBulk() || isBulkProhibitedItem(remaining)) return remaining;
+            if (!isStillValid() || !isEmptyBulk() || isBulkProhibitedItem(remaining)) return remaining;
             return pushSafe(remaining, true);
         }
 
@@ -696,8 +887,9 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
                 if (cache == null) return remaining;
             }
 
-            long stored = getStoredCount(cache);
-            long cap = getCapacity(cache);
+            QuantumCacheReflect cr = QuantumCacheReflect.forClasses(quantumItem.getClass(), cache.getClass());
+            long stored = getStoredCount(cache, cr);
+            long cap = getCapacity(cache, cr);
             int safeAmt = SlimefunStorageClassifier.computeSafeBulkInsertAmount(stored, cap, remaining.getAmount());
             if (safeAmt <= 0) return remaining;
 
@@ -705,12 +897,9 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
             clamped.setAmount(safeAmt);
             ItemStack[] arr = new ItemStack[]{clamped};
             try {
-                Class<?> nqsClass = quantumItem.getClass();
-                Method tryIn = findStaticMethod(nqsClass, "tryInputItem", Location.class, ItemStack[].class, cache.getClass());
-                if (tryIn == null) return remaining;
-                tryIn.invoke(null, block.getLocation(), arr, cache);
-                Method upd = findStaticMethod(nqsClass, "updateDisplayItem", BlockMenu.class, cache.getClass());
-                if (upd != null) upd.invoke(null, menu, cache);
+                if (cr.tryInputItem == null) return remaining;
+                cr.tryInputItem.invoke(null, block.getLocation(), arr, cache);
+                if (cr.updateDisplayItem != null) cr.updateDisplayItem.invoke(null, menu, cache);
             } catch (Throwable ignored) {
                 return remaining;
             }
@@ -724,14 +913,14 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
         @Override
         public int extract(ItemStack template, int requestedAmount, List<ItemStack> extractedOut) {
-            if (template == null || template.getType().isAir() || requestedAmount <= 0) return 0;
+            if (!isStillValid() || template == null || template.getType().isAir() || requestedAmount <= 0) return 0;
             Object cache = getQuantumCache();
             if (cache == null) return 0;
-            ItemStack tpl = getStoredTemplate(cache);
-            if (tpl == null || !tpl.isSimilar(template)) return 0;
+            QuantumCacheReflect cr = QuantumCacheReflect.forClasses(quantumItem.getClass(), cache.getClass());
+            ItemStack tpl = getStoredTemplate(cache, cr);
+            if (tpl == null || tpl.getType() != template.getType() || !tpl.isSimilar(template)) return 0;
 
-            Method getStack = findStaticMethod(quantumItem.getClass(), "getItemStack", cache.getClass(), BlockMenu.class, int.class);
-            if (getStack == null) return 0;
+            if (cr.staticGetItemStack == null) return 0;
 
             int remaining = requestedAmount;
             int totalTaken = 0;
@@ -740,7 +929,7 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
             while (remaining > 0 && guard++ < 64) {
                 int ask = Math.min(remaining, maxStack);
                 try {
-                    Object res = getStack.invoke(null, cache, menu, ask);
+                    Object res = cr.staticGetItemStack.invoke(null, cache, menu, ask);
                     if (!(res instanceof ItemStack got) || got.getType().isAir() || got.getAmount() <= 0) {
                         break;
                     }
@@ -755,10 +944,9 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
         }
 
         private @Nullable Object getQuantumCache() {
+            if (reflect.getCaches == null) return null;
             try {
-                Method m = findStaticMethod(quantumItem.getClass(), "getCaches");
-                if (m == null) return null;
-                Object mapObj = m.invoke(null);
+                Object mapObj = reflect.getCaches.invoke(null);
                 if (mapObj instanceof Map<?, ?> map) {
                     return map.get(block.getLocation());
                 }
@@ -768,16 +956,13 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
         }
 
         private boolean invokeSetItem(ItemStack template) {
-            Class<?> cls = quantumItem.getClass();
             try {
-                Method mLong = findStaticMethod(cls, "setItem", BlockMenu.class, ItemStack.class, long.class);
-                if (mLong != null) {
-                    mLong.invoke(null, menu, template, 0L);
+                if (reflect.setItemLong != null) {
+                    reflect.setItemLong.invoke(null, menu, template, 0L);
                     return true;
                 }
-                Method mInt = findStaticMethod(cls, "setItem", BlockMenu.class, ItemStack.class, int.class);
-                if (mInt != null) {
-                    mInt.invoke(null, menu, template, 0);
+                if (reflect.setItemInt != null) {
+                    reflect.setItemInt.invoke(null, menu, template, 0);
                     return true;
                 }
             } catch (Throwable ignored) {
@@ -785,10 +970,10 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
             return false;
         }
 
-        private @Nullable ItemStack getStoredTemplate(Object cache) {
+        private @Nullable ItemStack getStoredTemplate(Object cache, QuantumCacheReflect cr) {
+            if (cr.getItemStack == null) return null;
             try {
-                Method m = cache.getClass().getMethod("getItemStack");
-                Object res = m.invoke(cache);
+                Object res = cr.getItemStack.invoke(cache);
                 if (res instanceof ItemStack s && !s.getType().isAir()) return s;
             } catch (Throwable ignored) {
             }
@@ -797,34 +982,32 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
         private long getStoredCount() {
             Object cache = getQuantumCache();
-            return cache != null ? getStoredCount(cache) : 0L;
+            if (cache == null) return 0L;
+            return getStoredCount(cache, QuantumCacheReflect.forClasses(quantumItem.getClass(), cache.getClass()));
         }
 
-        private long getStoredCount(Object cache) {
-            for (String mName : new String[]{"getAmountLong", "getAmount"}) {
-                try {
-                    Method m = cache.getClass().getMethod(mName);
-                    Object res = m.invoke(cache);
-                    if (res instanceof Number n) return Math.max(0L, n.longValue());
-                } catch (Throwable ignored) {
-                }
+        private long getStoredCount(Object cache, QuantumCacheReflect cr) {
+            if (cr.getAmount == null) return 0L;
+            try {
+                Object res = cr.getAmount.invoke(cache);
+                if (res instanceof Number n) return Math.max(0L, n.longValue());
+            } catch (Throwable ignored) {
             }
             return 0L;
         }
 
         private long getCapacity() {
             Object cache = getQuantumCache();
-            return cache != null ? getCapacity(cache) : 0L;
+            if (cache == null) return 0L;
+            return getCapacity(cache, QuantumCacheReflect.forClasses(quantumItem.getClass(), cache.getClass()));
         }
 
-        private long getCapacity(Object cache) {
-            for (String mName : new String[]{"getLimitLong", "getLimit"}) {
-                try {
-                    Method m = cache.getClass().getMethod(mName);
-                    Object res = m.invoke(cache);
-                    if (res instanceof Number n && n.longValue() > 0) return n.longValue();
-                } catch (Throwable ignored) {
-                }
+        private long getCapacity(Object cache, QuantumCacheReflect cr) {
+            if (cr.getLimit == null) return 0L;
+            try {
+                Object res = cr.getLimit.invoke(cache);
+                if (res instanceof Number n && n.longValue() > 0) return n.longValue();
+            } catch (Throwable ignored) {
             }
             return 0L;
         }
@@ -855,6 +1038,9 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
         public Location location() { return block.getLocation(); }
 
         @Override
+        public boolean isStillValid() { return isSlimefunBlockStillPresent(block); }
+
+        @Override
         public int usedSlots() {
             int used = 0;
             for (int slot : slots) {
@@ -878,14 +1064,15 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
         @Override
         public @Nullable ItemStack insertIntoExisting(ItemStack remaining) {
-            if (remaining == null || remaining.getType().isAir() || remaining.getAmount() <= 0) return remaining;
+            if (!isStillValid() || remaining == null || remaining.getType().isAir() || remaining.getAmount() <= 0) return remaining;
             ItemStack left = remaining.clone();
+            org.bukkit.Material targetType = left.getType();
             int maxStack = Math.max(1, left.getMaxStackSize());
             for (int slot : slots) {
                 if (left.getAmount() <= 0) break;
                 ItemStack cur = menu.getItemInSlot(slot);
-                if (cur == null || cur.getType().isAir()) continue;
-                if (!cur.isSimilar(left) || cur.getAmount() >= maxStack) continue;
+                if (cur == null || cur.getType() != targetType) continue;
+                if (cur.getAmount() >= maxStack || !cur.isSimilar(left)) continue;
                 int add = Math.min(maxStack - cur.getAmount(), left.getAmount());
                 ItemStack merged = cur.clone();
                 merged.setAmount(cur.getAmount() + add);
@@ -897,7 +1084,7 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
         @Override
         public @Nullable ItemStack insertIntoEmpty(ItemStack remaining) {
-            if (remaining == null || remaining.getType().isAir() || remaining.getAmount() <= 0) return remaining;
+            if (!isStillValid() || remaining == null || remaining.getType().isAir() || remaining.getAmount() <= 0) return remaining;
             ItemStack left = remaining.clone();
             int maxStack = Math.max(1, left.getMaxStackSize());
             for (int slot : slots) {
@@ -915,13 +1102,14 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
 
         @Override
         public int extract(ItemStack template, int requestedAmount, List<ItemStack> extractedOut) {
-            if (template == null || template.getType().isAir() || requestedAmount <= 0) return 0;
+            if (!isStillValid() || template == null || template.getType().isAir() || requestedAmount <= 0) return 0;
+            org.bukkit.Material targetType = template.getType();
             int remaining = requestedAmount;
             int totalTaken = 0;
             for (int i = slots.length - 1; i >= 0 && remaining > 0; i--) {
                 int slot = slots[i];
                 ItemStack cur = menu.getItemInSlot(slot);
-                if (cur == null || cur.getType().isAir() || cur.getAmount() <= 0) continue;
+                if (cur == null || cur.getType() != targetType || cur.getAmount() <= 0) continue;
                 if (!cur.isSimilar(template)) continue;
                 int take = Math.min(remaining, cur.getAmount());
                 ItemStack piece = cur.clone();
@@ -936,6 +1124,14 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
     }
 
     // ==================== 反射查表工具 ====================
+
+    private static @Nullable Method findPublicMethod(Class<?> cls, String name, Class<?>... params) {
+        try {
+            return cls.getMethod(name, params);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
 
     private static @Nullable Field findField(Class<?> cls, String name) {
         Class<?> cur = cls;

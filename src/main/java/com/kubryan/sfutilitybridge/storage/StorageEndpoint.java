@@ -25,6 +25,17 @@ public interface StorageEndpoint {
     /** 人類可讀來源標籤（例如：原版容器、蓬鬆木桶、無盡儲存單元、網路量子儲存、黏液多格箱） */
     String displaySource();
 
+    /**
+     * 端點是否仍有效（區塊已載入且方塊尚未被破壞／變更）；供短暫拓撲快取防寫入已破壞容器使用。
+     */
+    default boolean isStillValid() {
+        Location loc = location();
+        if (loc == null || loc.getWorld() == null) {
+            return true;
+        }
+        return loc.getWorld().isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4);
+    }
+
     /** 端點位置（供領地 {@code LandFlag.CONTAINER} 權限檢查使用） */
     @Nullable Location location();
 

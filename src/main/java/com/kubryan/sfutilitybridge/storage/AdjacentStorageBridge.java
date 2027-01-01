@@ -27,6 +27,17 @@ import java.util.function.ToIntFunction;
 public final class AdjacentStorageBridge {
 
     private static volatile VanillaContainerAdapter vanillaAdapter;
+    private static final @Nullable java.lang.reflect.Method STORAGE_CACHE_HAS_BLOCK;
+
+    static {
+        java.lang.reflect.Method m = null;
+        try {
+            Class<?> util = Class.forName("com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils");
+            m = util.getMethod("hasBlock", org.bukkit.Location.class);
+        } catch (Throwable ignored) {
+        }
+        STORAGE_CACHE_HAS_BLOCK = m;
+    }
 
     private AdjacentStorageBridge() {
     }
@@ -368,14 +379,14 @@ public final class AdjacentStorageBridge {
             }
         } catch (Throwable ignored) {
         }
-        try {
-            Class<?> util = Class.forName("com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils");
-            var m = util.getMethod("hasBlock", org.bukkit.Location.class);
-            Object res = m.invoke(null, block.getLocation());
-            if (Boolean.TRUE.equals(res)) {
-                return true;
+        if (STORAGE_CACHE_HAS_BLOCK != null) {
+            try {
+                Object res = STORAGE_CACHE_HAS_BLOCK.invoke(null, block.getLocation());
+                if (Boolean.TRUE.equals(res)) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
             }
-        } catch (Throwable ignored) {
         }
         return false;
     }

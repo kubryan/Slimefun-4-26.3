@@ -53,6 +53,7 @@ public class StorageNetworkManager {
 
     private final SFUtilityBridge plugin;
     private final List<StorageContainerAdapter> adapters = new ArrayList<>();
+    private final VanillaContainerAdapter vanillaAdapter;
     private final SlimefunAddonStorageAdapter slimefunAddonAdapter;
     private final Map<UUID, SortMode> playerSortModes = new ConcurrentHashMap<>();
     private final Map<UUID, WithdrawMode> playerWithdrawModes = new ConcurrentHashMap<>();
@@ -187,7 +188,29 @@ public class StorageNetworkManager {
             long totalAmount,
             String displayName,
             String searchText
-    ) {}
+    ) {
+        public AggregatedItem withAmount(long newAmount) {
+            return new AggregatedItem(template, newAmount, displayName, searchText);
+        }
+    }
+
+    /**
+     * 終端介面單次彙整結果：一次掃描同時產出當前分類清單、五分頁種類統計與「物品 → 所屬容器端點」索引，
+     * 避免重複呼叫 {@code SlimefunItem.getByItem}、重複遍歷容器與無效排序。
+     */
+    public record TerminalAggregation(
+            List<AggregatedItem> filteredItems,
+            Map<CategoryFilter, Integer> categoryCounts,
+            Map<ItemStack, List<StorageEndpoint>> itemEndpointIndex
+    ) {
+        public static TerminalAggregation empty() {
+            Map<CategoryFilter, Integer> counts = new java.util.EnumMap<>(CategoryFilter.class);
+            for (CategoryFilter filter : CategoryFilter.values()) {
+                counts.put(filter, 0);
+            }
+            return new TerminalAggregation(List.of(), counts, Map.of());
+        }
+    }
 
     public StorageNetworkManager(SFUtilityBridge plugin) {
         this.plugin = plugin;
@@ -195,9 +218,10 @@ public class StorageNetworkManager {
         this.wirelessXKey = new NamespacedKey(plugin, "storage_wireless_x");
         this.wirelessYKey = new NamespacedKey(plugin, "storage_wireless_y");
         this.wirelessZKey = new NamespacedKey(plugin, "storage_wireless_z");
+        this.vanillaAdapter = new VanillaContainerAdapter();
         this.slimefunAddonAdapter = new SlimefunAddonStorageAdapter(plugin);
         // 註冊原版容器＋黏液科技＆擴充插件儲物適配器（蓬鬆木桶／無盡儲存／網路量子儲存／黏液多格箱）
-        registerAdapter(new VanillaContainerAdapter());
+        registerAdapter(vanillaAdapter);
         registerAdapter(slimefunAddonAdapter);
         reload();
     }
@@ -295,18 +319,51 @@ public class StorageNetworkManager {
     }
 
     /**
-     * 取得某方塊的 Slimefun ID（若非 Slimefun 方塊或區塊未加載則回傳 null）。
+     * 取得某方塊的 SlimefunItem（若非 Slimefun 方塊或區塊未加載則回傳 null）。
      */
-    public String getSlimefunBlockId(Block block) {
+    public @Nullable SlimefunItem getSlimefunBlockItem(Block block) {
         if (block == null || !isBlockChunkLoaded(block)) {
             return null;
         }
         try {
-            SlimefunItem item = BlockStorage.check(block);
-            return item != null ? item.getId() : null;
+            return BlockStorage.check(block);
         } catch (Throwable ignored) {
             return null;
         }
+    }
+
+    /**
+     * 取得某方塊的 Slimefun ID（若非 Slimefun 方塊或區塊未加載則回傳 null）。
+     */
+    public String getSlimefunBlockId(Block block) {
+        SlimefunItem item = getSlimefunBlockItem(block);
+        return item != null ? item.getId() : null;
+    }
+
+    /**
+     * O(1) 輕量檢查容器連接方塊是否仍在已載入區塊且未被破壞（供終端熱點擊驗證，免整網 BFS）。
+     */
+    public boolean isConnectorAlive(@Nullable Block connectorBlock) {
+        return connectorBlock != null
+                && isBlockChunkLoaded(connectorBlock)
+                && StorageNodeType.CONNECTOR_ID.equals(getSlimefunBlockId(connectorBlock));
+    }
+
+    /**
+     * 輕量檢查快取網路內各端點所在區塊是否仍保持載入。
+     */
+    public boolean areEndpointChunksLoaded(@Nullable StorageNetwork network) {
+        if (network == null) {
+            return false;
+        }
+        for (StorageEndpoint ep : network.endpoints()) {
+            Location loc = ep.location();
+            if (loc != null && loc.getWorld() != null
+                    && !loc.getWorld().isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public boolean isBlockChunkLoaded(Block block) {
@@ -413,19 +470,19 @@ public class StorageNetworkManager {
                     continue;
                 }
 
-                // 1. 若為線纜，繼續向外延伸掃描
-                String sfId = getSlimefunBlockId(neighbor);
-                if (StorageNodeType.CABLE_ID.equals(sfId)) {
+                // 1. 單次查詢 Slimefun 方塊資訊：若為線纜直接向外延伸
+                SlimefunItem sfItem = getSlimefunBlockItem(neighbor);
+                if (sfItem != null && StorageNodeType.CABLE_ID.equals(sfItem.getId())) {
                     queue.add(neighbor);
                     continue;
                 }
 
-                // 2. 若為已註冊適配器支援的容器（原版箱／蓬鬆木桶／無盡儲存／網路量子儲存／黏液多格箱），加入網路並繼續延伸
-                StorageContainerAdapter adapter = findMatchingAdapter(neighbor);
-                if (adapter != null) {
-                    String canonicalKey = adapter.getCanonicalKey(neighbor);
+                // 2. 依是否為 Slimefun 方塊走專屬快路徑解析容器（避免對每個方塊重複呼叫 BlockStorage / getState）
+                StorageContainerAdapter.ResolvedContainer resolved = resolveContainerFast(neighbor, sfItem);
+                if (resolved != null) {
+                    String canonicalKey = resolved.canonicalKey();
                     if (seenContainerKeys.add(canonicalKey)) {
-                        List<StorageEndpoint> found = adapter.getEndpoints(neighbor);
+                        List<StorageEndpoint> found = resolved.endpoints();
                         boolean allAllowed = true;
                         if (accessor != null) {
                             for (StorageEndpoint ep : found) {
@@ -505,13 +562,163 @@ public class StorageNetworkManager {
         return loc == null || canAccessLocation(player, loc);
     }
 
-    private StorageContainerAdapter findMatchingAdapter(Block block) {
+    private @Nullable StorageContainerAdapter.ResolvedContainer resolveContainerFast(
+            Block block,
+            @Nullable SlimefunItem knownSlimefunItem
+    ) {
         for (StorageContainerAdapter adapter : adapters) {
-            if (adapter.supports(block)) {
-                return adapter;
+            if (adapter == vanillaAdapter) {
+                if (knownSlimefunItem != null) {
+                    continue;
+                }
+                StorageContainerAdapter.ResolvedContainer resolved = vanillaAdapter.resolveKnownVanilla(block);
+                if (resolved != null) {
+                    return resolved;
+                }
+                continue;
+            }
+            if (adapter == slimefunAddonAdapter) {
+                if (knownSlimefunItem == null) {
+                    continue;
+                }
+                StorageContainerAdapter.ResolvedContainer resolved =
+                        slimefunAddonAdapter.resolveKnownSlimefun(block, knownSlimefunItem);
+                if (resolved != null) {
+                    return resolved;
+                }
+                continue;
+            }
+            StorageContainerAdapter.ResolvedContainer resolved = adapter.resolve(block);
+            if (resolved != null) {
+                return resolved;
             }
         }
         return null;
+    }
+
+    /**
+     * 終端專用高效單趟彙整：同時收集物品數量、「物品 → 所在容器端點」索引、五分類計數與目前分類篩選清單；
+     * 每種物品至多呼叫一次 {@code SlimefunItem.getByItem}，無搜尋且不需排序時略過昂貴的顯示名反序列化。
+     */
+    public TerminalAggregation aggregateForTerminal(
+            StorageNetwork network,
+            String searchQuery,
+            SortMode sortMode,
+            CategoryFilter activeCategory,
+            boolean skipSort
+    ) {
+        if (network == null || network.endpoints().isEmpty()) {
+            return TerminalAggregation.empty();
+        }
+        CategoryFilter effectiveFilter = (activeCategory == null) ? CategoryFilter.ALL : activeCategory;
+        String normalizedQuery = (searchQuery == null) ? "" : searchQuery.trim().toLowerCase(Locale.ROOT);
+        boolean hasQuery = !normalizedQuery.isEmpty();
+        boolean needsSort = !skipSort && sortMode != null && sortMode != SortMode.NONE;
+        boolean needsDisplayName = hasQuery || needsSort;
+
+        Map<ItemStack, Long> totals = new LinkedHashMap<>();
+        Map<ItemStack, List<StorageEndpoint>> itemEndpointIndex = new HashMap<>();
+        Map<ItemStack, Long> endpointTemp = new LinkedHashMap<>();
+        for (StorageEndpoint ep : network.endpoints()) {
+            endpointTemp.clear();
+            ep.collectItems(endpointTemp);
+            if (endpointTemp.isEmpty()) {
+                continue;
+            }
+            for (Map.Entry<ItemStack, Long> e : endpointTemp.entrySet()) {
+                long amt = e.getValue() != null ? e.getValue() : 0L;
+                if (amt <= 0L) continue;
+                ItemStack key = e.getKey();
+                totals.merge(key, amt, Long::sum);
+                itemEndpointIndex.computeIfAbsent(key, k -> new ArrayList<>(2)).add(ep);
+            }
+        }
+
+        Map<CategoryFilter, Integer> counts = new java.util.EnumMap<>(CategoryFilter.class);
+        for (CategoryFilter filter : CategoryFilter.values()) {
+            counts.put(filter, 0);
+        }
+        if (totals.isEmpty()) {
+            return new TerminalAggregation(List.of(), counts, itemEndpointIndex);
+        }
+
+        List<AggregatedItem> filtered = new ArrayList<>(totals.size());
+        int allCount = 0;
+        int vanillaBlockCount = 0;
+        int slimefunCount = 0;
+        int equipmentCount = 0;
+        int foodCount = 0;
+
+        for (Map.Entry<ItemStack, Long> entry : totals.entrySet()) {
+            long count = entry.getValue();
+            if (count <= 0L) {
+                continue;
+            }
+            ItemStack template = entry.getKey();
+            SlimefunItem sfItem = template.hasItemMeta() ? safeGetSlimefunItem(template) : null;
+
+            String displayName = "";
+            String searchText = "";
+            if (needsDisplayName) {
+                displayName = resolvePlainDisplayName(template);
+                if (hasQuery) {
+                    searchText = buildSearchText(template, displayName, sfItem);
+                    if (!searchText.contains(normalizedQuery)) {
+                        continue;
+                    }
+                }
+            }
+
+            Material mat = template.getType();
+            boolean isBlock = mat.isBlock();
+            boolean isEdible = mat.isEdible();
+            boolean isSlimefun = sfItem != null;
+            boolean isCustomFood = isSlimefun && isSlimefunFoodItem(sfItem);
+
+            boolean inVanillaBlocks = matchesCategory(mat, isBlock, isEdible, isSlimefun, isCustomFood, CategoryFilter.VANILLA_BLOCKS);
+            boolean inSlimefun = matchesCategory(mat, isBlock, isEdible, isSlimefun, isCustomFood, CategoryFilter.SLIMEFUN);
+            boolean inEquipment = matchesCategory(mat, isBlock, isEdible, isSlimefun, isCustomFood, CategoryFilter.EQUIPMENT);
+            boolean inFood = matchesCategory(mat, isBlock, isEdible, isSlimefun, isCustomFood, CategoryFilter.FOOD);
+
+            allCount++;
+            if (inVanillaBlocks) vanillaBlockCount++;
+            if (inSlimefun) slimefunCount++;
+            if (inEquipment) equipmentCount++;
+            if (inFood) foodCount++;
+
+            boolean matchesActive = switch (effectiveFilter) {
+                case ALL -> true;
+                case VANILLA_BLOCKS -> inVanillaBlocks;
+                case SLIMEFUN -> inSlimefun;
+                case EQUIPMENT -> inEquipment;
+                case FOOD -> inFood;
+            };
+            if (matchesActive) {
+                filtered.add(new AggregatedItem(template, count, displayName, searchText));
+            }
+        }
+
+        counts.put(CategoryFilter.ALL, allCount);
+        counts.put(CategoryFilter.VANILLA_BLOCKS, vanillaBlockCount);
+        counts.put(CategoryFilter.SLIMEFUN, slimefunCount);
+        counts.put(CategoryFilter.EQUIPMENT, equipmentCount);
+        counts.put(CategoryFilter.FOOD, foodCount);
+
+        if (needsSort) {
+            Comparator<AggregatedItem> comparator = switch (sortMode) {
+                case COUNT_DESC -> Comparator.comparingLong(AggregatedItem::totalAmount).reversed()
+                        .thenComparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER);
+                case COUNT_ASC -> Comparator.comparingLong(AggregatedItem::totalAmount)
+                        .thenComparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER);
+                case NAME_ASC -> Comparator.comparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(Comparator.comparingLong(AggregatedItem::totalAmount).reversed());
+                case NONE -> null;
+            };
+            if (comparator != null) {
+                filtered.sort(comparator);
+            }
+        }
+        return new TerminalAggregation(filtered, counts, itemEndpointIndex);
     }
 
     /**
@@ -613,7 +820,34 @@ public class StorageNetworkManager {
     }
 
     /**
-     * 依「已符合搜尋條件」的完整清單統計各分類頁籤的物品種類數（避免重複掃描容器）。
+     * O(N) 雜湊索引版鎖定格位排序（供鍵值實作標準 {@code equals/hashCode} 者使用，如 {@link ItemStack#asOne()}）：
+     * 行為與 {@link #applyLockedDisplayOrder} 完全一致，但複雜度由 O(N²) 降至 O(N)，避免大型倉庫每次刷新卡頓。
+     */
+    public static <K, E> List<E> applyLockedDisplayOrderByKey(
+            List<K> lockedKeys,
+            List<E> freshItems,
+            java.util.function.Function<E, K> keyExtractor
+    ) {
+        Map<K, E> remainingByKey = new LinkedHashMap<>(Math.max(16, (int) (freshItems.size() / 0.75f) + 1));
+        for (E item : freshItems) {
+            K key = keyExtractor.apply(item);
+            remainingByKey.putIfAbsent(key, item);
+        }
+
+        List<E> ordered = new ArrayList<>(Math.max(lockedKeys.size(), freshItems.size()));
+        for (K lockedKey : lockedKeys) {
+            ordered.add(remainingByKey.remove(lockedKey));
+        }
+
+        for (Map.Entry<K, E> newlyAdded : remainingByKey.entrySet()) {
+            ordered.add(newlyAdded.getValue());
+            lockedKeys.add(newlyAdded.getKey());
+        }
+        return ordered;
+    }
+
+    /**
+     * 依「已符合搜尋條件」的完整清單統計各分類頁籤的物品種類數（避免重複掃描容器與重複查詢 SlimefunItem）。
      */
     public Map<CategoryFilter, Integer> countCategories(List<AggregatedItem> allMatchingItems) {
         Map<CategoryFilter, Integer> counts = new java.util.EnumMap<>(CategoryFilter.class);
@@ -624,22 +858,49 @@ public class StorageNetworkManager {
             return counts;
         }
         counts.put(CategoryFilter.ALL, allMatchingItems.size());
+        int vanillaBlocks = 0;
+        int slimefun = 0;
+        int equipment = 0;
+        int food = 0;
         for (AggregatedItem entry : allMatchingItems) {
             ItemStack template = entry.template();
-            if (matchesCategory(template, CategoryFilter.VANILLA_BLOCKS)) {
-                counts.merge(CategoryFilter.VANILLA_BLOCKS, 1, Integer::sum);
+            if (template == null || template.getType().isAir()) continue;
+            SlimefunItem sfItem = template.hasItemMeta() ? safeGetSlimefunItem(template) : null;
+            Material mat = template.getType();
+            boolean isBlock = mat.isBlock();
+            boolean isEdible = mat.isEdible();
+            boolean isSlimefun = sfItem != null;
+            boolean isCustomFood = isSlimefun && isSlimefunFoodItem(sfItem);
+
+            if (matchesCategory(mat, isBlock, isEdible, isSlimefun, isCustomFood, CategoryFilter.VANILLA_BLOCKS)) {
+                vanillaBlocks++;
             }
-            if (matchesCategory(template, CategoryFilter.SLIMEFUN)) {
-                counts.merge(CategoryFilter.SLIMEFUN, 1, Integer::sum);
+            if (matchesCategory(mat, isBlock, isEdible, isSlimefun, isCustomFood, CategoryFilter.SLIMEFUN)) {
+                slimefun++;
             }
-            if (matchesCategory(template, CategoryFilter.EQUIPMENT)) {
-                counts.merge(CategoryFilter.EQUIPMENT, 1, Integer::sum);
+            if (matchesCategory(mat, isBlock, isEdible, isSlimefun, isCustomFood, CategoryFilter.EQUIPMENT)) {
+                equipment++;
             }
-            if (matchesCategory(template, CategoryFilter.FOOD)) {
-                counts.merge(CategoryFilter.FOOD, 1, Integer::sum);
+            if (matchesCategory(mat, isBlock, isEdible, isSlimefun, isCustomFood, CategoryFilter.FOOD)) {
+                food++;
             }
         }
+        counts.put(CategoryFilter.VANILLA_BLOCKS, vanillaBlocks);
+        counts.put(CategoryFilter.SLIMEFUN, slimefun);
+        counts.put(CategoryFilter.EQUIPMENT, equipment);
+        counts.put(CategoryFilter.FOOD, food);
         return counts;
+    }
+
+    private static @Nullable SlimefunItem safeGetSlimefunItem(@Nullable ItemStack stack) {
+        if (stack == null || stack.getType().isAir() || !stack.hasItemMeta()) {
+            return null;
+        }
+        try {
+            return SlimefunItem.getByItem(stack);
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     public static boolean matchesCategory(ItemStack stack, CategoryFilter filter) {
@@ -750,28 +1011,160 @@ public class StorageNetworkManager {
      * 直接從底層真實容器（原版箱／黏液多格箱／蓬鬆木桶／無盡儲存／量子儲存）扣除指定數量的物品，回傳實際成功取出的物品清單。
      */
     public List<ItemStack> extractItems(StorageNetwork network, ItemStack template, int requestedAmount) {
+        return extractItems(network, template, requestedAmount, null);
+    }
+
+    /**
+     * 索引加速版提取：優先只掃描已知含有該物品的 {@code hintedEndpoints}（通常僅 1~2 個容器），
+     * 僅於不足時才回退掃描網路內其餘容器，大幅降低大型儲物網路連續取物時的掃描開銷。
+     */
+    public List<ItemStack> extractItems(
+            StorageNetwork network,
+            ItemStack template,
+            int requestedAmount,
+            @Nullable List<StorageEndpoint> hintedEndpoints
+    ) {
         if (network == null || template == null || template.getType().isAir() || requestedAmount <= 0) {
             return List.of();
         }
-
-        int remaining = requestedAmount;
         List<ItemStack> extracted = new ArrayList<>();
-        List<StorageEndpoint> endpoints = network.endpoints();
+        extractFromEndpointsOrdered(
+                network.endpoints(),
+                hintedEndpoints,
+                requestedAmount,
+                ep -> ep.kind() == StorageEndpoint.EndpointKind.BULK_BARREL,
+                (ep, want) -> ep.extract(template, want, extracted)
+        );
+        return extracted;
+    }
+
+    /**
+     * 純邏輯雙階段索引提取演算法（生產與離線單元測試共用）：
+     * 先依「普通容器由後往前 → 大容量桶由後往前」消耗提示端點，若尚有缺口再掃描其餘未訪端點，絕不重複提取同一端點。
+     */
+    public static <E> int extractFromEndpointsOrdered(
+            List<E> allEndpoints,
+            @Nullable List<E> hintedEndpoints,
+            int requestedAmount,
+            java.util.function.Predicate<E> isBulk,
+            java.util.function.ToIntBiFunction<E, Integer> extractor
+    ) {
+        if (allEndpoints == null || allEndpoints.isEmpty() || requestedAmount <= 0) {
+            return 0;
+        }
+        int remaining = requestedAmount;
+        int totalTaken = 0;
+
+        if (hintedEndpoints != null && !hintedEndpoints.isEmpty()) {
+            Set<E> visited = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>(hintedEndpoints.size()));
+            for (int i = hintedEndpoints.size() - 1; i >= 0 && remaining > 0; i--) {
+                E ep = hintedEndpoints.get(i);
+                if (ep == null || isBulk.test(ep) || !visited.add(ep)) continue;
+                int taken = extractor.applyAsInt(ep, remaining);
+                remaining -= taken;
+                totalTaken += taken;
+            }
+            for (int i = hintedEndpoints.size() - 1; i >= 0 && remaining > 0; i--) {
+                E ep = hintedEndpoints.get(i);
+                if (ep == null || !isBulk.test(ep) || !visited.add(ep)) continue;
+                int taken = extractor.applyAsInt(ep, remaining);
+                remaining -= taken;
+                totalTaken += taken;
+            }
+            if (remaining <= 0) {
+                return totalTaken;
+            }
+            // 僅於提示端點不足時，回退掃描網路內其餘容器（跳過已訪端點）
+            for (int i = allEndpoints.size() - 1; i >= 0 && remaining > 0; i--) {
+                E ep = allEndpoints.get(i);
+                if (ep == null || isBulk.test(ep) || visited.contains(ep)) continue;
+                int taken = extractor.applyAsInt(ep, remaining);
+                remaining -= taken;
+                totalTaken += taken;
+            }
+            for (int i = allEndpoints.size() - 1; i >= 0 && remaining > 0; i--) {
+                E ep = allEndpoints.get(i);
+                if (ep == null || !isBulk.test(ep) || visited.contains(ep)) continue;
+                int taken = extractor.applyAsInt(ep, remaining);
+                remaining -= taken;
+                totalTaken += taken;
+            }
+            return totalTaken;
+        }
 
         // 由後往前掃描：先消耗普通箱子的零散堆疊，再從大容量儲物桶提取
-        for (int i = endpoints.size() - 1; i >= 0 && remaining > 0; i--) {
-            StorageEndpoint ep = endpoints.get(i);
-            if (ep.kind() == StorageEndpoint.EndpointKind.BULK_BARREL) continue;
-            int taken = ep.extract(template, remaining, extracted);
+        for (int i = allEndpoints.size() - 1; i >= 0 && remaining > 0; i--) {
+            E ep = allEndpoints.get(i);
+            if (ep == null || isBulk.test(ep)) continue;
+            int taken = extractor.applyAsInt(ep, remaining);
             remaining -= taken;
+            totalTaken += taken;
         }
-        for (int i = endpoints.size() - 1; i >= 0 && remaining > 0; i--) {
-            StorageEndpoint ep = endpoints.get(i);
-            if (ep.kind() != StorageEndpoint.EndpointKind.BULK_BARREL) continue;
-            int taken = ep.extract(template, remaining, extracted);
+        for (int i = allEndpoints.size() - 1; i >= 0 && remaining > 0; i--) {
+            E ep = allEndpoints.get(i);
+            if (ep == null || !isBulk.test(ep)) continue;
+            int taken = extractor.applyAsInt(ep, remaining);
             remaining -= taken;
+            totalTaken += taken;
         }
-        return extracted;
+        return totalTaken;
+    }
+
+    /**
+     * 純邏輯計算批次合成可執行次數與各材料尚需自網路提取之額外數量（供合成終端 Shift+左鍵批次拉料使用，零 Bukkit Registry 依賴）。
+     *
+     * @param maxCrafts            受限於堆疊上限與背包空間的最大合成次數
+     * @param perCraftRequired     每種材料每次合成所需份數（例如熔爐需要 8 個鵝卵石）
+     * @param alreadyInGrid        3×3 合成格目前已擺放的各材料總量
+     * @param networkExtracted     已自網路批次提取的各材料實際數量（供第二階段核算實際可合成次數）
+     * @return 各材料尚需額外提取量，或由 {@link #computeActualBatchCrafts} 算出實際合成次數
+     */
+    public static <K> Map<K, Integer> computeAdditionalNeededForBatchCraft(
+            int maxCrafts,
+            Map<K, Integer> perCraftRequired,
+            Map<K, Integer> alreadyInGrid
+    ) {
+        if (maxCrafts <= 0 || perCraftRequired == null || perCraftRequired.isEmpty()) {
+            return Map.of();
+        }
+        Map<K, Integer> needed = new LinkedHashMap<>();
+        for (Map.Entry<K, Integer> e : perCraftRequired.entrySet()) {
+            int perCraft = e.getValue() != null ? e.getValue() : 0;
+            if (perCraft <= 0) continue;
+            int totalNeed = perCraft * maxCrafts;
+            int inGrid = alreadyInGrid != null ? alreadyInGrid.getOrDefault(e.getKey(), 0) : 0;
+            int extra = totalNeed - inGrid;
+            if (extra > 0) {
+                needed.put(e.getKey(), extra);
+            }
+        }
+        return needed;
+    }
+
+    /**
+     * 依合成格現有量＋網路實取量，計算實際可完整執行的批次合成次數（絕不超耗或少料）。
+     */
+    public static <K> int computeActualBatchCrafts(
+            int maxCrafts,
+            Map<K, Integer> perCraftRequired,
+            Map<K, Integer> alreadyInGrid,
+            Map<K, Integer> extractedFromNetwork
+    ) {
+        if (maxCrafts <= 0 || perCraftRequired == null || perCraftRequired.isEmpty()) {
+            return 0;
+        }
+        int actual = maxCrafts;
+        for (Map.Entry<K, Integer> e : perCraftRequired.entrySet()) {
+            int perCraft = e.getValue() != null ? e.getValue() : 0;
+            if (perCraft <= 0) continue;
+            int inGrid = alreadyInGrid != null ? alreadyInGrid.getOrDefault(e.getKey(), 0) : 0;
+            int extra = extractedFromNetwork != null ? extractedFromNetwork.getOrDefault(e.getKey(), 0) : 0;
+            int possible = (inGrid + extra) / perCraft;
+            if (possible < actual) {
+                actual = possible;
+            }
+        }
+        return Math.max(0, actual);
     }
 
     /**
@@ -1202,17 +1595,17 @@ public class StorageNetworkManager {
     }
 
     private static String buildSearchText(ItemStack item, String displayName) {
+        return buildSearchText(item, displayName, safeGetSlimefunItem(item));
+    }
+
+    private static String buildSearchText(ItemStack item, String displayName, @Nullable SlimefunItem sf) {
         StringBuilder sb = new StringBuilder();
         sb.append(displayName.toLowerCase(Locale.ROOT)).append(' ');
         sb.append(item.getType().name().toLowerCase(Locale.ROOT)).append(' ');
         sb.append(item.getType().name().toLowerCase(Locale.ROOT).replace('_', ' '));
-        try {
-            SlimefunItem sf = SlimefunItem.getByItem(item);
-            if (sf != null) {
-                sb.append(' ').append(sf.getId().toLowerCase(Locale.ROOT));
-                sb.append(' ').append(sf.getItemName().toLowerCase(Locale.ROOT));
-            }
-        } catch (Throwable ignored) {
+        if (sf != null) {
+            sb.append(' ').append(sf.getId().toLowerCase(Locale.ROOT));
+            sb.append(' ').append(sf.getItemName().toLowerCase(Locale.ROOT));
         }
         return sb.toString();
     }

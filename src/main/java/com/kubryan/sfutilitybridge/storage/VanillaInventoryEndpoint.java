@@ -1,6 +1,8 @@
 package com.kubryan.sfutilitybridge.storage;
 
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
 import org.bukkit.block.DoubleChest;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
@@ -17,13 +19,41 @@ import java.util.Map;
 public final class VanillaInventoryEndpoint implements StorageEndpoint {
 
     private final Inventory inventory;
+    private final @Nullable Block sourceBlock;
 
     public VanillaInventoryEndpoint(Inventory inventory) {
+        this(inventory, null);
+    }
+
+    public VanillaInventoryEndpoint(Inventory inventory, @Nullable Block sourceBlock) {
         this.inventory = inventory;
+        this.sourceBlock = sourceBlock;
     }
 
     public Inventory inventory() {
         return inventory;
+    }
+
+    @Override
+    public boolean isStillValid() {
+        if (inventory == null) {
+            return false;
+        }
+        if (sourceBlock != null) {
+            if (sourceBlock.getWorld() == null
+                    || !sourceBlock.getWorld().isChunkLoaded(sourceBlock.getX() >> 4, sourceBlock.getZ() >> 4)) {
+                return false;
+            }
+            return VanillaContainerAdapter.isSupportedVanillaStorageMaterial(sourceBlock.getType());
+        }
+        Location loc = inventory.getLocation();
+        if (loc == null || loc.getWorld() == null) {
+            return true;
+        }
+        if (!loc.getWorld().isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) {
+            return false;
+        }
+        return VanillaContainerAdapter.isSupportedVanillaStorageMaterial(loc.getBlock().getType());
     }
 
     @Override
@@ -67,17 +97,18 @@ public final class VanillaInventoryEndpoint implements StorageEndpoint {
 
     @Override
     public @Nullable ItemStack insertIntoExisting(ItemStack remaining) {
-        if (inventory == null || remaining == null || remaining.getType().isAir() || remaining.getAmount() <= 0) {
+        if (!isStillValid() || remaining == null || remaining.getType().isAir() || remaining.getAmount() <= 0) {
             return remaining;
         }
         if (!canAccept(remaining)) return remaining;
         ItemStack left = remaining.clone();
+        Material targetType = left.getType();
         int maxStack = Math.max(1, Math.min(inventory.getMaxStackSize(), left.getMaxStackSize()));
-        int size = inventory.getStorageContents().length;
-        for (int slot = 0; slot < size && left.getAmount() > 0; slot++) {
-            ItemStack cur = inventory.getItem(slot);
-            if (cur == null || cur.getType().isAir()) continue;
-            if (!cur.isSimilar(left) || cur.getAmount() >= maxStack) continue;
+        ItemStack[] contents = inventory.getStorageContents();
+        for (int slot = 0; slot < contents.length && left.getAmount() > 0; slot++) {
+            ItemStack cur = contents[slot];
+            if (cur == null || cur.getType() != targetType) continue;
+            if (cur.getAmount() >= maxStack || !cur.isSimilar(left)) continue;
             int add = Math.min(maxStack - cur.getAmount(), left.getAmount());
             ItemStack merged = cur.clone();
             merged.setAmount(cur.getAmount() + add);
@@ -89,15 +120,15 @@ public final class VanillaInventoryEndpoint implements StorageEndpoint {
 
     @Override
     public @Nullable ItemStack insertIntoEmpty(ItemStack remaining) {
-        if (inventory == null || remaining == null || remaining.getType().isAir() || remaining.getAmount() <= 0) {
+        if (!isStillValid() || remaining == null || remaining.getType().isAir() || remaining.getAmount() <= 0) {
             return remaining;
         }
         if (!canAccept(remaining)) return remaining;
         ItemStack left = remaining.clone();
         int maxStack = Math.max(1, Math.min(inventory.getMaxStackSize(), left.getMaxStackSize()));
-        int size = inventory.getStorageContents().length;
-        for (int slot = 0; slot < size && left.getAmount() > 0; slot++) {
-            ItemStack cur = inventory.getItem(slot);
+        ItemStack[] contents = inventory.getStorageContents();
+        for (int slot = 0; slot < contents.length && left.getAmount() > 0; slot++) {
+            ItemStack cur = contents[slot];
             if (cur != null && !cur.getType().isAir()) continue;
             int place = Math.min(maxStack, left.getAmount());
             ItemStack placed = left.clone();
@@ -110,15 +141,16 @@ public final class VanillaInventoryEndpoint implements StorageEndpoint {
 
     @Override
     public int extract(ItemStack template, int requestedAmount, List<ItemStack> extractedOut) {
-        if (inventory == null || template == null || template.getType().isAir() || requestedAmount <= 0) {
+        if (!isStillValid() || template == null || template.getType().isAir() || requestedAmount <= 0) {
             return 0;
         }
+        Material targetType = template.getType();
         int remaining = requestedAmount;
         int extractedTotal = 0;
-        int size = inventory.getStorageContents().length;
-        for (int slot = size - 1; slot >= 0 && remaining > 0; slot--) {
-            ItemStack cur = inventory.getItem(slot);
-            if (cur == null || cur.getType().isAir() || cur.getAmount() <= 0) continue;
+        ItemStack[] contents = inventory.getStorageContents();
+        for (int slot = contents.length - 1; slot >= 0 && remaining > 0; slot--) {
+            ItemStack cur = contents[slot];
+            if (cur == null || cur.getType() != targetType || cur.getAmount() <= 0) continue;
             if (!cur.isSimilar(template)) continue;
             int take = Math.min(remaining, cur.getAmount());
             ItemStack taken = cur.clone();
