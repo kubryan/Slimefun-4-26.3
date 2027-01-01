@@ -367,6 +367,18 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
         }
 
         @Override
+        public int collectKeySnapshot(Map<StorageItemKey, Long> out) {
+            long stored = getStoredCount();
+            if (stored <= 0) return 0;
+            ItemStack tpl = getStoredTemplate();
+            if (tpl == null || tpl.getType().isAir()) return 0;
+            StorageItemKey key = StorageItemKey.of(tpl);
+            if (key == null) return 0;
+            out.merge(key, stored, Long::sum);
+            return 1;
+        }
+
+        @Override
         public @Nullable ItemStack insertIntoExisting(ItemStack remaining) {
             if (!matchesNonEmptyBulk(remaining)) return remaining;
             return pushSafe(remaining);
@@ -594,6 +606,18 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
             ItemStack tpl = getStoredTemplateKnownPositive();
             if (tpl == null || tpl.getType().isAir()) return;
             totals.merge(tpl.asOne(), stored, Long::sum);
+        }
+
+        @Override
+        public int collectKeySnapshot(Map<StorageItemKey, Long> out) {
+            long stored = getStoredCount();
+            if (stored <= 0L) return 0;
+            ItemStack tpl = getStoredTemplateKnownPositive();
+            if (tpl == null || tpl.getType().isAir()) return 0;
+            StorageItemKey key = StorageItemKey.of(tpl);
+            if (key == null) return 0;
+            out.merge(key, stored, Long::sum);
+            return 1;
         }
 
         @Override
@@ -866,6 +890,21 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
         }
 
         @Override
+        public int collectKeySnapshot(Map<StorageItemKey, Long> out) {
+            Object cache = getQuantumCache();
+            if (cache == null) return 0;
+            QuantumCacheReflect cr = QuantumCacheReflect.forClasses(quantumItem.getClass(), cache.getClass());
+            long stored = getStoredCount(cache, cr);
+            if (stored <= 0L) return 0;
+            ItemStack tpl = getStoredTemplate(cache, cr);
+            if (tpl == null || tpl.getType().isAir()) return 0;
+            StorageItemKey key = StorageItemKey.of(tpl);
+            if (key == null) return 0;
+            out.merge(key, stored, Long::sum);
+            return 1;
+        }
+
+        @Override
         public @Nullable ItemStack insertIntoExisting(ItemStack remaining) {
             if (!matchesNonEmptyBulk(remaining)) return remaining;
             return pushSafe(remaining, false);
@@ -1020,6 +1059,7 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
         private final SlimefunItem chestItem;
         private final BlockMenu menu;
         private final int[] slots;
+        private final Map<StorageItemKey, Integer> lastMatchedSlots = new java.util.HashMap<>();
 
         SlimefunChestEndpoint(Block block, SlimefunItem chestItem, BlockMenu menu, int[] slots) {
             this.block = block;
@@ -1060,6 +1100,87 @@ public final class SlimefunAddonStorageAdapter implements StorageContainerAdapte
                 if (s == null || s.getType().isAir() || s.getAmount() <= 0) continue;
                 totals.merge(s.asOne(), (long) s.getAmount(), Long::sum);
             }
+        }
+
+        @Override
+        public int collectKeySnapshot(Map<StorageItemKey, Long> out) {
+            int used = 0;
+            ItemStack lastMetaRaw = null;
+            StorageItemKey lastMetaKey = null;
+            for (int slot : slots) {
+                ItemStack s = menu.getItemInSlot(slot);
+                if (s == null) continue;
+                org.bukkit.Material mat = s.getType();
+                if (mat.isAir() || s.getAmount() <= 0) continue;
+                used++;
+                StorageItemKey key;
+                if (!s.hasItemMeta()) {
+                    key = StorageItemKey.ofPlain(mat);
+                } else if (lastMetaRaw != null && mat == lastMetaRaw.getType() && s.isSimilar(lastMetaRaw)) {
+                    key = lastMetaKey;
+                } else {
+                    key = StorageItemKey.of(s);
+                    if (key == null) continue;
+                    lastMetaRaw = s;
+                    lastMetaKey = key;
+                }
+                out.merge(key, (long) s.getAmount(), Long::sum);
+                lastMatchedSlots.put(key, slot);
+            }
+            return used;
+        }
+
+        @Override
+        public int extractByKey(StorageItemKey key, int requestedAmount, List<ItemStack> extractedOut) {
+            if (!isStillValid() || key == null || requestedAmount <= 0) return 0;
+            int remaining = requestedAmount;
+            int totalTaken = 0;
+
+            Integer hintSlot = lastMatchedSlots.get(key);
+            int checkedHintSlot = -1;
+            if (hintSlot != null) {
+                checkedHintSlot = hintSlot;
+                ItemStack cur = menu.getItemInSlot(hintSlot);
+                if (cur != null && cur.getAmount() > 0 && key.matches(cur)) {
+                    int take = Math.min(remaining, cur.getAmount());
+                    ItemStack piece = cur.clone();
+                    piece.setAmount(take);
+                    extractedOut.add(piece);
+                    menu.consumeItem(hintSlot, take);
+                    if (cur.getAmount() <= take) {
+                        lastMatchedSlots.remove(key);
+                    }
+                    remaining -= take;
+                    totalTaken += take;
+                    if (remaining <= 0) {
+                        return totalTaken;
+                    }
+                } else {
+                    lastMatchedSlots.remove(key);
+                }
+            }
+
+            int nextHintSlot = -1;
+            for (int i = slots.length - 1; i >= 0 && remaining > 0; i--) {
+                int slot = slots[i];
+                if (slot == checkedHintSlot) continue;
+                ItemStack cur = menu.getItemInSlot(slot);
+                if (cur == null || cur.getAmount() <= 0 || !key.matches(cur)) continue;
+                int take = Math.min(remaining, cur.getAmount());
+                ItemStack piece = cur.clone();
+                piece.setAmount(take);
+                extractedOut.add(piece);
+                menu.consumeItem(slot, take);
+                if (cur.getAmount() > take) {
+                    nextHintSlot = slot;
+                }
+                remaining -= take;
+                totalTaken += take;
+            }
+            if (nextHintSlot >= 0) {
+                lastMatchedSlots.put(key, nextHintSlot);
+            }
+            return totalTaken;
         }
 
         @Override

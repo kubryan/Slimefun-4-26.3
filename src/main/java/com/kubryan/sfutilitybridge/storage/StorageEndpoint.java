@@ -53,6 +53,33 @@ public interface StorageEndpoint {
     /** 彙整此端點內全部物品與精準 {@code long} 數量 */
     void collectItems(Map<ItemStack, Long> totals);
 
+    /**
+     * AE2 風格單趟快照：將此端點內容填入 {@code out}（使用不可變 {@link StorageItemKey} 減少拷貝）並同時回傳已使用格數。
+     */
+    default int collectKeySnapshot(Map<StorageItemKey, Long> out) {
+        Map<ItemStack, Long> raw = new java.util.LinkedHashMap<>();
+        collectItems(raw);
+        for (Map.Entry<ItemStack, Long> e : raw.entrySet()) {
+            long amt = e.getValue() != null ? e.getValue() : 0L;
+            if (amt <= 0L) continue;
+            StorageItemKey key = StorageItemKey.of(e.getKey());
+            if (key != null) {
+                out.merge(key, amt, Long::sum);
+            }
+        }
+        return usedSlots();
+    }
+
+    /**
+     * 以 {@link StorageItemKey} 提取物品（實作可搭配槽位提示做到 O(1) 直讀該格免複製整張背包陣列）。
+     */
+    default int extractByKey(StorageItemKey key, int requestedAmount, List<ItemStack> extractedOut) {
+        if (key == null || requestedAmount <= 0) {
+            return 0;
+        }
+        return extract(key.readOnlyTemplate(), requestedAmount, extractedOut);
+    }
+
     /** 是否為「尚未放入任何物品的空大桶」 */
     default boolean isEmptyBulk() {
         return false;

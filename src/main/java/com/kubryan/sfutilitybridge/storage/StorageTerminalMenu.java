@@ -58,7 +58,7 @@ public class StorageTerminalMenu extends BaseMenu {
     private long lastNetworkScanMs = 0L;
     private List<StorageNetworkManager.AggregatedItem> currentItems = List.of();
     private Map<ItemStack, List<StorageEndpoint>> itemEndpointIndex = Map.of();
-    private List<ItemStack> lockedOrderTemplates = null;
+    private List<StorageItemKey> lockedOrderKeys = null;
     private int totalPages = 1;
     private BukkitTask pendingSyncTask = null;
     private boolean menuClosed = false;
@@ -94,9 +94,7 @@ public class StorageTerminalMenu extends BaseMenu {
                     "&c你在此領地沒有容器存取權限。");
             return;
         }
-        currentNetwork = networkManager.scanNetwork(connectorBlock, viewer);
-        lastNetworkScanMs = System.currentTimeMillis();
-        if (currentNetwork == null) {
+        if (!networkManager.isConnectorAlive(connectorBlock)) {
             sendConfigMessage(plugin, viewer, "messages.storage-connector-lost",
                     "&c容器連接方塊已失效或所在區塊未加載，無法開啟終端。");
             return;
@@ -111,11 +109,22 @@ public class StorageTerminalMenu extends BaseMenu {
     }
 
     private void renderFromCurrentNetwork(boolean forceRescanNetwork) {
-        if (forceRescanNetwork || currentNetwork == null) {
-            currentNetwork = networkManager.scanNetwork(connectorBlock, viewer);
-            lastNetworkScanMs = System.currentTimeMillis();
-        }
-        if (currentNetwork == null) {
+        StorageNetworkManager.SortMode sortMode = networkManager.getSortMode(viewer);
+        StorageNetworkManager.WithdrawMode withdrawMode = networkManager.getWithdrawMode(viewer);
+        StorageNetworkManager.CategoryFilter activeCategory = networkManager.getCategoryFilter(viewer);
+
+        boolean hasLockedOrder = lockedOrderKeys != null;
+        StorageNetworkManager.CachedTerminalView view = networkManager.resolveTerminalView(
+                connectorBlock,
+                viewer,
+                searchQuery,
+                sortMode,
+                activeCategory,
+                hasLockedOrder,
+                forceRescanNetwork,
+                forceRescanNetwork
+        );
+        if (view == null) {
             cancelPendingSync();
             viewer.closeInventory();
             sendConfigMessage(plugin, viewer, "messages.storage-connector-lost",
@@ -123,30 +132,24 @@ public class StorageTerminalMenu extends BaseMenu {
             return;
         }
 
-        StorageNetworkManager.SortMode sortMode = networkManager.getSortMode(viewer);
-        StorageNetworkManager.WithdrawMode withdrawMode = networkManager.getWithdrawMode(viewer);
-        StorageNetworkManager.CategoryFilter activeCategory = networkManager.getCategoryFilter(viewer);
+        currentNetwork = view.network();
+        lastNetworkScanMs = System.currentTimeMillis();
+        Map<StorageNetworkManager.CategoryFilter, Integer> categoryCounts = view.categoryCounts();
+        List<StorageNetworkManager.AggregatedItem> freshItems = view.filteredItems();
+        itemEndpointIndex = view.itemEndpointIndex();
 
-        boolean hasLockedOrder = lockedOrderTemplates != null;
-        StorageNetworkManager.TerminalAggregation agg = networkManager.aggregateForTerminal(
-                currentNetwork, searchQuery, sortMode, activeCategory, hasLockedOrder
-        );
-        Map<StorageNetworkManager.CategoryFilter, Integer> categoryCounts = agg.categoryCounts();
-        List<StorageNetworkManager.AggregatedItem> freshItems = agg.filteredItems();
-        itemEndpointIndex = agg.itemEndpointIndex();
-
-        // 開啟期間鎖定格位順序：僅於初次開啟、手動點擊刷新／切換排序／切換分類／搜尋時重算序列（O(N) 雜湊匹配）
+        // 開啟期間鎖定格位順序：以不可變 StorageItemKey 進行 O(N) 雜湊對應（免重複 clone ItemStack）
         if (!hasLockedOrder) {
-            lockedOrderTemplates = new ArrayList<>(freshItems.size());
+            lockedOrderKeys = new ArrayList<>(freshItems.size());
             for (StorageNetworkManager.AggregatedItem item : freshItems) {
-                lockedOrderTemplates.add(item.template().asOne());
+                lockedOrderKeys.add(item.resolvedKey());
             }
             currentItems = new ArrayList<>(freshItems);
         } else {
             currentItems = StorageNetworkManager.applyLockedDisplayOrderByKey(
-                    lockedOrderTemplates,
+                    lockedOrderKeys,
                     freshItems,
-                    StorageNetworkManager.AggregatedItem::template
+                    StorageNetworkManager.AggregatedItem::resolvedKey
             );
         }
 
@@ -364,9 +367,8 @@ public class StorageTerminalMenu extends BaseMenu {
             return;
         }
 
-        // 每次操作前驗證連接方塊與領地權限（使用短 TTL 拓撲快取，避免高頻點擊每次整網 BFS）
-        boolean forceRescan = "refresh".equals(action);
-        if (!validateNetworkAlive(forceRescan)) {
+        // 每次操作前驗證連接方塊與領地權限（由共享快取承接，僅於手動刷新時強制重掃全網）
+        if (!validateNetworkAlive(false)) {
             return;
         }
 
@@ -376,7 +378,7 @@ public class StorageTerminalMenu extends BaseMenu {
                         StorageNetworkManager.CategoryFilter.valueOf(action.substring("category:".length()));
                 if (next != networkManager.getCategoryFilter(viewer)) {
                     networkManager.setCategoryFilter(viewer, next);
-                    lockedOrderTemplates = null;
+                    lockedOrderKeys = null;
                     page = 0;
                     playClickSound(viewer);
                     refresh();
@@ -417,9 +419,10 @@ public class StorageTerminalMenu extends BaseMenu {
             }
 
             int actualRequest = Math.min(requested, availableSpace);
-            List<ItemStack> extracted = networkManager.extractItems(
+            StorageItemKey key = entry.resolvedKey();
+            List<ItemStack> extracted = networkManager.extractItemsByKey(
                     currentNetwork,
-                    entry.template(),
+                    key,
                     actualRequest,
                     itemEndpointIndex.get(entry.template())
             );
@@ -482,7 +485,7 @@ public class StorageTerminalMenu extends BaseMenu {
             }
             case "sort" -> {
                 networkManager.cycleSortMode(viewer);
-                lockedOrderTemplates = null;
+                lockedOrderKeys = null;
                 playClickSound(viewer);
                 refresh();
             }
@@ -520,13 +523,13 @@ public class StorageTerminalMenu extends BaseMenu {
                 refresh();
             }
             case "refresh" -> {
-                lockedOrderTemplates = null;
+                lockedOrderKeys = null;
                 playClickSound(viewer);
-                refresh(false);
+                refresh(true);
             }
             case "clear_search" -> {
                 searchQuery = "";
-                lockedOrderTemplates = null;
+                lockedOrderKeys = null;
                 page = 0;
                 playClickSound(viewer);
                 refresh();
@@ -555,12 +558,13 @@ public class StorageTerminalMenu extends BaseMenu {
         if (click == ClickType.RIGHT && clicked.getAmount() > 1) {
             ItemStack one = clicked.clone();
             one.setAmount(1);
+            StorageItemKey oneKey = StorageItemKey.of(one);
             ItemStack leftover = networkManager.insertItem(currentNetwork, one);
             if (leftover == null) {
                 clicked.setAmount(clicked.getAmount() - 1);
                 viewer.getInventory().setItem(slot, clicked);
                 playClickSound(viewer);
-                applyIncrementalDepositOrRefresh(one, 1);
+                applyIncrementalDepositOrRefresh(oneKey, 1);
             } else {
                 playErrorSound(viewer);
                 sendConfigMessage(plugin, viewer, "messages.storage-network-full",
@@ -570,7 +574,7 @@ public class StorageTerminalMenu extends BaseMenu {
         }
 
         int originalAmount = clicked.getAmount();
-        ItemStack depositedKey = clicked.asOne();
+        StorageItemKey depositedKey = StorageItemKey.of(clicked);
         ItemStack leftover = networkManager.insertItem(currentNetwork, clicked);
         int leftoverAmount = (leftover == null) ? 0 : leftover.getAmount();
         int moved = originalAmount - leftoverAmount;
@@ -591,13 +595,17 @@ public class StorageTerminalMenu extends BaseMenu {
         cancelPendingSync();
     }
 
-    private void applyIncrementalDepositOrRefresh(ItemStack depositedKey, int moved) {
+    private void applyIncrementalDepositOrRefresh(StorageItemKey depositedKey, int moved) {
+        if (depositedKey == null) {
+            refresh(false);
+            return;
+        }
         int start = page * PAGE_SIZE;
         int end = start + PAGE_SIZE;
         StorageNetworkManager.WithdrawMode withdrawMode = networkManager.getWithdrawMode(viewer);
         for (int i = 0; i < currentItems.size(); i++) {
             StorageNetworkManager.AggregatedItem entry = currentItems.get(i);
-            if (entry != null && entry.template().equals(depositedKey)) {
+            if (entry != null && depositedKey.equals(entry.resolvedKey())) {
                 StorageNetworkManager.AggregatedItem updated = entry.withAmount(entry.totalAmount() + moved);
                 currentItems.set(i, updated);
                 if (i >= start && i < end) {
@@ -671,7 +679,7 @@ public class StorageTerminalMenu extends BaseMenu {
                 || currentNetwork == null
                 || (now - lastNetworkScanMs) >= NETWORK_RESCAN_TTL_MS
                 || !networkManager.areEndpointChunksLoaded(currentNetwork)) {
-            currentNetwork = networkManager.scanNetwork(connectorBlock, viewer);
+            currentNetwork = networkManager.resolveActiveNetworkForPlayer(connectorBlock, viewer, forceRescan);
             lastNetworkScanMs = now;
             if (currentNetwork == null) {
                 cancelPendingSync();

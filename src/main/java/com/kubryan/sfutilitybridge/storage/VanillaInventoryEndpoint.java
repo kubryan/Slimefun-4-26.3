@@ -10,6 +10,7 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -20,6 +21,8 @@ public final class VanillaInventoryEndpoint implements StorageEndpoint {
 
     private final Inventory inventory;
     private final @Nullable Block sourceBlock;
+    /** AE2 風格槽位提示快取：記錄每種物品最近命中的容器格位，實現 O(1) 直讀該格、免每次複製整張 54 格陣列 */
+    private final Map<StorageItemKey, Integer> lastMatchedSlots = new HashMap<>();
 
     public VanillaInventoryEndpoint(Inventory inventory) {
         this(inventory, null);
@@ -93,6 +96,102 @@ public final class VanillaInventoryEndpoint implements StorageEndpoint {
             if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) continue;
             totals.merge(stack.asOne(), (long) stack.getAmount(), Long::sum);
         }
+    }
+
+    @Override
+    public int collectKeySnapshot(Map<StorageItemKey, Long> out) {
+        if (inventory == null) return 0;
+        int used = 0;
+        ItemStack lastMetaRaw = null;
+        StorageItemKey lastMetaKey = null;
+        ItemStack[] contents = inventory.getStorageContents();
+        for (int slot = 0; slot < contents.length; slot++) {
+            ItemStack stack = contents[slot];
+            if (stack == null) continue;
+            Material mat = stack.getType();
+            if (mat.isAir() || stack.getAmount() <= 0) continue;
+            used++;
+            StorageItemKey key;
+            if (!stack.hasItemMeta()) {
+                key = StorageItemKey.ofPlain(mat);
+            } else if (lastMetaRaw != null && mat == lastMetaRaw.getType() && stack.isSimilar(lastMetaRaw)) {
+                key = lastMetaKey;
+            } else {
+                key = StorageItemKey.of(stack);
+                if (key == null) continue;
+                lastMetaRaw = stack;
+                lastMetaKey = key;
+            }
+            out.merge(key, (long) stack.getAmount(), Long::sum);
+            // 由前往後覆寫，天然讓最後一個同類槽位成為槽位提示（與由後往前提取順序一致）
+            lastMatchedSlots.put(key, slot);
+        }
+        return used;
+    }
+
+    @Override
+    public int extractByKey(StorageItemKey key, int requestedAmount, List<ItemStack> extractedOut) {
+        if (!isStillValid() || key == null || requestedAmount <= 0) {
+            return 0;
+        }
+        int remaining = requestedAmount;
+        int extractedTotal = 0;
+
+        // 1. O(1) 槽位提示快路徑：直讀最近命中的單一槽位，避免複製整張 54 格陣列
+        Integer hintSlot = lastMatchedSlots.get(key);
+        int checkedHintSlot = -1;
+        if (hintSlot != null && hintSlot >= 0 && hintSlot < inventory.getSize()) {
+            checkedHintSlot = hintSlot;
+            ItemStack cur = inventory.getItem(hintSlot);
+            if (cur != null && cur.getAmount() > 0 && key.matches(cur)) {
+                int take = Math.min(remaining, cur.getAmount());
+                ItemStack taken = cur.clone();
+                taken.setAmount(take);
+                extractedOut.add(taken);
+                int left = cur.getAmount() - take;
+                if (left <= 0) {
+                    inventory.setItem(hintSlot, null);
+                    lastMatchedSlots.remove(key);
+                } else {
+                    cur.setAmount(left);
+                    inventory.setItem(hintSlot, cur);
+                }
+                remaining -= take;
+                extractedTotal += take;
+                if (remaining <= 0) {
+                    return extractedTotal;
+                }
+            } else {
+                lastMatchedSlots.remove(key);
+            }
+        }
+
+        // 2. 提示槽不足或未命中時，由後往前掃描其餘槽位並更新槽位提示
+        ItemStack[] contents = inventory.getStorageContents();
+        int nextHintSlot = -1;
+        for (int slot = contents.length - 1; slot >= 0 && remaining > 0; slot--) {
+            if (slot == checkedHintSlot) continue;
+            ItemStack cur = contents[slot];
+            if (cur == null || cur.getAmount() <= 0 || !key.matches(cur)) continue;
+            int take = Math.min(remaining, cur.getAmount());
+            ItemStack taken = cur.clone();
+            taken.setAmount(take);
+            extractedOut.add(taken);
+            int left = cur.getAmount() - take;
+            if (left <= 0) {
+                inventory.setItem(slot, null);
+            } else {
+                cur.setAmount(left);
+                inventory.setItem(slot, cur);
+                nextHintSlot = slot;
+            }
+            remaining -= take;
+            extractedTotal += take;
+        }
+        if (nextHintSlot >= 0) {
+            lastMatchedSlots.put(key, nextHintSlot);
+        }
+        return extractedTotal;
     }
 
     @Override

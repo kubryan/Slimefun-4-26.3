@@ -170,4 +170,52 @@ final class StorageTerminalPerformanceTest {
         assertEquals(11, StorageNetworkManager.computeActualBatchCrafts(
                 16, torchPerCraft, torchGrid, Map.of("COAL", 15, "STICK", 10)));
     }
+
+    @Test
+    void storageKeyCounterAppliesPerContainerDeltaAndDirectAdjustmentsAccurately() {
+        StorageKeyCounter<String, FakeEndpoint> counter = new StorageKeyCounter<>();
+        FakeEndpoint chestA = new FakeEndpoint("chest-A", false, 0);
+        FakeEndpoint chestB = new FakeEndpoint("chest-B", false, 0);
+        FakeEndpoint barrelC = new FakeEndpoint("barrel-C", true, 0);
+
+        // 1. 初次各容器快照匯入（模擬 AE2 InventoryCache 初次同步）
+        assertTrue(counter.applyEndpointDiff(chestA, Map.of("IRON", 64L, "COAL", 32L)));
+        assertTrue(counter.applyEndpointDiff(chestB, Map.of("IRON", 128L, "DIAMOND", 10L)));
+        assertTrue(counter.applyEndpointDiff(barrelC, Map.of("COBBLESTONE", 50_000L)));
+
+        assertEquals(192L, counter.getAmount("IRON"));
+        assertEquals(32L, counter.getAmount("COAL"));
+        assertEquals(10L, counter.getAmount("DIAMOND"));
+        assertEquals(50_000L, counter.getAmount("COBBLESTONE"));
+        assertEquals(List.of(chestA, chestB), counter.getEndpointsForKey("IRON"));
+        assertEquals(List.of(barrelC), counter.getEndpointsForKey("COBBLESTONE"));
+
+        long verBeforeNoOp = counter.version();
+        // 無變動容器重送相同快照 -> 必須回傳 false 且不升版號
+        assertFalse(counter.applyEndpointDiff(chestA, Map.of("IRON", 64L, "COAL", 32L)));
+        assertEquals(verBeforeNoOp, counter.version());
+
+        // 2. 模擬漏斗僅動到 chestA：只重算 chestA 差值，完全不動 chestB 與 barrelC
+        assertTrue(counter.applyEndpointDiff(chestA, Map.of("IRON", 40L, "GOLD", 16L)));
+        assertEquals(168L, counter.getAmount("IRON")); // 192 - 24
+        assertEquals(0L, counter.getAmount("COAL"));   // chestA 拿空後自總表移除
+        assertNull(counter.getEndpointsForKey("COAL"));
+        assertEquals(16L, counter.getAmount("GOLD"));
+        assertEquals(List.of(chestA), counter.getEndpointsForKey("GOLD"));
+
+        // 3. 模擬無線終端直接從 barrelC 取走 64 鵝卵石、又存入 32 鐵錠進 chestB
+        counter.applyDirectDelta(barrelC, "COBBLESTONE", -64L);
+        counter.applyDirectDelta(chestB, "IRON", 32L);
+        assertEquals(49_936L, counter.getAmount("COBBLESTONE"));
+        assertEquals(200L, counter.getAmount("IRON"));
+        assertEquals(49_936L, counter.getEndpointSnapshot(barrelC).get("COBBLESTONE"));
+        assertEquals(160L, counter.getEndpointSnapshot(chestB).get("IRON"));
+
+        // 4. 模擬 chestB 被破壞（脫離網路）：自動扣除 chestB 餘量與索引成員
+        assertTrue(counter.retainOnlyEndpoints(java.util.Set.of(chestA, barrelC)));
+        assertEquals(40L, counter.getAmount("IRON"));
+        assertEquals(0L, counter.getAmount("DIAMOND"));
+        assertEquals(List.of(chestA), counter.getEndpointsForKey("IRON"));
+        assertNull(counter.getEndpointsForKey("DIAMOND"));
+    }
 }

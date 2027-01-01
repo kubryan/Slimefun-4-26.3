@@ -53,7 +53,7 @@ public final class MaterialPlannerManager {
     private final NamespacedKey pinnedPlanIdKey;
     private final NamespacedKey webCartKey;
     private final Map<UUID, CachedProgress> hudProgressCache = new ConcurrentHashMap<>();
-
+z
     private boolean featureEnabled;
     private String webBaseUrl = "";
     private boolean startupDriftChecked;
@@ -377,15 +377,13 @@ public final class MaterialPlannerManager {
         if (player != null && storageMgr != null && storageMgr.isEnabled()) {
             network = storageMgr.resolvePlayerWirelessNetwork(player);
             if (network != null) {
-                Map<ItemStack, Long> rawTotals = new LinkedHashMap<>();
-                for (StorageEndpoint ep : network.endpoints()) {
-                    ep.collectItems(rawTotals);
-                }
-                for (Map.Entry<ItemStack, Long> entry : rawTotals.entrySet()) {
-                    ItemStack st = entry.getKey();
+                Map<com.kubryan.sfutilitybridge.storage.StorageItemKey, Long> keyTotals =
+                        storageMgr.snapshotKeyTotals(network);
+                for (Map.Entry<com.kubryan.sfutilitybridge.storage.StorageItemKey, Long> entry : keyTotals.entrySet()) {
+                    com.kubryan.sfutilitybridge.storage.StorageItemKey itemKey = entry.getKey();
                     long amt = entry.getValue() != null ? entry.getValue() : 0L;
-                    if (st == null || amt <= 0L) continue;
-                    MaterialKey key = MaterialKey.fromItemStack(st);
+                    if (itemKey == null || amt <= 0L) continue;
+                    MaterialKey key = MaterialKey.fromItemStack(itemKey.readOnlyTemplate());
                     if (key != null) {
                         storage.merge(key, amt, Long::sum);
                     }
@@ -443,26 +441,14 @@ public final class MaterialPlannerManager {
         }
 
         Map<MaterialKey, Long> backpackWorking = new HashMap<>(RecipeCalculator.scanPlayerInventory(player));
-        Map<ItemStack, Long> rawStorage = new LinkedHashMap<>();
-        Map<ItemStack, List<StorageEndpoint>> endpointIndex = new HashMap<>();
-        Map<ItemStack, Long> epTemp = new LinkedHashMap<>();
-        for (StorageEndpoint ep : network.endpoints()) {
-            epTemp.clear();
-            ep.collectItems(epTemp);
-            for (Map.Entry<ItemStack, Long> entry : epTemp.entrySet()) {
-                long amt = entry.getValue() != null ? entry.getValue() : 0L;
-                if (amt <= 0L) continue;
-                rawStorage.merge(entry.getKey(), amt, Long::sum);
-                endpointIndex.computeIfAbsent(entry.getKey(), k -> new ArrayList<>(2)).add(ep);
-            }
-        }
-        // 建立 MaterialKey -> 可提取真實範本清單
-        Map<MaterialKey, List<ItemStack>> templatesByKey = new HashMap<>();
-        for (Map.Entry<ItemStack, Long> e : rawStorage.entrySet()) {
+        Map<com.kubryan.sfutilitybridge.storage.StorageItemKey, Long> keyStorage = storageMgr.snapshotKeyTotals(network);
+        // 建立 MaterialKey -> 可提取真實 StorageItemKey 清單（直接從共享快取取得，零箱子掃描）
+        Map<MaterialKey, List<com.kubryan.sfutilitybridge.storage.StorageItemKey>> keysByMaterial = new HashMap<>();
+        for (Map.Entry<com.kubryan.sfutilitybridge.storage.StorageItemKey, Long> e : keyStorage.entrySet()) {
             if (e.getKey() == null || e.getValue() == null || e.getValue() <= 0L) continue;
-            MaterialKey mk = MaterialKey.fromItemStack(e.getKey());
+            MaterialKey mk = MaterialKey.fromItemStack(e.getKey().readOnlyTemplate());
             if (mk != null) {
-                templatesByKey.computeIfAbsent(mk, k -> new ArrayList<>()).add(e.getKey());
+                keysByMaterial.computeIfAbsent(mk, k -> new ArrayList<>()).add(e.getKey());
             }
         }
 
@@ -486,12 +472,12 @@ public final class MaterialPlannerManager {
             int pulledForThisLine = 0;
             for (MaterialKey candidateKey : lookupKeys) {
                 if (need <= 0L) break;
-                List<ItemStack> templates = templatesByKey.get(candidateKey);
-                if (templates == null || templates.isEmpty()) continue;
+                List<com.kubryan.sfutilitybridge.storage.StorageItemKey> storageKeys = keysByMaterial.get(candidateKey);
+                if (storageKeys == null || storageKeys.isEmpty()) continue;
 
-                for (ItemStack tpl : templates) {
+                for (com.kubryan.sfutilitybridge.storage.StorageItemKey sk : storageKeys) {
                     if (need <= 0L) break;
-                    int freeCap = computeBackpackFreeSpaceFor(player.getInventory(), tpl);
+                    int freeCap = computeBackpackFreeSpaceFor(player.getInventory(), sk.readOnlyTemplate());
                     if (freeCap <= 0) {
                         bagFull = true;
                         break;
@@ -499,7 +485,7 @@ public final class MaterialPlannerManager {
                     int want = (int) Math.min(need, freeCap);
                     if (want <= 0) continue;
 
-                    List<ItemStack> extracted = storageMgr.extractItems(network, tpl, want, endpointIndex.get(tpl));
+                    List<ItemStack> extracted = storageMgr.extractItemsByKey(network, sk, want, null);
                     for (ItemStack stack : extracted) {
                         if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) continue;
                         int before = stack.getAmount();

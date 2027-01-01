@@ -58,6 +58,11 @@ public class StorageNetworkManager {
     private final Map<UUID, SortMode> playerSortModes = new ConcurrentHashMap<>();
     private final Map<UUID, WithdrawMode> playerWithdrawModes = new ConcurrentHashMap<>();
     private final Map<UUID, CategoryFilter> playerCategoryFilters = new ConcurrentHashMap<>();
+    /** AE2 風格網路級共享快取（主執行緒存取，以容器連接方塊座標為鍵） */
+    private final Map<String, SharedStorageNetworkCache> sharedCaches = new HashMap<>();
+    /** 反向索引：任一網路內方塊座標（含線纜與雙箱左右兩半） → 所屬共享快取集合 */
+    private final Map<String, Set<SharedStorageNetworkCache>> blockToCaches = new HashMap<>();
+    private long lastIdleEvictMs = 0L;
 
     private final NamespacedKey wirelessWorldKey;
     private final NamespacedKey wirelessXKey;
@@ -187,11 +192,41 @@ public class StorageNetworkManager {
             ItemStack template,
             long totalAmount,
             String displayName,
-            String searchText
+            String searchText,
+            @Nullable StorageItemKey itemKey
     ) {
-        public AggregatedItem withAmount(long newAmount) {
-            return new AggregatedItem(template, newAmount, displayName, searchText);
+        public AggregatedItem(ItemStack template, long totalAmount, String displayName, String searchText) {
+            this(template, totalAmount, displayName, searchText, null);
         }
+
+        public AggregatedItem withAmount(long newAmount) {
+            return new AggregatedItem(template, newAmount, displayName, searchText, itemKey);
+        }
+
+        public StorageItemKey resolvedKey() {
+            return itemKey != null ? itemKey : StorageItemKey.of(template);
+        }
+    }
+
+    /** 單一掃描容器項目（供共享拓撲快取建立端點與去重鍵使用） */
+    record ScannedContainer(String canonicalKey, Block sourceBlock, StorageEndpoint endpoint) {
+    }
+
+    /** 網路拓撲 BFS 掃描結果 */
+    record TopologyScanResult(List<ScannedContainer> containers, Set<String> topologyBlockKeys, int containerCount) {
+    }
+
+    /**
+     * AE2 風格終端共享視圖：優先直接由 {@link SharedStorageNetworkCache} 之 {@link StorageKeyCounter} 建構，
+     * 避免每次開窗或刷新重掃全部箱子。
+     */
+    public record CachedTerminalView(
+            StorageNetwork network,
+            @Nullable SharedStorageNetworkCache sharedCache,
+            List<AggregatedItem> filteredItems,
+            Map<CategoryFilter, Integer> categoryCounts,
+            Map<ItemStack, List<StorageEndpoint>> itemEndpointIndex
+    ) {
     }
 
     /**
@@ -224,6 +259,9 @@ public class StorageNetworkManager {
         registerAdapter(vanillaAdapter);
         registerAdapter(slimefunAddonAdapter);
         reload();
+        if (plugin != null && Bukkit.getServer() != null && Bukkit.getPluginManager() != null) {
+            Bukkit.getPluginManager().registerEvents(new StorageDirtyEventListener(plugin, this), plugin);
+        }
     }
 
     public void reload() {
@@ -238,6 +276,317 @@ public class StorageNetworkManager {
         if (slimefunAddonAdapter != null) {
             slimefunAddonAdapter.reload();
         }
+        clearSharedCaches();
+    }
+
+    boolean hasActiveSharedCaches() {
+        return !sharedCaches.isEmpty();
+    }
+
+    public void clearSharedCaches() {
+        sharedCaches.clear();
+        blockToCaches.clear();
+    }
+
+    void markContainerBlockDirty(@Nullable Location loc) {
+        if (loc == null || loc.getWorld() == null || blockToCaches.isEmpty()) {
+            return;
+        }
+        String bKey = locationBlockKey(loc);
+        Set<SharedStorageNetworkCache> caches = blockToCaches.get(bKey);
+        if (caches == null || caches.isEmpty()) {
+            return;
+        }
+        for (SharedStorageNetworkCache cache : caches) {
+            cache.markBlockDirty(bKey);
+        }
+    }
+
+    void onWorldBlockChanged(@Nullable Block block, boolean checkNeighbors) {
+        if (block == null || block.getWorld() == null || blockToCaches.isEmpty()) {
+            return;
+        }
+        markTopologyDirtyForBlockKey(blockKey(block));
+        if (checkNeighbors) {
+            for (BlockFace face : CARDINAL_FACES) {
+                Block neighbor = block.getRelative(face);
+                markTopologyDirtyForBlockKey(blockKey(neighbor));
+            }
+        }
+    }
+
+    private void markTopologyDirtyForBlockKey(String bKey) {
+        Set<SharedStorageNetworkCache> caches = blockToCaches.get(bKey);
+        if (caches == null || caches.isEmpty()) {
+            return;
+        }
+        for (SharedStorageNetworkCache cache : caches) {
+            cache.markTopologyDirty();
+        }
+    }
+
+    void onChunkUnloaded(String worldName, int chunkX, int chunkZ) {
+        if (sharedCaches.isEmpty()) {
+            return;
+        }
+        for (SharedStorageNetworkCache cache : sharedCaches.values()) {
+            if (cache.tracksChunk(worldName, chunkX, chunkZ)) {
+                cache.markTopologyDirty();
+            }
+        }
+    }
+
+    void updateReverseBlockIndex(
+            SharedStorageNetworkCache cache,
+            Set<String> oldKeys,
+            Set<String> newKeys
+    ) {
+        for (String oldKey : oldKeys) {
+            if (newKeys.contains(oldKey)) continue;
+            Set<SharedStorageNetworkCache> set = blockToCaches.get(oldKey);
+            if (set != null) {
+                set.remove(cache);
+                if (set.isEmpty()) {
+                    blockToCaches.remove(oldKey);
+                }
+            }
+        }
+        for (String newKey : newKeys) {
+            blockToCaches.computeIfAbsent(newKey, k -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>(2)))
+                    .add(cache);
+        }
+    }
+
+    private void evictIdleSharedCachesIfNeeded(long now) {
+        if (sharedCaches.isEmpty() || (now - lastIdleEvictMs) < 15_000L) {
+            return;
+        }
+        lastIdleEvictMs = now;
+        List<String> expiredKeys = null;
+        for (Map.Entry<String, SharedStorageNetworkCache> e : sharedCaches.entrySet()) {
+            if ((now - e.getValue().lastAccessedMs()) >= SharedStorageNetworkCache.IDLE_EVICT_MS) {
+                if (expiredKeys == null) expiredKeys = new ArrayList<>();
+                expiredKeys.add(e.getKey());
+            }
+        }
+        if (expiredKeys == null) {
+            return;
+        }
+        for (String key : expiredKeys) {
+            SharedStorageNetworkCache removed = sharedCaches.remove(key);
+            if (removed != null) {
+                updateReverseBlockIndex(removed, removed.topologyBlockKeys(), Set.of());
+            }
+        }
+    }
+
+    /**
+     * 供終端每次熱點擊驗證使用的 AE2 共享網路解析：
+     * 僅於拓撲髒掉、保底週期到期或顯式強制重掃時才重跑 BFS，平時為 O(1) 領地＋連接方塊存活檢查。
+     */
+    public @Nullable StorageNetwork resolveActiveNetworkForPlayer(
+            Block connectorBlock,
+            Player viewer,
+            boolean forceTopology
+    ) {
+        if (viewer == null || !canAccessLocation(viewer, connectorBlock.getLocation())) {
+            return null;
+        }
+        if (!isConnectorAlive(connectorBlock)) {
+            return null;
+        }
+        SharedStorageNetworkCache cache = getOrSyncSharedCache(connectorBlock, forceTopology, false);
+        if (cache == null) {
+            return null;
+        }
+        if (cache.hasFullAccess(this, viewer, System.currentTimeMillis())) {
+            return cache.networkView();
+        }
+        return scanNetwork(connectorBlock, viewer);
+    }
+
+    /**
+     * 取得或同步指定連接方塊之 AE2 風格共享快取（若連接方塊已失效則回傳 {@code null}）。
+     */
+    @Nullable SharedStorageNetworkCache getOrSyncSharedCache(
+            Block connectorBlock,
+            boolean forceTopology,
+            boolean forceFullProbe
+    ) {
+        if (!isConnectorAlive(connectorBlock)) {
+            return null;
+        }
+        long now = System.currentTimeMillis();
+        evictIdleSharedCachesIfNeeded(now);
+        String cKey = blockKey(connectorBlock);
+        SharedStorageNetworkCache cache = sharedCaches.get(cKey);
+        if (cache == null) {
+            cache = new SharedStorageNetworkCache(cKey, connectorBlock);
+            sharedCaches.put(cKey, cache);
+        }
+        if (!cache.sync(this, forceTopology, forceFullProbe)) {
+            sharedCaches.remove(cKey);
+            updateReverseBlockIndex(cache, cache.topologyBlockKeys(), Set.of());
+            return null;
+        }
+        return cache;
+    }
+
+    /**
+     * 終端專用 AE2 風格共享視圖解析：
+     * <ul>
+     *     <li>優先重用網路級共享 {@link SharedStorageNetworkCache}，僅重讀事件標髒或到期容器並套用 Delta。</li>
+     *     <li>若網路橫跨領地邊界且玩家對部分容器無權限，自動降級回玩家專屬掃描以維持零越權。</li>
+     * </ul>
+     */
+    public @Nullable CachedTerminalView resolveTerminalView(
+            Block connectorBlock,
+            Player viewer,
+            String searchQuery,
+            SortMode sortMode,
+            CategoryFilter activeCategory,
+            boolean skipSort,
+            boolean forceTopology,
+            boolean forceFullProbe
+    ) {
+        if (viewer == null || !canAccessLocation(viewer, connectorBlock.getLocation())) {
+            return null;
+        }
+        SharedStorageNetworkCache cache = getOrSyncSharedCache(connectorBlock, forceTopology, forceFullProbe);
+        if (cache == null) {
+            return null;
+        }
+        long now = System.currentTimeMillis();
+        if (!cache.hasFullAccess(this, viewer, now)) {
+            // 跨領地邊界降級路徑：維持逐格領地權限過濾
+            StorageNetwork personalNet = scanNetwork(connectorBlock, viewer);
+            if (personalNet == null) {
+                return null;
+            }
+            TerminalAggregation agg = aggregateForTerminal(personalNet, searchQuery, sortMode, activeCategory, skipSort);
+            return new CachedTerminalView(personalNet, null, agg.filteredItems(), agg.categoryCounts(), agg.itemEndpointIndex());
+        }
+
+        CategoryFilter effectiveFilter = (activeCategory == null) ? CategoryFilter.ALL : activeCategory;
+        String normalizedQuery = (searchQuery == null) ? "" : searchQuery.trim().toLowerCase(Locale.ROOT);
+        boolean hasQuery = !normalizedQuery.isEmpty();
+        boolean needsSort = !skipSort && sortMode != null && sortMode != SortMode.NONE;
+
+        Map<CategoryFilter, Integer> counts = new java.util.EnumMap<>(CategoryFilter.class);
+        for (CategoryFilter f : CategoryFilter.values()) {
+            counts.put(f, 0);
+        }
+
+        List<AggregatedItem> filtered = new ArrayList<>(cache.keyCounter.keyCount());
+        int[] counters = new int[5]; // 0=ALL, 1=VANILLA_BLOCKS, 2=SLIMEFUN, 3=EQUIPMENT, 4=FOOD
+
+        cache.keyCounter.forEachTotal((key, amount) -> {
+            if (hasQuery && !key.searchText().contains(normalizedQuery)) {
+                return;
+            }
+            int mask = key.categoryMask();
+            counters[0]++;
+            if ((mask & StorageItemKey.BIT_VANILLA_BLOCK) != 0) counters[1]++;
+            if ((mask & StorageItemKey.BIT_SLIMEFUN) != 0) counters[2]++;
+            if ((mask & StorageItemKey.BIT_EQUIPMENT) != 0) counters[3]++;
+            if ((mask & StorageItemKey.BIT_FOOD) != 0) counters[4]++;
+
+            if (key.matchesCategory(effectiveFilter)) {
+                String disp = (hasQuery || needsSort) ? key.displayName() : "";
+                String search = hasQuery ? key.searchText() : "";
+                filtered.add(new AggregatedItem(key.readOnlyTemplate(), amount, disp, search, key));
+            }
+        });
+
+        counts.put(CategoryFilter.ALL, counters[0]);
+        counts.put(CategoryFilter.VANILLA_BLOCKS, counters[1]);
+        counts.put(CategoryFilter.SLIMEFUN, counters[2]);
+        counts.put(CategoryFilter.EQUIPMENT, counters[3]);
+        counts.put(CategoryFilter.FOOD, counters[4]);
+
+        if (needsSort) {
+            Comparator<AggregatedItem> comparator = switch (sortMode) {
+                case COUNT_DESC -> Comparator.comparingLong(AggregatedItem::totalAmount).reversed()
+                        .thenComparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER);
+                case COUNT_ASC -> Comparator.comparingLong(AggregatedItem::totalAmount)
+                        .thenComparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER);
+                case NAME_ASC -> Comparator.comparing(AggregatedItem::displayName, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(Comparator.comparingLong(AggregatedItem::totalAmount).reversed());
+                case NONE -> null;
+            };
+            if (comparator != null) {
+                filtered.sort(comparator);
+            }
+        }
+
+        return new CachedTerminalView(cache.networkView(), cache, filtered, counts, Map.of());
+    }
+
+    /**
+     * 供共享快取使用的純拓撲 BFS 掃描（記錄所有連線方塊鍵，方便方塊放置／破壞事件精準標髒）。
+     */
+    @Nullable TopologyScanResult scanTopologyForSharedCache(Block connectorBlock) {
+        if (!isConnectorAlive(connectorBlock)) {
+            return null;
+        }
+        ArrayDeque<Block> queue = new ArrayDeque<>();
+        Set<String> visitedBlocks = new HashSet<>();
+        Set<String> topologyKeys = new HashSet<>();
+        Set<String> seenContainerKeys = new HashSet<>();
+        List<ScannedContainer> containers = new ArrayList<>();
+
+        String rootKey = blockKey(connectorBlock);
+        queue.add(connectorBlock);
+        visitedBlocks.add(rootKey);
+        topologyKeys.add(rootKey);
+
+        int scannedNodes = 0;
+        int containerCount = 0;
+
+        while (!queue.isEmpty() && scannedNodes < maxScanNodes && containerCount < maxContainers) {
+            Block current = queue.poll();
+            scannedNodes++;
+
+            for (BlockFace face : CARDINAL_FACES) {
+                Block neighbor = current.getRelative(face);
+                if (!isBlockChunkLoaded(neighbor)) {
+                    continue;
+                }
+                String bKey = blockKey(neighbor);
+                if (!visitedBlocks.add(bKey)) {
+                    continue;
+                }
+
+                SlimefunItem sfItem = getSlimefunBlockItem(neighbor);
+                if (sfItem != null && StorageNodeType.CABLE_ID.equals(sfItem.getId())) {
+                    topologyKeys.add(bKey);
+                    queue.add(neighbor);
+                    continue;
+                }
+
+                StorageContainerAdapter.ResolvedContainer resolved = resolveContainerFast(neighbor, sfItem);
+                if (resolved != null) {
+                    topologyKeys.add(bKey);
+                    String canonicalKey = resolved.canonicalKey();
+                    if (seenContainerKeys.add(canonicalKey)) {
+                        List<StorageEndpoint> found = resolved.endpoints();
+                        if (!found.isEmpty()) {
+                            int epIdx = 0;
+                            for (StorageEndpoint ep : found) {
+                                String uniqueKey = (found.size() == 1) ? canonicalKey : (canonicalKey + "#" + epIdx++);
+                                containers.add(new ScannedContainer(uniqueKey, neighbor, ep));
+                            }
+                            containerCount++;
+                            if (containerCount >= maxContainers) {
+                                break;
+                            }
+                        }
+                    }
+                    queue.add(neighbor);
+                }
+            }
+        }
+        return new TopologyScanResult(containers, topologyKeys, containerCount);
     }
 
     public boolean isEnabled() {
@@ -522,6 +871,10 @@ public class StorageNetworkManager {
         }
 
         return new StorageNetwork(connectorBlock, endpoints, containerCount, usedSlots, totalSlots, bulkCount, sfChestCount);
+    }
+
+    boolean canAccessEndpointPublic(Player player, StorageEndpoint ep) {
+        return canAccessEndpoint(player, ep);
     }
 
     private boolean canAccessEndpoint(Player player, StorageEndpoint ep) {
@@ -951,7 +1304,7 @@ public class StorageNetworkManager {
                 || material == Material.VOID_AIR;
     }
 
-    private static boolean isSlimefunFoodItem(SlimefunItem sfItem) {
+    static boolean isSlimefunFoodItem(SlimefunItem sfItem) {
         if (sfItem == null) {
             return false;
         }
@@ -1016,7 +1369,7 @@ public class StorageNetworkManager {
 
     /**
      * 索引加速版提取：優先只掃描已知含有該物品的 {@code hintedEndpoints}（通常僅 1~2 個容器），
-     * 僅於不足時才回退掃描網路內其餘容器，大幅降低大型儲物網路連續取物時的掃描開銷。
+     * 僅於不足時才回退掃描網路內其餘容器；若該網路存在共享快取則同步寫入精準 Delta，避免全網標髒。
      */
     public List<ItemStack> extractItems(
             StorageNetwork network,
@@ -1027,15 +1380,53 @@ public class StorageNetworkManager {
         if (network == null || template == null || template.getType().isAir() || requestedAmount <= 0) {
             return List.of();
         }
+        StorageItemKey key = StorageItemKey.of(template);
+        if (key == null) {
+            return List.of();
+        }
+        return extractItemsByKey(network, key, requestedAmount, hintedEndpoints);
+    }
+
+    /**
+     * AE2 風格鍵值提取：直走 {@link StorageEndpoint#extractByKey}（啟用原版箱 O(1) 槽位提示免複製 54 格陣列），
+     * 並自動與網路級 {@link SharedStorageNetworkCache} 同步增量。
+     */
+    public List<ItemStack> extractItemsByKey(
+            StorageNetwork network,
+            StorageItemKey key,
+            int requestedAmount,
+            @Nullable List<StorageEndpoint> hintedEndpoints
+    ) {
+        if (network == null || key == null || requestedAmount <= 0) {
+            return List.of();
+        }
+        SharedStorageNetworkCache shared = getSharedCacheForNetwork(network);
+        List<StorageEndpoint> effectiveHints = (hintedEndpoints != null && !hintedEndpoints.isEmpty())
+                ? hintedEndpoints
+                : (shared != null ? shared.getHintedEndpoints(key) : null);
+
         List<ItemStack> extracted = new ArrayList<>();
         extractFromEndpointsOrdered(
                 network.endpoints(),
-                hintedEndpoints,
+                effectiveHints,
                 requestedAmount,
                 ep -> ep.kind() == StorageEndpoint.EndpointKind.BULK_BARREL,
-                (ep, want) -> ep.extract(template, want, extracted)
+                (ep, want) -> {
+                    int taken = ep.extractByKey(key, want, extracted);
+                    if (taken > 0 && shared != null) {
+                        shared.recordDirectDelta(ep, key, -taken);
+                    }
+                    return taken;
+                }
         );
         return extracted;
+    }
+
+    private @Nullable SharedStorageNetworkCache getSharedCacheForNetwork(@Nullable StorageNetwork network) {
+        if (network == null || network.connectorBlock() == null || sharedCaches.isEmpty()) {
+            return null;
+        }
+        return sharedCaches.get(blockKey(network.connectorBlock()));
     }
 
     /**
@@ -1181,6 +1572,8 @@ public class StorageNetworkManager {
             return toInsert;
         }
 
+        SharedStorageNetworkCache shared = getSharedCacheForNetwork(network);
+        StorageItemKey key = (shared != null) ? StorageItemKey.of(toInsert) : null;
         ItemStack remaining = toInsert.clone();
         List<StorageEndpoint> endpoints = network.endpoints();
 
@@ -1189,21 +1582,27 @@ public class StorageNetworkManager {
             if (remaining == null || remaining.getAmount() <= 0) return null;
             if (ep.kind() != StorageEndpoint.EndpointKind.BULK_BARREL) continue;
             if (!ep.matchesNonEmptyBulk(remaining)) continue;
+            int before = remaining.getAmount();
             remaining = ep.insertIntoExisting(remaining);
+            recordInsertDelta(shared, ep, key, before, remaining);
         }
 
         // 階段 2：合併進多格容器（原版箱／黏液多格箱）既有未滿堆疊
         for (StorageEndpoint ep : endpoints) {
             if (remaining == null || remaining.getAmount() <= 0) return null;
             if (ep.kind() == StorageEndpoint.EndpointKind.BULK_BARREL) continue;
+            int before = remaining.getAmount();
             remaining = ep.insertIntoExisting(remaining);
+            recordInsertDelta(shared, ep, key, before, remaining);
         }
 
         // 階段 3：放入多格容器空格
         for (StorageEndpoint ep : endpoints) {
             if (remaining == null || remaining.getAmount() <= 0) return null;
             if (ep.kind() == StorageEndpoint.EndpointKind.BULK_BARREL) continue;
+            int before = remaining.getAmount();
             remaining = ep.insertIntoEmpty(remaining);
+            recordInsertDelta(shared, ep, key, before, remaining);
         }
 
         // 階段 4：若所有多格箱皆滿，允許使用完全空著的大容量桶收容
@@ -1212,11 +1611,28 @@ public class StorageNetworkManager {
                 if (remaining == null || remaining.getAmount() <= 0) return null;
                 if (ep.kind() != StorageEndpoint.EndpointKind.BULK_BARREL) continue;
                 if (!ep.isEmptyBulk()) continue;
+                int before = remaining.getAmount();
                 remaining = ep.insertIntoEmpty(remaining);
+                recordInsertDelta(shared, ep, key, before, remaining);
             }
         }
 
         return (remaining != null && remaining.getAmount() > 0) ? remaining : null;
+    }
+
+    private static void recordInsertDelta(
+            @Nullable SharedStorageNetworkCache shared,
+            StorageEndpoint ep,
+            @Nullable StorageItemKey key,
+            int before,
+            @Nullable ItemStack after
+    ) {
+        if (shared == null || key == null) return;
+        int afterAmt = (after == null || after.getType().isAir()) ? 0 : after.getAmount();
+        int moved = before - afterAmt;
+        if (moved > 0) {
+            shared.recordDirectDelta(ep, key, moved);
+        }
     }
 
     public static boolean isShulkerBoxItem(ItemStack item) {
@@ -1291,12 +1707,20 @@ public class StorageNetworkManager {
         if (player == null || network == null) {
             return 0;
         }
-        Map<ItemStack, Long> existingTotals = new HashMap<>();
-        for (StorageEndpoint ep : network.endpoints()) {
-            ep.collectItems(existingTotals);
+        SharedStorageNetworkCache shared = getSharedCacheForNetwork(network);
+        Set<StorageItemKey> existingKeySet = new HashSet<>();
+        if (shared != null) {
+            shared.keyCounter.forEachTotal((k, amt) -> {
+                if (amt > 0L) existingKeySet.add(k);
+            });
+        } else {
+            Map<StorageItemKey, Long> existingTotals = new HashMap<>();
+            for (StorageEndpoint ep : network.endpoints()) {
+                ep.collectKeySnapshot(existingTotals);
+            }
+            existingKeySet.addAll(existingTotals.keySet());
         }
-        Set<ItemStack> existingKeys = existingTotals.keySet();
-        if (existingKeys.isEmpty()) {
+        if (existingKeySet.isEmpty()) {
             return 0;
         }
 
@@ -1310,7 +1734,8 @@ public class StorageNetworkManager {
             if (isProtectedFromQuickDeposit(stack)) {
                 continue;
             }
-            if (!existingKeys.contains(stack.asOne())) {
+            StorageItemKey key = StorageItemKey.of(stack);
+            if (key == null || !existingKeySet.contains(key)) {
                 continue;
             }
             int originalAmount = stack.getAmount();
@@ -1452,12 +1877,36 @@ public class StorageNetworkManager {
             Block connector = findConnectedConnector(transceiverBlock);
             if (connector == null || !canAccessLocation(player, connector.getLocation())) continue;
 
+            // 優先走 AE2 共享網路快取，避免材料規劃器每次查詢或領料都全掃 128 個箱子
+            SharedStorageNetworkCache shared = getOrSyncSharedCache(connector, false, false);
+            if (shared != null && shared.hasFullAccess(this, player, System.currentTimeMillis())) {
+                return shared.networkView();
+            }
             StorageNetwork net = scanNetwork(connector, player);
             if (net != null) {
                 return net;
             }
         }
         return null;
+    }
+
+    /**
+     * 快速讀取某儲物網路的物品總表（若已命中 AE2 共享快取則零箱子掃描直接回傳，供材料規劃器使用）。
+     */
+    public Map<StorageItemKey, Long> snapshotKeyTotals(@Nullable StorageNetwork network) {
+        if (network == null) {
+            return Map.of();
+        }
+        SharedStorageNetworkCache shared = getSharedCacheForNetwork(network);
+        Map<StorageItemKey, Long> out = new LinkedHashMap<>();
+        if (shared != null) {
+            shared.keyCounter.forEachTotal(out::put);
+            return out;
+        }
+        for (StorageEndpoint ep : network.endpoints()) {
+            ep.collectKeySnapshot(out);
+        }
+        return out;
     }
 
     /**
@@ -1608,6 +2057,15 @@ public class StorageNetworkManager {
             sb.append(' ').append(sf.getItemName().toLowerCase(Locale.ROOT));
         }
         return sb.toString();
+    }
+
+    static String blockKeyPublic(Block block) {
+        return blockKey(block);
+    }
+
+    static String locationBlockKey(Location loc) {
+        String worldName = loc.getWorld() != null ? loc.getWorld().getName() : "unknown";
+        return worldName + ":" + loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ();
     }
 
     private static String blockKey(Block block) {
