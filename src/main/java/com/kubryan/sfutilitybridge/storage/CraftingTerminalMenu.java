@@ -70,6 +70,7 @@ public class CraftingTerminalMenu extends BaseMenu {
     private static final int SLOT_NEXT = 53;
     private static final long NETWORK_RESCAN_TTL_MS = 1500L;
     private static final long DEBOUNCED_SYNC_TICKS = 10L;
+    private static final long SORT_BUTTON_COOLDOWN_MS = 350L;
 
     private final StorageNetworkManager networkManager;
     private final Block connectorBlock;
@@ -91,6 +92,7 @@ public class CraftingTerminalMenu extends BaseMenu {
     private boolean gridReturned = false;
     private BukkitTask pendingSyncTask = null;
     private boolean menuClosed = false;
+    private long lastSortToggleMs = 0L;
     private final NumberFormat numberFormat = NumberFormat.getIntegerInstance(Locale.US);
 
     public CraftingTerminalMenu(
@@ -557,13 +559,35 @@ public class CraftingTerminalMenu extends BaseMenu {
             return;
         }
 
-        switch (action) {
-            case "craft_result" -> {
-                ClickType click = event.getClick();
-                if (click == ClickType.LEFT || click == ClickType.RIGHT || click == ClickType.SHIFT_LEFT) {
-                    handleCraftAction(click == ClickType.SHIFT_LEFT);
-                }
+        ClickType controlClick = event.getClick();
+        if ("craft_result".equals(action)) {
+            if (controlClick == ClickType.LEFT || controlClick == ClickType.RIGHT || controlClick == ClickType.SHIFT_LEFT) {
+                handleCraftAction(controlClick == ClickType.SHIFT_LEFT);
             }
+            return;
+        }
+        if ("cycle_category".equals(action)) {
+            if (controlClick != ClickType.LEFT && controlClick != ClickType.RIGHT) {
+                return;
+            }
+            if (controlClick == ClickType.RIGHT) {
+                networkManager.setCategoryFilter(viewer, StorageNetworkManager.CategoryFilter.ALL);
+            } else {
+                networkManager.cycleCategoryFilter(viewer);
+            }
+            lockedOrderKeys = null;
+            page = 0;
+            playClickSound(viewer);
+            refresh();
+            return;
+        }
+
+        // 其餘控制列按鈕僅接受單純左鍵單擊，過濾雙擊、Q、F、數字鍵、中鍵與整理模組非左鍵誤觸
+        if (controlClick != ClickType.LEFT) {
+            return;
+        }
+
+        switch (action) {
             case "clear_grid" -> {
                 clearGridToNetwork();
                 playClickSound(viewer);
@@ -603,6 +627,11 @@ public class CraftingTerminalMenu extends BaseMenu {
                 }
             }
             case "sort" -> {
+                long now = System.currentTimeMillis();
+                if ((now - lastSortToggleMs) < SORT_BUTTON_COOLDOWN_MS) {
+                    return;
+                }
+                lastSortToggleMs = now;
                 networkManager.cycleSortMode(viewer);
                 lockedOrderKeys = null;
                 playClickSound(viewer);
@@ -653,17 +682,6 @@ public class CraftingTerminalMenu extends BaseMenu {
                 returnGridItemsSafely();
                 playClickSound(viewer);
                 new StorageTerminalMenu(plugin, networkManager, viewer, connectorBlock, wireless, 0, searchQuery).open();
-            }
-            case "cycle_category" -> {
-                if (event.getClick() == ClickType.RIGHT) {
-                    networkManager.setCategoryFilter(viewer, StorageNetworkManager.CategoryFilter.ALL);
-                } else {
-                    networkManager.cycleCategoryFilter(viewer);
-                }
-                lockedOrderKeys = null;
-                page = 0;
-                playClickSound(viewer);
-                refresh();
             }
             default -> {
             }

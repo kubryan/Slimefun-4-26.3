@@ -23,6 +23,15 @@ final class StorageTerminalLockedOrderTest {
         assertEquals(StorageNetworkManager.SortMode.COUNT_ASC, StorageNetworkManager.SortMode.COUNT_DESC.next());
         assertEquals(StorageNetworkManager.SortMode.NAME_ASC, StorageNetworkManager.SortMode.COUNT_ASC.next());
         assertEquals(StorageNetworkManager.SortMode.NONE, StorageNetworkManager.SortMode.NAME_ASC.next());
+
+        // 驗證 PDC 持久化字串還原與無效值安全退回預設
+        assertEquals(StorageNetworkManager.SortMode.COUNT_DESC, StorageNetworkManager.SortMode.fromStoredName("COUNT_DESC"));
+        assertEquals(StorageNetworkManager.SortMode.NAME_ASC, StorageNetworkManager.SortMode.fromStoredName(" name_asc "));
+        assertEquals(StorageNetworkManager.SortMode.NONE, StorageNetworkManager.SortMode.fromStoredName(null));
+        assertEquals(StorageNetworkManager.SortMode.NONE, StorageNetworkManager.SortMode.fromStoredName("UNKNOWN"));
+
+        assertEquals(StorageNetworkManager.WithdrawMode.HALF, StorageNetworkManager.WithdrawMode.fromStoredName("HALF"));
+        assertEquals(StorageNetworkManager.WithdrawMode.STACK, StorageNetworkManager.WithdrawMode.fromStoredName("INVALID"));
     }
 
     @Test

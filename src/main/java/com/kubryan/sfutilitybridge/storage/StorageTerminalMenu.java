@@ -47,6 +47,7 @@ public class StorageTerminalMenu extends BaseMenu {
     private static final int SLOT_NEXT = 53;
     private static final long NETWORK_RESCAN_TTL_MS = 1500L;
     private static final long DEBOUNCED_SYNC_TICKS = 10L;
+    private static final long SORT_BUTTON_COOLDOWN_MS = 350L;
 
     private final StorageNetworkManager networkManager;
     private final Block connectorBlock;
@@ -62,6 +63,7 @@ public class StorageTerminalMenu extends BaseMenu {
     private int totalPages = 1;
     private BukkitTask pendingSyncTask = null;
     private boolean menuClosed = false;
+    private long lastSortToggleMs = 0L;
     private final NumberFormat numberFormat = NumberFormat.getIntegerInstance(Locale.US);
 
     public StorageTerminalMenu(
@@ -373,6 +375,9 @@ public class StorageTerminalMenu extends BaseMenu {
         }
 
         if (action.startsWith("category:")) {
+            if (event.getClick() != ClickType.LEFT) {
+                return;
+            }
             try {
                 StorageNetworkManager.CategoryFilter next =
                         StorageNetworkManager.CategoryFilter.valueOf(action.substring("category:".length()));
@@ -468,6 +473,11 @@ public class StorageTerminalMenu extends BaseMenu {
             return;
         }
 
+        // 控制列按鈕僅接受單純左鍵單擊，徹底過濾雙擊、Q、F、數字鍵、中鍵與整理模組非左鍵誤觸
+        if (event.getClick() != ClickType.LEFT) {
+            return;
+        }
+
         switch (action) {
             case "prev" -> {
                 if (page > 0) {
@@ -484,6 +494,11 @@ public class StorageTerminalMenu extends BaseMenu {
                 }
             }
             case "sort" -> {
+                long now = System.currentTimeMillis();
+                if ((now - lastSortToggleMs) < SORT_BUTTON_COOLDOWN_MS) {
+                    return;
+                }
+                lastSortToggleMs = now;
                 networkManager.cycleSortMode(viewer);
                 lockedOrderKeys = null;
                 playClickSound(viewer);

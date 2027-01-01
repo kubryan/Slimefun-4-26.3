@@ -68,6 +68,8 @@ public class StorageNetworkManager {
     private final NamespacedKey wirelessXKey;
     private final NamespacedKey wirelessYKey;
     private final NamespacedKey wirelessZKey;
+    private final NamespacedKey playerSortModeKey;
+    private final NamespacedKey playerWithdrawModeKey;
 
     private boolean enabled;
     private int maxContainers;
@@ -97,6 +99,17 @@ public class StorageNetworkManager {
             SortMode[] values = values();
             return values[(ordinal() + 1) % values.length];
         }
+
+        public static SortMode fromStoredName(@Nullable String raw) {
+            if (raw == null || raw.isBlank()) {
+                return NONE;
+            }
+            try {
+                return SortMode.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException ignored) {
+                return NONE;
+            }
+        }
     }
 
     public enum WithdrawMode {
@@ -117,6 +130,17 @@ public class StorageNetworkManager {
         public WithdrawMode next() {
             WithdrawMode[] values = values();
             return values[(ordinal() + 1) % values.length];
+        }
+
+        public static WithdrawMode fromStoredName(@Nullable String raw) {
+            if (raw == null || raw.isBlank()) {
+                return STACK;
+            }
+            try {
+                return WithdrawMode.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException ignored) {
+                return STACK;
+            }
         }
     }
 
@@ -253,6 +277,8 @@ public class StorageNetworkManager {
         this.wirelessXKey = new NamespacedKey(plugin, "storage_wireless_x");
         this.wirelessYKey = new NamespacedKey(plugin, "storage_wireless_y");
         this.wirelessZKey = new NamespacedKey(plugin, "storage_wireless_z");
+        this.playerSortModeKey = new NamespacedKey(plugin, "storage_terminal_sort_mode");
+        this.playerWithdrawModeKey = new NamespacedKey(plugin, "storage_terminal_withdraw_mode");
         this.vanillaAdapter = new VanillaContainerAdapter();
         this.slimefunAddonAdapter = new SlimefunAddonStorageAdapter(plugin);
         // 註冊原版容器＋黏液科技＆擴充插件儲物適配器（蓬鬆木桶／無盡儲存／網路量子儲存／黏液多格箱）
@@ -613,23 +639,58 @@ public class StorageNetworkManager {
     }
 
     public SortMode getSortMode(Player player) {
-        return playerSortModes.getOrDefault(player.getUniqueId(), SortMode.NONE);
+        if (player == null) {
+            return SortMode.NONE;
+        }
+        return playerSortModes.computeIfAbsent(player.getUniqueId(), uuid -> {
+            try {
+                String stored = player.getPersistentDataContainer().get(playerSortModeKey, PersistentDataType.STRING);
+                return SortMode.fromStoredName(stored);
+            } catch (Throwable ignored) {
+                return SortMode.NONE;
+            }
+        });
     }
 
     public SortMode cycleSortMode(Player player) {
         SortMode next = getSortMode(player).next();
         playerSortModes.put(player.getUniqueId(), next);
+        try {
+            player.getPersistentDataContainer().set(playerSortModeKey, PersistentDataType.STRING, next.name());
+        } catch (Throwable ignored) {
+        }
         return next;
     }
 
     public WithdrawMode getWithdrawMode(Player player) {
-        return playerWithdrawModes.getOrDefault(player.getUniqueId(), WithdrawMode.STACK);
+        if (player == null) {
+            return WithdrawMode.STACK;
+        }
+        return playerWithdrawModes.computeIfAbsent(player.getUniqueId(), uuid -> {
+            try {
+                String stored = player.getPersistentDataContainer().get(playerWithdrawModeKey, PersistentDataType.STRING);
+                return WithdrawMode.fromStoredName(stored);
+            } catch (Throwable ignored) {
+                return WithdrawMode.STACK;
+            }
+        });
     }
 
     public WithdrawMode cycleWithdrawMode(Player player) {
         WithdrawMode next = getWithdrawMode(player).next();
         playerWithdrawModes.put(player.getUniqueId(), next);
+        try {
+            player.getPersistentDataContainer().set(playerWithdrawModeKey, PersistentDataType.STRING, next.name());
+        } catch (Throwable ignored) {
+        }
         return next;
+    }
+
+    void onPlayerQuit(UUID playerId) {
+        if (playerId == null) return;
+        playerSortModes.remove(playerId);
+        playerWithdrawModes.remove(playerId);
+        playerCategoryFilters.remove(playerId);
     }
 
     public CategoryFilter getCategoryFilter(Player player) {
