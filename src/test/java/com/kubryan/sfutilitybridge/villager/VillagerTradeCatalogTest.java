@@ -110,4 +110,40 @@ class VillagerTradeCatalogTest {
         assertTrue(VillagerTradeCatalog.expectedJobSitesByKey("none").isEmpty());
         assertTrue(VillagerTradeCatalog.expectedJobSitesByKey("nitwit").isEmpty());
     }
+
+    @Test
+    void tradeCyclingClientModPacketValidationAcceptsEmptyAndSmallPayloadsOnly() {
+        assertEquals("trade_cycling:cycle_trades", VillagerTradeCycleManager.TRADE_CYCLING_CHANNEL);
+        assertTrue(VillagerTradeCycleManager.isValidTradeCyclingPacket("trade_cycling:cycle_trades", new byte[0]));
+        assertTrue(VillagerTradeCycleManager.isValidTradeCyclingPacket("trade_cycling:cycle_trades", null));
+        assertTrue(VillagerTradeCycleManager.isValidTradeCyclingPacket("trade_cycling:cycle_trades", new byte[4]));
+        assertFalse(VillagerTradeCycleManager.isValidTradeCyclingPacket(
+                "trade_cycling:cycle_trades", new byte[VillagerTradeCycleManager.MAX_CLIENT_MOD_PAYLOAD_BYTES + 1]));
+        assertFalse(VillagerTradeCycleManager.isValidTradeCyclingPacket("other:channel", new byte[0]));
+        assertFalse(VillagerTradeCycleManager.isValidTradeCyclingPacket(null, new byte[0]));
+    }
+
+    @Test
+    void formatTradeTitleTextCompactsTitleForTradeCyclingClientModPlayers() {
+        // 標準 Java 玩家（未偵測客戶端模組）維持操作提示
+        assertEquals("&8圖書管理員 &7| &a按 F 刷新",
+                VillagerTradeCycleManager.formatTradeTitleText("圖書管理員", null, null, 0L, false, true, false));
+        assertEquals("&8圖書管理員 &7| &e冷卻中 3s",
+                VillagerTradeCycleManager.formatTradeTitleText("圖書管理員", null, null, 2500L, false, true, false));
+        assertEquals("&8圖書管理員 &7| &6&l★ 經驗修補！",
+                VillagerTradeCycleManager.formatTradeTitleText("圖書管理員", null, "經驗修補", 0L, false, true, false));
+
+        // 偵測到 Trade Cycling 客戶端模組時精簡標題，避開左上循環按鈕
+        assertEquals("&8圖書管理員",
+                VillagerTradeCycleManager.formatTradeTitleText("圖書管理員", null, null, 0L, false, true, true));
+        assertEquals("&8圖書管理員 &e3s",
+                VillagerTradeCycleManager.formatTradeTitleText("圖書管理員", null, null, 2500L, false, true, true));
+        assertEquals("&6&l★ 經驗修補！",
+                VillagerTradeCycleManager.formatTradeTitleText("圖書管理員", null, "經驗修補", 0L, false, true, true));
+        assertEquals("&6&l★ 經驗修補 &7(2s)",
+                VillagerTradeCycleManager.formatTradeTitleText("圖書管理員", null, "經驗修補", 1200L, false, true, true));
+        // 防刷過頭二次確認維持最高優先醒目警語
+        assertEquals("&c&l⚠ 放棄經驗修補？再按確認",
+                VillagerTradeCycleManager.formatTradeTitleText("圖書管理員", "經驗修補", "經驗修補", 0L, false, true, true));
+    }
 }

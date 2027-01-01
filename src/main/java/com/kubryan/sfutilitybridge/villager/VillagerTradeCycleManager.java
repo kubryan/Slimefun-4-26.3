@@ -27,6 +27,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRegisterChannelEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
@@ -36,7 +37,9 @@ import org.bukkit.inventory.MerchantRecipe;
 import org.bukkit.inventory.view.MerchantView;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.messaging.PluginMessageListener;
 import org.bukkit.scheduler.BukkitTask;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -50,12 +53,18 @@ import java.util.logging.Level;
 
 /**
  * 純伺服器端類 Trade Cycling 村民交易無縫刷新系統：
- * - Java 玩家：在未鎖定職業村民的原生交易視窗內按 F（SWAP_OFFHAND）即時重置交易並無縫重開原生視窗。
+ * - Java 玩家（無模組）：在未鎖定職業村民的原生交易視窗內按 F（SWAP_OFFHAND）即時重置交易並無縫重開原生視窗。
+ * - Java 玩家（安裝 Trade Cycling 客戶端模組）：原生串接 {@code trade_cycling:cycle_trades} 頻道（Fabric / NeoForge / Forge），
+ *   點擊交易介面循環按鈕或按模組熱鍵（預設 C）即可直接觸發本服完整刷新與防刷過頭保護。
  * - 基岩版／跨端通用：可於 Shift + 右鍵村民背包介面點擊第 9 格綠寶石，或直接執行 /vt 刷新並開啟交易視窗。
- * - 交易視窗標題列動態顯示操作提示、3 秒冷卻倒數與珍稀／個人關注附魔防刷過頭警告。
+ * - 交易視窗標題列動態顯示操作提示、3 秒冷卻倒數與珍稀／個人關注附魔防刷過頭警告（偵測到客戶端模組時自動精簡標題避開按鈕重疊）。
  * - 嚴格對齊 Trade Cycling 規則：僅限成年、未交易過（經驗 0 且 Lv.1）、擁有合法已綁定工作方塊的職業村民，整合領地 CONTAINER 權限。
  */
-public final class VillagerTradeCycleManager implements Listener {
+public final class VillagerTradeCycleManager implements Listener, PluginMessageListener {
+
+    /** 客戶端 Trade Cycling 模組（henkelmax/trade-cycling，Fabric / NeoForge / Forge）標準 C2S 頻道 */
+    public static final String TRADE_CYCLING_CHANNEL = "trade_cycling:cycle_trades";
+    static final int MAX_CLIENT_MOD_PAYLOAD_BYTES = 64;
 
     private static final double MAX_INTERACT_DIST_SQ = 64.0;
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
@@ -70,10 +79,14 @@ public final class VillagerTradeCycleManager implements Listener {
     private final Map<UUID, PendingConfirm> pendingConfirms = new ConcurrentHashMap<>();
     /** playerUuid -> 目前開啟的增強版原生交易視窗會話（用於標題列即時倒數與狀態刷新） */
     private final Map<UUID, TradeSession> activeSessions = new ConcurrentHashMap<>();
+    /** 已偵測到使用客戶端 Trade Cycling 模組的玩家（會話期間自動精簡標題避開左上刷新按鈕） */
+    private final Set<UUID> tradeCyclingModPlayers = ConcurrentHashMap.newKeySet();
 
     private BukkitTask titleUpdaterTask;
 
     private boolean enabled;
+    private boolean clientModBridgeEnabled = true;
+    private boolean clientModChannelRegistered = false;
     private long cooldownMs;
     private long confirmWindowMs;
     private int maxPersonalTargets;
@@ -88,6 +101,7 @@ public final class VillagerTradeCycleManager implements Listener {
 
     public void reload() {
         this.enabled = plugin.getConfig().getBoolean("villager-trade-cycle.enabled", true);
+        this.clientModBridgeEnabled = plugin.getConfig().getBoolean("villager-trade-cycle.client-mod-bridge", true);
         this.cooldownMs = Math.max(0L, plugin.getConfig().getLong("villager-trade-cycle.cooldown-ms", 3000L));
         this.confirmWindowMs = Math.max(2000L, plugin.getConfig().getLong("villager-trade-cycle.confirm-window-ms", 8000L));
         this.maxPersonalTargets = Math.max(1, Math.min(20,
@@ -105,17 +119,65 @@ public final class VillagerTradeCycleManager implements Listener {
             activeSessions.clear();
             pendingConfirms.clear();
         }
+        syncClientModChannel();
     }
 
     public void shutdown() {
+        unregisterClientModChannel();
         stopTitleUpdater();
         activeSessions.clear();
         pendingConfirms.clear();
         lastCycleAtMs.clear();
+        tradeCyclingModPlayers.clear();
     }
 
     public boolean isFeatureEnabled() {
         return enabled;
+    }
+
+    public boolean isClientModBridgeEnabled() {
+        return clientModBridgeEnabled;
+    }
+
+    public boolean hasDetectedTradeCyclingMod(Player player) {
+        return player != null && tradeCyclingModPlayers.contains(player.getUniqueId());
+    }
+
+    private void syncClientModChannel() {
+        if (enabled && clientModBridgeEnabled) {
+            registerClientModChannel();
+        } else {
+            unregisterClientModChannel();
+        }
+    }
+
+    private void registerClientModChannel() {
+        if (clientModChannelRegistered || !plugin.isEnabled()) {
+            return;
+        }
+        Bukkit.getMessenger().registerIncomingPluginChannel(plugin, TRADE_CYCLING_CHANNEL, this);
+        clientModChannelRegistered = true;
+        plugin.getLogger().info("[VillagerTrade] 已啟用客戶端 Trade Cycling 模組協議橋接（頻道："
+                + TRADE_CYCLING_CHANNEL + "）。");
+    }
+
+    private void unregisterClientModChannel() {
+        if (!clientModChannelRegistered) {
+            return;
+        }
+        try {
+            Bukkit.getMessenger().unregisterIncomingPluginChannel(plugin, TRADE_CYCLING_CHANNEL, this);
+        } catch (Throwable ignored) {
+        }
+        clientModChannelRegistered = false;
+    }
+
+    /** 驗證客戶端 Trade Cycling 封包頻道與長度（標準協定為 0 bytes 空封包，放寬至 64 bytes 以相容各載入器變體） */
+    static boolean isValidTradeCyclingPacket(String channel, byte[] message) {
+        if (!TRADE_CYCLING_CHANNEL.equals(channel)) {
+            return false;
+        }
+        return message == null || message.length <= MAX_CLIENT_MOD_PAYLOAD_BYTES;
     }
 
     public long getCooldownMs() {
@@ -376,11 +438,52 @@ public final class VillagerTradeCycleManager implements Listener {
     }
 
     @EventHandler
+    public void onPlayerRegisterChannel(PlayerRegisterChannelEvent event) {
+        if (TRADE_CYCLING_CHANNEL.equalsIgnoreCase(event.getChannel())) {
+            tradeCyclingModPlayers.add(event.getPlayer().getUniqueId());
+        }
+    }
+
+    @Override
+    public void onPluginMessageReceived(@NotNull String channel, @NotNull Player player, byte @NotNull [] message) {
+        if (!enabled || !clientModBridgeEnabled || !player.isOnline()) {
+            return;
+        }
+        if (!isValidTradeCyclingPacket(channel, message)) {
+            return;
+        }
+        tradeCyclingModPlayers.add(player.getUniqueId());
+        Runnable task = () -> handleClientModCycleRequest(player);
+        if (Bukkit.isPrimaryThread()) {
+            task.run();
+        } else {
+            Bukkit.getScheduler().runTask(plugin, task);
+        }
+    }
+
+    private void handleClientModCycleRequest(Player player) {
+        if (!enabled || !clientModBridgeEnabled || !player.isOnline()) {
+            return;
+        }
+        InventoryView openView = player.getOpenInventory();
+        if (!(openView.getTopInventory() instanceof MerchantInventory merchantInv)) {
+            return;
+        }
+        if (!(merchantInv.getMerchant() instanceof Villager villager)) {
+            return;
+        }
+        // 客戶端 Trade Cycling 按鈕／熱鍵為顯式刷新操作，不受個人 F 鍵開關（/vt toggle）影響；
+        // 仍完整套用本服資格驗證、冷卻、領地權限、退還交易格物品與防刷過頭二次確認。
+        tryCycleTrade(player, villager, true);
+    }
+
+    @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         UUID uuid = event.getPlayer().getUniqueId();
         activeSessions.remove(uuid);
         pendingConfirms.remove(uuid);
         lastCycleAtMs.remove(uuid);
+        tradeCyclingModPlayers.remove(uuid);
         maybeStopTitleUpdater();
     }
 
@@ -537,44 +640,79 @@ public final class VillagerTradeCycleManager implements Listener {
     private Component buildTradeTitle(Player player, Villager villager, boolean bedrock, long now) {
         String profName = VillagerTradeCatalog.formatProfession(villager.getProfession());
         // 1) 檢查是否處於防刷過頭二次確認窗口
+        String pendingConfirmLabel = null;
         PendingConfirm confirm = pendingConfirms.get(player.getUniqueId());
         if (confirm != null) {
             if (now > confirm.expiresAtMs) {
                 pendingConfirms.remove(player.getUniqueId(), confirm);
             } else if (confirm.villagerUuid.equals(villager.getUniqueId())) {
-                return BaseMenu.colorizeItemText(
-                        "&c&l⚠ 放棄" + confirm.primaryLabel + "？再按確認");
+                pendingConfirmLabel = confirm.primaryLabel;
             }
         }
 
         // 2) 檢查目前交易是否命中珍稀或個人關注附魔
-        Set<String> personalTargets = new LinkedHashSet<>(getPersonalTargets(player));
-        List<VillagerTradeCatalog.MatchedOffer> hits =
-                VillagerTradeCatalog.matchVillagerRecipes(villager.getRecipes(), builtinRules, personalTargets);
-        long remainingMs = getRemainingCooldownMs(player.getUniqueId(), now);
-        if (!hits.isEmpty()) {
-            String topHit = hits.get(0).shortLabel();
-            if (remainingMs > 0L) {
-                long sec = (remainingMs + 999L) / 1000L;
-                return BaseMenu.colorizeItemText("&6&l★ " + topHit + " &7(" + sec + "s)");
+        String topHitLabel = null;
+        if (pendingConfirmLabel == null) {
+            Set<String> personalTargets = new LinkedHashSet<>(getPersonalTargets(player));
+            List<VillagerTradeCatalog.MatchedOffer> hits =
+                    VillagerTradeCatalog.matchVillagerRecipes(villager.getRecipes(), builtinRules, personalTargets);
+            if (!hits.isEmpty()) {
+                topHitLabel = hits.get(0).shortLabel();
             }
-            return BaseMenu.colorizeItemText("&8" + profName + " &7| &6&l★ " + topHit + "！");
         }
 
-        // 3) 冷卻中倒數
-        if (remainingMs > 0L) {
-            long sec = (remainingMs + 999L) / 1000L;
-            return BaseMenu.colorizeItemText("&8" + profName + " &7| &e冷卻中 " + sec + "s");
-        }
+        long remainingMs = getRemainingCooldownMs(player.getUniqueId(), now);
+        boolean compactForClientMod = !bedrock && clientModBridgeEnabled && hasDetectedTradeCyclingMod(player);
+        return BaseMenu.colorizeItemText(formatTradeTitleText(
+                profName,
+                pendingConfirmLabel,
+                topHitLabel,
+                remainingMs,
+                bedrock,
+                isFKeyEnabled(player),
+                compactForClientMod
+        ));
+    }
 
-        // 4) 就緒提示（依 Java／基岩版自動分流）
+    /** 純邏輯交易視窗標題組裝（便於單元測試；偵測到 Trade Cycling 客戶端模組時精簡標題避開左上按鈕重疊） */
+    static String formatTradeTitleText(
+            String profName,
+            String pendingConfirmLabel,
+            String topHitLabel,
+            long remainingMs,
+            boolean bedrock,
+            boolean fKeyEnabled,
+            boolean compactForClientMod
+    ) {
+        if (pendingConfirmLabel != null) {
+            return "&c&l⚠ 放棄" + pendingConfirmLabel + "？再按確認";
+        }
+        long sec = remainingMs > 0L ? (remainingMs + 999L) / 1000L : 0L;
+        if (topHitLabel != null) {
+            if (sec > 0L) {
+                return "&6&l★ " + topHitLabel + " &7(" + sec + "s)";
+            }
+            if (compactForClientMod) {
+                return "&6&l★ " + topHitLabel + "！";
+            }
+            return "&8" + profName + " &7| &6&l★ " + topHitLabel + "！";
+        }
+        if (sec > 0L) {
+            if (compactForClientMod) {
+                return "&8" + profName + " &e" + sec + "s";
+            }
+            return "&8" + profName + " &7| &e冷卻中 " + sec + "s";
+        }
         if (bedrock) {
-            return BaseMenu.colorizeItemText("&8" + profName + " &7| &a蹲下右鍵點綠寶石刷新");
+            return "&8" + profName + " &7| &a蹲下右鍵點綠寶石刷新";
         }
-        if (isFKeyEnabled(player)) {
-            return BaseMenu.colorizeItemText("&8" + profName + " &7| &a按 F 刷新");
+        if (compactForClientMod) {
+            return "&8" + profName;
         }
-        return BaseMenu.colorizeItemText("&8" + profName + " &7| &7/vt 刷新");
+        if (fKeyEnabled) {
+            return "&8" + profName + " &7| &a按 F 刷新";
+        }
+        return "&8" + profName + " &7| &7/vt 刷新";
     }
 
     private void ensureTitleUpdaterRunning() {

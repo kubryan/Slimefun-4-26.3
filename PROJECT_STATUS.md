@@ -1,6 +1,6 @@
 # SFUtilityBridge — PROJECT_STATUS.md
 
-> 最後更新：**2026-12-31**｜全專案共 **88 個 Java 套件**、`98` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
+> 最後更新：**2027-01-01**｜全專案共 **88 個 Java 套件**、`98` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
 > 常駐規則見 [AGENTS.md](./AGENTS.md)。本檔**不常駐載入**，採「**每個模組獨立一條、原地更新**」原則，只記錄經程式碼／設定確認的注意事項，不堆疊流水帳（完整歷史請查 `git log`）。
 
 ---
@@ -148,6 +148,7 @@
   - `/bt` 跳過剩 1 耐久瀕危工具；防誤改支援蹲下右鍵放行原版去皮／刮氧／鏟徑／耕地。
 - **`villager/`** — 村民背包檢視（`Shift+右鍵`）與交易無縫刷新 `/vt`（`gameplay/survival.yml`；1 測試）
   - 背包第 9 格綠寶石兼一鍵刷新（基岩／跨端友好）；Java 交易視窗按 `F` 觸發 `SWAP_OFFHAND` 刷新並重開 `MerchantView`（動態標題列倒數 3 秒與 8 秒防刷過頭確認）。
+  - 原生串接客戶端 **Trade Cycling** 模組協議（`trade_cycling:cycle_trades`，`client-mod-bridge: true`，支援 Fabric / NeoForge / Forge 交易介面按鈕與熱鍵），偵測到模組玩家時自動精簡標題避開左上按鈕重疊，並統一沿用所有本服驗證、冷卻與防刷過頭保護。
   - 重置交易前**必須先退回 `MerchantInventory` 0/1 格內物品**防吃物／複製；嚴格限制成年未鎖定（XP=0、Lv.1）且綁定有效 `JOB_SITE` 的村民＋領地 `CONTAINER` 權限；個人關注附魔上限 5 項且不限價格（PDC 持久化）。
 - **`wool/`** — 原地直接染色（`gameplay/decor-and-building.yml` `wool-dye-in-place`；1 測試）
   - 支援羊毛三形態／地毯／玻璃／玻璃片／蠟燭免蹲下單格染色，完整保留 `BlockData` 並檢查領地權限。

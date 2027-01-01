@@ -190,9 +190,11 @@ villager-inventory:
   # 設為 true 時僅允許檢視、禁止拿取或放入物品
   read-only: false
 
-# 村民交易無縫刷新（純伺服器端類 Trade Cycling：Java 交易視窗按 F、基岩版／跨端點村民背包第 9 格綠寶石或 /vt）
+# 村民交易無縫刷新（純伺服器端類 Trade Cycling，並原生相容客戶端 Trade Cycling 模組按鈕／熱鍵）
 villager-trade-cycle:
   enabled: true
+  # 啟用客戶端 Trade Cycling 模組（Fabric / NeoForge / Forge）協議橋接（頻道：trade_cycling:cycle_trades）
+  client-mod-bridge: true
   # 每位玩家的刷新冷卻時間（毫秒，預設 3000 = 3 秒）
   cooldown-ms: 3000
   # 命中珍稀／個人關注附魔後的二次確認有效視窗（毫秒，預設 8000 = 8 秒）

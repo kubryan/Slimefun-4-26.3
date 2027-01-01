@@ -207,6 +207,9 @@ public final class VillagerTradeCommand implements CommandExecutor, TabCompleter
         player.sendMessage(BaseMenu.colorizeItemText("&8&m----------------------------------------"));
         player.sendMessage(BaseMenu.colorizeItemText("&a&l✦ 村民交易無縫刷新指南 &7(/vt)"));
         player.sendMessage(BaseMenu.colorizeItemText("&f▪ Java 版：&7打開未交易過的職業村民視窗，直接按 &aF 鍵 &7即可無縫刷新"));
+        if (manager.isClientModBridgeEnabled()) {
+            player.sendMessage(BaseMenu.colorizeItemText("&f▪ Trade Cycling 模組：&7已裝客戶端模組可直接點交易介面&a刷新按鈕&7或按 &aC 鍵"));
+        }
         player.sendMessage(BaseMenu.colorizeItemText("&f▪ 基岩版／跨端：&7蹲下+右鍵村民開背包點第 9 格&a綠寶石&7，或看準村民輸入 &a/vt"));
         player.sendMessage(BaseMenu.colorizeItemText("&f▪ /vt toggle &7— 開關個人於交易視窗內按 F 刷新"));
         player.sendMessage(BaseMenu.colorizeItemText("&f▪ /vt target &7— 查看／開啟個人關注附魔設定（最多 " + manager.getMaxPersonalTargets() + " 項）"));

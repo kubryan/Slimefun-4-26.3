@@ -302,8 +302,8 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                         "&8整合領地容器權限，排除 NPC，單人鎖定防複製"
                 ), null, false),
                 new GuideCard(Material.LECTERN, "&a&l村民交易無縫刷新 &7(/vt)", villagerTradeOn, List.of(
-                        "&7類 Trade Cycling 模組，免拆講台直接重抽未鎖定村民交易：",
-                        "&f▪ Java 版 &7→ 交易視窗內按 &aF 鍵 &7即時刷新並重開（/vt toggle 可關閉）",
+                        "&7免拆講台直接重抽未鎖定村民交易（原生相容 Trade Cycling 模組）：",
+                        "&f▪ Java 版 &7→ 交易視窗內按 &aF 鍵 &7即時刷新，或用 Trade Cycling 模組&a按鈕／C 鍵",
                         "&f▪ 基岩版／跨端 &7→ 蹲下右鍵開背包點第 9 格&a綠寶石&7，或看準輸入 &a/vt",
                         "&f▪ 防刷過頭保護 &7→ 命中珍稀附魔或 &d/vt target &7個人關注自動 8 秒二次確認",
                         "&8限成年未交易且有工作方塊的村民（不限時段），冷卻 3 秒"
