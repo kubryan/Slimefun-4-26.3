@@ -268,6 +268,7 @@ public final class AgroMachineDisplayManager implements Listener {
             d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
             d.setBillboard(Display.Billboard.FIXED);
             d.setViewRange(0.75f);
+            d.setBrightness(new Display.Brightness(15, 15));
             d.setTransformation(new Transformation(new Vector3f(0f, 0f, 0f), rot, SHELL_SCALE, new Quaternionf()));
             d.getPersistentDataContainer().set(tagKey, PersistentDataType.BYTE, (byte) 1);
         });
