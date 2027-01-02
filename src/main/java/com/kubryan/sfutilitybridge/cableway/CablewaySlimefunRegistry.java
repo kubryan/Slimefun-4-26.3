@@ -15,9 +15,11 @@ import io.github.thebusybiscuit.slimefun4.core.networks.energy.EnergyNetComponen
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
 import me.mrCookieSlime.Slimefun.api.BlockStorage;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -94,6 +96,7 @@ public final class CablewaySlimefunRegistry {
                 "",
                 "&e▸ 用「纜線連接器」串聯車站與纜柱，再掛載車廂即可發車"
         );
+        applyItemModel(stationItem, CablewayModels.MODEL_STATION);
         ItemStack[] stationRecipe = {
                 SlimefunItems.DAMASCUS_STEEL_INGOT, SlimefunItems.ELECTRIC_MOTOR, SlimefunItems.DAMASCUS_STEEL_INGOT,
                 SlimefunItems.BASIC_CIRCUIT_BOARD, SlimefunItems.MEDIUM_CAPACITOR, SlimefunItems.BASIC_CIRCUIT_BOARD,
@@ -112,12 +115,15 @@ public final class CablewaySlimefunRegistry {
                 "",
                 "&e▸ 以「纜線連接器」依序右鍵串聯即可（一次合成 2 顆）"
         );
+        applyItemModel(pylonItem, CablewayModels.MODEL_PYLON);
         ItemStack[] pylonRecipe = {
                 SlimefunItems.DAMASCUS_STEEL_INGOT, new ItemStack(chainMat), SlimefunItems.DAMASCUS_STEEL_INGOT,
                 new ItemStack(Material.COPPER_BLOCK), new ItemStack(chainMat), new ItemStack(Material.COPPER_BLOCK),
                 SlimefunItems.HARDENED_METAL_INGOT, new ItemStack(chainMat), SlimefunItems.HARDENED_METAL_INGOT
         };
-        new CablewaySimpleNodeBlock(group, pylonItem, RecipeType.ENHANCED_CRAFTING_TABLE, pylonRecipe, new SlimefunItemStack(pylonItem, 2))
+        SlimefunItemStack pylonOutput = new SlimefunItemStack(pylonItem, 2);
+        applyItemModel(pylonOutput, CablewayModels.MODEL_PYLON);
+        new CablewaySimpleNodeBlock(group, pylonItem, RecipeType.ENHANCED_CRAFTING_TABLE, pylonRecipe, pylonOutput)
                 .register(plugin);
 
         // 3. 月台候車終端
@@ -131,6 +137,7 @@ public final class CablewaySlimefunRegistry {
                 "",
                 "&e▸ 用「纜線連接器」先右鍵頭頂車站、再右鍵此終端完成綁定"
         );
+        applyItemModel(callPanelItem, CablewayModels.MODEL_CALL_PANEL);
         ItemStack[] callPanelRecipe = {
                 new ItemStack(Material.GLASS), new ItemStack(Material.OAK_SIGN), new ItemStack(Material.GLASS),
                 SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.BASIC_CIRCUIT_BOARD, SlimefunItems.HARDENED_METAL_INGOT,
@@ -149,6 +156,7 @@ public final class CablewaySlimefunRegistry {
                 "&f▪ 蹲下+右鍵終點站 &7→ 扣除鋼索捲軸並完成建線",
                 "&f▪ 蹲下+右鍵空氣 &7→ 清空目前選取草稿"
         );
+        applyItemModel(linkerItem, CablewayModels.MODEL_LINKER);
         ItemStack[] linkerRecipe = {
                 new ItemStack(chainMat), new ItemStack(Material.COMPASS), new ItemStack(chainMat),
                 SlimefunItems.HARDENED_METAL_INGOT, SlimefunItems.BASIC_CIRCUIT_BOARD, SlimefunItems.HARDENED_METAL_INGOT,
@@ -171,12 +179,15 @@ public final class CablewaySlimefunRegistry {
                 "&7架設空中纜線專用鋼索（每 16 格跨距消耗 1 捲）",
                 "&7拆除路線時所有消耗之鋼索捲軸皆會&a全額無損退還"
         );
+        applyItemModel(coilStack, CablewayModels.MODEL_CABLE_COIL);
         ItemStack[] coilRecipe = {
                 new ItemStack(Material.IRON_INGOT), new ItemStack(chainMat), new ItemStack(Material.IRON_INGOT),
                 new ItemStack(chainMat), SlimefunItems.STEEL_INGOT, new ItemStack(chainMat),
                 new ItemStack(Material.IRON_INGOT), new ItemStack(chainMat), new ItemStack(Material.IRON_INGOT)
         };
-        new NotPlaceableSlimefunItem(group, coilStack, RecipeType.ENHANCED_CRAFTING_TABLE, coilRecipe, new SlimefunItemStack(coilStack, 4))
+        SlimefunItemStack coilOutput = new SlimefunItemStack(coilStack, 4);
+        applyItemModel(coilOutput, CablewayModels.MODEL_CABLE_COIL);
+        new NotPlaceableSlimefunItem(group, coilStack, RecipeType.ENHANCED_CRAFTING_TABLE, coilRecipe, coilOutput)
                 .register(plugin);
 
         // 6. 觀光纜車車廂
@@ -188,6 +199,7 @@ public final class CablewaySlimefunRegistry {
                 "&7支援 4 套免費主題外觀、進站報站與路線觀光 BGM",
                 "&8卸載或拆除路線時 100% 無損退回背包"
         );
+        applyItemModel(gondolaStack, CablewayModels.MODEL_GONDOLA_ITEM);
         ItemStack[] gondolaRecipe = {
                 new ItemStack(Material.GLASS), new ItemStack(chainMat), new ItemStack(Material.GLASS),
                 SlimefunItems.DAMASCUS_STEEL_INGOT, new ItemStack(Material.OAK_BOAT), SlimefunItems.DAMASCUS_STEEL_INGOT,
@@ -206,6 +218,7 @@ public final class CablewaySlimefunRegistry {
                 "&7自動對接起終點相鄰箱子／簡易儲物網路，中途 0 區塊加載",
                 "&8卸載或拆除路線時 100% 無損退回吊籃與所有貨物"
         );
+        applyItemModel(cargoBasketStack, CablewayModels.MODEL_CARGO_BASKET_ITEM);
         ItemStack[] cargoRecipe = {
                 new ItemStack(Material.BARREL), new ItemStack(chainMat), new ItemStack(Material.BARREL),
                 SlimefunItems.DAMASCUS_STEEL_INGOT, SlimefunItems.BASIC_CIRCUIT_BOARD, SlimefunItems.DAMASCUS_STEEL_INGOT,
@@ -300,5 +313,13 @@ public final class CablewaySlimefunRegistry {
         ItemStack hand = player.getInventory().getItemInMainHand();
         SlimefunItem sf = SlimefunItem.getByItem(hand);
         return sf != null && CablewayModels.LINKER_ID.equals(sf.getId());
+    }
+
+    private static void applyItemModel(ItemStack stack, String modelPath) {
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.setItemModel(new NamespacedKey("sfutilitybridge", modelPath));
+            stack.setItemMeta(meta);
+        }
     }
 }

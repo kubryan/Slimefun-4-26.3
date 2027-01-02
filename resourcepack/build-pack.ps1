@@ -214,6 +214,15 @@ if (Test-Path $BedrockSrc) {
         & $addEntry "minecraft:flower_pot"      "sfutilitybridge:furniture/large_planter"       "sfub_furniture_large_planter"       $false
         & $addEntry "minecraft:stone_bricks"    "sfutilitybridge:furniture/stone_lantern"       "sfub_furniture_stone_lantern"       $false
 
+        # --- Aerial Cableway System (7 Slimefun Items) ---
+        & $addEntry "minecraft:lodestone"            "sfutilitybridge:cableway/station"           "sfub_cableway_station"           $false
+        & $addEntry "minecraft:deepslate_brick_wall" "sfutilitybridge:cableway/pylon"             "sfub_cableway_pylon"             $false
+        & $addEntry "minecraft:lectern"              "sfutilitybridge:cableway/call_panel"        "sfub_cableway_call_panel"        $false
+        & $addEntry "minecraft:tripwire_hook"        "sfutilitybridge:cableway/linker"            "sfub_cableway_linker"            $true
+        & $addEntry "minecraft:iron_chain"           "sfutilitybridge:cableway/cable_coil"        "sfub_cableway_cable_coil"        $false
+        & $addEntry "minecraft:minecart"             "sfutilitybridge:cableway/gondola_item"      "sfub_cableway_gondola_item"      $false
+        & $addEntry "minecraft:chest_minecart"       "sfutilitybridge:cableway/cargo_basket_item" "sfub_cableway_cargo_basket_item" $false
+
         # Group by vanilla item & guarantee globally unique bedrock_identifier + (vanilla, model) pairs
         $itemsMap = [ordered]@{}
         $usedBedrockIds = New-Object 'System.Collections.Generic.HashSet[string]'

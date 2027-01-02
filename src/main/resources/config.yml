@@ -125,8 +125,8 @@ resource-pack:
   # 固定獨立 UUID（不可與 server.properties 的 resource-pack-id 相同）
   pack-id: "7f3c9a10-4b2e-4d8a-9c5f-1e2a3b4c5d6e"
   # 執行 resourcepack/build-pack.bat 打包並上傳至 GitHub Releases 後，將下載網址與 SHA-1 貼在此處
-  url: "https://github.com/kubryan/Slimefun-4-26.3/releases/download/pack-v11/SFUtilityBridge-Pack.zip"
-  sha1: "8ea5d21146117fcf679fb65324f58e0b80c714eb"
+  url: "https://github.com/kubryan/Slimefun-4-26.3/releases/download/pack-v12/SFUtilityBridge-Pack.zip"
+  sha1: "ddbefb3726f6a02def23cfd3b5c468756630368b"
   # 啟動時自動將 JAR 內建的基岩版 .mcpack 與 Geyser v2 映射同步覆蓋至 plugins/Geyser-Spigot/（未安裝 Geyser 時自動略過）
   auto-sync-geyser: true
   required: false

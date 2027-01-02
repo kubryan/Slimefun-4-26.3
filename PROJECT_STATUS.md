@@ -57,7 +57,7 @@
 - **`ranking/`** — 跨端榮譽排行榜 `/rank`（純榮譽無經濟；1 測試）
   - 聚合 mcMMO 戰力、有效遊玩時數、釣魚／美食圖鑑與 SFU 任務進度。
 - **`resourcepack/`** — Paper 26.3 原生多材質包疊加推送與雙端全自動同步（`config.yml` `resource-pack`；1 測試）
-  - 使用獨立 `pack-id` UUID 透過 `Player#addResourcePack` 疊加，不覆蓋 `server.properties` 的 Slimefun 主材質包；打包腳本 `resourcepack/build-pack.ps1` 同步產出 Java `.zip`、基岩 `.mcpack`（v1.11.0，152 張貼圖）與 Geyser v2 映射（108 項）並以 `pack-v11` 發佈於 GitHub Releases，音樂復古木質純視覺資產由 `resourcepack/tools/build_music_assets.py` 生成。
+  - 使用獨立 `pack-id` UUID 透過 `Player#addResourcePack` 疊加，不覆蓋 `server.properties` 的 Slimefun 主材質包；打包腳本 `resourcepack/build-pack.ps1` 同步產出 Java `.zip`、基岩 `.mcpack`（v1.12.0，164 張貼圖）與 Geyser v2 映射（115 項）並以 `pack-v12` 發佈於 GitHub Releases，音樂復古木質純視覺資產由 `resourcepack/tools/build_music_assets.py` 生成、空中纜車 3D 建模與 `.bbmodel` 資產由 `resourcepack/tools/build_cableway_assets.py` 生成。
   - **零手動改檔部署**：Java 端開服自動透過 `syncOfficialResourcePackConfig` 覆蓋升級官方 `pack-v*` URL 與 SHA-1；基岩端由 `build.gradle.kts` 將 `.mcpack` 與 `sfutilitybridge_mappings.json` 打進 JAR（`bundled-geyser/`），開服 `onLoad()` 早於 Geyser 啟用前自動 SHA-256 比對並覆蓋至 `plugins/Geyser-Spigot/`（`resource-pack.auto-sync-geyser: true`）。
 - **`service/`** — 核心服務介面與 `ServiceResult`（`Home`/`Warp`/`Back`/`Rtp`/`PlayerInfo`）
   - **`ServiceResult` 方法名為 `ok(...)` / `fail(...)`**（不是 `success`/`failure`）。
@@ -70,7 +70,7 @@
 ## 2. 傳送、探索與領地小隊（12 模組）
 
 - **`cableway/`** — 空中纜車與觀光交通網 `/cableway`（`gameplay/cableway.yml`，預設啟用；1 測試）
-  - 1～4 人共乘、支援接電 2× 超頻與 `MusicModule` 路線 BGM；關服或重載需清殘留載具顯示實體。
+  - 1～4 人共乘、支援接電 2× 超頻與 `MusicModule` 路線 BGM；已接入 4 套主題客運車廂（雪山原木／全景玻璃／科技磁浮／櫻花和風）與空車／滿載貨運吊籃之單實體 3D 建模（`sfutilitybridge:cableway/*`、`ItemDisplay` `scale=1.6` 對齊鋼索與座位）及 7 件套 Slimefun 物品 `item_model`＋Geyser v2 映射，並依 `ResourcePackManager.hasLoadedPack` 自動對基岩與未載包玩家降級為 `BlockDisplay` 外殼；關服或重載需清殘留載具顯示實體。
 - **`compass/`** — 生態域指南針 `SFU_BIOME_COMPASS`（`gameplay/biome-compass.yml`，預設啟用；1 測試）
   - 註冊於 Slimefun `TOOLS` 分類；同時維護 Java 與 `BedrockBiomeCompassForms`。
 - **`land/`** — 完整領地系統 `/land`（`gameplay/land.yml`，預設啟用；5 測試）
@@ -226,11 +226,11 @@
 
 ## 5. 近期已完成里程碑（維持最近 5 筆）
 
+- **空中纜車全套 3D 建模、材質包與雙端分流渲染（`pack-v12`）**（`2027-01-02`）：新增 `resourcepack/tools/build_cableway_assets.py` 產出 4 套主題客運車廂（經典原木雪山／全景玻璃膠囊／科技磁浮飛梭／櫻花和風觀光轎）與空車／滿載貨運吊籃之 3D JSON 模型、64×64 專屬圖集、Blockbench `.bbmodel` 原始檔及 7 件套 Slimefun 物品貼圖／3D 模型；升級 `CablewayGondolaRenderer`、`CablewayManager` 與 `ResourcePackManager` 依材質包載入狀態動態切換 Java 單實體 3D 建模／基岩與無包 `BlockDisplay` 降級，同步補齊 Geyser v2 映射（115 項）並發佈 `pack-v12`（`CablewayLogicTest` 全過）。
 - **伺服器活體拓荒圖誌與 Dynmap 級高清實景熱力地圖（Living Atlas）**（`2027-01-02`）：實作 `atlas/` 完整後端與 1px=1格 `256×256` 高清 PNG 實景圖磚引擎（`AtlasBlockPalette` 生態域草木染色／水深漸層／西北光照坡度陰影／地獄切片、`LivingAtlasTileStore` 背景非同步渲染、`/sfbridge atlas render` 不生新地形補掃、開服 6 秒自動首推、GitHub `atlas-data` 單筆原子 Commit 推送快照與變動圖磚、DB 遷移 `atlas` v1+v2 點對點移動廊道與 12 週時間軸、雙端 `/atlas` 與隱私開關），並全面升級 `web/#atlas` 為 `imageSmoothingEnabled=false` 銳利像素古地圖、移除模糊光暈改清晰分級格框與點對點路徑線（`LivingAtlasLogicTest` 10/10 全過，Vite 正式建置通過）。
 - **被擋箱子照常開啟模組（`chest/`）**（`2027-01-02`）：新增 `BlockedChestOpenManager`（`gameplay/decor-and-building.yml` `blocked-chest-open.enabled`，已掛入 `ModuleRegistry` 支援熱重載），解除上方完整方塊與坐貓阻擋，涵蓋普通箱、陷阱箱、全 8 種銅箱（含大箱）、終界箱與 6 朝向受阻的 17 色界伏盒；保留蹲下手持物品貼箱放置、排除 Slimefun 方塊與旁觀者／靈魂出竅、大箱雙半領地 `CONTAINER` 與 `Lockable` 驗證，並為終界箱補齊引用計數 `Lidded` 開關蓋動畫與音效（`BlockedChestOpenLogicTest` 6/6 全過）。
 - **自動化農牧林業防漏修復＋6 機立體 3D 材質包（`pack-v11`）**（`2027-01-02`）：重構 `ForestryTreeFeller` 與 `AgroMachineService` 導入安全跨葉側枝橋接、紅樹根系連砍與中心單點補種、距離 7 格／2560 片樹冠 BFS 清葉＋異種孤兒葉收尾、五向果實頭顱與藤蔓等附屬物清理（保護蜂窩與樹液龍頭）、邊界物理更新＋FastLeafDecay 銜接與圍欄模式分片空閒清掃（`ForestryTreeFellerTest` 13/13 全過）；同步完成 6 台自動化農牧機器 64×64 貼圖、立體 3D 模型、`AgroMachineDisplayManager` 世界貼皮渲染與 `pack-v11` 雙端資源包發佈。
 - **Slimefun CargoNet 3D 視覺輸送帶 `/conveyor`**（`2027-01-02`）：實作 100% 只讀容器快照引擎（`WITHDRAW`/`INSERT` 槽位＋`DoubleChest` 歸一化）、Create 風格正交／45° 斜坡幾何、每 2 格分段磨製深板岩槽型台階＋兩側切製銅細條＋無侵入頻道色環滾輪機匣、48 格休眠與全服 1500 實體／80 條智慧降級、`/conveyor toggle` 個人偏好持久化、研究 `#850028`、Java／基岩雙端鋪設與管理控制台、主選單「黏液科技」入口與網頁圖鑑 259 筆同步（4 支新單元測試通過；規格書已標記 `✅ 已實作`）。
-- **主選單 7 分類直覺重整（Java＋基岩同步）**（`2027-01-02`）：將常駐黏液指南書收進「黏液科技」頁籤首位，釋出頂排第 7 格新增獨立分類「**生活與裝潢**」（傢俱裝潢、音樂播放器、周圍光源、傳送動畫、選單主題；基岩版含坐下），原「收集與任務」純化為「**進度與排行**」（開荒任務、釣魚／美食圖鑑、mcMMO、榮譽排行），並同步更新所有子選單返回指向與 `MainMenuLayoutTest`。
 
 ## 6. 待確認／設計中文件
 

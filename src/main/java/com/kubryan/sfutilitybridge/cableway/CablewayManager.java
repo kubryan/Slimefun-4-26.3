@@ -1001,6 +1001,7 @@ public final class CablewayManager implements Listener, BridgeModule {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (player.isOnline()) {
                 wireRenderer.hideWiresFromBedrockPlayer(player);
+                gondolaRenderer.syncVisibilityForPlayer(player);
             }
         }, 5L);
     }
@@ -1093,12 +1094,20 @@ public final class CablewayManager implements Listener, BridgeModule {
                 saveAllAsync();
             }
         }
-        // 對剛登入的基岩玩家隱藏超細 Display 鋼索
+        // 對剛登入的基岩玩家隱藏超細 Display 鋼索，並同步客貨運車廂雙端視覺可見性
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (player.isOnline()) {
                 wireRenderer.hideWiresFromBedrockPlayer(player);
+                gondolaRenderer.syncVisibilityForPlayer(player);
             }
         }, 10L);
+    }
+
+    /** 玩家載入或卸載附加材質包時同步切換 3D 纜車建模／降級外殼可見性。 */
+    public void syncGondolaVisibilityForPlayer(@Nullable Player player) {
+        if (enabled && player != null && player.isOnline()) {
+            gondolaRenderer.syncVisibilityForPlayer(player);
+        }
     }
 
     // =========================================================================

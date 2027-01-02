@@ -903,6 +903,14 @@
                                                 "bedrock_options":  {
                                                                         "icon":  "sfub_furniture_study_desk"
                                                                     }
+                                            },
+                                            {
+                                                "type":  "definition",
+                                                "bedrock_identifier":  "sfutilitybridge:cableway_call_panel",
+                                                "model":  "sfutilitybridge:cableway/call_panel",
+                                                "bedrock_options":  {
+                                                                        "icon":  "sfub_cableway_call_panel"
+                                                                    }
                                             }
                                         ],
                   "minecraft:dark_oak_stairs":  [
@@ -984,6 +992,67 @@
                                                                              "icon":  "sfub_furniture_stone_lantern"
                                                                          }
                                                  }
-                                             ]
+                                             ],
+                  "minecraft:lodestone":  [
+                                              {
+                                                  "type":  "definition",
+                                                  "bedrock_identifier":  "sfutilitybridge:cableway_station",
+                                                  "model":  "sfutilitybridge:cableway/station",
+                                                  "bedrock_options":  {
+                                                                          "icon":  "sfub_cableway_station"
+                                                                      }
+                                              }
+                                          ],
+                  "minecraft:deepslate_brick_wall":  [
+                                                         {
+                                                             "type":  "definition",
+                                                             "bedrock_identifier":  "sfutilitybridge:cableway_pylon",
+                                                             "model":  "sfutilitybridge:cableway/pylon",
+                                                             "bedrock_options":  {
+                                                                                     "icon":  "sfub_cableway_pylon"
+                                                                                 }
+                                                         }
+                                                     ],
+                  "minecraft:tripwire_hook":  [
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:cableway_linker",
+                                                      "model":  "sfutilitybridge:cableway/linker",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_cableway_linker",
+                                                                              "display_handheld":  true
+                                                                          }
+                                                  }
+                                              ],
+                  "minecraft:iron_chain":  [
+                                               {
+                                                   "type":  "definition",
+                                                   "bedrock_identifier":  "sfutilitybridge:cableway_cable_coil",
+                                                   "model":  "sfutilitybridge:cableway/cable_coil",
+                                                   "bedrock_options":  {
+                                                                           "icon":  "sfub_cableway_cable_coil"
+                                                                       }
+                                               }
+                                           ],
+                  "minecraft:minecart":  [
+                                             {
+                                                 "type":  "definition",
+                                                 "bedrock_identifier":  "sfutilitybridge:cableway_gondola_item",
+                                                 "model":  "sfutilitybridge:cableway/gondola_item",
+                                                 "bedrock_options":  {
+                                                                         "icon":  "sfub_cableway_gondola_item"
+                                                                     }
+                                             }
+                                         ],
+                  "minecraft:chest_minecart":  [
+                                                   {
+                                                       "type":  "definition",
+                                                       "bedrock_identifier":  "sfutilitybridge:cableway_cargo_basket_item",
+                                                       "model":  "sfutilitybridge:cableway/cargo_basket_item",
+                                                       "bedrock_options":  {
+                                                                               "icon":  "sfub_cableway_cargo_basket_item"
+                                                                           }
+                                                   }
+                                               ]
               }
 }

@@ -178,4 +178,28 @@ class CablewayLogicTest {
         assertEquals(60.0, line.distanceOfNode(1), 0.1);
         assertEquals(line.distanceOfNode(1), line.passengerRuntime().distance(), 1e-6);
     }
+
+    @Test
+    void custom3dModelPathsAndVerticalAlignmentConstantsAreConsistent() {
+        // 確認四套主題與貨運雙態皆具唯一且符合 sfutilitybridge:cableway/* 命名慣例之 3D 模型路徑
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (CarTheme theme : CarTheme.values()) {
+            assertTrue(theme.modelPath().startsWith("cableway/gondola_"), "主題模型路徑前綴錯誤: " + theme.modelPath());
+            assertTrue(seen.add(theme.modelPath()), "主題模型路徑重複: " + theme.modelPath());
+        }
+        assertEquals("cableway/cargo_empty", CablewayModels.cargoModelPath(false));
+        assertEquals("cableway/cargo_loaded", CablewayModels.cargoModelPath(true));
+
+        // 驗證 1 model unit = 0.10 格（scale = 1.6）：
+        // 客運 model y = 21.0 應對齊鋼索 world y = 0.0；model y = -2.5（地板頂面）應對齊座位 world y = -2.35
+        double unitScale = CablewayGondolaRenderer.MODEL_DISPLAY_SCALE / 16.0;
+        double passengerWireWorldY = CablewayGondolaRenderer.PASSENGER_MODEL_Y_OFFSET + (21.0 - 8.0) * unitScale;
+        double passengerFloorWorldY = CablewayGondolaRenderer.PASSENGER_MODEL_Y_OFFSET + (-2.5 - 8.0) * unitScale;
+        assertEquals(0.0, passengerWireWorldY, 1e-6);
+        assertEquals(-2.35, passengerFloorWorldY, 1e-6);
+
+        // 貨運 model y = 18.5 應對齊鋼索 world y = 0.0
+        double cargoWireWorldY = CablewayGondolaRenderer.CARGO_MODEL_Y_OFFSET + (18.5 - 8.0) * unitScale;
+        assertEquals(0.0, cargoWireWorldY, 1e-6);
+    }
 }

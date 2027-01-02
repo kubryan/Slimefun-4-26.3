@@ -4,6 +4,8 @@ import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.cableway.CablewayModels.CablewayLine;
 import com.kubryan.sfutilitybridge.cableway.CablewayModels.CarTheme;
 import com.kubryan.sfutilitybridge.cableway.CablewaySplineMath.SplineSample;
+import com.kubryan.sfutilitybridge.input.InputValidator;
+import com.kubryan.sfutilitybridge.resourcepack.ResourcePackManager;
 import io.papermc.paper.entity.TeleportFlag;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -13,9 +15,13 @@ import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Transformation;
 import org.jetbrains.annotations.Nullable;
@@ -46,6 +52,20 @@ public final class CablewayGondolaRenderer {
             {0.42, -2.35, 0.42}
     };
 
+    /** 1 model unit = 0.10 格（16 model units = 1.6 格） */
+    static final float MODEL_DISPLAY_SCALE = 1.6f;
+    /** 客運 3D 模型中心 (y=8) 對應鋼索下方 1.30 格（model y=21.0 精準咬合鋼索 y=0.0，底板 y=-2.5 精準對齊座位 y=-2.35） */
+    static final double PASSENGER_MODEL_Y_OFFSET = -1.30;
+    /** 貨運 3D 模型中心 (y=8) 對應鋼索下方 1.05 格（model y=18.5 精準咬合鋼索 y=0.0） */
+    static final double CARGO_MODEL_Y_OFFSET = -1.05;
+
+    private static final Transformation GONDOLA_MODEL_TRANSFORM = new Transformation(
+            new Vector3f(0f, 0f, 0f),
+            new Quaternionf(),
+            new Vector3f(MODEL_DISPLAY_SCALE, MODEL_DISPLAY_SCALE, MODEL_DISPLAY_SCALE),
+            new Quaternionf()
+    );
+
     private final SFUtilityBridge plugin;
     private final NamespacedKey entityTagKey;
     private final NamespacedKey seatLineKey;
@@ -70,7 +90,8 @@ public final class CablewayGondolaRenderer {
     private static final class PassengerVisual {
         final CarTheme theme;
         final List<ArmorStand> seats = new ArrayList<>(4);
-        final List<ShellPart> parts = new ArrayList<>(8);
+        final List<ShellPart> parts = new ArrayList<>(9);
+        @Nullable ItemDisplay modelDisplay;
 
         PassengerVisual(CarTheme theme) {
             this.theme = theme;
@@ -78,6 +99,7 @@ public final class CablewayGondolaRenderer {
 
         boolean isValid() {
             if (seats.size() != 4 || parts.isEmpty()) return false;
+            if (modelDisplay == null || !modelDisplay.isValid() || modelDisplay.isDead()) return false;
             for (ArmorStand s : seats) {
                 if (s == null || !s.isValid() || s.isDead()) return false;
             }
@@ -95,6 +117,10 @@ public final class CablewayGondolaRenderer {
                 }
             }
             seats.clear();
+            if (modelDisplay != null && modelDisplay.isValid()) {
+                modelDisplay.remove();
+            }
+            modelDisplay = null;
             for (ShellPart p : parts) {
                 if (p.display != null && p.display.isValid()) {
                     p.display.remove();
@@ -106,6 +132,7 @@ public final class CablewayGondolaRenderer {
 
     private static final class CargoVisual {
         final List<ShellPart> parts = new ArrayList<>(4);
+        @Nullable ItemDisplay modelDisplay;
         ArmorStand interactAnchor;
         boolean showingCargo;
 
@@ -115,6 +142,7 @@ public final class CablewayGondolaRenderer {
 
         boolean isValid() {
             if (parts.isEmpty() || interactAnchor == null || !interactAnchor.isValid()) return false;
+            if (modelDisplay == null || !modelDisplay.isValid() || modelDisplay.isDead()) return false;
             for (ShellPart p : parts) {
                 if (p.display == null || !p.display.isValid() || p.display.isDead()) return false;
             }
@@ -126,6 +154,10 @@ public final class CablewayGondolaRenderer {
                 interactAnchor.remove();
             }
             interactAnchor = null;
+            if (modelDisplay != null && modelDisplay.isValid()) {
+                modelDisplay.remove();
+            }
+            modelDisplay = null;
             for (ShellPart p : parts) {
                 if (p.display != null && p.display.isValid()) {
                     p.display.remove();
@@ -282,7 +314,10 @@ public final class CablewayGondolaRenderer {
             vis.seats.add(seat);
         }
 
-        // 組合精緻 8 部件車廂外殼（BlockDisplay + 2 tick 插值）
+        // 1. Java 附加材質包專屬單實體 3D 建模（對已載入材質包之 Java 玩家顯示）
+        vis.modelDisplay = spawnModelDisplay(world, sample, PASSENGER_MODEL_Y_OFFSET, theme.modelPath(), 1.35f);
+
+        // 2. 雙端降級外殼（9 部件 BlockDisplay，自動對基岩版與未載入材質包之 Java 玩家顯示）
         // 1. 吊臂（從鋼索 y=0 垂降至車頂 y=-0.85）
         vis.parts.add(spawnShellPart(world, sample, Material.IRON_BARS, -0.10f, -0.85f, -0.10f, 0.20f, 0.90f, 0.20f));
         // 2. 車頂
@@ -302,6 +337,10 @@ public final class CablewayGondolaRenderer {
         // 9. 車頂暖光燈飾
         vis.parts.add(spawnShellPart(world, sample, theme.lampMat(), -0.16f, -1.32f, -0.16f, 0.32f, 0.34f, 0.32f));
 
+        for (Player p : world.getPlayers()) {
+            syncPassengerVisibility(p, vis);
+        }
+
         return vis;
     }
 
@@ -313,6 +352,10 @@ public final class CablewayGondolaRenderer {
             double[] off = SEAT_LOCAL_OFFSETS[i];
             Location target = rotatedOffsetLoc(world, sample.x(), sample.y(), sample.z(), off[0], off[1], off[2], yawRad, sample.yawDeg());
             seat.teleport(target, TeleportFlag.EntityState.RETAIN_PASSENGERS);
+        }
+        if (vis.modelDisplay != null && vis.modelDisplay.isValid()) {
+            Location modelLoc = new Location(world, sample.x(), sample.y() + PASSENGER_MODEL_Y_OFFSET, sample.z(), sample.yawDeg(), 0f);
+            vis.modelDisplay.teleport(modelLoc);
         }
         Location anchor = new Location(world, sample.x(), sample.y(), sample.z(), sample.yawDeg(), 0f);
         for (ShellPart part : vis.parts) {
@@ -353,12 +396,21 @@ public final class CablewayGondolaRenderer {
             vis = spawnCargoVisual(world, line, shifted, hasCargo);
             cargoVisuals.put(line.lineId(), vis);
         } else {
+            if (vis.modelDisplay != null && vis.modelDisplay.isValid()) {
+                Location modelLoc = new Location(world, shifted.x(), shifted.y() + CARGO_MODEL_Y_OFFSET, shifted.z(), shifted.yawDeg(), 0f);
+                vis.modelDisplay.teleport(modelLoc);
+            }
             Location anchor = new Location(world, shifted.x(), shifted.y(), shifted.z(), shifted.yawDeg(), 0f);
             for (ShellPart part : vis.parts) {
                 part.display.teleport(anchor);
             }
-            if (vis.showingCargo != hasCargo && vis.parts.size() > 2) {
-                vis.parts.get(2).display.setBlock((hasCargo ? Material.BARREL : Material.OAK_PLANKS).createBlockData());
+            if (vis.showingCargo != hasCargo) {
+                if (vis.modelDisplay != null && vis.modelDisplay.isValid()) {
+                    vis.modelDisplay.setItemStack(buildModelItem(CablewayModels.cargoModelPath(hasCargo)));
+                }
+                if (vis.parts.size() > 2) {
+                    vis.parts.get(2).display.setBlock((hasCargo ? Material.BARREL : Material.OAK_PLANKS).createBlockData());
+                }
                 vis.showingCargo = hasCargo;
             }
             vis.interactAnchor.teleport(new Location(world, shifted.x(), shifted.y() - 1.9, shifted.z()));
@@ -374,6 +426,7 @@ public final class CablewayGondolaRenderer {
 
     private CargoVisual spawnCargoVisual(World world, CablewayLine line, SplineSample sample, boolean hasCargo) {
         CargoVisual vis = new CargoVisual(hasCargo);
+        vis.modelDisplay = spawnModelDisplay(world, sample, CARGO_MODEL_Y_OFFSET, CablewayModels.cargoModelPath(hasCargo), 1.2f);
         vis.parts.add(spawnShellPart(world, sample, Material.IRON_BARS, -0.08f, -0.85f, -0.08f, 0.16f, 0.90f, 0.16f));
         vis.parts.add(spawnShellPart(world, sample, Material.DARK_OAK_SLAB, -0.62f, -1.00f, -0.62f, 1.24f, 0.16f, 1.24f));
         vis.parts.add(spawnShellPart(world, sample, hasCargo ? Material.BARREL : Material.OAK_PLANKS, -0.52f, -1.95f, -0.52f, 1.04f, 0.95f, 1.04f));
@@ -394,7 +447,113 @@ public final class CablewayGondolaRenderer {
             as.getPersistentDataContainer().set(entityTagKey, PersistentDataType.BYTE, (byte) 1);
             as.getPersistentDataContainer().set(cargoLineKey, PersistentDataType.STRING, lineIdStr);
         });
+        for (Player p : world.getPlayers()) {
+            syncCargoVisibility(p, vis);
+        }
         return vis;
+    }
+
+    /**
+     * 依玩家端點類型與附加材質包載入狀態，動態切換「單實體 3D 建模（Java 已載包）」或「降級積木外殼（基岩／未載包）」。
+     * 於玩家登入、切世界、完成載入或移除附加材質包時呼叫。
+     */
+    public void syncVisibilityForPlayer(@Nullable Player player) {
+        if (player == null || !player.isOnline()) return;
+        for (PassengerVisual vis : passengerVisuals.values()) {
+            if (vis != null && vis.isValid()) {
+                syncPassengerVisibility(player, vis);
+            }
+        }
+        for (CargoVisual vis : cargoVisuals.values()) {
+            if (vis != null && vis.isValid()) {
+                syncCargoVisibility(player, vis);
+            }
+        }
+    }
+
+    private void syncPassengerVisibility(Player player, PassengerVisual vis) {
+        if (player == null || !player.isOnline()) return;
+        if (vis.modelDisplay == null || !vis.modelDisplay.isValid()) return;
+        if (!vis.modelDisplay.getWorld().equals(player.getWorld())) return;
+        boolean use3d = shouldUse3dModel(player);
+        if (use3d) {
+            player.showEntity(plugin, vis.modelDisplay);
+            for (ShellPart p : vis.parts) {
+                if (p.display != null && p.display.isValid()) {
+                    player.hideEntity(plugin, p.display);
+                }
+            }
+        } else {
+            player.hideEntity(plugin, vis.modelDisplay);
+            for (ShellPart p : vis.parts) {
+                if (p.display != null && p.display.isValid()) {
+                    player.showEntity(plugin, p.display);
+                }
+            }
+        }
+    }
+
+    private void syncCargoVisibility(Player player, CargoVisual vis) {
+        if (player == null || !player.isOnline()) return;
+        if (vis.modelDisplay == null || !vis.modelDisplay.isValid()) return;
+        if (!vis.modelDisplay.getWorld().equals(player.getWorld())) return;
+        boolean use3d = shouldUse3dModel(player);
+        if (use3d) {
+            player.showEntity(plugin, vis.modelDisplay);
+            for (ShellPart p : vis.parts) {
+                if (p.display != null && p.display.isValid()) {
+                    player.hideEntity(plugin, p.display);
+                }
+            }
+        } else {
+            player.hideEntity(plugin, vis.modelDisplay);
+            for (ShellPart p : vis.parts) {
+                if (p.display != null && p.display.isValid()) {
+                    player.showEntity(plugin, p.display);
+                }
+            }
+        }
+    }
+
+    private boolean shouldUse3dModel(Player player) {
+        if (player == null || InputValidator.isBedrockPlayer(player)) {
+            return false;
+        }
+        ResourcePackManager rpm = plugin.getResourcePackManager();
+        return rpm != null && rpm.hasLoadedPack(player);
+    }
+
+    private ItemDisplay spawnModelDisplay(
+            World world,
+            SplineSample sample,
+            double yOffset,
+            String modelPath,
+            float viewRange
+    ) {
+        Location loc = new Location(world, sample.x(), sample.y() + yOffset, sample.z(), sample.yawDeg(), 0f);
+        ItemStack modelItem = buildModelItem(modelPath);
+        return world.spawn(loc, ItemDisplay.class, d -> {
+            d.setPersistent(false);
+            d.setVisibleByDefault(false);
+            d.setInvulnerable(true);
+            d.setItemStack(modelItem);
+            d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+            d.setBillboard(Display.Billboard.FIXED);
+            d.setTransformation(GONDOLA_MODEL_TRANSFORM);
+            d.setTeleportDuration(2);
+            d.setViewRange(viewRange);
+            d.getPersistentDataContainer().set(entityTagKey, PersistentDataType.BYTE, (byte) 1);
+        });
+    }
+
+    private static ItemStack buildModelItem(String modelPath) {
+        ItemStack stack = new ItemStack(Material.PAPER);
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.setItemModel(new NamespacedKey("sfutilitybridge", modelPath));
+            stack.setItemMeta(meta);
+        }
+        return stack;
     }
 
     private static void lockAllEquipmentSlots(ArmorStand as) {
@@ -440,6 +599,7 @@ public final class CablewayGondolaRenderer {
             d.setTransformation(tf);
             d.setTeleportDuration(2);
             d.setPersistent(false);
+            d.setVisibleByDefault(false);
             d.setInvulnerable(true);
             d.setViewRange(1.2f);
             d.getPersistentDataContainer().set(entityTagKey, PersistentDataType.BYTE, (byte) 1);

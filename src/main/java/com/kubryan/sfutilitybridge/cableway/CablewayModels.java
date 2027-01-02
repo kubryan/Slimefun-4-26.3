@@ -24,6 +24,21 @@ public final class CablewayModels {
     public static final String GONDOLA_ITEM_ID = "SFU_CABLEWAY_GONDOLA";
     public static final String CARGO_BASKET_ITEM_ID = "SFU_CABLEWAY_CARGO_BASKET";
 
+    // ==================== 附加材質包 3D 模型路徑（命名空間 sfutilitybridge） ====================
+    public static final String MODEL_STATION = "cableway/station";
+    public static final String MODEL_PYLON = "cableway/pylon";
+    public static final String MODEL_CALL_PANEL = "cableway/call_panel";
+    public static final String MODEL_LINKER = "cableway/linker";
+    public static final String MODEL_CABLE_COIL = "cableway/cable_coil";
+    public static final String MODEL_GONDOLA_ITEM = "cableway/gondola_item";
+    public static final String MODEL_CARGO_BASKET_ITEM = "cableway/cargo_basket_item";
+    public static final String MODEL_CARGO_EMPTY = "cableway/cargo_empty";
+    public static final String MODEL_CARGO_LOADED = "cableway/cargo_loaded";
+
+    public static String cargoModelPath(boolean hasCargo) {
+        return hasCargo ? MODEL_CARGO_LOADED : MODEL_CARGO_EMPTY;
+    }
+
     public static final int MAX_PASSENGERS_PER_CAR = 4;
     public static final int CARGO_SLOTS = 27;
     public static final int BLOCKS_PER_COIL = 16;
@@ -122,6 +137,7 @@ public final class CablewayModels {
     public enum CarTheme {
         WOODEN_ALPINE(
                 "經典原木雪山",
+                "cableway/gondola_wooden_alpine",
                 Material.SPRUCE_PLANKS,
                 Material.SPRUCE_SLAB,
                 Material.GLASS,
@@ -130,6 +146,7 @@ public final class CablewayModels {
         ),
         GLASS_CAPSULE(
                 "全景玻璃膠囊",
+                "cableway/gondola_glass_capsule",
                 Material.SMOOTH_QUARTZ,
                 Material.LIGHT_BLUE_STAINED_GLASS,
                 Material.GLASS,
@@ -138,6 +155,7 @@ public final class CablewayModels {
         ),
         TECH_MAGLEV(
                 "科技磁浮飛梭",
+                "cableway/gondola_tech_maglev",
                 Material.POLISHED_DEEPSLATE,
                 Material.CYAN_TERRACOTTA,
                 Material.CYAN_STAINED_GLASS,
@@ -146,6 +164,7 @@ public final class CablewayModels {
         ),
         SAKURA_PAVILION(
                 "櫻花和風觀光轎",
+                "cableway/gondola_sakura_pavilion",
                 Material.CHERRY_PLANKS,
                 Material.CHERRY_SLAB,
                 Material.PINK_STAINED_GLASS,
@@ -154,6 +173,7 @@ public final class CablewayModels {
         );
 
         private final String displayName;
+        private final String modelPath;
         private final Material floorMat;
         private final Material roofMat;
         private final Material glassMat;
@@ -162,6 +182,7 @@ public final class CablewayModels {
 
         CarTheme(
                 String displayName,
+                String modelPath,
                 Material floorMat,
                 Material roofMat,
                 Material glassMat,
@@ -169,6 +190,7 @@ public final class CablewayModels {
                 Material pillarMat
         ) {
             this.displayName = displayName;
+            this.modelPath = modelPath;
             this.floorMat = floorMat;
             this.roofMat = roofMat;
             this.glassMat = glassMat;
@@ -177,6 +199,7 @@ public final class CablewayModels {
         }
 
         public String displayName() { return displayName; }
+        public String modelPath() { return modelPath; }
         public Material floorMat() { return floorMat; }
         public Material roofMat() { return roofMat; }
         public Material glassMat() { return glassMat; }
