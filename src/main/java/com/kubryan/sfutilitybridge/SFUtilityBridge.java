@@ -14,6 +14,7 @@ import com.kubryan.sfutilitybridge.beehive.BeehiveInfoManager;
 import com.kubryan.sfutilitybridge.chat.ChatItemShowcaseManager;
 import com.kubryan.sfutilitybridge.chop.TreeChopManager;
 import com.kubryan.sfutilitybridge.cableway.CablewayManager;
+import com.kubryan.sfutilitybridge.elevator.ElevatorManager;
 import com.kubryan.sfutilitybridge.crusher.CrushingMillManager;
 import com.kubryan.sfutilitybridge.modular.ModularMachineryManager;
 import com.kubryan.sfutilitybridge.kinetic.KineticEnergyManager;
@@ -216,6 +217,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     SignWaypointManager signWaypointManager;
     ChunkDestroyerManager chunkDestroyerManager;
     CablewayManager cablewayManager;
+    ElevatorManager elevatorManager;
     KineticEnergyManager kineticEnergyManager;
     CrushingMillManager crushingMillManager;
     ModularMachineryManager modularMachineryManager;
@@ -368,6 +370,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public SignWaypointManager getSignWaypointManager() { return signWaypointManager; }
     public ChunkDestroyerManager getChunkDestroyerManager() { return chunkDestroyerManager; }
     public CablewayManager getCablewayManager() { return cablewayManager; }
+    public ElevatorManager getElevatorManager() { return elevatorManager; }
     public KineticEnergyManager getKineticEnergyManager() { return kineticEnergyManager; }
     public CrushingMillManager getCrushingMillManager() { return crushingMillManager; }
     public ModularMachineryManager getModularMachineryManager() { return modularMachineryManager; }

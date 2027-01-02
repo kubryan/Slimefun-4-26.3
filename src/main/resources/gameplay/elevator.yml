@@ -1,0 +1,32 @@
+# ==============================================================================
+# SFUtilityBridge 平滑實體電梯設定（gameplay/elevator.yml）
+# ------------------------------------------------------------------------------
+# 零實方塊搬運、3×3（4人）／2×2（2人）雙規格、內外雙重聯動平滑滑門、
+# 免電基礎速＋接電 2× 超頻直達、48 格自動休眠。
+# 修改後輸入 /elevator reload 或 /sfbridge reload elevator 即可熱重載。
+# ==============================================================================
+
+elevator:
+  enabled: true
+  # Phase 3 上線 pack-v13 後改為 true 以對已載入 Java 材質包玩家啟用 3D 精細轎廂模型
+  # Phase 2 期間維持 false（雙端統一以高質感複合 BlockDisplay 與原版圖示渲染，避免缺材質方塊）
+  use-3d-pack-models: false
+  # 首次解鎖非預設主題（全景玻璃／切製銅）是否消耗 1 個 SFU_ELEVATOR_CABIN_KIT（解鎖後該電梯永久免費切換）
+  consume-cabin-kit-to-unlock: true
+  # Slimefun 經驗研究 #850029 消耗等級（設為 0 即免研究，重啟伺服器後生效）
+  research-cost: 25
+  max-shafts-per-claim: 4
+  max-active-rides-global: 20
+  max-floors-per-shaft: 16
+  max-travel-height: 192
+  min-floor-gap: 3
+  max-panel-horizontal-distance: 4
+  base-speed-blocks-per-sec: 4.0
+  overclock-speed-blocks-per-sec: 8.0
+  flux-energy-per-second: 16
+  boarding-countdown-seconds: 2
+  sleep-distance-blocks: 48
+  default-music-min-blocks: 20
+  music-priority: 290
+  sounds:
+    enabled: true

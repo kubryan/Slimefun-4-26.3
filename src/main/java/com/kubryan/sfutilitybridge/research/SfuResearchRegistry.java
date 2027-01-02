@@ -2,6 +2,7 @@ package com.kubryan.sfutilitybridge.research;
 
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.cableway.CablewayModels;
+import com.kubryan.sfutilitybridge.elevator.ElevatorModels;
 import com.kubryan.sfutilitybridge.crusher.CrushingMillModels;
 import com.kubryan.sfutilitybridge.modular.ModularModels;
 import com.kubryan.sfutilitybridge.kinetic.KineticModels;
@@ -329,6 +330,18 @@ public final class SfuResearchRegistry {
                         "視覺輸送帶",
                         15,
                         List.of(com.kubryan.sfutilitybridge.conveyor.ConveyorModels.BELT_ITEM_ID)
+                ),
+                new ResearchSpec(
+                        "sfu_elevator_system",
+                        850029,
+                        "平滑實體電梯系統",
+                        25,
+                        List.of(
+                                ElevatorModels.PULLEY_ID,
+                                ElevatorModels.CALL_PANEL_ID,
+                                ElevatorModels.CABIN_KIT_ID,
+                                ElevatorModels.WRENCH_ID
+                        )
                 )
         );
     }
@@ -360,7 +373,10 @@ public final class SfuResearchRegistry {
         int registeredCount = 0;
         int linkedItemCount = 0;
         for (ResearchSpec spec : defaultSpecs()) {
-            int cost = cfg.getInt("research.sfu-researches.costs." + spec.configKey(), spec.defaultCost());
+            int defaultCost = "sfu_elevator_system".equals(spec.configKey())
+                    ? cfg.getInt("elevator.research-cost", spec.defaultCost())
+                    : spec.defaultCost();
+            int cost = cfg.getInt("research.sfu-researches.costs." + spec.configKey(), defaultCost);
             if (cost <= 0) {
                 continue;
             }

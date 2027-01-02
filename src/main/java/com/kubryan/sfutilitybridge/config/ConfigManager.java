@@ -55,6 +55,7 @@ public final class ConfigManager {
     public static final String DECOR_BUILDING_PATH = "gameplay/decor-and-building.yml";
     public static final String LOGISTICS_PATH = "gameplay/logistics.yml";
     public static final String CABLEWAY_PATH = "gameplay/cableway.yml";
+    public static final String ELEVATOR_PATH = "gameplay/elevator.yml";
     public static final String KINETIC_ENERGY_PATH = "gameplay/kinetic-energy.yml";
     public static final String CRUSHING_MILL_PATH = "gameplay/crushing-mill.yml";
     public static final String MODULAR_MACHINERY_PATH = "gameplay/modular-machinery.yml";
@@ -117,6 +118,7 @@ public final class ConfigManager {
                 "furnace-ingredient-guard", "hopper-filter", "hopper-counter"
         ));
         MODULE_SECTIONS.put(CABLEWAY_PATH, List.of("cableway"));
+        MODULE_SECTIONS.put(ELEVATOR_PATH, List.of("elevator"));
         MODULE_SECTIONS.put(KINETIC_ENERGY_PATH, List.of("kinetic-energy"));
         MODULE_SECTIONS.put(CRUSHING_MILL_PATH, List.of("crushing-mill"));
         MODULE_SECTIONS.put(MODULAR_MACHINERY_PATH, List.of("modular-machinery"));

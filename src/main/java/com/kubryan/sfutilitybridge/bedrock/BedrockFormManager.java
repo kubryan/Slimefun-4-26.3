@@ -45,6 +45,7 @@ public class BedrockFormManager {
     private final BedrockSignWaypointForms signWaypointForms;
     private final BedrockChunkDestroyerForms chunkDestroyerForms;
     private final BedrockCablewayForms cablewayForms;
+    private final BedrockElevatorForms elevatorForms;
     private final BedrockKineticForms kineticForms;
     private final BedrockCrushingMillForms crushingMillForms;
     private final BedrockModularForms modularForms;
@@ -74,6 +75,7 @@ public class BedrockFormManager {
         this.signWaypointForms = new BedrockSignWaypointForms(support);
         this.chunkDestroyerForms = new BedrockChunkDestroyerForms(support);
         this.cablewayForms = new BedrockCablewayForms(support);
+        this.elevatorForms = new BedrockElevatorForms(support);
         this.kineticForms = new BedrockKineticForms(support);
         this.crushingMillForms = new BedrockCrushingMillForms(plugin, support);
         this.modularForms = new BedrockModularForms(plugin, support);
@@ -223,6 +225,20 @@ public class BedrockFormManager {
 
     public boolean openCablewayForm(Player player, java.util.UUID lineId, int currentStationIdx) {
         return cablewayForms.openCablewayForm(player, lineId, currentStationIdx);
+    }
+
+    // ==================== 平滑實體電梯（Smooth Entity Elevator） ====================
+
+    public boolean openElevatorOverviewForm(Player player) {
+        return elevatorForms.openOverviewForm(player);
+    }
+
+    public boolean openElevatorFloorForm(Player player, java.util.UUID shaftId, @org.jetbrains.annotations.Nullable java.util.UUID playerFloorId) {
+        return elevatorForms.openFloorForm(player, shaftId, playerFloorId);
+    }
+
+    public boolean openElevatorManageForm(Player player, java.util.UUID shaftId, @org.jetbrains.annotations.Nullable java.util.UUID focusFloorId) {
+        return elevatorForms.openManageForm(player, shaftId, focusFloorId);
     }
 
     // ==================== 動能綠能工坊（Kinetic Green Power） ====================

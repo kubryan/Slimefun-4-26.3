@@ -291,6 +291,16 @@ final class MainMenuClickRouter {
                     player.sendMessage(colorizeItemText("&e傢俱系統目前尚未啟用（gameplay/furniture.yml）。"));
                 }
             }
+            case "elevator-overview" -> {
+                var mgr = plugin.getElevatorManager();
+                if (mgr == null || !mgr.isFeatureEnabled()) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e平滑實體電梯系統目前尚未啟用。");
+                    return;
+                }
+                playClickSound(player);
+                openSubMenu(player, () -> mgr.openOverviewUI(player));
+            }
             case "preferences-hub" -> {
                 var pm = plugin.getPlayerPreferencesManager();
                 if (pm != null) {

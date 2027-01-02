@@ -79,6 +79,10 @@ public final class ResourcePackManager implements Listener {
                 if (cableway != null) {
                     cableway.syncGondolaVisibilityForPlayer(online);
                 }
+                var elevator = plugin.getElevatorManager();
+                if (elevator != null) {
+                    elevator.syncVisibilityForPlayer(online);
+                }
             }
         }
 
@@ -152,6 +156,10 @@ public final class ResourcePackManager implements Listener {
             if (cableway != null) {
                 cableway.syncGondolaVisibilityForPlayer(player);
             }
+            var elevator = plugin.getElevatorManager();
+            if (elevator != null) {
+                elevator.syncVisibilityForPlayer(player);
+            }
             return true;
         } catch (Exception ex) {
             plugin.getLogger().warning("移除 " + player.getName() + " 的附加材質包失敗: " + ex.getMessage());
@@ -194,6 +202,10 @@ public final class ResourcePackManager implements Listener {
             var cableway = plugin.getCablewayManager();
             if (cableway != null) {
                 cableway.syncGondolaVisibilityForPlayer(player);
+            }
+            var elevator = plugin.getElevatorManager();
+            if (elevator != null) {
+                elevator.syncVisibilityForPlayer(player);
             }
         } else if (status == PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD
                 || status == PlayerResourcePackStatusEvent.Status.FAILED_RELOAD

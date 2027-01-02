@@ -366,9 +366,36 @@ final class MainMenuCategoryRenderer {
         registerMusicButton(22);
         registerLightVisionButton(24);
 
-        // 下排（個人外觀與特效，2 顆內縮置中：39 / 41）
-        registerHomeTpAnimButton(39);
-        registerGuiThemeButton(41);
+        // 下排（傳送動畫、平滑實體電梯與選單主題，3 顆透氣對稱：38 / 40 / 42）
+        registerHomeTpAnimButton(38);
+        registerElevatorButton(40);
+        registerGuiThemeButton(42);
+    }
+
+    private void registerElevatorButton(int slot) {
+        var mgr = plugin.getElevatorManager();
+        if (mgr == null || !mgr.isFeatureEnabled()) {
+            registerButton(null, "elevator-overview", slot, Material.GRAY_DYE, "&b&l實體電梯 &7(/elevator)",
+                    List.of("&c（伺服器管理員已停用此功能）"));
+            return;
+        }
+        int accessible = mgr.getAccessibleShaftsFor(viewer).size();
+        placeCustomIcon(
+                slot,
+                "elevator-overview",
+                Material.CRAFTER,
+                "&b&l實體電梯 &7(/elevator)",
+                List.of(
+                        "&7平滑 S-curve 升降＋內外雙開滑門實體電梯系統",
+                        "&7支援 3×3（4人）／2×2（2人）、3 款主題轎廂與 2× 電力超頻",
+                        "",
+                        "&7可存取電梯數：&e" + accessible + " &7部",
+                        "&8合成入口：黏液指南「空中交通工坊」",
+                        "",
+                        "&e▸ 點擊開啟個人實體電梯總覽"
+                ),
+                accessible > 0
+        );
     }
 
     private void registerFluxEnergyButton(int slot) {

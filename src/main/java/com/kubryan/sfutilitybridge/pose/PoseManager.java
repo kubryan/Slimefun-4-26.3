@@ -227,6 +227,17 @@ public final class PoseManager implements Listener {
 
     // ==================== 趴下邏輯（/crawl） ====================
 
+    public void clearPose(Player player) {
+        if (player == null) return;
+        UUID uuid = player.getUniqueId();
+        if (isSitting(player)) {
+            standUp(uuid, player, false);
+        }
+        if (isCrawling(player)) {
+            stopCrawling(uuid, player);
+        }
+    }
+
     public void toggleCrawl(Player player) {
         if (!enabled) {
             BaseMenu.sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e互動動作功能目前已停用。");

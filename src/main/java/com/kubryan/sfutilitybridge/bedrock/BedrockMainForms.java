@@ -533,6 +533,16 @@ final class BedrockMainForms {
                     });
                 }
 
+                var elevMgr = plugin.getElevatorManager();
+                if (elevMgr != null && elevMgr.isFeatureEnabled()) {
+                    int elevCount = elevMgr.getAccessibleShaftsFor(player).size();
+                    buttons.add("§b§l[電梯] 平滑實體電梯 §7(" + elevCount + " 部)§r\n§8雙開滑門、3×3／2×2 井道與 2× 電力超頻 (/elevator)");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        elevMgr.openOverviewUI(player);
+                    });
+                }
+
                 var curGuiTheme = com.kubryan.sfutilitybridge.gui.GuiTheme.readFor(plugin, player);
                 buttons.add("§d§l[外觀] 選單外觀主題 §7[" + curGuiTheme.plainName() + "§7]§r\n§8自訂箱子介面邊框與分隔線配色（5 套高對比主題）");
                 actions.add(() -> {

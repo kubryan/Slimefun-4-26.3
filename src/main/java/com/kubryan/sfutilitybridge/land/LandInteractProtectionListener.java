@@ -110,6 +110,11 @@ final class LandInteractProtectionListener implements Listener {
                     && support.plugin.getCablewayManager().shouldBypassLandUseProtection(block, player)) {
                 return true;
             }
+            // 平滑實體電梯公開／小隊權限允許具搭乘權限訪客直接操作樓層呼叫面板
+            if (support.plugin.getElevatorManager() != null
+                    && support.plugin.getElevatorManager().shouldBypassLandUseProtection(block, player)) {
+                return true;
+            }
             if (!resolver.isAllowed(player, claim, LandFlag.SF_MACHINE_USE)) {
                 event.setCancelled(true);
                 support.notifyDenied(player, "messages.land-deny-sf-use", "&c你沒有權限操作此領地內的黏液科技機器。");
@@ -401,6 +406,11 @@ final class LandInteractProtectionListener implements Listener {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onEntityMount(EntityMountEvent event) {
         if (!claimManager.settings().isEnabled() || !(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        // 平滑實體電梯公開／小隊乘位放行，避免領地未開 RIDING 旗標阻擋訪客搭梯
+        if (support.plugin.getElevatorManager() != null
+                && support.plugin.getElevatorManager().shouldBypassLandRidingProtection(event.getMount(), player)) {
             return;
         }
         Claim claim = claimManager.getClaimAt(event.getMount().getLocation());

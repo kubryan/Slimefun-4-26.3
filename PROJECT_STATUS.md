@@ -1,6 +1,6 @@
 # SFUtilityBridge — PROJECT_STATUS.md
 
-> 最後更新：**2027-01-02**｜全專案共 **92 個 Java 套件**、`113` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
+> 最後更新：**2027-01-02**｜全專案共 **93 個 Java 套件**、`114` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
 > 常駐規則見 [AGENTS.md](./AGENTS.md)。本檔**不常駐載入**，採「**每個模組獨立一條、原地更新**」原則，只記錄經程式碼／設定確認的注意事項，不堆疊流水帳（完整歷史請查 `git log`）。
 
 ---
@@ -67,10 +67,13 @@
 
 ---
 
-## 2. 傳送、探索與領地小隊（12 模組）
+## 2. 傳送、探索與領地小隊（13 模組）
 
 - **`cableway/`** — 空中纜車與觀光交通網 `/cableway`（`gameplay/cableway.yml`，預設啟用；1 測試）
   - 1～4 人共乘、支援接電 2× 超頻與 `MusicModule` 路線 BGM；已接入 4 套主題客運車廂（雪山原木／全景玻璃／科技磁浮／櫻花和風）與空車／滿載貨運吊籃之單實體 3D 建模（`sfutilitybridge:cableway/*`、`ItemDisplay` `scale=1.6` 對齊鋼索與座位）及 7 件套 Slimefun 物品 `item_model`＋Geyser v2 映射，並依 `ResourcePackManager.hasLoadedPack` 自動對基岩與未載包玩家降級為 `BlockDisplay` 外殼；關服或重載需清殘留載具顯示實體。
+- **`elevator/`** — 平滑實體電梯系統 `/elevator`（`gameplay/elevator.yml`，預設啟用；1 測試；Phase 1+2 已完成，Phase 3 `pack-v13` 3D 建模待實作）
+  - 零實方塊搬運、S-curve 平滑加減速、3×3（4人）／2×2（2人，支援 4 象限微調與粒子框線預覽）、3 款主題轎廂（首換消耗 `SFU_ELEVATOR_CABIN_KIT` 永久解鎖，胡桃木黃銅預設解鎖）、轎廂內門＋各樓層外門雙重聯動純 `BlockDisplay` 滑門（0.5s 平滑對開，依各層出口朝向自動定向）、動態伸縮鋼索與 48 格自動休眠。
+  - 免電基礎速（4 格/秒）＋捲揚機 `EnergyNetComponent` 相容 Slimefun 電網／6 面相鄰 `SFU_FLUX_POINT` 直充 2× 超頻（8 格/秒，斷電平滑降回基礎速）；支援異層兩段式自動接送與簡易呼叫佇列、雙擊 Shift 原地脫離緩降、領地 `PUBLIC`/`SQUAD` 面板與 `RIDING` 自動放行、`PoseManager#clearPose`、研究 `#850029`、`MusicModule` 優先級 `290`、Java/基岩主選單「生活與裝潢」入口與分模組熱重載。Phase 2 預設 `use-3d-pack-models: false` 避免 `pack-v12` 缺材質方塊。
 - **`compass/`** — 生態域指南針 `SFU_BIOME_COMPASS`（`gameplay/biome-compass.yml`，預設啟用；1 測試）
   - 註冊於 Slimefun `TOOLS` 分類；同時維護 Java 與 `BedrockBiomeCompassForms`。
 - **`land/`** — 完整領地系統 `/land`（`gameplay/land.yml`，預設啟用；5 測試）
@@ -205,7 +208,7 @@
 - **`music/`** — 音樂系統、主題歌單、地點情境 BGM、NBS 引擎與復古木質純視覺 UI `/music`（`gameplay/music.yml`＋選用本地覆寫 `gameplay/music-local.yml`，預設啟用；8 測試）
   - Phase 1+2+3 全數完成：`MusicPlaylist`／`PlaybackQueue` 洗牌快照、`/music playlist`／`/music fav`、Java 54 格 28 格分頁與單擊收藏切換、基岩 3 層 `SimpleForm`＋`FormImage` 復古圖示、`NbsPlaybackEngine` 非同步預載＋`requestSeq` 競態防護。
   - Phase 3 純視覺資源包（`resourcepack/tools/build_music_assets.py` 產出 256×256 胡桃木底圖、`font/music_ui.json`、28 張 16×16 像素圖示，總體積 16.14 KB）：Java `MusicMenu` 嚴格以 `ResourcePackManager.hasLoadedPack(viewer)`（＋選填 `java-ui-pack-assumed-loaded`）自動降級防 `□□□`；基岩端由 `bedrock-form-images-enabled` 控制 `FormImage` 路徑 `textures/items/sfutilitybridge/music/*.png`。
-  - 地點優先級：纜車（`300`，含 `contexts.cableway-default`）> 留聲機（`250`）> 領地（`200`）> 動態環境（`130`：`fishing > thunder > rain`）> 生態域（`120`：`BiomeMusicProvider`）> 日夜（`100`）> 世界（`10`）；所有情境／領地／纜車皆支援 `playlist:<id>` 輪播；`local-music/` 與 `*.nbs` 受 `.gitignore` 隔離、本地建置自動打進 JAR 並增量釋放。
+  - 地點優先級：纜車（`300`，含 `contexts.cableway-default`）> 電梯（`290`，行程達門檻才切歌）> 留聲機（`250`）> 領地（`200`）> 動態環境（`130`：`fishing > thunder > rain`）> 生態域（`120`：`BiomeMusicProvider`）> 日夜（`100`）> 世界（`10`）；所有情境／領地／纜車皆支援 `playlist:<id>` 輪播；`local-music/` 與 `*.nbs` 受 `.gitignore` 隔離、本地建置自動打進 JAR 並增量釋放。
 - **`planner/`** — 製作材料規劃器與網頁圖鑑連動（`gameplay/survival.yml` `material-planner`；2 測試）
   - `web-url` 內建預設 `"https://kubryan.github.io/Slimefun-4-26.3/"`；支援 Java 購物車（`PlannerWebCartMenu`）與基岩表單輸出連結。
   - **材質清單同步**：`src/main/resources/planner-web-catalog-ids.txt` 須與圖鑑站 `web/` 同步。
@@ -227,12 +230,12 @@
 
 ## 5. 近期已完成里程碑（維持最近 5 筆）
 
+- **平滑實體電梯系統 Phase 1+2（`elevator/`）**（`2027-01-02`）：新增 `elevator/` 完整核心模組（`ElevatorModels`、`ElevatorMotionMath` S-curve 運動與井道校驗、`ElevatorRepository` SQLite/MySQL 版本化遷移＋YAML 降級、`ElevatorCabinRenderer` 複合 `BlockDisplay` 3 款主題轎廂＋內外雙重聯動滑門＋動態伸縮鋼索＋3D 模型分流預留、`ElevatorAudioService` 原版合成機械音效、`ElevatorMusicProvider` 優先級 `290`、`ElevatorSlimefunRegistry` 4 件套與研究 `#850029`、`ElevatorManager` 狀態機／異層兩段接送／呼叫佇列／48 格休眠／雙擊 Shift 原地緩降、`ElevatorMenu`＋`BedrockElevatorForms`＋`/elevator` 指令與主選單「生活與裝潢」雙端掛入），通過 `ElevatorLogicTest`（6 項含記憶體 SQLite 級聯刪除）與全套 448 項單元測試。
 - **空中纜車全套 3D 建模、材質包與雙端分流渲染（`pack-v12`）**（`2027-01-02`）：新增 `resourcepack/tools/build_cableway_assets.py` 產出 4 套主題客運車廂（經典原木雪山／全景玻璃膠囊／科技磁浮飛梭／櫻花和風觀光轎）與空車／滿載貨運吊籃之 3D JSON 模型、64×64 專屬圖集、Blockbench `.bbmodel` 原始檔及 7 件套 Slimefun 物品貼圖／3D 模型；升級 `CablewayGondolaRenderer`、`CablewayManager` 與 `ResourcePackManager` 依材質包載入狀態動態切換 Java 單實體 3D 建模／基岩與無包 `BlockDisplay` 降級，同步補齊 Geyser v2 映射（115 項）並發佈 `pack-v12`（`CablewayLogicTest` 全過）。
 - **伺服器活體拓荒圖誌與 Dynmap 級高清實景熱力地圖（Living Atlas）**（`2027-01-02`）：實作 `atlas/` 完整後端與 1px=1格 `256×256` 高清 PNG 實景圖磚引擎（`AtlasBlockPalette` 生態域草木染色／水深漸層／西北光照坡度陰影／地獄切片、`LivingAtlasTileStore` 背景非同步渲染、`/sfbridge atlas render` 不生新地形補掃、開服 6 秒自動首推、GitHub `atlas-data` 單筆原子 Commit 推送快照與變動圖磚、DB 遷移 `atlas` v1+v2 點對點移動廊道與 12 週時間軸、雙端 `/atlas` 與隱私開關），並全面升級 `web/#atlas` 為 `imageSmoothingEnabled=false` 銳利像素古地圖、移除模糊光暈改清晰分級格框與點對點路徑線（`LivingAtlasLogicTest` 10/10 全過，Vite 正式建置通過）。
 - **被擋箱子照常開啟模組（`chest/`）**（`2027-01-02`）：新增 `BlockedChestOpenManager`（`gameplay/decor-and-building.yml` `blocked-chest-open.enabled`，已掛入 `ModuleRegistry` 支援熱重載），解除上方完整方塊與坐貓阻擋，涵蓋普通箱、陷阱箱、全 8 種銅箱（含大箱）、終界箱與 6 朝向受阻的 17 色界伏盒；保留蹲下手持物品貼箱放置、排除 Slimefun 方塊與旁觀者／靈魂出竅、大箱雙半領地 `CONTAINER` 與 `Lockable` 驗證，並為終界箱補齊引用計數 `Lidded` 開關蓋動畫與音效（`BlockedChestOpenLogicTest` 6/6 全過）。
 - **自動化農牧林業防漏修復＋6 機立體 3D 材質包（`pack-v11`）**（`2027-01-02`）：重構 `ForestryTreeFeller` 與 `AgroMachineService` 導入安全跨葉側枝橋接、紅樹根系連砍與中心單點補種、距離 7 格／2560 片樹冠 BFS 清葉＋異種孤兒葉收尾、五向果實頭顱與藤蔓等附屬物清理（保護蜂窩與樹液龍頭）、邊界物理更新＋FastLeafDecay 銜接與圍欄模式分片空閒清掃（`ForestryTreeFellerTest` 13/13 全過）；同步完成 6 台自動化農牧機器 64×64 貼圖、立體 3D 模型、`AgroMachineDisplayManager` 世界貼皮渲染與 `pack-v11` 雙端資源包發佈。
-- **Slimefun CargoNet 3D 視覺輸送帶 `/conveyor`**（`2027-01-02`）：實作 100% 只讀容器快照引擎（`WITHDRAW`/`INSERT` 槽位＋`DoubleChest` 歸一化）、Create 風格正交／45° 斜坡幾何、每 2 格分段磨製深板岩槽型台階＋兩側切製銅細條＋無侵入頻道色環滾輪機匣、48 格休眠與全服 1500 實體／80 條智慧降級、`/conveyor toggle` 個人偏好持久化、研究 `#850028`、Java／基岩雙端鋪設與管理控制台、主選單「黏液科技」入口與網頁圖鑑 259 筆同步（4 支新單元測試通過；規格書已標記 `✅ 已實作`）。
 
 ## 6. 待確認／設計中文件
 
-- （目前無待實作之定稿設計文件）
+- [SFUtilityBridge-elevator-design.md](./SFUtilityBridge-elevator-design.md) — **Phase 1 + Phase 2 已實作並通過測試**；剩餘 **Phase 3**（`build_elevator_assets.py` 3 款 3D 轎廂建模、4 件物品 64×64 貼圖、`pack-v13` 發佈、`use-3d-pack-models: true` 與 `web/` 圖鑑同步）待下一輪實作。

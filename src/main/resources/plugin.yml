@@ -121,6 +121,11 @@ commands:
     usage: /cableway [help|list|cleanup]
     aliases: [ cw, 纜車 ]
     permission: sfutilitybridge.use
+  elevator:
+    description: 平滑實體電梯總覽、列表、管理員熱重載與實體清理
+    usage: /elevator [list|reload|cleanup|help]
+    aliases: [ elev, 電梯 ]
+    permission: sfutilitybridge.elevator.use
   kinetic:
     description: 動能綠能工坊輔助指令（個人旋轉風車／水車發電總覽、教學與管理員清理）
     usage: /kinetic [list|help|cleanup]
@@ -247,6 +252,12 @@ permissions:
     default: op
   sfutilitybridge.conveyor.bypass:
     description: 繞過個人視覺輸送帶條數、單段長度與中繼節點上限
+    default: op
+  sfutilitybridge.elevator.use:
+    description: 允許使用與建置平滑實體電梯系統（/elevator）
+    default: true
+  sfutilitybridge.elevator.admin:
+    description: 允許管理員管理所有平滑實體電梯並執行 /elevator reload 與 cleanup
     default: op
   sfutilitybridge.land.use:
     description: 允許使用領地保護系統相關功能

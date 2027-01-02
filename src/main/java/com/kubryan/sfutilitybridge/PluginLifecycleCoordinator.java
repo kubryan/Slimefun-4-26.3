@@ -21,6 +21,8 @@ import com.kubryan.sfutilitybridge.chat.ChatItemShowcaseManager;
 import com.kubryan.sfutilitybridge.chop.TreeChopManager;
 import com.kubryan.sfutilitybridge.cableway.CablewayCommand;
 import com.kubryan.sfutilitybridge.cableway.CablewayManager;
+import com.kubryan.sfutilitybridge.elevator.ElevatorCommand;
+import com.kubryan.sfutilitybridge.elevator.ElevatorManager;
 import com.kubryan.sfutilitybridge.crusher.CrushingMillCommand;
 import com.kubryan.sfutilitybridge.crusher.CrushingMillManager;
 import com.kubryan.sfutilitybridge.modular.ModularCommand;
@@ -188,6 +190,9 @@ final class PluginLifecycleCoordinator {
         if (plugin.cablewayManager != null) {
             plugin.cablewayManager.registerSlimefunItems();
         }
+        if (plugin.elevatorManager != null) {
+            plugin.elevatorManager.registerSlimefunItems();
+        }
         if (plugin.kineticEnergyManager != null) {
             plugin.kineticEnergyManager.registerSlimefunItems();
         }
@@ -305,6 +310,8 @@ final class PluginLifecycleCoordinator {
         plugin.chunkDestroyerManager.initializeDatabase();
         plugin.cablewayManager = new CablewayManager(plugin);
         plugin.cablewayManager.initializeDatabase();
+        plugin.elevatorManager = new ElevatorManager(plugin);
+        plugin.elevatorManager.initializeDatabase();
         plugin.kineticEnergyManager = new KineticEnergyManager(plugin);
         plugin.kineticEnergyManager.initializeDatabase();
         plugin.crushingMillManager = new CrushingMillManager(plugin);
@@ -337,6 +344,8 @@ final class PluginLifecycleCoordinator {
         plugin.musicModule.registerContextProvider(
                 new com.kubryan.sfutilitybridge.music.provider.CablewayMusicProvider(
                         plugin.cablewayManager, () -> plugin.musicModule.config()));
+        plugin.musicModule.registerContextProvider(
+                new com.kubryan.sfutilitybridge.music.provider.ElevatorMusicProvider(plugin.elevatorManager));
         plugin.moduleRegistry.register(plugin.musicModule);
         plugin.glassDisplayManager = new GlassDisplayManager(plugin);
         plugin.moduleRegistry.register(plugin.glassDisplayManager);
@@ -422,6 +431,7 @@ final class PluginLifecycleCoordinator {
         pm.registerEvents(plugin.soulInscriptionManager.getEffectListener(), plugin);
         pm.registerEvents(plugin.chunkDestroyerManager, plugin);
         pm.registerEvents(plugin.cablewayManager, plugin);
+        pm.registerEvents(plugin.elevatorManager, plugin);
         pm.registerEvents(plugin.kineticEnergyManager, plugin);
         pm.registerEvents(plugin.crushingMillManager, plugin);
         pm.registerEvents(plugin.modularMachineryManager, plugin);
@@ -722,6 +732,12 @@ final class PluginLifecycleCoordinator {
             cablewayCommand.setExecutor(cwc);
             cablewayCommand.setTabCompleter(cwc);
         }
+        PluginCommand elevatorCommand = plugin.getCommand("elevator");
+        if (elevatorCommand != null) {
+            var elc = new ElevatorCommand(plugin);
+            elevatorCommand.setExecutor(elc);
+            elevatorCommand.setTabCompleter(elc);
+        }
         PluginCommand kineticCommand = plugin.getCommand("kinetic");
         if (kineticCommand != null) {
             var kc = new KineticCommand(plugin);
@@ -791,6 +807,9 @@ final class PluginLifecycleCoordinator {
         if (plugin.cablewayManager != null) {
             plugin.cablewayManager.start();
         }
+        if (plugin.elevatorManager != null) {
+            plugin.elevatorManager.start();
+        }
         if (plugin.kineticEnergyManager != null) {
             plugin.kineticEnergyManager.start();
         }
@@ -853,6 +872,7 @@ final class PluginLifecycleCoordinator {
         plugin.moduleRegistry.register(plugin.soulInscriptionManager);
         plugin.moduleRegistry.register(plugin.chunkDestroyerManager);
         plugin.moduleRegistry.register(plugin.cablewayManager);
+        plugin.moduleRegistry.register(plugin.elevatorManager);
         plugin.moduleRegistry.register(plugin.kineticEnergyManager);
         plugin.moduleRegistry.register(plugin.crushingMillManager);
         plugin.moduleRegistry.register(plugin.modularMachineryManager);
@@ -992,6 +1012,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.recipeEquivalenceManager != null) plugin.recipeEquivalenceManager.reload();
         if (plugin.slimeAECrystalGrowthManager != null) plugin.slimeAECrystalGrowthManager.reload();
         if (plugin.cablewayManager != null) plugin.cablewayManager.reload();
+        if (plugin.elevatorManager != null) plugin.elevatorManager.reload();
         if (plugin.kineticEnergyManager != null) plugin.kineticEnergyManager.reload();
         if (plugin.crushingMillManager != null) plugin.crushingMillManager.reload();
         if (plugin.modularMachineryManager != null) plugin.modularMachineryManager.reload();
@@ -1167,6 +1188,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.cablewayManager != null) {
             runShutdownSafely("CablewayManager", plugin.cablewayManager::shutdown);
+        }
+        if (plugin.elevatorManager != null) {
+            runShutdownSafely("ElevatorManager", plugin.elevatorManager::shutdown);
         }
         if (plugin.kineticEnergyManager != null) {
             runShutdownSafely("KineticEnergyManager", plugin.kineticEnergyManager::shutdown);
