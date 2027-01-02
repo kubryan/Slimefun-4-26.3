@@ -12,6 +12,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 個人功能總控管理器：
- * - 整合全部個人功能開關並持久化至資料庫。
+ * - 整合全部個人功能開關與輕量整數偏好（如 {@code slot_lock_mask}）並持久化至資料庫。
  * - 首次開啟時自動同步玩家既有的 PDC／個人設定（零重置無痛遷移）。
  * - 支援外部指令／獨立選單切換時即時回寫快取與資料庫，並於登出／關服時保底同步，避免重登回朔。
  */
@@ -29,6 +32,7 @@ public final class PlayerPreferencesManager implements Listener {
     private final SFUtilityBridge plugin;
     private final PreferencesRepository repository;
     private final Map<UUID, EnumMap<PreferenceKey, Boolean>> cache = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<String, Integer>> intCache = new ConcurrentHashMap<>();
     private final Set<UUID> applyingPlayers = ConcurrentHashMap.newKeySet();
 
     public PlayerPreferencesManager(SFUtilityBridge plugin) {
@@ -39,7 +43,18 @@ public final class PlayerPreferencesManager implements Listener {
 
     public void start() {
         cache.clear();
-        cache.putAll(repository.loadAllSync());
+        intCache.clear();
+        Map<UUID, PreferencesRepository.PlayerPrefsData> loaded = repository.loadAllSync();
+        for (Map.Entry<UUID, PreferencesRepository.PlayerPrefsData> e : loaded.entrySet()) {
+            UUID uuid = e.getKey();
+            PreferencesRepository.PlayerPrefsData data = e.getValue();
+            if (!data.booleans().isEmpty()) {
+                cache.put(uuid, new EnumMap<>(data.booleans()));
+            }
+            if (!data.ints().isEmpty()) {
+                intCache.put(uuid, new ConcurrentHashMap<>(data.ints()));
+            }
+        }
     }
 
     public void shutdown() {
@@ -47,13 +62,21 @@ public final class PlayerPreferencesManager implements Listener {
         try {
             for (Player online : Bukkit.getOnlinePlayers()) {
                 UUID uuid = online.getUniqueId();
-                if (cache.containsKey(uuid)) {
+                if (cache.containsKey(uuid) || intCache.containsKey(uuid)) {
                     cache.put(uuid, captureLiveSnapshot(online));
                 }
             }
         } catch (Throwable ignored) {
         }
-        repository.saveAllSync(cache);
+        Set<UUID> allUuids = new HashSet<>(cache.keySet());
+        allUuids.addAll(intCache.keySet());
+        Map<UUID, PreferencesRepository.PlayerPrefsData> combined = new HashMap<>(allUuids.size());
+        for (UUID uuid : allUuids) {
+            EnumMap<PreferenceKey, Boolean> bools = cache.getOrDefault(uuid, new EnumMap<>(PreferenceKey.class));
+            Map<String, Integer> ints = intCache.getOrDefault(uuid, Map.of());
+            combined.put(uuid, new PreferencesRepository.PlayerPrefsData(bools, ints));
+        }
+        repository.saveAllSync(combined);
     }
 
     public static void notifyIfReady(@Nullable SFUtilityBridge plugin, @Nullable Player player) {
@@ -79,7 +102,67 @@ public final class PlayerPreferencesManager implements Listener {
         }
         EnumMap<PreferenceKey, Boolean> snapshot = captureLiveSnapshot(player);
         cache.put(uuid, snapshot);
-        repository.savePlayerAsync(uuid, new EnumMap<>(snapshot));
+        savePlayerAsync(uuid, snapshot);
+    }
+
+    public int getInt(@Nullable Player player, String key, int defaultValue) {
+        return player == null ? defaultValue : getInt(player.getUniqueId(), key, defaultValue);
+    }
+
+    public int getInt(@Nullable UUID uuid, String key, int defaultValue) {
+        if (uuid == null) {
+            return defaultValue;
+        }
+        String normalized = PreferencesRepository.normalizeIntKey(key);
+        if (normalized == null) {
+            return defaultValue;
+        }
+        Map<String, Integer> map = intCache.get(uuid);
+        if (map == null) {
+            return defaultValue;
+        }
+        Integer val = map.get(normalized);
+        return val != null ? val : defaultValue;
+    }
+
+    public void setInt(@Nullable Player player, String key, int value) {
+        if (player == null) {
+            return;
+        }
+        setInt(player.getUniqueId(), key, value);
+    }
+
+    public void setInt(@Nullable UUID uuid, String key, int value) {
+        if (uuid == null) {
+            return;
+        }
+        String normalized = PreferencesRepository.normalizeIntKey(key);
+        if (normalized == null) {
+            return;
+        }
+        Map<String, Integer> map = intCache.computeIfAbsent(uuid, ignored -> new ConcurrentHashMap<>());
+        if (value == 0) {
+            map.remove(normalized);
+        } else {
+            map.put(normalized, value);
+        }
+        EnumMap<PreferenceKey, Boolean> bools = cache.get(uuid);
+        if (bools == null) {
+            Player online = Bukkit.getPlayer(uuid);
+            if (online != null && online.isOnline()) {
+                bools = captureLiveSnapshot(online);
+                cache.put(uuid, bools);
+            } else {
+                bools = new EnumMap<>(PreferenceKey.class);
+            }
+        }
+        savePlayerAsync(uuid, bools);
+    }
+
+    private void savePlayerAsync(UUID uuid, EnumMap<PreferenceKey, Boolean> booleans) {
+        Map<String, Integer> ints = intCache.get(uuid);
+        Map<String, Integer> intsCopy = ints == null ? Map.of() : new LinkedHashMap<>(ints);
+        repository.savePlayerAsync(uuid, new EnumMap<>(booleans), intsCopy);
     }
 
     public List<PreferenceKey> getAvailableKeys() {
@@ -112,7 +195,7 @@ public final class PlayerPreferencesManager implements Listener {
         }
         EnumMap<PreferenceKey, Boolean> snapshot = captureLiveSnapshot(player);
         cache.put(uuid, snapshot);
-        repository.savePlayerAsync(uuid, new EnumMap<>(snapshot));
+        savePlayerAsync(uuid, snapshot);
     }
 
     public void applyBatch(Player player, Map<PreferenceKey, Boolean> updates) {
@@ -127,7 +210,7 @@ public final class PlayerPreferencesManager implements Listener {
         }
         EnumMap<PreferenceKey, Boolean> snapshot = captureLiveSnapshot(player);
         cache.put(uuid, snapshot);
-        repository.savePlayerAsync(uuid, new EnumMap<>(snapshot));
+        savePlayerAsync(uuid, snapshot);
     }
 
     private EnumMap<PreferenceKey, Boolean> captureLiveSnapshot(Player player) {
@@ -170,11 +253,11 @@ public final class PlayerPreferencesManager implements Listener {
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
-        if (!cache.containsKey(uuid)) {
+        if (!cache.containsKey(uuid) && !intCache.containsKey(uuid)) {
             return;
         }
         EnumMap<PreferenceKey, Boolean> snapshot = captureLiveSnapshot(player);
         cache.put(uuid, snapshot);
-        repository.savePlayerAsync(uuid, new EnumMap<>(snapshot));
+        savePlayerAsync(uuid, snapshot);
     }
 }

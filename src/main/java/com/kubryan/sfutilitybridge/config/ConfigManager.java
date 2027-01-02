@@ -95,7 +95,7 @@ public final class ConfigManager {
                 "special-naming", "copper-oxidation", "beehive-info",
                 "auto-best-tool", "nether-roof-pass", "phantom-control",
                 "anvil-penalty", "chat-showcase", "decor-editor",
-                "pose", "mcmmo-bridge", "xp-orb"
+                "pose", "mcmmo-bridge", "xp-orb", "slot-lock", "ladder-qol"
         ));
         MODULE_SECTIONS.put(STORAGE_PATH, List.of(
                 "storage-network", "chunk-loader", "flux-energy", "soul-inscription", "chunk-destroyer"
@@ -112,7 +112,8 @@ public final class ConfigManager {
         MODULE_SECTIONS.put(INTEGRATIONS_PATH, List.of("jei-bridge", "recipe-equivalence", "slimeae-integration"));
         MODULE_SECTIONS.put(DECOR_BUILDING_PATH, List.of(
                 "wool-dye-in-place", "glass-display", "double-door-sync",
-                "blocked-chest-open", "tool-transform-guard", "painting-switch", "decor-tool", "light-block"
+                "blocked-chest-open", "pass-through-labels",
+                "tool-transform-guard", "painting-switch", "decor-tool", "light-block"
         ));
         MODULE_SECTIONS.put(LOGISTICS_PATH, List.of(
                 "furnace-ingredient-guard", "hopper-filter", "hopper-counter"

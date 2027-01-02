@@ -53,6 +53,7 @@ public class BedrockFormManager {
     private final BedrockFurnitureForms furnitureForms;
     private final BedrockBoardGameForms boardGameForms;
     private final BedrockConveyorForm conveyorForm;
+    private final BedrockSlotLockForms slotLockForms;
 
     public BedrockFormManager(SFUtilityBridge plugin) {
         this.support = new BedrockFormSupport(plugin);
@@ -83,6 +84,7 @@ public class BedrockFormManager {
         this.furnitureForms = new BedrockFurnitureForms(support);
         this.boardGameForms = new BedrockBoardGameForms(support);
         this.conveyorForm = new BedrockConveyorForm(support);
+        this.slotLockForms = new BedrockSlotLockForms(plugin, support, this);
     }
 
     // ==================== 生命週期與可用性 ====================
@@ -527,5 +529,11 @@ public class BedrockFormManager {
 
     public boolean openConveyorDetailForm(Player player, String beltId) {
         return conveyorForm.openDetailForm(player, beltId);
+    }
+
+    // ==================== 快捷欄／副手防誤丟鎖定 ====================
+
+    public boolean openSlotLockForm(Player player) {
+        return slotLockForms.openSlotLockForm(player);
     }
 }

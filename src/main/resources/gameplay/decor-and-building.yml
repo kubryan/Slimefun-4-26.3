@@ -30,6 +30,12 @@ double-door-sync:
 blocked-chest-open:
   enabled: true
 
+# 穿透標籤開箱（未蹲下右鍵貼在原版容器上的牆面告示牌／展示框直接開後方容器；蹲下右鍵照常編輯或旋轉）
+pass-through-labels:
+  enabled: true
+  signs: true
+  item-frames: true
+
 # 工具右鍵改方塊保護（防止斧／鏟／鋤普通右鍵誤觸去皮、刮銅、去蠟、鏟徑、耕地；蹲下右鍵放行）
 tool-transform-guard:
   enabled: true

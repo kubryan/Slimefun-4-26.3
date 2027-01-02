@@ -622,10 +622,20 @@ final class BedrockMainForms {
             case SETTINGS -> {
                 var prefsMgr = plugin.getPlayerPreferencesManager();
                 if (prefsMgr != null) {
-                    buttons.add("§b§l[總控] ⚙ 個人功能總控面板 §7(" + prefsMgr.getAvailableKeys().size() + " 項開關)§r\n§8雙扇門、工具防誤改、界伏盒、多方塊批次、砍樹、挖礦、HUD 一頁全控！");
+                    buttons.add("§b§l[總控] ⚙ 個人功能總控面板 §7(" + prefsMgr.getAvailableKeys().size() + " 項開關)§r\n§8穿透標籤、梯子速滑、雙扇門、工具防誤改、界伏盒、砍樹、HUD 一頁全控！");
                     actions.add(() -> {
                         support.playClickSound(player);
                         openPreferencesHubForm(player);
+                    });
+                }
+
+                var lockMgr = plugin.getSlotLockManager();
+                if (lockMgr != null && lockMgr.isFeatureEnabled()) {
+                    int lockedCount = lockMgr.countLocked(player);
+                    buttons.add("§6§l[鎖格] 🔒 快捷欄防誤丟鎖定 §7(" + lockedCount + "/10)§r\n§8鎖定常用快捷欄與副手，防誤按 Q 丟棄與開箱誤轉移（/sl）");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openSlotLockForm(player);
                     });
                 }
 

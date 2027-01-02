@@ -30,7 +30,9 @@ public enum PreferenceKey {
     SHULKER_OPEN_IN_HAND("shulker_open_in_hand", "界伏盒免放置開啟", "主手手持界伏盒右鍵空氣（或 /shulker）直接開啟 27 格箱子", Material.SHULKER_BOX),
     MULTIBLOCK_BATCH("multiblock_batch", "多方塊批次合成", "對黏液科技多方塊機器蹲下右鍵一次批次合成（含發射器）", Material.DISPENSER),
     VISUAL_CONVEYOR("visual_conveyor", "視覺輸送帶動畫", "顯示或隱藏所有 3D 視覺輸送帶實體（/conveyor toggle）", Material.POLISHED_DEEPSLATE_SLAB),
-    LIVING_ATLAS_CONTRIBUTE("living_atlas_contribute", "公開拓荒統計貢獻", "允許將你的匿名 64×64 格足跡與手動建築量彙入伺服器活體拓荒圖誌", Material.FILLED_MAP);
+    LIVING_ATLAS_CONTRIBUTE("living_atlas_contribute", "公開拓荒統計貢獻", "允許將你的匿名 64×64 格足跡與手動建築量彙入伺服器活體拓荒圖誌", Material.FILLED_MAP),
+    PASS_THROUGH_LABELS("pass_through_labels", "穿透標籤開箱", "右鍵貼在箱子上的告示牌或展示框直接開啟後方容器（蹲下右鍵可照常編輯）", Material.OAK_SIGN),
+    LADDER_FAST_CLIMB("ladder_fast_climb", "梯子速滑與速爬", "爬梯看下方快速滑落、看上方輕量加速，並支援手持梯子向下延伸鋪設", Material.LADDER);
 
     private final String id;
     private final String displayName;
@@ -71,6 +73,8 @@ public enum PreferenceKey {
             case MULTIBLOCK_BATCH -> plugin.getMultiblockBatchListener() != null && plugin.getMultiblockBatchListener().isFeatureEnabled();
             case VISUAL_CONVEYOR -> plugin.getConveyorManager() != null && plugin.getConveyorManager().isFeatureEnabled();
             case LIVING_ATLAS_CONTRIBUTE -> plugin.getLivingAtlasManager() != null && plugin.getLivingAtlasManager().isFeatureEnabled();
+            case PASS_THROUGH_LABELS -> plugin.getPassThroughLabelManager() != null && plugin.getPassThroughLabelManager().isFeatureEnabled();
+            case LADDER_FAST_CLIMB -> plugin.getLadderQolManager() != null && plugin.getLadderQolManager().isFeatureEnabled();
         };
     }
 
@@ -98,6 +102,8 @@ public enum PreferenceKey {
             case MULTIBLOCK_BATCH -> plugin.getMultiblockBatchListener() != null && plugin.getMultiblockBatchListener().isBatchEnabledFor(player);
             case VISUAL_CONVEYOR -> plugin.getConveyorManager() == null || plugin.getConveyorManager().isVisibleFor(player);
             case LIVING_ATLAS_CONTRIBUTE -> plugin.getLivingAtlasManager() == null || plugin.getLivingAtlasManager().isContributeEnabledFor(player);
+            case PASS_THROUGH_LABELS -> plugin.getPassThroughLabelManager() != null && plugin.getPassThroughLabelManager().isEnabledFor(player);
+            case LADDER_FAST_CLIMB -> plugin.getLadderQolManager() != null && plugin.getLadderQolManager().isEnabledFor(player);
         };
     }
 
@@ -132,6 +138,8 @@ public enum PreferenceKey {
             case MULTIBLOCK_BATCH -> plugin.getMultiblockBatchListener().toggleBatch(player);
             case VISUAL_CONVEYOR -> plugin.getConveyorManager().setVisibleFor(player, desired);
             case LIVING_ATLAS_CONTRIBUTE -> plugin.getLivingAtlasManager().toggleContribute(player);
+            case PASS_THROUGH_LABELS -> plugin.getPassThroughLabelManager().toggle(player);
+            case LADDER_FAST_CLIMB -> plugin.getLadderQolManager().toggle(player);
         }
     }
 

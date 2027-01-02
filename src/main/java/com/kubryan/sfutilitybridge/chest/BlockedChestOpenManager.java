@@ -20,6 +20,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Chest;
+import org.bukkit.block.Container;
 import org.bukkit.block.DoubleChest;
 import org.bukkit.block.EnderChest;
 import org.bukkit.block.Lockable;
@@ -78,6 +79,18 @@ public final class BlockedChestOpenManager implements BridgeModule, Listener {
         COPPER_CHEST,
         ENDER_CHEST,
         SHULKER_BOX
+    }
+
+    /**
+     * 透過 {@link #openVanillaContainer(Player, Block, ItemStack)} 嘗試開啟原版容器之結果。
+     */
+    public enum OpenResult {
+        /** 已成功開啟容器介面。 */
+        OPENED,
+        /** 目標為受保護的原版容器，但因領地權限不足或已上鎖而拒絕開啟。 */
+        DENIED,
+        /** 目標非原版支援容器（例如 Slimefun 方塊、空氣或一般方塊），不應攔截事件。 */
+        UNSUPPORTED
     }
 
     /**
@@ -369,6 +382,123 @@ public final class BlockedChestOpenManager implements BridgeModule, Listener {
         if (block.getType() == Material.ENDER_CHEST) {
             enderChestTracker.removeBlock(BlockKey.of(block));
         }
+    }
+
+    // ==================== 供其他模組復用之原版容器開啟 API ====================
+
+    /**
+     * 檢查玩家對指定原版容器（含雙箱兩半）是否具備領地 {@link LandFlag#CONTAINER} 權限。
+     * 供穿透標籤開箱在領地監聽器中判斷是否放行貼於箱子上的告示牌互動。
+     */
+    public boolean hasVanillaContainerAccess(Player player, Block block) {
+        if (player == null || block == null || isSlimefunBlock(block)) {
+            return false;
+        }
+        BlockState state = block.getState(false);
+        if (state instanceof EnderChest) {
+            return true;
+        }
+        if (state instanceof Chest chest) {
+            List<Chest> halves = collectChestHalves(chest, chest.getInventory());
+            for (Chest half : halves) {
+                if (isSlimefunBlock(half.getBlock())) {
+                    return false;
+                }
+            }
+            return checkLandContainerAccess(player, halves);
+        }
+        if (state instanceof Container) {
+            return hasLandContainerPermission(player, block.getLocation());
+        }
+        return false;
+    }
+
+    /**
+     * 直接開啟原版容器（不論上方是否被方塊阻擋），嚴格套用 Slimefun 排除、領地 {@link LandFlag#CONTAINER}（大箱雙半）與 {@link Lockable} 鎖頭檢查。
+     * 支援普通箱／陷阱箱／銅箱／大箱、終界箱（附帶引用計數開關蓋動畫與音效）、界伏盒、木桶、熔爐／高爐／煙燻爐、漏斗、發射器、投擲器、合成器等所有 {@link Container}。
+     */
+    public OpenResult openVanillaContainer(Player player, Block block, @Nullable ItemStack mainHand) {
+        if (player == null || block == null || !player.isOnline()) {
+            return OpenResult.UNSUPPORTED;
+        }
+        if (player.getGameMode() == GameMode.SPECTATOR) {
+            return OpenResult.UNSUPPORTED;
+        }
+        if (plugin.getSoulProjectionManager() != null && plugin.getSoulProjectionManager().isProjecting(player)) {
+            return OpenResult.UNSUPPORTED;
+        }
+        if (isSlimefunBlock(block)) {
+            return OpenResult.UNSUPPORTED;
+        }
+
+        BlockState state = block.getState(false);
+        if (state instanceof EnderChest enderChest) {
+            return openEnderChestDirectly(player, block, enderChest) ? OpenResult.OPENED : OpenResult.UNSUPPORTED;
+        }
+        if (state instanceof Chest chest) {
+            Inventory inventory = chest.getInventory();
+            List<Chest> halves = collectChestHalves(chest, inventory);
+            for (Chest half : halves) {
+                if (isSlimefunBlock(half.getBlock())) {
+                    return OpenResult.UNSUPPORTED;
+                }
+            }
+            if (!checkLandContainerAccess(player, halves)) {
+                BaseMenu.sendConfigMessage(plugin, player, "messages.land-deny-container",
+                        "&c你沒有權限開啟此領地的容器。");
+                return OpenResult.DENIED;
+            }
+            if (!checkLocks(player, halves, block.getLocation(), mainHand)) {
+                return OpenResult.DENIED;
+            }
+            player.openInventory(inventory);
+            return OpenResult.OPENED;
+        }
+        if (state instanceof ShulkerBox shulkerBox) {
+            if (!hasLandContainerPermission(player, block.getLocation())) {
+                BaseMenu.sendConfigMessage(plugin, player, "messages.land-deny-container",
+                        "&c你沒有權限開啟此領地的容器。");
+                return OpenResult.DENIED;
+            }
+            if (!checkSingleLock(player, shulkerBox, block.getLocation(), mainHand)) {
+                return OpenResult.DENIED;
+            }
+            player.openInventory(shulkerBox.getInventory());
+            return OpenResult.OPENED;
+        }
+        if (state instanceof Container container) {
+            if (!hasLandContainerPermission(player, block.getLocation())) {
+                BaseMenu.sendConfigMessage(plugin, player, "messages.land-deny-container",
+                        "&c你沒有權限開啟此領地的容器。");
+                return OpenResult.DENIED;
+            }
+            if (!checkSingleLock(player, container, block.getLocation(), mainHand)) {
+                return OpenResult.DENIED;
+            }
+            player.openInventory(container.getInventory());
+            return OpenResult.OPENED;
+        }
+        return OpenResult.UNSUPPORTED;
+    }
+
+    private boolean openEnderChestDirectly(Player player, Block block, EnderChest enderChest) {
+        InventoryView opened = player.openInventory(player.getEnderChest());
+        if (opened == null) {
+            return false;
+        }
+        BlockKey key = BlockKey.of(block);
+        RegisterResult reg = enderChestTracker.registerViewer(player.getUniqueId(), key);
+        if (reg.releasedPrevious() != null && reg.releasedPrevious().becameEmpty()) {
+            closeEnderChestAt(reg.releasedPrevious().key());
+        }
+        if (reg.openedNew()) {
+            try {
+                enderChest.open();
+            } catch (Throwable ignored) {
+            }
+            playContainerSound(block.getLocation(), Sound.BLOCK_ENDER_CHEST_OPEN);
+        }
+        return true;
     }
 
     // ==================== 各類容器開啟處理 ====================

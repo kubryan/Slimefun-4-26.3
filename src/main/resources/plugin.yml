@@ -161,6 +161,11 @@ commands:
     usage: /atlas
     aliases: [ livingatlas, worldmap ]
     permission: sfutilitybridge.use
+  lockslot:
+    description: 開啟快捷欄／副手防誤丟鎖定設定介面，或快速切換格位鎖定
+    usage: /lockslot [hand|1-9|offhand|clear|status]
+    aliases: [ sl, 鎖格 ]
+    permission: sfutilitybridge.lockslot
 
 permissions:
   sfutilitybridge.use:
@@ -264,4 +269,7 @@ permissions:
     default: true
   sfutilitybridge.rtp:
     description: 允許使用隨機傳送（RTP）功能
+    default: true
+  sfutilitybridge.lockslot:
+    description: 允許使用快捷欄／副手防誤丟鎖定（/lockslot）
     default: true

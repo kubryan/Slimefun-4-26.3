@@ -54,6 +54,10 @@ import com.kubryan.sfutilitybridge.decor.GlassDisplayManager;
 import com.kubryan.sfutilitybridge.atlas.AtlasCommand;
 import com.kubryan.sfutilitybridge.atlas.LivingAtlasManager;
 import com.kubryan.sfutilitybridge.chest.BlockedChestOpenManager;
+import com.kubryan.sfutilitybridge.chest.PassThroughLabelManager;
+import com.kubryan.sfutilitybridge.ladder.LadderQolManager;
+import com.kubryan.sfutilitybridge.slotlock.SlotLockCommand;
+import com.kubryan.sfutilitybridge.slotlock.SlotLockManager;
 import com.kubryan.sfutilitybridge.door.DoubleDoorSyncManager;
 import com.kubryan.sfutilitybridge.jei.JeiBridgeModule;
 import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
@@ -355,6 +359,12 @@ final class PluginLifecycleCoordinator {
         plugin.moduleRegistry.register(plugin.doubleDoorSyncManager);
         plugin.blockedChestOpenManager = new BlockedChestOpenManager(plugin);
         plugin.moduleRegistry.register(plugin.blockedChestOpenManager);
+        plugin.passThroughLabelManager = new PassThroughLabelManager(plugin);
+        plugin.moduleRegistry.register(plugin.passThroughLabelManager);
+        plugin.slotLockManager = new SlotLockManager(plugin);
+        plugin.moduleRegistry.register(plugin.slotLockManager);
+        plugin.ladderQolManager = new LadderQolManager(plugin);
+        plugin.moduleRegistry.register(plugin.ladderQolManager);
         plugin.toolTransformGuardManager = new ToolTransformGuardManager(plugin);
         plugin.moduleRegistry.register(plugin.toolTransformGuardManager);
         plugin.shulkerOpenInHandManager = new ShulkerOpenInHandManager(plugin);
@@ -496,6 +506,15 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.blockedChestOpenManager != null) {
             pm.registerEvents(plugin.blockedChestOpenManager, plugin);
+        }
+        if (plugin.passThroughLabelManager != null) {
+            pm.registerEvents(plugin.passThroughLabelManager, plugin);
+        }
+        if (plugin.slotLockManager != null) {
+            pm.registerEvents(plugin.slotLockManager, plugin);
+        }
+        if (plugin.ladderQolManager != null) {
+            pm.registerEvents(plugin.ladderQolManager, plugin);
         }
         if (plugin.toolTransformGuardManager != null) {
             pm.registerEvents(plugin.toolTransformGuardManager, plugin);
@@ -774,6 +793,12 @@ final class PluginLifecycleCoordinator {
             atlasCommand.setExecutor(ac);
             atlasCommand.setTabCompleter(ac);
         }
+        PluginCommand lockSlotCommand = plugin.getCommand("lockslot");
+        if (lockSlotCommand != null) {
+            var slc = new SlotLockCommand(plugin);
+            lockSlotCommand.setExecutor(slc);
+            lockSlotCommand.setTabCompleter(slc);
+        }
     }
 
     private void startScheduledModules() {
@@ -1028,6 +1053,9 @@ final class PluginLifecycleCoordinator {
         if (plugin.jeiBridgeModule != null) plugin.jeiBridgeModule.reload();
         if (plugin.doubleDoorSyncManager != null) plugin.doubleDoorSyncManager.reload();
         if (plugin.blockedChestOpenManager != null) plugin.blockedChestOpenManager.reload();
+        if (plugin.passThroughLabelManager != null) plugin.passThroughLabelManager.reload();
+        if (plugin.slotLockManager != null) plugin.slotLockManager.reload();
+        if (plugin.ladderQolManager != null) plugin.ladderQolManager.reload();
         if (plugin.toolTransformGuardManager != null) plugin.toolTransformGuardManager.reload();
         if (plugin.shulkerOpenInHandManager != null) plugin.shulkerOpenInHandManager.reload();
         if (plugin.decorToolManager != null) plugin.decorToolManager.reload();
@@ -1227,6 +1255,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.blockedChestOpenManager != null) {
             runShutdownSafely("BlockedChestOpenManager", plugin.blockedChestOpenManager::shutdown);
+        }
+        if (plugin.slotLockManager != null) {
+            runShutdownSafely("SlotLockManager", plugin.slotLockManager::shutdown);
         }
         if (plugin.jeiBridgeModule != null) {
             runShutdownSafely("JeiBridgeModule", plugin.jeiBridgeModule::shutdown);

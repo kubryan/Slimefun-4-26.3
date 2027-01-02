@@ -198,6 +198,11 @@ final class LandInteractProtectionListener implements Listener {
                     && support.plugin.getSignWaypointManager().shouldBypassLandUseProtection(block, player)) {
                 return true;
             }
+            if (Tag.SIGNS.isTagged(type)
+                    && support.plugin.getPassThroughLabelManager() != null
+                    && support.plugin.getPassThroughLabelManager().shouldBypassLandSignProtection(block, player)) {
+                return true;
+            }
             if (!resolver.isAllowed(player, claim, LandFlag.USE)) {
                 event.setCancelled(true);
                 support.notifyDenied(player, "messages.land-deny-use", "&c你沒有權限與此領地的方塊互動。");
@@ -271,6 +276,11 @@ final class LandInteractProtectionListener implements Listener {
         }
         Player player = event.getPlayer();
         if (target instanceof ItemFrame || target instanceof ArmorStand) {
+            if (target instanceof ItemFrame frame
+                    && support.plugin.getPassThroughLabelManager() != null
+                    && support.plugin.getPassThroughLabelManager().shouldBypassLandItemFrameProtection(frame, player)) {
+                return;
+            }
             if (!claimManager.flagResolver().isAllowed(player, claim, LandFlag.CONTAINER)) {
                 event.setCancelled(true);
                 support.notifyDenied(player, "messages.land-deny-container", "&c你沒有權限操作此領地的展示框或盔甲座。");

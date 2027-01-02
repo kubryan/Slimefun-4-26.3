@@ -130,6 +130,28 @@ public final class PlayerPreferencesMenu extends BaseMenu {
             slotActions.put(51, "next-page");
         }
 
+        // 快捷欄防誤丟鎖定入口按鈕（固定置於底部左中 Slot 47）
+        var lockMgr = plugin.getSlotLockManager();
+        if (lockMgr != null && lockMgr.isFeatureEnabled()) {
+            int locked = lockMgr.countLocked(viewer);
+            ItemStack lockBtn = new ItemStack(Material.TRIPWIRE_HOOK);
+            ItemMeta lm = lockBtn.getItemMeta();
+            if (lm != null) {
+                lm.displayName(colorizeItemText("&6&l🔒 快捷欄防誤丟鎖定 &7(" + locked + "/10)"));
+                lm.lore(List.of(
+                        colorizeItemText("&7鎖定常用工具所在的快捷欄 1~9 與副手格位"),
+                        colorizeItemText("&7背包內防丟棄、開箱時嚴格鎖死，防誤塞誤丟"),
+                        colorizeItemText("&e▸ 點擊開啟鎖格設定介面（或輸入 /sl）")
+                ));
+                if (locked > 0) {
+                    lm.setEnchantmentGlintOverride(true);
+                }
+                lockBtn.setItemMeta(lm);
+            }
+            inventory.setItem(47, lockBtn);
+            slotActions.put(47, "open-slot-lock");
+        }
+
         // 返回「個人設定」分頁 + 關閉按鈕
         ItemStack back = new ItemStack(Material.ARROW);
         ItemMeta bm = back.getItemMeta();
@@ -203,6 +225,14 @@ public final class PlayerPreferencesMenu extends BaseMenu {
         if ("back".equals(action)) {
             playClickSound(viewer);
             new MainMenu(plugin, viewer, MainMenu.Category.SETTINGS).open();
+            return;
+        }
+        if ("open-slot-lock".equals(action)) {
+            playClickSound(viewer);
+            var lockMgr = plugin.getSlotLockManager();
+            if (lockMgr != null && lockMgr.isFeatureEnabled()) {
+                lockMgr.openMenu(viewer);
+            }
             return;
         }
         if ("close".equals(action)) {

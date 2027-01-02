@@ -1,6 +1,6 @@
 # SFUtilityBridge — PROJECT_STATUS.md
 
-> 最後更新：**2027-01-02**｜全專案共 **93 個 Java 套件**、`114` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
+> 最後更新：**2027-01-02**｜全專案共 **94 個 Java 套件**、`119` 支 `*Test.java`（462 項 JUnit 5 純邏輯 + 記憶體 SQLite 測試）。  
 > 常駐規則見 [AGENTS.md](./AGENTS.md)。本檔**不常駐載入**，採「**每個模組獨立一條、原地更新**」原則，只記錄經程式碼／設定確認的注意事項，不堆疊流水帳（完整歷史請查 `git log`）。
 
 ---
@@ -12,7 +12,7 @@
 - **`atlas/`** — 伺服器活體拓荒圖誌與 Dynmap 級高清實景熱力地圖 `/atlas`、`/sfbridge atlas`（`gameplay/living-atlas.yml`，預設啟用；1 測試）
   - 內建 1px=1格（`256×256` RGBA PNG）背景非同步實景圖磚引擎（`AtlasBlockPalette`＋`LivingAtlasTileStore`，含生態域草木染色、水深漸層、西北光照坡度陰影、地獄防天花板切片、玩家周邊 5×5 自動增量＋方塊變更防抖重繪，以及 `/sfbridge atlas render [半徑|stop]` 不生新地形背景補掃）。
   - 64×64 粗粒度建築／足跡統計、點對點移動廊道線段（DB 遷移 `atlas` v1+v2）、黑名單排除 `resource` 並動態收錄 Galactifun 等黏液擴充世界、12 週時間軸、`PreferenceKey.LIVING_ATLAS_CONTRIBUTE` 雙端隱私開關與主選單入口；雙軌免費發佈（開服 6 秒自動首推＋單筆原子 Commit 推送快照與變動圖磚至 GitHub `atlas-data`＋選用 HTTP 端點同步提供 `/tiles/`）；`web/` 整合 `#atlas` 銳利像素古地圖（移除霧狀光暈，改清晰分級格框＋角標＋點對點路徑線）。
-- **`bedrock/`** — Floodgate / Cumulus 基岩版原生表單門面與 25 支領域表單 + `PlayerPingResolver`（1 測試）
+- **`bedrock/`** — Floodgate / Cumulus 基岩版原生表單門面與 26 支領域表單 + `PlayerPingResolver`（1 測試）
   - `BedrockFormManager` 為薄門面，新增 Java GUI 互動須同步補對應表單與委派方法；`Bedrock*Forms` 常見 CRLF 換行；`BedrockFormSupport` 支援 Cumulus `FormImage`（`PATH`）反射封裝與純文字降級。
   - 基岩真實延遲一律走 `PlayerPingResolver`；避開 Geyser 不相容的複雜巢狀 Component。
 - **`chat/`** — 聊天室物品／背包展示（`[item]`/`[i]`、`[inv]`，可轉發摘要至 Discord）
@@ -48,8 +48,8 @@
   - 零硬編譯依賴，未裝 mcMMO 自動休眠；在他人無權限領地攔截爆破／伐木等破壞技能，禁 PvP 領地攔截 `Disarm`。
 - **`module/`** — `BridgeModule` 與 `ModuleRegistry` 分模組熱重載框架（1 測試）
   - 新支援 `/sfbridge reload <模組>` 的子系統請掛入 `PluginLifecycleCoordinator` 的註冊表。
-- **`preferences/`** — 個人功能總控面板與 DB 持久化（`PlayerPreferencesManager`）
-  - 首次開啟會自動同步既有 PDC 個人設定（無痛遷移不重置）；同時維護 Java 選單與基岩表單。
+- **`preferences/`** — 個人功能總控面板與 DB 持久化（`PlayerPreferencesManager`、`PreferencesRepository`）
+  - 首次開啟會自動同步既有 PDC 個人設定（無痛遷移不重置）；同一 `prefs_data` 欄位同時承載布林開關（含 `PASS_THROUGH_LABELS`、`LADDER_FAST_CLIMB`）與輕量整數偏好（如 `slot_lock_mask`，免新資料表）；同時維護 Java 選單與基岩表單（皆附 `/sl` 鎖格快捷入口）。
 - **`provider/`** — `Essentials`／`LuckPerms`／`NoOp` 服務實作與降級層（1 測試）
   - 缺軟依賴時自動切到 `NoOp*Service`，不可假設 provider 必為非 null 或已安裝。
 - **`quiz/`** — 全服彈藥教冊快問快答搶答（`content/quiz.yml`）
@@ -102,7 +102,7 @@
 
 ---
 
-## 3. 生存便利、世界互動與裝飾（29 模組）
+## 3. 生存便利、世界互動與裝飾（31 模組）
 
 - **`alchemy/`** — 靈魂火焰世界內轉化（`gameplay/survival.yml` `soul-fire-alchemy`；1 測試）
   - 留意 `SOUL_SAND` 碰撞箱高度 `0.875`，偵測上方 `SOUL_FIRE` 不可只寫死整格 `dy = +1` 偏移。
@@ -112,8 +112,9 @@
   - 掃描主背包／快捷欄／副手所有 `SlimefunBackpack`；1 個直開，≥2 個開雙端選擇介面。
 - **`beehive/`** — 蜂箱／蜂窩內部資訊檢視與絲綢 Lore（`gameplay/survival.yml` `beehive-info`）
   - 蹲下＋右鍵僅限空手或非方塊／非剪刀／非玻璃瓶，避免誤吃剪蜂巢／取蜜動作。
-- **`chest/`** — 被擋箱子照常開啟（`gameplay/decor-and-building.yml` `blocked-chest-open`，預設啟用；1 測試）
-  - 支援上方有完整方塊或貓咪坐著的普通箱／陷阱箱／全 8 種銅箱（含大箱）、終界箱，以及 6 個朝向展開受阻的 17 色界伏盒；蹲下手持物品維持貼箱放置、排除 Slimefun 方塊與旁觀者／靈魂出竅；大箱雙半領地 `CONTAINER` 檢查防跨領地漏洞，終界箱以引用計數同步 `Lidded` 開關蓋動畫與音效。
+- **`chest/`** — 被擋箱子照常開啟與穿透標籤開箱（`gameplay/decor-and-building.yml` `blocked-chest-open`、`pass-through-labels`，預設啟用；2 測試）
+  - **被擋箱子開啟**：支援上方有完整方塊或貓咪坐著的普通箱／陷阱箱／全 8 種銅箱（含大箱）、終界箱，以及 6 個朝向展開受阻的 17 色界伏盒；蹲下手持物品維持貼箱放置、排除 Slimefun 方塊與旁觀者／靈魂出竅；大箱雙半領地 `CONTAINER` 檢查防跨領地漏洞，終界箱以引用計數同步 `Lidded` 開關蓋動畫與音效。
+  - **穿透標籤開箱**：未蹲下右鍵貼在原版容器上的牆面告示牌或展示框／螢光展示框，直接委託 `BlockedChestOpenManager#openVanillaContainer` 開啟後方容器（並於 `LandInteractProtectionListener` 放行僅具 `CONTAINER` 權限之訪客穿透）；蹲下右鍵保留編輯／上蠟／旋轉，空展示框手持物品不攔截，自動避讓快捷路牌與裝飾工具。
 - **`chop/`** — 連鎖砍樹（`gameplay/survival.yml` `tree-chop`）
   - 與 `mining/SlimefunToolCompatPolicy` 共用邏輯，自動避開 `SlimyTreeTaps` 樹液龍頭與擴充神斧；完成後銜接 `leafdecay/`。
 - **`copper/`** — 原版斧頭蹲下調整未上蠟銅塊氧化階級（`gameplay/survival.yml` `copper-oxidation`）
@@ -132,6 +133,8 @@
   - **`furniture/boardgame/`（胡桃木棋盤桌 `board_game_table`）**：2×2 實體客廳棋盤桌，內建零箱子全息懸浮大廳投影（`TextDisplay`＋`Interaction`＋3D 射線備援）與 3 款純 Java 實體桌面小遊戲（9×9 五子棋＋AI、8×8 黑白棋＋骨牌翻轉動畫＋AI、4×4 記憶翻牌單／雙人），支援一律公開社交與旁觀加油粒子、60s 回合／離桌 12 格 20s 防卡桌、Java 單擊／基岩雙擊確認與 `BedrockBoardGameForms` 備援；DB 遷移 `furniture` v2 持久化分遊戲本桌連勝牌坊與個人趣味統計（整合至 `PlayerInfoMenu` 與基岩個人資訊頁）。
 - **`harvest/`** — 農作物右鍵收割與自動補種（`gameplay/survival.yml` `right-click-harvest`；1 測試）
   - 含 `VanillaCropAdapter` 與 `SlimefunCropAdapter` 雙適配器；預設 `require-seed-in-drops: true`。
+- **`ladder/`** — 梯子體驗升級（`gameplay/survival.yml` `ladder-qol`，預設啟用；1 測試）
+  - 爬梯看下方（`pitch >= 55°`、未蹲下未觸地）快速滑落（`-0.35` 並清除摔落距離）、看上方（`pitch <= -45°` 且上升中）輕量加速（`+0.22`）；手持梯子右鍵既有梯子支援最深 32 格向下延伸鋪設（自動支援水源格含水梯子、背後實心支撐與領地 `PLACE`/`BUILD` 權限檢查）。
 - **`leafdecay/`** — 樹葉快速腐爛（`gameplay/survival.yml` `fast-leaf-decay`；1 測試）
   - 支援 Slimefun／ExoticGarden 樹葉與樹苗上限防爆噴（預設 4 顆）；事件後清方塊防浮空。
 - **`leash/`** — 栓繩優化（`gameplay/survival.yml` `leash-enhancement`）
@@ -152,6 +155,8 @@
   - 注意勿誤補綁定／容器類物品與破壞堆疊狀態。
 - **`shulker/`** — 界伏盒免放置開啟 `/shulker`（`gameplay/survival.yml` `shulker-open-in-hand`；1 測試）
   - 僅主手右鍵空氣觸發（右鍵方塊照原版放置、副手不觸發）；開盒期間須防止取出或移動自己造成複製。
+- **`slotlock/`** — 快捷欄／副手防誤丟鎖定 `/lockslot`（`/sl`）（`gameplay/survival.yml` `slot-lock`，預設啟用；1 測試）
+  - 10 位元整數遮罩 `slot_lock_mask` 複用既有 `player_preferences` 持久化（零新資料表）；自身背包（E 鍵）允許自由整理換位但攔截 Q／Ctrl+Q／拖出窗外與 Esc 游標誤噴，開啟任何外部容器時嚴格鎖死（防點擊、Shift 轉移、數字鍵換位、F 副手交換、雙擊聚集與拖曳）；不作為死亡防噴；提供 Java 27 格 `SlotLockMenu`、基岩 `BedrockSlotLockForms` 與 `/sl hand|<1-9|offhand|clear|status>` 快捷指令。
 - **`sort/`** — 自動整理與擴充食物／藥水分類（`gameplay/survival.yml` `auto-sort`；1 測試）
   - 會將 ExoticGarden／Gastronomicon／PotionExpansion／AlchimiaVitae 等物品歸位至「食物」或「藥水」。
 - **`tool/`** — 自動切換最快工具 `/bt` 與工具防誤改方塊保護（`ToolTransformGuardManager`；2 測試）
@@ -230,11 +235,11 @@
 
 ## 5. 近期已完成里程碑（維持最近 5 筆）
 
+- **生存 QoL 三件組：穿透標籤開箱、快捷欄防誤丟鎖定與梯子體驗升級（`chest/`、`slotlock/`、`ladder/`）**（`2027-01-02`）：擴充 `PreferencesRepository`／`PlayerPreferencesManager` 支援同欄位整數偏好（`slot_lock_mask`，零新資料表）並為 `BlockedChestOpenManager` 新增通用原版容器安全開啟 API；實作 `PassThroughLabelManager`（牆面告示牌／展示框未蹲下穿透開箱＋領地 `CONTAINER` 放行＋避讓路牌／裝飾工具／空框置入）、`SlotLockManager`＋`SlotLockMenu`＋`SlotLockCommand`（`/lockslot`、`/sl`）＋`BedrockSlotLockForms`（自身背包僅防丟棄、開外部容器嚴格鎖死，雙端個人設定入口）與 `LadderQolManager`（快速滑落清摔傷、輕量加速上爬與最深 32 格含水向下延伸）；全專案 462 項單元測試通過並標記規格書 `✅ 已實作`。
 - **平滑實體電梯系統全套實作與精雕 3D 資源包 `pack-v15`（`elevator/`）**（`2027-01-02`）：完成 `elevator/` 全三階段＋高精緻視覺體驗升級（S-curve 運動與井道校驗、SQLite/MySQL 版本化遷移＋YAML 降級、3 款 50～62 元素 3D 主題轎廂＋對應風格 3D 帶窗雙開滑門適配 `3×3`/`2×2`＋頂部動態旋轉 3D 捲揚滾筒＋井道導軌＋各層壁掛數位樓層螢幕＋門楣狀態燈＋過層跳數微音＋主題粒子／超頻電弧＋抵達儀式感、`MusicModule` 優先級 `290`、4 件套與研究 `#850029`、雙端 UI 與主選單掛入）；發佈 `pack-v15`（173 張貼圖／120 項 Geyser 映射）與同步 `web/` 圖鑑 264 項（448 項單元測試與 Vite 建置全過；規格書已標記 `✅ 已實作`）。
 - **空中纜車全套 3D 建模、材質包與雙端分流渲染（`pack-v12`）**（`2027-01-02`）：新增 `resourcepack/tools/build_cableway_assets.py` 產出 4 套主題客運車廂（經典原木雪山／全景玻璃膠囊／科技磁浮飛梭／櫻花和風觀光轎）與空車／滿載貨運吊籃之 3D JSON 模型、64×64 專屬圖集、Blockbench `.bbmodel` 原始檔及 7 件套 Slimefun 物品貼圖／3D 模型；升級 `CablewayGondolaRenderer`、`CablewayManager` 與 `ResourcePackManager` 依材質包載入狀態動態切換 Java 單實體 3D 建模／基岩與無包 `BlockDisplay` 降級，同步補齊 Geyser v2 映射（115 項）並發佈 `pack-v12`（`CablewayLogicTest` 全過）。
 - **伺服器活體拓荒圖誌與 Dynmap 級高清實景熱力地圖（Living Atlas）**（`2027-01-02`）：實作 `atlas/` 完整後端與 1px=1格 `256×256` 高清 PNG 實景圖磚引擎（`AtlasBlockPalette` 生態域草木染色／水深漸層／西北光照坡度陰影／地獄切片、`LivingAtlasTileStore` 背景非同步渲染、`/sfbridge atlas render` 不生新地形補掃、開服 6 秒自動首推、GitHub `atlas-data` 單筆原子 Commit 推送快照與變動圖磚、DB 遷移 `atlas` v1+v2 點對點移動廊道與 12 週時間軸、雙端 `/atlas` 與隱私開關），並全面升級 `web/#atlas` 為 `imageSmoothingEnabled=false` 銳利像素古地圖、移除模糊光暈改清晰分級格框與點對點路徑線（`LivingAtlasLogicTest` 10/10 全過，Vite 正式建置通過）。
 - **被擋箱子照常開啟模組（`chest/`）**（`2027-01-02`）：新增 `BlockedChestOpenManager`（`gameplay/decor-and-building.yml` `blocked-chest-open.enabled`，已掛入 `ModuleRegistry` 支援熱重載），解除上方完整方塊與坐貓阻擋，涵蓋普通箱、陷阱箱、全 8 種銅箱（含大箱）、終界箱與 6 朝向受阻的 17 色界伏盒；保留蹲下手持物品貼箱放置、排除 Slimefun 方塊與旁觀者／靈魂出竅、大箱雙半領地 `CONTAINER` 與 `Lockable` 驗證，並為終界箱補齊引用計數 `Lidded` 開關蓋動畫與音效（`BlockedChestOpenLogicTest` 6/6 全過）。
-- **自動化農牧林業防漏修復＋6 機立體 3D 材質包（`pack-v11`）**（`2027-01-02`）：重構 `ForestryTreeFeller` 與 `AgroMachineService` 導入安全跨葉側枝橋接、紅樹根系連砍與中心單點補種、距離 7 格／2560 片樹冠 BFS 清葉＋異種孤兒葉收尾、五向果實頭顱與藤蔓等附屬物清理（保護蜂窩與樹液龍頭）、邊界物理更新＋FastLeafDecay 銜接與圍欄模式分片空閒清掃（`ForestryTreeFellerTest` 13/13 全過）；同步完成 6 台自動化農牧機器 64×64 貼圖、立體 3D 模型、`AgroMachineDisplayManager` 世界貼皮渲染與 `pack-v11` 雙端資源包發佈。
 
 ## 6. 待確認／設計中文件
 

@@ -338,3 +338,27 @@ accurate-block-placement:
   default-protocol: auto
   # 精準放置最大允許距離（格）
   max-reach: 6.0
+
+# 快捷欄／副手防誤丟鎖定（/lockslot 或 /sl；背包內僅防丟棄、開箱時嚴格鎖死，不作為死亡防噴）
+slot-lock:
+  enabled: true
+  # ActionBar 鎖定提醒節流冷卻（毫秒）
+  actionbar-cooldown-ms: 1000
+
+# 梯子體驗升級（快速滑落、輕量加速上爬與手持梯子向下延伸鋪設，支援含水梯子）
+ladder-qol:
+  enabled: true
+  fast-slide-down: true
+  # 視角向下俯角門檻（度，預設 55°）
+  slide-down-pitch: 55.0
+  # 向下滑落速度（格/tick，預設 0.35）
+  slide-down-speed: 0.35
+  fast-climb-up: true
+  # 視角向上仰角門檻（度，預設 -45°）
+  climb-up-pitch: -45.0
+  # 向上加速速度（格/tick，預設 0.22，溫和不觸發原版反作弊）
+  climb-up-speed: 0.22
+  # 手持梯子右鍵既有梯子向下延伸鋪設
+  extend-downward: true
+  # 單次向下延伸最大深度（格，上限 64）
+  max-extend-depth: 32
