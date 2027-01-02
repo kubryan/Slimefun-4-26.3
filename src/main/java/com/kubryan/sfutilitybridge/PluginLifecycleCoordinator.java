@@ -96,6 +96,7 @@ import com.kubryan.sfutilitybridge.multiblock.MultiblockHologramManager;
 import com.kubryan.sfutilitybridge.multiblock.MultiblockManager;
 import com.kubryan.sfutilitybridge.naming.SpecialNamingManager;
 import com.kubryan.sfutilitybridge.nether.NetherRoofPassManager;
+import com.kubryan.sfutilitybridge.nether.PortalCalcCommand;
 import com.kubryan.sfutilitybridge.phantom.PhantomCommand;
 import com.kubryan.sfutilitybridge.phantom.PhantomControlManager;
 import com.kubryan.sfutilitybridge.planner.MaterialPlannerManager;
@@ -811,6 +812,12 @@ final class PluginLifecycleCoordinator {
             var slc = new SlotLockCommand(plugin);
             lockSlotCommand.setExecutor(slc);
             lockSlotCommand.setTabCompleter(slc);
+        }
+        PluginCommand portalCalcCommand = plugin.getCommand("portalcalc");
+        if (portalCalcCommand != null) {
+            var pcc = new PortalCalcCommand(plugin);
+            portalCalcCommand.setExecutor(pcc);
+            portalCalcCommand.setTabCompleter(pcc);
         }
     }
 

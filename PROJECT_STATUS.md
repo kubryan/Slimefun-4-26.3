@@ -1,6 +1,6 @@
 # SFUtilityBridge — PROJECT_STATUS.md
 
-> 最後更新：**2027-01-02**｜全專案共 **96 個 Java 套件**、`121` 支 `*Test.java`（470 項 JUnit 5 純邏輯 + 記憶體 SQLite 測試）。  
+> 最後更新：**2027-01-02**｜全專案共 **96 個 Java 套件**、`122` 支 `*Test.java`（475 項 JUnit 5 純邏輯 + 記憶體 SQLite 測試）。  
 > 常駐規則見 [AGENTS.md](./AGENTS.md)。本檔**不常駐載入**，採「**每個模組獨立一條、原地更新**」原則，只記錄經程式碼／設定確認的注意事項，不堆疊流水帳（完整歷史請查 `git log`）。
 
 ---
@@ -79,8 +79,9 @@
 - **`land/`** — 完整領地系統 `/land`（`gameplay/land.yml`，預設啟用；5 測試）
   - 對齊 Residence 63 項 Flags；`ClaimManager` 可能為 CRLF。Slimefun 保護模組採延遲註冊（最多重試 5 次）。
   - 改動領地保護邏輯時須確認 `LandFlag`、雙端 UI、`SquadAccessService` 與 `SlimefunLandProtectionModule` 同步。
-- **`nether/`** — 地獄上層基岩穿透（`gameplay/survival.yml` `nether-roof-pass`）
-  - **僅限地獄 `Y = 123~127` 上層基岩**，絕不觸及底層基岩與虛空；需避開岩漿與窒息並相容栓繩跟隨。
+- **`nether/`** — 地獄上層基岩穿透（`gameplay/survival.yml` `nether-roof-pass`）與地獄門 8:1 座標換算工具 `/portalcalc`（`/pc`、`/ncalc`；1 測試）
+  - **基岩穿透**：**僅限地獄 `Y = 123~127` 上層基岩**，絕不觸及底層基岩與虛空；需避開岩漿與窒息並相容栓繩跟隨。
+  - **地獄門座標換算**：主世界 ↔ 地獄 8:1 換算（負象限用 `Math.floorDiv`、Y 軸安全鉗制地獄 `5..120`／主世界 `-60..315`）；支援無參、`x z`、`x y z`、`wp [x] [y] [z] [名稱]`，複用 `WaypointManager#createWaypointManual` 一鍵建點（Java 可點擊按鈕／基岩無參精簡 `SimpleForm`）。
 - **`portal/`** — 跨維度科技傳送門網路（`gameplay/portal.yml`，**預設 `enabled: false`**；3 測試）
   - 未啟用時不註冊事件監聽器以維持零開銷；待實機切 `enabled: true` 驗證 P0。
   - 涉 `BlockDisplay` 16 色同步、雙層持久化與寵物／栓繩跟隨，關服需清理顯示實體。
@@ -239,11 +240,11 @@
 
 ## 5. 近期已完成里程碑（維持最近 5 筆）
 
+- **地獄門 8:1 座標換算工具 `/portalcalc`（`nether/`）**（`2027-01-02`）：新增 `PortalCalcLogic` 與 `PortalCalcCommand`（別名 `/pc`、`/ncalc`，權限 `sfutilitybridge.portalcalc` 預設開放），支援主世界 ↔ 地獄 8:1 精準換算（負座標 `floorDiv`、Y 軸安全鉗制）、指定座標換算與 `/pc wp [x] [y] [z] [名稱]` 直接複用 `WaypointManager#createWaypointManual` 建立永久路徑點（Java 可點擊按鈕＋基岩 `BedrockWaypointForms#openPortalCalcForm` 精簡表單）；全專案 475 項測試通過並標記規格書 `✅ 已實作`。
 - **生存 QoL 雙件組：煉藥鍋丟入硬化混凝土與附魔台青金石常駐留存（`concrete/`、`enchanting/`）**（`2027-01-02`）：實作 `BulkConcreteManager`（依玩家拍板僅保留丟入滿水煉藥鍋觸發整組原地硬化、不攔截右鍵；支援玩家與漏斗／投擲器投入、低頻掉落追蹤批次掃描、排除 Slimefun／自訂 Meta 與 `PreferenceKey.BULK_CONCRETE` 開關）與 `PersistentEnchantingManager`＋`PersistentEnchantingRepository`（對齊 `workbench/` Checkout 零複製鎖、單人獨占、DB 遷移 `persistent_enchanting` v1＋原子 YAML 降級、領地 `CONTAINER` 保護、破壞掉落與 Jade HUD 留存數顯示）；全專案 470 項單元測試（含記憶體 SQLite CRUD 測試）通過並標記規格書 `✅ 已實作`。
 - **生存 QoL 三件組：穿透標籤開箱、快捷欄防誤丟鎖定與梯子體驗升級（`chest/`、`slotlock/`、`ladder/`）**（`2027-01-02`）：擴充 `PreferencesRepository`／`PlayerPreferencesManager` 支援同欄位整數偏好（`slot_lock_mask`，零新資料表）並為 `BlockedChestOpenManager` 新增通用原版容器安全開啟 API；實作 `PassThroughLabelManager`（牆面告示牌／展示框未蹲下穿透開箱＋領地 `CONTAINER` 放行＋避讓路牌／裝飾工具／空框置入）、`SlotLockManager`＋`SlotLockMenu`＋`SlotLockCommand`（`/lockslot`、`/sl`）＋`BedrockSlotLockForms`（自身背包僅防丟棄、開外部容器嚴格鎖死，雙端個人設定入口）與 `LadderQolManager`（快速滑落清摔傷、輕量加速上爬與最深 32 格含水向下延伸）；全專案 462 項單元測試通過並標記規格書 `✅ 已實作`。
 - **平滑實體電梯系統全套實作與精雕 3D 資源包 `pack-v15`（`elevator/`）**（`2027-01-02`）：完成 `elevator/` 全三階段＋高精緻視覺體驗升級（S-curve 運動與井道校驗、SQLite/MySQL 版本化遷移＋YAML 降級、3 款 50～62 元素 3D 主題轎廂＋對應風格 3D 帶窗雙開滑門適配 `3×3`/`2×2`＋頂部動態旋轉 3D 捲揚滾筒＋井道導軌＋各層壁掛數位樓層螢幕＋門楣狀態燈＋過層跳數微音＋主題粒子／超頻電弧＋抵達儀式感、`MusicModule` 優先級 `290`、4 件套與研究 `#850029`、雙端 UI 與主選單掛入）；發佈 `pack-v15`（173 張貼圖／120 項 Geyser 映射）與同步 `web/` 圖鑑 264 項（448 項單元測試與 Vite 建置全過；規格書已標記 `✅ 已實作`）。
 - **空中纜車全套 3D 建模、材質包與雙端分流渲染（`pack-v12`）**（`2027-01-02`）：新增 `resourcepack/tools/build_cableway_assets.py` 產出 4 套主題客運車廂（經典原木雪山／全景玻璃膠囊／科技磁浮飛梭／櫻花和風觀光轎）與空車／滿載貨運吊籃之 3D JSON 模型、64×64 專屬圖集、Blockbench `.bbmodel` 原始檔及 7 件套 Slimefun 物品貼圖／3D 模型；升級 `CablewayGondolaRenderer`、`CablewayManager` 與 `ResourcePackManager` 依材質包載入狀態動態切換 Java 單實體 3D 建模／基岩與無包 `BlockDisplay` 降級，同步補齊 Geyser v2 映射（115 項）並發佈 `pack-v12`（`CablewayLogicTest` 全過）。
-- **伺服器活體拓荒圖誌與 Dynmap 級高清實景熱力地圖（Living Atlas）**（`2027-01-02`）：實作 `atlas/` 完整後端與 1px=1格 `256×256` 高清 PNG 實景圖磚引擎（`AtlasBlockPalette` 生態域草木染色／水深漸層／西北光照坡度陰影／地獄切片、`LivingAtlasTileStore` 背景非同步渲染、`/sfbridge atlas render` 不生新地形補掃、開服 6 秒自動首推、GitHub `atlas-data` 單筆原子 Commit 推送快照與變動圖磚、DB 遷移 `atlas` v1+v2 點對點移動廊道與 12 週時間軸、雙端 `/atlas` 與隱私開關），並全面升級 `web/#atlas` 為 `imageSmoothingEnabled=false` 銳利像素古地圖、移除模糊光暈改清晰分級格框與點對點路徑線（`LivingAtlasLogicTest` 10/10 全過，Vite 正式建置通過）。
 
 ## 6. 待確認／設計中文件
 

@@ -545,4 +545,56 @@ final class BedrockWaypointForms {
                 () -> openSquadSharedWaypointsForm(player)
         );
     }
+
+    boolean openPortalCalcForm(
+            Player player,
+            com.kubryan.sfutilitybridge.nether.PortalCalcLogic.CalcResult result,
+            @org.jetbrains.annotations.Nullable String targetWorldName
+    ) {
+        if (!support.isAvailableFor(player) || result == null || !result.supported()) {
+            return false;
+        }
+        String dirLabel = result.sourceDimension() == com.kubryan.sfutilitybridge.nether.PortalCalcLogic.DimensionKind.NORMAL
+                ? "§a主世界 §7→ §c地獄"
+                : "§c地獄 §7→ §a主世界";
+        StringBuilder content = new StringBuilder();
+        content.append("§6§l■ 地獄門 8:1 座標換算 §7(").append(dirLabel).append("§7)\n\n");
+        content.append("§7來源（").append(result.sourceDimension().displayName()).append("）：§fX=")
+                .append(result.sourceX()).append(", Y=").append(result.sourceY()).append(", Z=").append(result.sourceZ()).append("\n");
+        content.append("§e建議建門（").append(result.targetDimension().displayName()).append("）：§b§lX=")
+                .append(result.targetX()).append(", Y=").append(result.targetY()).append(", Z=").append(result.targetZ());
+        if (targetWorldName != null) {
+            content.append(" §8[").append(targetWorldName).append("]");
+        }
+        if (result.yClamped()) {
+            content.append("\n§8※ 原高度 Y=").append(result.sourceY()).append(" 已安全鉗制至 Y=").append(result.targetY());
+        }
+
+        List<String> buttons = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        WaypointManager wm = plugin.getWaypointManager();
+        if (targetWorldName != null && wm != null && wm.isFeatureEnabled()) {
+            buttons.add("§a§l[+] 建立對應維度路徑點§r\n§8" + targetWorldName + " ("
+                    + result.targetX() + ", " + result.targetY() + ", " + result.targetZ() + ")");
+            actions.add(() -> com.kubryan.sfutilitybridge.nether.PortalCalcCommand.createWaypointForResult(
+                    plugin, player, result, targetWorldName, null));
+        }
+
+        buttons.add("§7關閉");
+        actions.add(() -> support.playClickSound(player));
+
+        return support.sendSimpleForm(
+                player,
+                "§8§lSFU 終端 §7| §6§l地獄門座標換算",
+                content.toString(),
+                buttons,
+                idx -> {
+                    if (idx >= 0 && idx < actions.size()) {
+                        actions.get(idx).run();
+                    }
+                },
+                null
+        );
+    }
 }

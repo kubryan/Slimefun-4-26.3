@@ -536,4 +536,14 @@ public class BedrockFormManager {
     public boolean openSlotLockForm(Player player) {
         return slotLockForms.openSlotLockForm(player);
     }
+
+    // ==================== 地獄門座標換算（/portalcalc） ====================
+
+    public boolean openPortalCalcForm(
+            Player player,
+            com.kubryan.sfutilitybridge.nether.PortalCalcLogic.CalcResult result,
+            @org.jetbrains.annotations.Nullable String targetWorldName
+    ) {
+        return waypointForms.openPortalCalcForm(player, result, targetWorldName);
+    }
 }

@@ -166,6 +166,11 @@ commands:
     usage: /lockslot [hand|1-9|offhand|clear|status]
     aliases: [ sl, 鎖格 ]
     permission: sfutilitybridge.lockslot
+  portalcalc:
+    description: 計算主世界與地獄 8:1 對應地獄門座標，並可一鍵建立對應維度路徑點
+    usage: /portalcalc [x z | x y z | wp [x] [y] [z] [名稱]]
+    aliases: [ pc, ncalc ]
+    permission: sfutilitybridge.portalcalc
 
 permissions:
   sfutilitybridge.use:
@@ -272,4 +277,7 @@ permissions:
     default: true
   sfutilitybridge.lockslot:
     description: 允許使用快捷欄／副手防誤丟鎖定（/lockslot）
+    default: true
+  sfutilitybridge.portalcalc:
+    description: 允許使用地獄門座標換算工具（/portalcalc）
     default: true
