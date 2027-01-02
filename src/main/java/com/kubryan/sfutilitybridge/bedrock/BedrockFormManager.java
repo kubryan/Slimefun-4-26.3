@@ -50,6 +50,7 @@ public class BedrockFormManager {
     private final BedrockModularForms modularForms;
     private final BedrockVillagerTradeForms villagerTradeForms;
     private final BedrockFurnitureForms furnitureForms;
+    private final BedrockBoardGameForms boardGameForms;
     private final BedrockConveyorForm conveyorForm;
 
     public BedrockFormManager(SFUtilityBridge plugin) {
@@ -78,6 +79,7 @@ public class BedrockFormManager {
         this.modularForms = new BedrockModularForms(plugin, support);
         this.villagerTradeForms = new BedrockVillagerTradeForms(support);
         this.furnitureForms = new BedrockFurnitureForms(support);
+        this.boardGameForms = new BedrockBoardGameForms(support);
         this.conveyorForm = new BedrockConveyorForm(support);
     }
 
@@ -483,6 +485,14 @@ public class BedrockFormManager {
 
     public boolean openFurnitureMusicForm(Player player, java.util.UUID instanceId) {
         return furnitureForms.openMusicForm(player, instanceId);
+    }
+
+    public boolean openBoardGameStatsForm(Player player) {
+        return boardGameForms.openStatsForm(player);
+    }
+
+    public boolean openBoardGameFallbackForm(Player player, java.util.UUID instanceId) {
+        return boardGameForms.openFallbackControlForm(player, instanceId);
     }
 
     // ==================== 視覺輸送帶（CargoNet 純視覺覆蓋層） ====================

@@ -1,6 +1,6 @@
 # SFUtilityBridge — PROJECT_STATUS.md
 
-> 最後更新：**2027-01-02**｜全專案共 **91 個 Java 套件**、`108` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
+> 最後更新：**2027-01-02**｜全專案共 **92 個 Java 套件**、`113` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
 > 常駐規則見 [AGENTS.md](./AGENTS.md)。本檔**不常駐載入**，採「**每個模組獨立一條、原地更新**」原則，只記錄經程式碼／設定確認的注意事項，不堆疊流水帳（完整歷史請查 `git log`）。
 
 ---
@@ -12,7 +12,7 @@
 - **`atlas/`** — 伺服器活體拓荒圖誌與 Dynmap 級高清實景熱力地圖 `/atlas`、`/sfbridge atlas`（`gameplay/living-atlas.yml`，預設啟用；1 測試）
   - 內建 1px=1格（`256×256` RGBA PNG）背景非同步實景圖磚引擎（`AtlasBlockPalette`＋`LivingAtlasTileStore`，含生態域草木染色、水深漸層、西北光照坡度陰影、地獄防天花板切片、玩家周邊 5×5 自動增量＋方塊變更防抖重繪，以及 `/sfbridge atlas render [半徑|stop]` 不生新地形背景補掃）。
   - 64×64 粗粒度建築／足跡統計、點對點移動廊道線段（DB 遷移 `atlas` v1+v2）、黑名單排除 `resource` 並動態收錄 Galactifun 等黏液擴充世界、12 週時間軸、`PreferenceKey.LIVING_ATLAS_CONTRIBUTE` 雙端隱私開關與主選單入口；雙軌免費發佈（開服 6 秒自動首推＋單筆原子 Commit 推送快照與變動圖磚至 GitHub `atlas-data`＋選用 HTTP 端點同步提供 `/tiles/`）；`web/` 整合 `#atlas` 銳利像素古地圖（移除霧狀光暈，改清晰分級格框＋角標＋點對點路徑線）。
-- **`bedrock/`** — Floodgate / Cumulus 基岩版原生表單門面與 24 支領域表單 + `PlayerPingResolver`（1 測試）
+- **`bedrock/`** — Floodgate / Cumulus 基岩版原生表單門面與 25 支領域表單 + `PlayerPingResolver`（1 測試）
   - `BedrockFormManager` 為薄門面，新增 Java GUI 互動須同步補對應表單與委派方法；`Bedrock*Forms` 常見 CRLF 換行；`BedrockFormSupport` 支援 Cumulus `FormImage`（`PATH`）反射封裝與純文字降級。
   - 基岩真實延遲一律走 `PlayerPingResolver`；避開 Geyser 不相容的複雜巢狀 Component。
 - **`chat/`** — 聊天室物品／背包展示（`[item]`/`[i]`、`[inv]`，可轉發摘要至 Discord）
@@ -123,9 +123,10 @@
   - `DurabilityGuardManager` **必須維持 `EventPriority.LOWEST`**，搶在 Slimefun4／擴充工具監聽器之前攔截（多格爆發鎬按 27 點安全門檻保護）。
 - **`filter/`** — 隨身雜物過濾器（`gameplay/survival.yml` `trash-filter`）
   - 鍵值標準為 `sf:<ID>` 或 `vanilla:<MATERIAL>`；保守過濾，避免誤刪背包／界伏盒／終端等重要物。
-- **`furniture/`** — 傢俱裝潢系統 `/furniture`、木工工作台與 22 款五主題精選套組（`gameplay/furniture.yml`，預設啟用；4 測試）
+- **`furniture/`** — 傢俱裝潢系統 `/furniture`、木工工作台與 23 款五主題精選套組（`gameplay/furniture.yml`，預設啟用；9 測試）
   - 採複合 `BlockDisplay`/`ItemDisplay` 拼裝＋預留 `item_model` 資源包覆蓋、分級佔位（`BARRIER`／真實 `LIGHT`／隱形小型互動錨點）、48 格視距休眠與單區塊上限 24 件；所有實體 `setPersistent(false)`＋啟動／關服孤兒清理。
   - 支援 11 木種（耗 1 木板）／16 配色（耗 1 染料）切換與收回保留 PDC、單／雙人座（與 `pose/` 互斥）、1–3 格展示架（直立／平放）、花盆插花、壁爐點火、落地鐘報時、留聲機掛載 `MusicModule`（優先級 250）；Slimefun 研究 `850027`＋指南子分類 `FURNITURE`＋雙端 GUI／`BedrockFurnitureForms`＋網頁圖鑑同步。
+  - **`furniture/boardgame/`（胡桃木棋盤桌 `board_game_table`）**：2×2 實體客廳棋盤桌，內建零箱子全息懸浮大廳投影（`TextDisplay`＋`Interaction`＋3D 射線備援）與 3 款純 Java 實體桌面小遊戲（9×9 五子棋＋AI、8×8 黑白棋＋骨牌翻轉動畫＋AI、4×4 記憶翻牌單／雙人），支援一律公開社交與旁觀加油粒子、60s 回合／離桌 12 格 20s 防卡桌、Java 單擊／基岩雙擊確認與 `BedrockBoardGameForms` 備援；DB 遷移 `furniture` v2 持久化分遊戲本桌連勝牌坊與個人趣味統計（整合至 `PlayerInfoMenu` 與基岩個人資訊頁）。
 - **`harvest/`** — 農作物右鍵收割與自動補種（`gameplay/survival.yml` `right-click-harvest`；1 測試）
   - 含 `VanillaCropAdapter` 與 `SlimefunCropAdapter` 雙適配器；預設 `require-seed-in-drops: true`。
 - **`leafdecay/`** — 樹葉快速腐爛（`gameplay/survival.yml` `fast-leaf-decay`；1 測試）

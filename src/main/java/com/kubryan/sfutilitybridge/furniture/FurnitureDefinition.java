@@ -24,6 +24,7 @@ public record FurnitureDefinition(
         boolean fireplace,
         boolean clock,
         boolean musicPlayer,
+        boolean boardGameTable,
         boolean supportsWood,
         boolean supportsDye,
         FurnitureWoodType defaultWood,
@@ -33,6 +34,44 @@ public record FurnitureDefinition(
         float itemModelScale,
         List<RecipeIngredient> recipeIngredients
 ) {
+
+    /** 向後相容建構子（既有 22 件非棋盤桌家具預設 boardGameTable = false）。 */
+    public FurnitureDefinition(
+            String id,
+            String slimefunId,
+            String displayName,
+            FurnitureCategory category,
+            String iconMaterial,
+            String description,
+            FurniturePlacementType placementType,
+            List<GridOffset> footprintCells,
+            GridOffset lightCellOffset,
+            int lightLevel,
+            boolean defaultActive,
+            List<LocalVec3> seatOffsets,
+            List<DisplaySlotSpec> displaySlots,
+            boolean workbench,
+            boolean flowerPot,
+            boolean fireplace,
+            boolean clock,
+            boolean musicPlayer,
+            boolean supportsWood,
+            boolean supportsDye,
+            FurnitureWoodType defaultWood,
+            FurnitureDyeColor defaultDye,
+            List<FurnitureModelPart> parts,
+            String itemModelOverride,
+            float itemModelScale,
+            List<RecipeIngredient> recipeIngredients
+    ) {
+        this(
+                id, slimefunId, displayName, category, iconMaterial, description,
+                placementType, footprintCells, lightCellOffset, lightLevel, defaultActive,
+                seatOffsets, displaySlots, workbench, flowerPot, fireplace, clock, musicPlayer,
+                false, supportsWood, supportsDye, defaultWood, defaultDye, parts,
+                itemModelOverride, itemModelScale, recipeIngredients
+        );
+    }
 
     /** 局部佔位格偏移（基準為 anchor = (0,0,0)）。 */
     public record GridOffset(int dx, int dy, int dz) {
@@ -79,7 +118,7 @@ public record FurnitureDefinition(
                 id, slimefunId, displayName, category, iconMaterial, description,
                 placementType, footprintCells, lightCellOffset, lightLevel, defaultActive,
                 seatOffsets, displaySlots, workbench, flowerPot, fireplace, clock, musicPlayer,
-                supportsWood, supportsDye, defaultWood, defaultDye, parts,
+                boardGameTable, supportsWood, supportsDye, defaultWood, defaultDye, parts,
                 newItemModel, scale > 0f ? scale : 1.0f, recipeIngredients
         );
     }

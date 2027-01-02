@@ -526,6 +526,7 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.furnitureManager != null) {
             pm.registerEvents(new com.kubryan.sfutilitybridge.furniture.FurnitureListener(plugin.furnitureManager), plugin);
+            pm.registerEvents(new com.kubryan.sfutilitybridge.furniture.boardgame.BoardGameListener(plugin.furnitureManager), plugin);
             pm.registerEvents(plugin.furnitureManager.getSeatManager(), plugin);
         }
         if (plugin.conveyorManager != null) {

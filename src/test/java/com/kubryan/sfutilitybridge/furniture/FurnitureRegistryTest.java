@@ -18,7 +18,13 @@ class FurnitureRegistryTest {
         assertTrue(reg.workbenchDefinition().workbench());
 
         List<FurnitureDefinition> catalog = reg.catalogDefinitions();
-        assertEquals(22, catalog.size(), "首批精選目錄應為 22 件");
+        assertEquals(23, catalog.size(), "內建精選目錄應為 23 件（含胡桃木棋盤桌）");
+
+        FurnitureDefinition boardTable = reg.getById(FurnitureBuiltinDefinitions.BOARD_GAME_TABLE_ID);
+        assertNotNull(boardTable);
+        assertTrue(boardTable.boardGameTable());
+        assertEquals(4, boardTable.footprintCells().size(), "胡桃木棋盤桌應為 2x2 四格佔位");
+        assertEquals(FurnitureWoodType.DARK_OAK, boardTable.defaultWood());
 
         Set<String> ids = new HashSet<>();
         Set<String> sfIds = new HashSet<>();
@@ -35,7 +41,7 @@ class FurnitureRegistryTest {
         }
 
         // 五大分類皆有完整收錄
-        assertEquals(5, reg.catalogByCategory(FurnitureCategory.LIVING_ROOM).size());
+        assertEquals(6, reg.catalogByCategory(FurnitureCategory.LIVING_ROOM).size());
         assertEquals(4, reg.catalogByCategory(FurnitureCategory.DINING).size());
         assertEquals(5, reg.catalogByCategory(FurnitureCategory.STUDY_LEISURE).size());
         assertEquals(4, reg.catalogByCategory(FurnitureCategory.LIGHTING).size());
@@ -66,6 +72,6 @@ class FurnitureRegistryTest {
         assertNotNull(stool);
         assertEquals("SFU_FURN_CUSTOM_OAK_STOOL", stool.slimefunId());
         assertEquals("圓木矮凳", stool.displayName());
-        assertEquals(23, reg.catalogDefinitions().size());
+        assertEquals(24, reg.catalogDefinitions().size());
     }
 }

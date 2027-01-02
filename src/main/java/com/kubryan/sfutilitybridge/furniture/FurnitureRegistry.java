@@ -195,6 +195,7 @@ public final class FurnitureRegistry {
                 sec.getBoolean("fireplace", false),
                 sec.getBoolean("clock", false),
                 sec.getBoolean("music-player", false),
+                sec.getBoolean("board-game-table", false),
                 supportsWood, supportsDye, defaultWood, defaultDye,
                 List.copyOf(parts),
                 (itemModel == null || itemModel.isBlank()) ? null : itemModel.trim(),

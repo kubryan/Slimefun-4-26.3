@@ -3,6 +3,10 @@ package com.kubryan.sfutilitybridge.gui;
 import com.kubryan.sfutilitybridge.SFUtilityBridge;
 import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
 import com.kubryan.sfutilitybridge.discord.DiscordLinkRepository;
+import com.kubryan.sfutilitybridge.furniture.FurnitureManager;
+import com.kubryan.sfutilitybridge.furniture.boardgame.BoardGameManager;
+import com.kubryan.sfutilitybridge.furniture.boardgame.BoardGameModels.PlayerGameStats;
+import com.kubryan.sfutilitybridge.furniture.boardgame.BoardGameType;
 import com.kubryan.sfutilitybridge.input.InputValidator;
 import com.kubryan.sfutilitybridge.land.Claim;
 import com.kubryan.sfutilitybridge.land.ClaimManager;
@@ -212,6 +216,29 @@ public class PlayerInfoMenu extends BaseMenu {
         placeCard(32, "open-research", Material.EXPERIENCE_BOTTLE, "&b&l前往經驗銀行與研究助手",
                 List.of("&7存取經驗值或查看可解鎖的黏液研究", "&e▸ 點擊前往"));
 
+        // Slot 40: 客廳桌遊趣味統計卡片（純輕鬆紀錄，不進全服競爭榜）
+        FurnitureManager fm = plugin.getFurnitureManager();
+        BoardGameManager bgm = (fm != null) ? fm.getBoardGameManager() : null;
+        if (bgm != null && bgm.isEnabled()) {
+            var bgStats = bgm.getAllStatsForPlayer(uuid, viewer.getName());
+            List<String> bgLore = new ArrayList<>();
+            bgLore.add("&7胡桃木棋盤桌零壓力客廳趣味紀錄：");
+            bgLore.add("");
+            for (BoardGameType type : BoardGameType.values()) {
+                PlayerGameStats st = bgStats.get(type);
+                String line = "&e▪ " + type.displayName() + "&7：&a" + st.wins() + "勝 &c" + st.losses()
+                        + "敗 &7" + st.draws() + "和 &8| &6最高 " + st.bestStreak() + " 連勝";
+                bgLore.add(line);
+                if (type == BoardGameType.MEMORY_MATCH && st.soloBestMoves() > 0) {
+                    bgLore.add("  &b單人計步最佳紀錄：&f" + st.soloBestMoves() + " 步");
+                }
+            }
+            bgLore.add("");
+            bgLore.add("&7目前落子手感：&f" + bgm.getConfirmMode(viewer).displayName());
+            bgLore.add("&e▸ 點擊切換單／雙擊落子確認模式");
+            placeCard(40, "toggle-boardgame-confirm", Material.DARK_OAK_SIGN, "&6&l客廳桌遊趣味統計", bgLore);
+        }
+
         placeCard(49, "back-main", Material.ARROW, "&7&l返回主選單", List.of("&7回到 SFUtilityBridge 主選單"));
 
         fillBackground();
@@ -250,6 +277,13 @@ public class PlayerInfoMenu extends BaseMenu {
                 if (plugin.getConfig().getBoolean("research.enabled", true)) {
                     playClickSound(player);
                     new ResearchMenu(plugin, player).open();
+                }
+            }
+            case "toggle-boardgame-confirm" -> {
+                FurnitureManager fm = plugin.getFurnitureManager();
+                if (fm != null && fm.getBoardGameManager() != null && fm.getBoardGameManager().isEnabled()) {
+                    fm.getBoardGameManager().toggleConfirmMode(player);
+                    new PlayerInfoMenu(plugin, player).open();
                 }
             }
             case "back-main" -> {

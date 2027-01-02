@@ -6,6 +6,7 @@ import com.kubryan.sfutilitybridge.furniture.FurnitureDefinition.DisplaySlotSpec
 import com.kubryan.sfutilitybridge.furniture.FurnitureDefinition.RecipeIngredient;
 import com.kubryan.sfutilitybridge.furniture.FurnitureInstance.BlockKey;
 import com.kubryan.sfutilitybridge.furniture.FurnitureInstance.DisplaySlotEntry;
+import com.kubryan.sfutilitybridge.furniture.boardgame.BoardGameManager;
 import com.kubryan.sfutilitybridge.gui.BaseMenu;
 import com.kubryan.sfutilitybridge.land.Claim;
 import com.kubryan.sfutilitybridge.land.ClaimManager;
@@ -71,6 +72,7 @@ public final class FurnitureManager implements BridgeModule {
     private final FurnitureSeatManager seatManager;
     private final FurnitureSlimefunRegistry slimefunRegistry;
     private final FurnitureMusicContextProvider musicContextProvider;
+    private final BoardGameManager boardGameManager;
 
     private final Map<UUID, FurnitureInstance> instancesById = new ConcurrentHashMap<>();
     private final Map<BlockKey, UUID> cellToInstanceId = new ConcurrentHashMap<>();
@@ -106,6 +108,7 @@ public final class FurnitureManager implements BridgeModule {
         this.seatManager = new FurnitureSeatManager(plugin);
         this.slimefunRegistry = new FurnitureSlimefunRegistry(plugin, registry);
         this.musicContextProvider = new FurnitureMusicContextProvider(this);
+        this.boardGameManager = new BoardGameManager(plugin, this);
         reloadConfigSettings();
     }
 
@@ -141,6 +144,10 @@ public final class FurnitureManager implements BridgeModule {
 
     public FurnitureMusicContextProvider getMusicContextProvider() {
         return musicContextProvider;
+    }
+
+    public BoardGameManager getBoardGameManager() {
+        return boardGameManager;
     }
 
     public int getMaxPerChunk() {
@@ -216,6 +223,9 @@ public final class FurnitureManager implements BridgeModule {
             musicModule.registerContextProvider(musicContextProvider);
         }
 
+        // 啟動客廳棋盤桌協調器
+        boardGameManager.start();
+
         // 延遲 10 tick 開始視距與排程，確保世界與區塊就緒
         startSchedulers();
         plugin.getLogger().info("[Furniture] 已載入 " + instancesById.size() + " 件已放置傢俱（"
@@ -227,6 +237,7 @@ public final class FurnitureManager implements BridgeModule {
     public void reload() {
         reloadConfigSettings();
         if (!enabled) {
+            boardGameManager.getRenderer().despawnAll();
             renderer.despawnAll();
             seatManager.shutdown();
             return;
@@ -236,12 +247,16 @@ public final class FurnitureManager implements BridgeModule {
             FurnitureDefinition def = registry.getById(inst.definitionId());
             if (def != null && renderer.isSpawned(inst.instanceId())) {
                 renderer.spawnOrRefresh(inst, def);
+                if (def.boardGameTable()) {
+                    boardGameManager.onTableTransformed(inst);
+                }
             }
         }
     }
 
     public void shutdown() {
         cancelSchedulers();
+        boardGameManager.shutdown();
         seatManager.shutdown();
         layoutModePlayers.clear();
         interactDebounceMs.clear();
@@ -270,6 +285,9 @@ public final class FurnitureManager implements BridgeModule {
         this.musicDefaultRadius = sec != null ? Math.max(4, Math.min(32, sec.getInt("music-default-radius", 16))) : 16;
         this.musicMaxRadius = sec != null ? Math.max(8, Math.min(48, sec.getInt("music-max-radius", 32))) : 32;
         this.registry.reloadFromSection(sec);
+        if (this.boardGameManager != null) {
+            this.boardGameManager.reloadConfigSettings();
+        }
     }
 
     // ==================== 空間索引與查詢 ====================
@@ -581,6 +599,9 @@ public final class FurnitureManager implements BridgeModule {
         indexInstance(inst);
         renderer.applyWorldBlocks(inst, def);
         renderer.spawnOrRefresh(inst, def);
+        if (def.boardGameTable()) {
+            boardGameManager.onTableSpawnedOrVisible(inst);
+        }
         repository.saveAsync(inst, instancesById.values());
 
         world.playSound(target.getLocation().toCenterLocation(), Sound.BLOCK_WOOD_PLACE, 0.9f, 1.05f);
@@ -639,6 +660,12 @@ public final class FurnitureManager implements BridgeModule {
             return;
         }
         Block anchorBlock = world.getBlockAt(inst.anchor().x(), inst.anchor().y(), inst.anchor().z());
+
+        // 0. 胡桃木棋盤桌 → 一律公開社交（對弈、全息投影與旁觀加油皆不受領地建築權限阻擋）
+        if (def.boardGameTable()) {
+            boardGameManager.handleTableBlockClick(player, inst);
+            return;
+        }
 
         // 1. 木工傢俱工作台 → 開啟分類合成介面
         if (def.workbench()) {
@@ -810,6 +837,9 @@ public final class FurnitureManager implements BridgeModule {
         }
 
         renderer.spawnOrRefresh(inst, def);
+        if (def.boardGameTable()) {
+            boardGameManager.onTableTransformed(inst);
+        }
         repository.saveAsync(inst, instancesById.values());
         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.2f);
         return ServiceResult.ok("furniture.rotated",
@@ -838,6 +868,9 @@ public final class FurnitureManager implements BridgeModule {
         seatManager.ejectAllOnFurniture(inst.instanceId());
         inst.setOffsets(nx, ny, nz);
         renderer.spawnOrRefresh(inst, def);
+        if (def.boardGameTable()) {
+            boardGameManager.onTableTransformed(inst);
+        }
         repository.saveAsync(inst, instancesById.values());
         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.45f, 1.15f);
         return ServiceResult.ok("furniture.nudged",
@@ -855,6 +888,9 @@ public final class FurnitureManager implements BridgeModule {
         seatManager.ejectAllOnFurniture(inst.instanceId());
         inst.setOffsets(0f, 0f, 0f);
         renderer.spawnOrRefresh(inst, def);
+        if (def.boardGameTable()) {
+            boardGameManager.onTableTransformed(inst);
+        }
         repository.saveAsync(inst, instancesById.values());
         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.0f);
         return ServiceResult.ok("furniture.offset-reset", "&a[傢俱] 已重設為格線對齊中心。");
@@ -1122,8 +1158,11 @@ public final class FurnitureManager implements BridgeModule {
             return ServiceResult.fail("furniture.already-removed", "&7此傢俱已被收回。");
         }
 
-        // 1. 讓所有乘客安全起身並關閉相關編輯選單
+        // 1. 讓所有乘客安全起身、中止進行中的棋盤桌對局並關閉相關編輯選單
         seatManager.ejectAllOnFurniture(inst.instanceId());
+        if (def.boardGameTable()) {
+            boardGameManager.onTableRemoved(inst.instanceId());
+        }
         closeMenusForInstance(inst.instanceId());
 
         // 2. 先移除索引、銷毀實體、清除佔位方塊與 DB 紀錄
@@ -1406,6 +1445,7 @@ public final class FurnitureManager implements BridgeModule {
         }
         for (UUID id : ids) {
             seatManager.ejectAllOnFurniture(id);
+            boardGameManager.onTableDespawned(id);
             renderer.despawn(id);
         }
     }
@@ -1467,8 +1507,14 @@ public final class FurnitureManager implements BridgeModule {
             if (near) {
                 if (!renderer.isSpawned(inst.instanceId())) {
                     enqueueSpawn(inst.instanceId());
+                } else {
+                    FurnitureDefinition def = registry.getById(inst.definitionId());
+                    if (def != null && def.boardGameTable() && !boardGameManager.getRenderer().isRendered(inst.instanceId())) {
+                        boardGameManager.onTableSpawnedOrVisible(inst);
+                    }
                 }
             } else if (renderer.isSpawned(inst.instanceId())) {
+                boardGameManager.onTableDespawned(inst.instanceId());
                 renderer.despawn(inst.instanceId());
             }
         }
@@ -1518,6 +1564,9 @@ public final class FurnitureManager implements BridgeModule {
                 continue;
             }
             renderer.spawnOrRefresh(inst, def);
+            if (def.boardGameTable()) {
+                boardGameManager.onTableSpawnedOrVisible(inst);
+            }
             budget--;
         }
     }

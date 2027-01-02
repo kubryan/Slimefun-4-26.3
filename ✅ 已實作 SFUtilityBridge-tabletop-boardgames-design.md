@@ -1,6 +1,6 @@
-# SFUtilityBridge 可圍觀客廳桌遊家具設計規格書（Tabletop Mini-Games）
+# SFUtilityBridge 可圍觀客廳桌遊家具設計規格書（Tabletop Mini-Games）（✅ 已實作）
 
-> **文件狀態**：📐 設計定案（待確認動工）  
+> **文件狀態**：✅ 已實作（2027-01-02 完工並通過 `.\gradlew.bat build --no-daemon` 全數單元測試）  
 > **建立日期**：2027-01-02  
 > **目標專案**：`SFUtilityBridge`（`kubryan/Slimefun-4-26.3`）  
 > **目標平台**：Paper / Purpur 26.3（Java 25）、Slimefun4 RC-37、Java + 基岩版（Geyser / Floodgate）、GCP 生存伺服器  
@@ -322,7 +322,7 @@ furniture:
 - `PROJECT_STATUS.md`（完工後同步里程碑）
 
 ### 9.3 分階段驗證里程碑
-- [ ] **Phase 1：純邏輯與數學引擎** — 完成三款遊戲引擎、桌靈 AI、`TabletopRayMath` 與全套 JUnit 5 測試。
-- [ ] **Phase 2：家具本體與持久化** — 註冊 2×2 胡桃木棋盤桌、`FurnitureDatabaseMigration.v2()`、`BoardGameRepository` 與序列化測試。
-- [ ] **Phase 3：全息投影、3D 桌面渲染與雙端互動** — 完成 `BoardGameRenderer`、`BoardGameManager`、`BoardGameListener`、骨牌翻轉動畫、防卡桌保護、旁觀加油與 `BedrockBoardGameForms`。
-- [ ] **Phase 4：統計整合與完整回歸驗證** — 串接 `PlayerInfoMenu`、更新 `gameplay/furniture.yml`、跑完 `.\gradlew.bat build --no-daemon` 全套測試並確認零回歸。
+- [x] **Phase 1：純邏輯與數學引擎** — 完成三款遊戲引擎、桌靈 AI、`TabletopRayMath` 與全套 JUnit 5 測試。
+- [x] **Phase 2：家具本體與持久化** — 註冊 2×2 胡桃木棋盤桌、`FurnitureDatabaseMigration.v2()`、`BoardGameRepository` 與序列化測試。
+- [x] **Phase 3：全息投影、3D 桌面渲染與雙端互動** — 完成 `BoardGameRenderer`、`BoardGameManager`、`BoardGameListener`、骨牌翻轉動畫、防卡桌保護、旁觀加油與 `BedrockBoardGameForms`。
+- [x] **Phase 4：統計整合與完整回歸驗證** — 串接 `PlayerInfoMenu`、`BedrockMainForms`、更新 `gameplay/furniture.yml`、跑完 `.\gradlew.bat build --no-daemon` 全套測試並確認零回歸。

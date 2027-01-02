@@ -37,6 +37,37 @@ furniture:
   music-max-radius: 32
 
   # ----------------------------------------------------------------------------
+  # 胡桃木棋盤桌（可圍觀客廳桌遊：9×9 五子棋／8×8 黑白棋／4×4 記憶翻牌）
+  # ----------------------------------------------------------------------------
+  board-games:
+    enabled: true
+    # 單回合逾時判負秒數（最後 10 秒音效與 ActionBar 提醒）
+    turn-timeout-seconds: 60
+    # 對局玩家離開桌面超過此距離將啟動返桌倒數
+    away-distance-blocks: 12
+    away-timeout-seconds: 20
+    # 雙人大廳等待第二位玩家加入的超時秒數
+    waiting-timeout-seconds: 30
+    # 終局後保留盤面展示與慶祝粒子的秒數
+    finish-display-seconds: 8
+    # 記憶翻牌配對失敗後自動蓋回延遲（ticks，24 ticks = 1.2 秒）
+    memory-mismatch-delay-ticks: 24
+    # 黑白棋骨牌式逐顆翻轉間隔（ticks）
+    reversi-flip-step-ticks: 2
+    # 旁觀路人點桌邊噴加油粒子的冷卻（毫秒）
+    cheer-cooldown-ms: 2000
+    # 桌旁分遊戲連勝牌坊於待機時的輪播秒數
+    plaque-rotate-seconds: 6
+    # 效能護欄：同時活躍渲染的棋盤桌與全服動態桌遊實體上限
+    max-active-tables-rendered: 24
+    max-game-entities-global: 1600
+    # 反洗榜最低有效手數／對數門檻（AI 與單人局永遠不計入 PvP 連勝）
+    min-moves-for-streak:
+      gomoku: 10
+      reversi: 10
+      memory: 4
+
+  # ----------------------------------------------------------------------------
   # 選配：資源包 3D 模型覆蓋接口（若已製作專屬 3D item_model，填入此處即可覆蓋內建拼裝模型）
   # 範例：
   # model-overrides:

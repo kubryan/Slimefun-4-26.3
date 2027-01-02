@@ -57,7 +57,10 @@ public final class FurnitureRepository {
             return loadAllFromYaml();
         }
         try {
-            db.registerMigrations(List.of(FurnitureDatabaseMigration.v1()));
+            db.registerMigrations(List.of(
+                    FurnitureDatabaseMigration.v1(),
+                    FurnitureDatabaseMigration.v2()
+            ));
             List<FurnitureInstance> loaded = loadAllFromDb(db);
             dbReady = true;
             return loaded;

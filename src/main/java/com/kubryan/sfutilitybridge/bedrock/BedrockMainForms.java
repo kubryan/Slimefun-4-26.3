@@ -850,34 +850,60 @@ final class BedrockMainForms {
             String dc = plugin.getDiscordBridgeManager().getLinkManager().getCachedByMcUuid(uuid)
                     .map(rec -> "§b" + BedrockFormSupport.toBedrockSafeText(rec.discordName()))
                     .orElse("§7未綁定");
-            content.append("§7Discord：").append(dc);
+            content.append("§7Discord：").append(dc).append("\n");
         }
 
-        List<String> buttons = List.of(
-                "§a§l[重新整理] 更新即時數據",
-                "§e§l[輸出] 印出詳細資訊至聊天欄",
-                "§e◀ 返回終端主選單"
-        );
+        var fm = plugin.getFurnitureManager();
+        var bgm = (fm != null) ? fm.getBoardGameManager() : null;
+        boolean hasBoardGame = bgm != null && bgm.isEnabled();
+        if (hasBoardGame) {
+            content.append("\n§d§l■ 客廳桌遊趣味統計\n");
+            var bgStats = bgm.getAllStatsForPlayer(uuid, player.getName());
+            for (var type : com.kubryan.sfutilitybridge.furniture.boardgame.BoardGameType.values()) {
+                var st = bgStats.get(type);
+                content.append("§7").append(type.displayName()).append("：§a").append(st.wins()).append("勝 §c")
+                        .append(st.losses()).append("敗 §7").append(st.draws()).append("和 §8| §e最高 ")
+                        .append(st.bestStreak()).append(" 連勝");
+                if (type == com.kubryan.sfutilitybridge.furniture.boardgame.BoardGameType.MEMORY_MATCH && st.soloBestMoves() > 0) {
+                    content.append(" §8| §b最佳 ").append(st.soloBestMoves()).append(" 步");
+                }
+                content.append("\n");
+            }
+        }
+
+        List<String> buttons = hasBoardGame
+                ? List.of(
+                        "§a§l[重新整理] 更新即時數據",
+                        "§d§l[桌遊] 客廳桌遊戰績與落子手感",
+                        "§e§l[輸出] 印出詳細資訊至聊天欄",
+                        "§e◀ 返回終端主選單"
+                )
+                : List.of(
+                        "§a§l[重新整理] 更新即時數據",
+                        "§e§l[輸出] 印出詳細資訊至聊天欄",
+                        "§e◀ 返回終端主選單"
+                );
         support.sendSimpleForm(
                 player,
                 "§8§l個人資訊儀表板 §7| §f" + BedrockFormSupport.toBedrockSafeText(player.getName()),
                 content.toString(),
                 buttons,
                 idx -> {
-                    switch (idx) {
-                        case 0 -> {
-                            support.playClickSound(player);
-                            openPlayerInfoForm(player);
-                        }
-                        case 1 -> support.executeServiceAction(
+                    if (idx == 0) {
+                        support.playClickSound(player);
+                        openPlayerInfoForm(player);
+                    } else if (hasBoardGame && idx == 1) {
+                        support.playClickSound(player);
+                        manager.openBoardGameStatsForm(player);
+                    } else if ((hasBoardGame && idx == 2) || (!hasBoardGame && idx == 1)) {
+                        support.executeServiceAction(
                                 player,
                                 null,
                                 () -> plugin.getServiceManager().getPlayerInfoService().showPlayerInfo(player)
                         );
-                        default -> {
-                            support.playClickSound(player);
-                            openMainForm(player);
-                        }
+                    } else {
+                        support.playClickSound(player);
+                        openMainForm(player);
                     }
                 },
                 () -> openMainForm(player)

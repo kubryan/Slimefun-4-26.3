@@ -20,12 +20,14 @@ public final class FurnitureBuiltinDefinitions {
     public static final String WORKBENCH_ID = "furniture_workbench";
     public static final String WORKBENCH_SF_ID = "SFU_FURNITURE_WORKBENCH";
     public static final String WRENCH_SF_ID = "SFU_FURNITURE_WRENCH";
+    public static final String BOARD_GAME_TABLE_ID = "board_game_table";
+    public static final String BOARD_GAME_TABLE_SF_ID = "SFU_FURN_BOARD_GAME_TABLE";
     public static final String WORKBENCH_ICON_MODEL_PATH = "furniture/furniture_workbench";
     public static final String WRENCH_ICON_MODEL_PATH = "furniture/furniture_wrench";
 
     private static final Set<String> BUILTIN_ICON_IDS = Set.of(
             WORKBENCH_ID,
-            "armchair", "sofa", "coffee_table", "fireplace", "woven_rug",
+            "armchair", "sofa", "coffee_table", "board_game_table", "fireplace", "woven_rug",
             "dining_chair", "dining_table", "bar_stool", "display_cabinet",
             "study_desk", "study_chair", "grandfather_clock", "gramophone", "wall_shelf",
             "table_lamp", "floor_lamp", "wall_sconce", "chandelier",
@@ -48,6 +50,12 @@ public final class FurnitureBuiltinDefinitions {
     private static final List<GridOffset> CELL_1X1 = List.of(new GridOffset(0, 0, 0));
     private static final List<GridOffset> CELL_1X2 = List.of(new GridOffset(0, 0, 0), new GridOffset(0, 1, 0));
     private static final List<GridOffset> CELL_2X1 = List.of(new GridOffset(0, 0, 0), new GridOffset(1, 0, 0));
+    private static final List<GridOffset> CELL_2X2 = List.of(
+            new GridOffset(0, 0, 0),
+            new GridOffset(1, 0, 0),
+            new GridOffset(0, 0, 1),
+            new GridOffset(1, 0, 1)
+    );
 
     private FurnitureBuiltinDefinitions() {
     }
@@ -99,13 +107,14 @@ public final class FurnitureBuiltinDefinitions {
         );
     }
 
-    /** 回傳全部 22 件五主題內建傢俱定義（保序）。 */
+    /** 回傳全部 23 件五主題內建傢俱定義（保序）。 */
     public static List<FurnitureDefinition> createAllCatalogDefinitions() {
         return List.of(
-                // ======================== 客廳 (5) ========================
+                // ======================== 客廳 (6) ========================
                 armchair(),
                 sofa(),
                 coffeeTable(),
+                boardGameTable(),
                 fireplace(),
                 wovenRug(),
                 // ======================== 餐廳 (4) ========================
@@ -246,6 +255,56 @@ public final class FurnitureBuiltinDefinitions {
                 List.of(
                         RecipeIngredient.vanilla("OAK_PLANKS", "橡木木板", 8),
                         RecipeIngredient.vanilla("STICK", "木棒", 4)
+                )
+        );
+    }
+
+    private static FurnitureDefinition boardGameTable() {
+        return new FurnitureDefinition(
+                BOARD_GAME_TABLE_ID,
+                BOARD_GAME_TABLE_SF_ID,
+                "胡桃木棋盤桌",
+                FurnitureCategory.LIVING_ROOM,
+                "DARK_OAK_SLAB",
+                "2×2 可圍觀實體客廳棋盤桌！內建九路五子棋、8×8 黑白棋與 4×4 記憶翻牌，附全息懸浮大廳與本桌連勝牌坊",
+                FurniturePlacementType.SOLID_BARRIER,
+                CELL_2X2,
+                null, 0, false,
+                List.of(),
+                List.of(),
+                false, false, false, false, false,
+                true,
+                true, false, FurnitureWoodType.DARK_OAK, FurnitureDyeColor.BROWN,
+                List.of(
+                        // 四根厚實胡桃木桌腳（涵蓋 2×2：x,z ∈ [-0.5, +1.5]，中心 0.5）
+                        FurnitureModelPart.dynamic(MaterialRole.WOOD_LOG, -0.34f, 0.36f, -0.34f, 0.14f, 0.72f, 0.14f),
+                        FurnitureModelPart.dynamic(MaterialRole.WOOD_LOG, 1.34f, 0.36f, -0.34f, 0.14f, 0.72f, 0.14f),
+                        FurnitureModelPart.dynamic(MaterialRole.WOOD_LOG, -0.34f, 0.36f, 1.34f, 0.14f, 0.72f, 0.14f),
+                        FurnitureModelPart.dynamic(MaterialRole.WOOD_LOG, 1.34f, 0.36f, 1.34f, 0.14f, 0.72f, 0.14f),
+                        // 下層十字承重橫撐與棋盒收納板
+                        FurnitureModelPart.dynamic(MaterialRole.WOOD_PLANKS, 0.50f, 0.24f, 0.50f, 1.62f, 0.06f, 0.20f),
+                        FurnitureModelPart.dynamic(MaterialRole.WOOD_PLANKS, 0.50f, 0.24f, 0.50f, 0.20f, 0.06f, 1.62f),
+                        FurnitureModelPart.dynamic(MaterialRole.WOOD_SLAB, 0.50f, 0.29f, 0.50f, 0.76f, 0.06f, 0.76f),
+                        // 寬敞 2×2 實木厚框桌面（頂面位於 localY = 0.82）
+                        FurnitureModelPart.dynamic(MaterialRole.WOOD_PLANKS, 0.50f, 0.77f, 0.50f, 1.94f, 0.10f, 1.94f),
+                        // 內嵌淺木紋溫潤棋盤底座（有效棋盤區域 1.72 × 1.72，頂面 localY = 0.83）
+                        FurnitureModelPart.block("STRIPPED_BIRCH_WOOD", 0.50f, 0.820f, 0.50f, 1.74f, 0.02f, 1.74f),
+                        // 桌框四角黃銅鑲飾
+                        FurnitureModelPart.block("GOLD_BLOCK", -0.43f, 0.822f, -0.43f, 0.10f, 0.025f, 0.10f),
+                        FurnitureModelPart.block("GOLD_BLOCK", 1.43f, 0.822f, -0.43f, 0.10f, 0.025f, 0.10f),
+                        FurnitureModelPart.block("GOLD_BLOCK", -0.43f, 0.822f, 1.43f, 0.10f, 0.025f, 0.10f),
+                        FurnitureModelPart.block("GOLD_BLOCK", 1.43f, 0.822f, 1.43f, 0.10f, 0.025f, 0.10f),
+                        // 桌旁小木質連勝牌坊底座
+                        FurnitureModelPart.dynamic(MaterialRole.WOOD_LOG, 1.38f, 0.92f, -0.36f, 0.08f, 0.22f, 0.08f),
+                        FurnitureModelPart.block("GOLD_BLOCK", 1.38f, 1.04f, -0.36f, 0.11f, 0.03f, 0.11f)
+                ),
+                null, 1.0f,
+                List.of(
+                        RecipeIngredient.vanilla("DARK_OAK_PLANKS", "深色橡木木板", 12),
+                        RecipeIngredient.vanilla("STRIPPED_DARK_OAK_LOG", "剝皮深色橡木原木", 4),
+                        RecipeIngredient.vanilla("SMOOTH_QUARTZ", "平滑石英塊", 2),
+                        RecipeIngredient.vanilla("POLISHED_BLACKSTONE", "拋光黑石", 2),
+                        RecipeIngredient.vanilla("GOLD_INGOT", "金錠", 2)
                 )
         );
     }
