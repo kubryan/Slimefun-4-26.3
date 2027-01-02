@@ -219,6 +219,34 @@ final class MainMenuCategoryRenderer {
         }
     }
 
+    /**
+     * 右排常駐快捷入口（Slot 26：網頁地圖／活體拓荒圖誌，全 7 分類頁籤皆可直接點擊）。
+     */
+    void setupRightQuickColumn() {
+        var atlas = plugin.getLivingAtlasManager();
+        if (atlas == null || !atlas.isFeatureEnabled()) {
+            slotActions.remove(26);
+            return;
+        }
+        double overworldPct = atlas.getOverworldCoveragePercent();
+        int tileCount = atlas.tileStore().totalTileCount();
+        placeCustomIcon(
+                26,
+                "living-atlas",
+                Material.FILLED_MAP,
+                "&6&l✦ 網頁地圖 &7(/atlas)",
+                List.of(
+                        "&7線上即時瀏覽伺服器高清實景地圖：",
+                        "&8▪ &a1px=1格 Dynmap 風格地形圖磚 &7(" + tileCount + " 張)",
+                        "&8▪ &e主世界生態域探索進度：&f" + overworldPct + "%",
+                        "&8▪ &b開放領地、公開纜車、地標與 12 週熱力史",
+                        "",
+                        "&e▸ 點擊取得網頁地圖互動連結"
+                ),
+                true
+        );
+    }
+
     private static ItemStack createPaneWithLore(Material mat, String name, List<String> loreLines, boolean glint) {
         ItemStack pane = new ItemStack(mat);
         ItemMeta meta = pane.getItemMeta();

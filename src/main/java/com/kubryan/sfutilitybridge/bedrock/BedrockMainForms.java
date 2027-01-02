@@ -152,6 +152,16 @@ final class BedrockMainForms {
             openConvenienceGuideForm(player);
         });
 
+        var atlasTop = plugin.getLivingAtlasManager();
+        if (atlasTop != null && atlasTop.isFeatureEnabled()) {
+            double pct = atlasTop.getOverworldCoveragePercent();
+            buttons.add("§6§l[地圖] 網頁地圖 (/atlas) §7(" + pct + "%)§r\n§8開啟線上高清實景地圖、開放領地、纜車與 12 週拓荒史");
+            actions.add(() -> {
+                support.playClickSound(player);
+                openLivingAtlasForm(player);
+            });
+        }
+
         // 動態渲染玩家個人自訂的 6 格終端底部捷徑
         var scStore = plugin.getTerminalShortcutStore();
         var layout = (scStore != null)

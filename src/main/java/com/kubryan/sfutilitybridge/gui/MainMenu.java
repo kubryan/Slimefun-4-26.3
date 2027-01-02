@@ -230,8 +230,9 @@ public class MainMenu extends BaseMenu {
         setupCategoryTabs();
         setupSeparatorRows();
 
-        // 2. 左排 3 顆實體資訊圖示（18 個人狀態、27 伺服器狀態、36 待處理提醒；Slot 9 併入第 2 排黑框貫通）
+        // 2. 左排 3 顆實體資訊圖示（18 個人狀態、27 伺服器狀態、36 待處理提醒）與右排常駐網頁地圖（Slot 26）
         categoryRenderer.setupLeftInfoColumn();
+        categoryRenderer.setupRightQuickColumn();
 
         // 3. 依目前頁籤顯示對應功能按鈕（第 3～5 排 7×3 內畫布）
         switch (currentCategory) {
