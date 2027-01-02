@@ -289,11 +289,16 @@ export function createAtlasView(container, ctx) {
     weekIndex = maxW;
     weekSlider.value = String(weekIndex);
 
-    // 若正式服尚未產出任何圖磚，自動打開生態域格網避免畫布空白
+    // 若正式服尚無圖磚則自動打開生態域格網；一旦載入高清實景圖磚即關閉綠格網讓實景清晰顯示
     const activeW = getActiveWorld();
-    if (activeW && activeW.tiles.length === 0 && activeW.cells.length > 0 && !layers.explored) {
-      layers.explored = true;
-      syncLayerPills();
+    if (activeW) {
+      if (activeW.tiles.length === 0 && activeW.cells.length > 0 && !layers.explored) {
+        layers.explored = true;
+        syncLayerPills();
+      } else if (activeW.tiles.length > 0 && layers.explored) {
+        layers.explored = false;
+        syncLayerPills();
+      }
     }
 
     renderSourceBar();

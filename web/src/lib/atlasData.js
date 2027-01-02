@@ -204,15 +204,42 @@ export function normalizeAtlasSnapshot(raw, sourceUrl = '') {
   };
 }
 
+/**
+ * 若目標為 raw.githubusercontent.com/<owner>/<repo>/<branch>/<path>，
+ * 先向 GitHub API 查詢最新 commit SHA 並以 SHA 網址讀取快照與圖磚，徹底避開 Fastly 5 分鐘舊版快取。
+ */
+async function resolveFreshGithubRawUrl(url) {
+  const m = /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/.exec(url.split('?')[0]);
+  if (!m) return url;
+  const [, owner, repo, branch, filePath] = m;
+  // 若本身已是 40 碼 commit SHA，直接沿用
+  if (/^[0-9a-f]{40}$/i.test(branch)) return url;
+  try {
+    const refRes = await fetch(
+      `https://api.github.com/repos/${owner}/${repo}/git/ref/heads/${encodeURIComponent(branch)}`,
+      { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } }
+    );
+    if (refRes.ok) {
+      const refData = await refRes.json();
+      const sha = refData?.object?.sha;
+      if (typeof sha === 'string' && /^[0-9a-f]{40}$/i.test(sha)) {
+        return `https://raw.githubusercontent.com/${owner}/${repo}/${sha}/${filePath}`;
+      }
+    }
+  } catch {}
+  return url;
+}
+
 export async function fetchAtlasSnapshot(url) {
-  const sep = url.includes('?') ? '&' : '?';
-  const cacheBustUrl = `${url}${sep}_t=${Math.floor(Date.now() / 60000)}`;
+  const resolvedUrl = await resolveFreshGithubRawUrl(url);
+  const sep = resolvedUrl.includes('?') ? '&' : '?';
+  const cacheBustUrl = `${resolvedUrl}${sep}_t=${Date.now()}`;
   const res = await fetch(cacheBustUrl, { cache: 'no-store' });
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
   }
   const json = await res.json();
-  return normalizeAtlasSnapshot(json, url);
+  return normalizeAtlasSnapshot(json, resolvedUrl);
 }
 
 /**
