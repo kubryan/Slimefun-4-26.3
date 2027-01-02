@@ -75,6 +75,12 @@ public final class ElevatorAudioService {
         loc.getWorld().playSound(loc, Sound.BLOCK_CHAIN_STEP, SoundCategory.BLOCKS, 0.25f, overclocked ? 1.45f : 0.90f);
     }
 
+    /** 經過中間樓層時的輕脆過層微音 */
+    public void playFloorPassChime(Location loc) {
+        if (!soundsEnabled || loc == null || loc.getWorld() == null) return;
+        loc.getWorld().playSound(loc, Sound.BLOCK_NOTE_BLOCK_CHIME, SoundCategory.BLOCKS, 0.35f, 1.68f);
+    }
+
     /** 登車倒數提示音 */
     public void playBoardingTick(Location loc, int secondsLeft) {
         if (!soundsEnabled || loc == null || loc.getWorld() == null) return;

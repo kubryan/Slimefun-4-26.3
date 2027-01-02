@@ -1160,6 +1160,7 @@ public final class ElevatorManager implements Listener, BridgeModule {
         TripProfile profile = ElevatorMotionMath.buildTripProfile(distance, nominalSpeed);
 
         rt.setState(ElevatorState.MOVING);
+        rt.setLastPassedFloorId(shaft.currentFloorId());
         rt.setTripStartY(startY);
         rt.setTripEndY(endY);
         rt.setTripElapsedSec(0.0);
@@ -1218,16 +1219,26 @@ public final class ElevatorManager implements Listener, BridgeModule {
         double nextElapsed = rt.tripElapsedSec() + timeAdvance;
         rt.setTripElapsedSec(nextElapsed);
 
+        double prevY = rt.currentY();
         double dist = Math.abs(rt.tripEndY() - rt.tripStartY());
         TripProfile profile = ElevatorMotionMath.buildTripProfile(dist, rt.tripNominalSpeed());
         double newY = ElevatorMotionMath.sampleY(rt.tripStartY(), rt.tripEndY(), profile, nextElapsed);
         rt.setCurrentY(newY);
+
+        boolean movingUp = rt.tripEndY() >= rt.tripStartY();
+
+        // 偵測即時經過中間樓層：更新壁掛數位屏與轎廂指示牌＋輕脆過層微音＋ActionBar 跳層數
+        checkIntermediateFloorPass(shaft, prevY, newY, movingUp);
 
         if (!rt.riderUuids().isEmpty()) {
             renderer.tickSeats(shaft);
         }
         if (updateDisplays) {
             renderer.updateVisual(shaft, false);
+            renderer.spinPulleyDrum(shaft, movingUp, rt.tripOverclocked());
+        }
+        if (tickCounter % 4 == 0) {
+            renderer.spawnRideEffects(shaft);
         }
         if (tickCounter % 12 == 0) {
             audioService.playMotorHum(cabinCenterLocation(shaft), rt.tripOverclocked());
@@ -1240,6 +1251,7 @@ public final class ElevatorManager implements Listener, BridgeModule {
             ElevatorFloor arrived = shaft.findFloor(arrivedFloorId);
             if (arrived != null) {
                 shaft.setCurrentFloorId(arrived.floorId());
+                rt.setLastPassedFloorId(arrived.floorId());
                 rt.setActiveDoorFacing(arrived.doorFacing());
             }
             rt.setTripMusicTravelBlocks(0.0);
@@ -1278,11 +1290,48 @@ public final class ElevatorManager implements Listener, BridgeModule {
                         p.teleport(exit);
                     }
                     p.sendActionBar(BaseMenu.colorizeItemText("&a[電梯] 已抵達「&f" + floor.floorName() + "&a」"));
+                    p.showTitle(net.kyori.adventure.title.Title.title(
+                            net.kyori.adventure.text.Component.empty(),
+                            BaseMenu.colorizeItemText("&a● &7已抵達 &f&l" + floor.floorName()),
+                            net.kyori.adventure.title.Title.Times.times(
+                                    java.time.Duration.ofMillis(200),
+                                    java.time.Duration.ofMillis(1100),
+                                    java.time.Duration.ofMillis(400)
+                            )
+                    ));
                 }
                 refreshMusicForPlayer(p);
             }
         }
         renderer.clearSeats(shaft.shaftId());
+    }
+
+    private void checkIntermediateFloorPass(ElevatorShaft shaft, double prevY, double newY, boolean movingUp) {
+        ShaftRuntime rt = shaft.runtime();
+        double lo = Math.min(prevY, newY);
+        double hi = Math.max(prevY, newY);
+        for (ElevatorFloor f : shaft.floors()) {
+            if (f.floorId().equals(rt.lastPassedFloorId()) || f.floorId().equals(rt.activeTargetFloorId())) {
+                continue;
+            }
+            if (f.floorY() >= lo && f.floorY() <= hi) {
+                rt.setLastPassedFloorId(f.floorId());
+                renderer.refreshAllIndicators(shaft);
+                audioService.playFloorPassChime(cabinCenterLocation(shaft));
+                ElevatorFloor dest = shaft.findFloor(rt.activeTargetFloorId());
+                String destName = (dest != null) ? dest.floorName() : "?";
+                String arrow = movingUp ? "&b▲" : "&e▼";
+                String oc = rt.tripOverclocked() ? " &6⚡" : "";
+                for (UUID rid : rt.riderUuids()) {
+                    Player p = Bukkit.getPlayer(rid);
+                    if (p != null && p.isOnline()) {
+                        p.sendActionBar(BaseMenu.colorizeItemText(
+                                arrow + " &7經過 &f&l" + f.floorName() + " &8→ &7前往「&f" + destName + "&7」" + oc));
+                    }
+                }
+                break;
+            }
+        }
     }
 
     private void ejectAllPassengersSafely() {

@@ -57,7 +57,7 @@
 - **`ranking/`** — 跨端榮譽排行榜 `/rank`（純榮譽無經濟；1 測試）
   - 聚合 mcMMO 戰力、有效遊玩時數、釣魚／美食圖鑑與 SFU 任務進度。
 - **`resourcepack/`** — Paper 26.3 原生多材質包疊加推送與雙端全自動同步（`config.yml` `resource-pack`；1 測試）
-  - 使用獨立 `pack-id` UUID 透過 `Player#addResourcePack` 疊加，不覆蓋 `server.properties` 的 Slimefun 主材質包；打包腳本 `resourcepack/build-pack.ps1` 同步產出 Java `.zip`、基岩 `.mcpack`（v1.14.0，172 張貼圖）與 Geyser v2 映射（120 項）並以 `pack-v14` 發佈於 GitHub Releases，音樂復古木質純視覺資產由 `resourcepack/tools/build_music_assets.py` 生成、空中纜車 3D 建模由 `build_cableway_assets.py` 生成、平滑實體電梯 3 款 3D 轎廂與 4 件物品貼圖由 `build_elevator_assets.py` 生成。
+  - 使用獨立 `pack-id` UUID 透過 `Player#addResourcePack` 疊加，不覆蓋 `server.properties` 的 Slimefun 主材質包；打包腳本 `resourcepack/build-pack.ps1` 同步產出 Java `.zip`、基岩 `.mcpack`（v1.15.0，173 張貼圖）與 Geyser v2 映射（120 項）並以 `pack-v15` 發佈於 GitHub Releases，音樂復古木質純視覺資產由 `resourcepack/tools/build_music_assets.py` 生成、空中纜車 3D 建模由 `build_cableway_assets.py` 生成、平滑實體電梯 3 款精雕 3D 轎廂／3 款 3D 帶窗滑門／動態旋轉捲揚滾筒與多部件物品模型由 `build_elevator_assets.py` 生成。
   - **零手動改檔部署**：Java 端開服自動透過 `syncOfficialResourcePackConfig` 覆蓋升級官方 `pack-v*` URL 與 SHA-1；基岩端由 `build.gradle.kts` 將 `.mcpack` 與 `sfutilitybridge_mappings.json` 打進 JAR（`bundled-geyser/`），開服 `onLoad()` 早於 Geyser 啟用前自動 SHA-256 比對並覆蓋至 `plugins/Geyser-Spigot/`（`resource-pack.auto-sync-geyser: true`）。
 - **`service/`** — 核心服務介面與 `ServiceResult`（`Home`/`Warp`/`Back`/`Rtp`/`PlayerInfo`）
   - **`ServiceResult` 方法名為 `ok(...)` / `fail(...)`**（不是 `success`/`failure`）。
@@ -71,8 +71,8 @@
 
 - **`cableway/`** — 空中纜車與觀光交通網 `/cableway`（`gameplay/cableway.yml`，預設啟用；1 測試）
   - 1～4 人共乘、支援接電 2× 超頻與 `MusicModule` 路線 BGM；已接入 4 套主題客運車廂（雪山原木／全景玻璃／科技磁浮／櫻花和風）與空車／滿載貨運吊籃之單實體 3D 建模（`sfutilitybridge:cableway/*`、`ItemDisplay` `scale=1.6` 對齊鋼索與座位）及 7 件套 Slimefun 物品 `item_model`＋Geyser v2 映射，並依 `ResourcePackManager.hasLoadedPack` 自動對基岩與未載包玩家降級為 `BlockDisplay` 外殼；關服或重載需清殘留載具顯示實體。
-- **`elevator/`** — 平滑實體電梯系統 `/elevator`（`gameplay/elevator.yml`，預設啟用；1 測試；Phase 1～3 全數完成，`pack-v14` 已上線）
-  - 零實方塊搬運、S-curve 平滑加減速、3×3（4人）／2×2（2人，支援 4 象限微調與粒子框線預覽）、3 款主題轎廂（首換消耗 `SFU_ELEVATOR_CABIN_KIT` 永久解鎖，胡桃木黃銅預設解鎖）、轎廂內門＋各樓層外門雙重聯動純 `BlockDisplay` 滑門（0.5s 平滑對開，依各層出口朝向自動定向）、動態伸縮鋼索與 48 格自動休眠；已啟用 `use-3d-pack-models: true`（Java 載包顯示 `pack-v14` 單實體 3D 精細轎廂＋正面開口對接動態滑門，基岩／無包自動降級複合 `BlockDisplay`）。
+- **`elevator/`** — 平滑實體電梯系統 `/elevator`（`gameplay/elevator.yml`，預設啟用；1 測試；Phase 1～3 與 3D 美術動態升級全數完成，`pack-v15` 已上線）
+  - 零實方塊搬運、S-curve 平滑加減速、3×3（4人）／2×2（2人，支援 4 象限微調與粒子框線預覽）、3 款 50～62 元素精雕 3D 主題轎廂（胡桃木黃銅 Art Deco＋指針錶盤＋水晶吊燈＋絲絨長椅／全景玻璃八角膠囊＋懸浮光環＋全息控台／切製銅斜撐桁架＋外露齒輪＋壓力錶＋避震彈簧）、對應風格 **3D 帶窗內外雙開滑門**（精準適配 `3×3` 與 `2×2` 門洞，基岩／無包自動降級複合 `BlockDisplay`）、**頂部動態旋轉 3D 捲揚滾筒**、井道雙側金屬導軌、每層壁掛發光數位樓層螢幕、門楣狀態燈、過層即時跳數＋微音、主題氛圍粒子＋超頻電弧與抵達副標題儀式感。
   - 免電基礎速（4 格/秒）＋捲揚機 `EnergyNetComponent` 相容 Slimefun 電網／6 面相鄰 `SFU_FLUX_POINT` 直充 2× 超頻（8 格/秒，斷電平滑降回基礎速）；支援異層兩段式自動接送與簡易呼叫佇列、雙擊 Shift 原地脫離緩降、領地 `PUBLIC`/`SQUAD` 面板與 `RIDING` 自動放行、`PoseManager#clearPose`、研究 `#850029`、`MusicModule` 優先級 `290`、Java/基岩主選單「生活與裝潢」入口與分模組熱重載。
 - **`compass/`** — 生態域指南針 `SFU_BIOME_COMPASS`（`gameplay/biome-compass.yml`，預設啟用；1 測試）
   - 註冊於 Slimefun `TOOLS` 分類；同時維護 Java 與 `BedrockBiomeCompassForms`。
@@ -230,7 +230,7 @@
 
 ## 5. 近期已完成里程碑（維持最近 5 筆）
 
-- **平滑實體電梯系統全套實作與 3D 資源包 `pack-v14`（`elevator/`）**（`2027-01-02`）：完成 `elevator/` 全三階段實作（S-curve 運動與井道校驗、SQLite/MySQL 版本化遷移＋YAML 降級、內外雙重聯動純 `BlockDisplay` 滑門與伸縮鋼索、原版合成機械音效、`MusicModule` 優先級 `290`、4 件套與研究 `#850029`、雙端 UI 與主選單「生活與裝潢」掛入）；並透過 `resourcepack/tools/build_elevator_assets.py` 產出 3 款 3D 主題轎廂（`.bbmodel`＋64×64 圖集）與 4 件物品 64×64 貼圖、發佈 `pack-v14`（172 張貼圖／120 項 Geyser 映射）、啟用 `use-3d-pack-models: true` 與同步 `web/` 圖鑑 264 項（448 項單元測試與 Vite 建置全過；規格書已標記 `✅ 已實作`）。
+- **平滑實體電梯系統全套實作與精雕 3D 資源包 `pack-v15`（`elevator/`）**（`2027-01-02`）：完成 `elevator/` 全三階段＋高精緻視覺體驗升級（S-curve 運動與井道校驗、SQLite/MySQL 版本化遷移＋YAML 降級、3 款 50～62 元素 3D 主題轎廂＋對應風格 3D 帶窗雙開滑門適配 `3×3`/`2×2`＋頂部動態旋轉 3D 捲揚滾筒＋井道導軌＋各層壁掛數位樓層螢幕＋門楣狀態燈＋過層跳數微音＋主題粒子／超頻電弧＋抵達儀式感、`MusicModule` 優先級 `290`、4 件套與研究 `#850029`、雙端 UI 與主選單掛入）；發佈 `pack-v15`（173 張貼圖／120 項 Geyser 映射）與同步 `web/` 圖鑑 264 項（448 項單元測試與 Vite 建置全過；規格書已標記 `✅ 已實作`）。
 - **空中纜車全套 3D 建模、材質包與雙端分流渲染（`pack-v12`）**（`2027-01-02`）：新增 `resourcepack/tools/build_cableway_assets.py` 產出 4 套主題客運車廂（經典原木雪山／全景玻璃膠囊／科技磁浮飛梭／櫻花和風觀光轎）與空車／滿載貨運吊籃之 3D JSON 模型、64×64 專屬圖集、Blockbench `.bbmodel` 原始檔及 7 件套 Slimefun 物品貼圖／3D 模型；升級 `CablewayGondolaRenderer`、`CablewayManager` 與 `ResourcePackManager` 依材質包載入狀態動態切換 Java 單實體 3D 建模／基岩與無包 `BlockDisplay` 降級，同步補齊 Geyser v2 映射（115 項）並發佈 `pack-v12`（`CablewayLogicTest` 全過）。
 - **伺服器活體拓荒圖誌與 Dynmap 級高清實景熱力地圖（Living Atlas）**（`2027-01-02`）：實作 `atlas/` 完整後端與 1px=1格 `256×256` 高清 PNG 實景圖磚引擎（`AtlasBlockPalette` 生態域草木染色／水深漸層／西北光照坡度陰影／地獄切片、`LivingAtlasTileStore` 背景非同步渲染、`/sfbridge atlas render` 不生新地形補掃、開服 6 秒自動首推、GitHub `atlas-data` 單筆原子 Commit 推送快照與變動圖磚、DB 遷移 `atlas` v1+v2 點對點移動廊道與 12 週時間軸、雙端 `/atlas` 與隱私開關），並全面升級 `web/#atlas` 為 `imageSmoothingEnabled=false` 銳利像素古地圖、移除模糊光暈改清晰分級格框與點對點路徑線（`LivingAtlasLogicTest` 10/10 全過，Vite 正式建置通過）。
 - **被擋箱子照常開啟模組（`chest/`）**（`2027-01-02`）：新增 `BlockedChestOpenManager`（`gameplay/decor-and-building.yml` `blocked-chest-open.enabled`，已掛入 `ModuleRegistry` 支援熱重載），解除上方完整方塊與坐貓阻擋，涵蓋普通箱、陷阱箱、全 8 種銅箱（含大箱）、終界箱與 6 朝向受阻的 17 色界伏盒；保留蹲下手持物品貼箱放置、排除 Slimefun 方塊與旁觀者／靈魂出竅、大箱雙半領地 `CONTAINER` 與 `Lockable` 驗證，並為終界箱補齊引用計數 `Lidded` 開關蓋動畫與音效（`BlockedChestOpenLogicTest` 6/6 全過）。

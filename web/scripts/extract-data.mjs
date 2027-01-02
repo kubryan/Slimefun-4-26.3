@@ -455,6 +455,7 @@ function copyAndIndexTextures() {
     'elevator/cabin_walnut_brass': '胡桃木黃銅古典梯 3D 轎廂',
     'elevator/cabin_panorama_glass': '全景玻璃現代觀光梯 3D 轎廂',
     'elevator/cabin_copper_freight': '切製銅工業貨梯 3D 轎廂',
+    'elevator/pulley_drum': '電梯動態旋轉捲揚滾筒',
   };
 
   const itemTexDir = path.join(RP_TEXTURES_ROOT, 'item');

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T09:56:04.547Z",
+  "generatedAt": "2027-01-02T10:24:06.843Z",
   "project": {
     "name": "SFUtilityBridge",
     "mcVersion": "Purpur / Paper 26.3",
@@ -13,7 +13,7 @@
     "craftableItems": 232,
     "fishSpecies": 36,
     "rodModules": 12,
-    "textures": 172,
+    "textures": 173,
     "slimefunPackTextures": 115,
     "structures": 30,
     "equivalenceGroups": 17
@@ -15485,20 +15485,20 @@
       "scale": 1
     },
     "textures/elevator/cabin_copper_freight.png": {
-      "fullSquare": false,
-      "scale": 0.95
+      "fullSquare": true,
+      "scale": 1
     },
     "textures/elevator/cabin_kit.png": {
       "fullSquare": false,
       "scale": 1.17
     },
     "textures/elevator/cabin_panorama_glass.png": {
-      "fullSquare": false,
-      "scale": 0.95
+      "fullSquare": true,
+      "scale": 1
     },
     "textures/elevator/cabin_walnut_brass.png": {
-      "fullSquare": false,
-      "scale": 0.95
+      "fullSquare": true,
+      "scale": 1
     },
     "textures/elevator/call_panel.png": {
       "fullSquare": false,
@@ -15507,6 +15507,10 @@
     "textures/elevator/pulley.png": {
       "fullSquare": false,
       "scale": 1.08
+    },
+    "textures/elevator/pulley_drum.png": {
+      "fullSquare": false,
+      "scale": 0.95
     },
     "textures/elevator/wrench.png": {
       "fullSquare": false,
@@ -17751,6 +17755,15 @@
       "groupLabel": "平滑實體電梯",
       "path": "textures/elevator/pulley.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/elevator/pulley.png"
+    },
+    {
+      "id": "elevator/pulley_drum",
+      "name": "電梯動態旋轉捲揚滾筒",
+      "fileName": "pulley_drum.png",
+      "group": "elevator",
+      "groupLabel": "平滑實體電梯",
+      "path": "textures/elevator/pulley_drum.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/elevator/pulley_drum.png"
     },
     {
       "id": "elevator/wrench",

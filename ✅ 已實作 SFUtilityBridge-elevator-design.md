@@ -1,6 +1,6 @@
 # SFUtilityBridge 平滑實體電梯設計規格書（Smooth Entity Elevator）（✅ 已實作）
 
-> **文件狀態**：✅ 已實作（2027-01-02，Phase 1～3 全數完成並通過 448 項單元測試、Vite 圖鑑建置與 `pack-v14` 發佈）  
+> **文件狀態**：✅ 已實作（2027-01-02，Phase 1～3 ＋ 精雕 3D 轎廂／帶窗滑門／旋轉捲揚滾筒／壁掛數位屏與動態乘梯體驗全數完成，`pack-v15` 已發佈）  
 > **目標專案**：`SFUtilityBridge`（`kubryan/Slimefun-4-26.3`）  
 > **目標平台**：Paper / Purpur 26.3（Java 25）、Slimefun4 RC-37、Java + 基岩版（Geyser / Floodgate）、GCP 生存伺服器  
 > **架構原則**：遵循 `AGENTS.md`，零新增主依賴、無 Vault 金錢經濟、100% 雙端友好、零實方塊搬運防複製／吃物、GCP 友善休眠護欄。

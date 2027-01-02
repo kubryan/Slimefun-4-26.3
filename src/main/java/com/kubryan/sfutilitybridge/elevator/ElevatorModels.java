@@ -30,8 +30,9 @@ public final class ElevatorModels {
     public static final String CABIN_KIT_ID = "SFU_ELEVATOR_CABIN_KIT";
     public static final String WRENCH_ID = "SFU_ELEVATOR_WRENCH";
 
-    // ==================== 附加材質包（pack-v13）Item Model 路徑 ====================
+    // ==================== 附加材質包（pack-v15）Item Model 路徑 ====================
     public static final String MODEL_PULLEY = "elevator/pulley";
+    public static final String MODEL_PULLEY_DRUM = "elevator/pulley_drum";
     public static final String MODEL_CALL_PANEL = "elevator/call_panel";
     public static final String MODEL_CABIN_KIT = "elevator/cabin_kit";
     public static final String MODEL_WRENCH = "elevator/wrench";
@@ -145,6 +146,7 @@ public final class ElevatorModels {
 
         public String displayName() { return displayName; }
         public String modelPath() { return modelPath; }
+        public String doorModelPath() { return modelPath.replace("cabin_", "door_"); }
         public String floorMaterialKey() { return floorMaterialKey; }
         public String roofMaterialKey() { return roofMaterialKey; }
         public String pillarMaterialKey() { return pillarMaterialKey; }
@@ -371,6 +373,8 @@ public final class ElevatorModels {
         private @Nullable UUID activeTargetFloorId;
         private @Nullable UUID pendingDestinationFloorId;
         private @Nullable UUID activeCallerUuid;
+        private @Nullable UUID lastPassedFloorId;
+        private float drumAngleRad = 0f;
 
         private double tripStartY;
         private double tripEndY;
@@ -410,6 +414,10 @@ public final class ElevatorModels {
         public void setPendingDestinationFloorId(@Nullable UUID id) { this.pendingDestinationFloorId = id; }
         public @Nullable UUID activeCallerUuid() { return activeCallerUuid; }
         public void setActiveCallerUuid(@Nullable UUID id) { this.activeCallerUuid = id; }
+        public @Nullable UUID lastPassedFloorId() { return lastPassedFloorId; }
+        public void setLastPassedFloorId(@Nullable UUID id) { this.lastPassedFloorId = id; }
+        public float drumAngleRad() { return drumAngleRad; }
+        public void setDrumAngleRad(float rad) { this.drumAngleRad = rad; }
 
         public double tripStartY() { return tripStartY; }
         public void setTripStartY(double y) { this.tripStartY = y; }
