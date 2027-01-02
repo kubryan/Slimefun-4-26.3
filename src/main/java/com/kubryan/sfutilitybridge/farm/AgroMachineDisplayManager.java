@@ -325,13 +325,18 @@ public final class AgroMachineDisplayManager implements Listener {
         };
     }
 
-    private static Quaternionf facingYawQuaternion(BlockFace frontFace) {
+    /**
+     * Minecraft {@link ItemDisplay.ItemDisplayTransform#FIXED} 在客戶端渲染前會先對模型套用額外 180° Y 軸翻轉，
+     * 使模型原本的 {@code south (+Z)} 正面在 {@code rad = 0} 時朝向 {@code NORTH (-Z)}。
+     * 因此旋轉角須補償該 180°：{@code NORTH -> 0}、{@code SOUTH -> π}、{@code EAST -> -π/2}、{@code WEST -> +π/2}。
+     */
+    static Quaternionf facingYawQuaternion(BlockFace frontFace) {
         float rad = switch (frontFace) {
-            case SOUTH -> 0f;
-            case NORTH -> (float) Math.PI;
-            case EAST -> (float) (Math.PI * 0.5);
-            case WEST -> (float) (-Math.PI * 0.5);
-            default -> 0f;
+            case NORTH -> 0f;
+            case SOUTH -> (float) Math.PI;
+            case EAST -> (float) (-Math.PI * 0.5);
+            case WEST -> (float) (Math.PI * 0.5);
+            default -> (float) Math.PI;
         };
         return new Quaternionf(new AxisAngle4f(rad, 0f, 1f, 0f));
     }

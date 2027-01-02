@@ -385,4 +385,20 @@ class ForestryTreeFellerTest {
         );
         assertNull(rejected, "接觸建築方塊／蜂窩／機器之原木絕不可被空閒清理誤拆");
     }
+
+    @Test
+    void agroDisplayFacingQuaternionCompensatesFixedTransform180Flip() {
+        // 模型正面位於 south (+Z)；FIXED 渲染前先施加 R_y(180°) → 變成 (0, 0, -1)，再套用 left_rotation
+        for (org.bukkit.block.BlockFace face : new org.bukkit.block.BlockFace[]{
+                org.bukkit.block.BlockFace.NORTH,
+                org.bukkit.block.BlockFace.SOUTH,
+                org.bukkit.block.BlockFace.EAST,
+                org.bukkit.block.BlockFace.WEST
+        }) {
+            org.joml.Vector3f v = new org.joml.Vector3f(0f, 0f, -1f);
+            AgroMachineDisplayManager.facingYawQuaternion(face).transform(v);
+            assertEquals(face.getModX(), Math.round(v.x), "朝向 " + face + " 的 X 分量應對齊玩家方向");
+            assertEquals(face.getModZ(), Math.round(v.z), "朝向 " + face + " 的 Z 分量應對齊玩家方向");
+        }
+    }
 }
