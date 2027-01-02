@@ -25,7 +25,7 @@ public class PlannerHomeMenu extends BaseMenu {
     private final MaterialPlannerManager planner;
 
     public PlannerHomeMenu(SFUtilityBridge plugin, Player viewer) {
-        super(plugin, viewer, "gui.material-planner-home", "&8&lSFUtilityBridge &7| &6製作材料規劃器", 54);
+        super(plugin, viewer, "gui.material-planner-home", "&8&lSFU 終端 &7| &6&l製作材料規劃器", 54);
         this.planner = plugin.getMaterialPlannerManager();
     }
 

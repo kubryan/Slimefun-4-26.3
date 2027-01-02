@@ -16,7 +16,7 @@ public class AutoSortMenu extends BaseMenu {
     private static final int[] CATEGORY_SLOTS = {19, 20, 21, 22, 23, 28, 29, 30, 31, 32};
 
     public AutoSortMenu(SFUtilityBridge plugin, Player viewer) {
-        super(plugin, viewer, MENU_PATH, "&8&lSFUtilityBridge &7| &e自動整理設定", 54);
+        super(plugin, viewer, MENU_PATH, "&8&lSFU 終端 &7| &e&l自動整理設定", 54);
     }
 
     @Override

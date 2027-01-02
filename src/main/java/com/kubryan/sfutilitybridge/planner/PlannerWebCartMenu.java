@@ -35,7 +35,7 @@ public class PlannerWebCartMenu extends BaseMenu {
     }
 
     public PlannerWebCartMenu(SFUtilityBridge plugin, Player viewer, boolean removeMode) {
-        super(plugin, viewer, "gui.material-planner-web-cart", "&8&l材料規劃器 &7| &b網頁規劃購物車", 54);
+        super(plugin, viewer, "gui.material-planner-web-cart", "&8&lSFU 終端 &7| &b&l網頁規劃購物車", 54);
         this.planner = plugin.getMaterialPlannerManager();
         this.removeMode = removeMode;
     }

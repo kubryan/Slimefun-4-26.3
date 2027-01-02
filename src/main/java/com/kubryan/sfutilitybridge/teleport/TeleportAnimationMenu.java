@@ -32,7 +32,7 @@ public final class TeleportAnimationMenu extends BaseMenu {
     private final Map<Integer, String> actions = new HashMap<>();
 
     public TeleportAnimationMenu(SFUtilityBridge plugin, Player viewer) {
-        super(plugin, viewer, "teleport-anim-menu", "&8&l「&3傳送動畫主題&8&l」", 45);
+        super(plugin, viewer, "teleport-anim-menu", "&8&lSFU 終端 &7| &3&l傳送動畫主題", 45);
     }
 
     @Override

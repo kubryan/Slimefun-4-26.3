@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T02:57:40.228Z",
+  "generatedAt": "2027-01-02T07:32:10.824Z",
   "project": {
     "name": "SFUtilityBridge",
     "mcVersion": "Purpur / Paper 26.3",
@@ -13,7 +13,7 @@
     "craftableItems": 228,
     "fishSpecies": 36,
     "rodModules": 12,
-    "textures": 141,
+    "textures": 164,
     "slimefunPackTextures": 115,
     "structures": 30,
     "equivalenceGroups": 17
@@ -15084,7 +15084,99 @@
       "fullSquare": false,
       "scale": 0.95
     },
+    "textures/agro/agro_casing.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/agro/agro_top_wood.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/agro/auto_fisher.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/agro/copper_metal.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/agro/crop_harvester.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/agro/farm_manager.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/agro/greenhouse_sprinkler.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/agro/net_mesh.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/agro/ranch_collector.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/agro/saw_metal.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/agro/tree_forester.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
     "textures/bridge_terminal.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/cableway/cable_coil.png": {
+      "fullSquare": false,
+      "scale": 1.08
+    },
+    "textures/cableway/call_panel.png": {
+      "fullSquare": false,
+      "scale": 1.02
+    },
+    "textures/cableway/cargo_basket.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/cableway/cargo_basket_item.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/cableway/gondola_glass_capsule.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/cableway/gondola_item.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/cableway/gondola_sakura_pavilion.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/cableway/gondola_tech_maglev.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/cableway/gondola_wooden_alpine.png": {
+      "fullSquare": true,
+      "scale": 1
+    },
+    "textures/cableway/linker.png": {
+      "fullSquare": false,
+      "scale": 1.1
+    },
+    "textures/cableway/pylon.png": {
+      "fullSquare": false,
+      "scale": 0.97
+    },
+    "textures/cableway/station.png": {
       "fullSquare": true,
       "scale": 1
     },
@@ -17055,6 +17147,105 @@
       "resourcepackPath": "assets/sfutilitybridge/textures/item/accessory/xp_bracelet.png"
     },
     {
+      "id": "agro/agro_casing",
+      "name": "agro casing",
+      "fileName": "agro_casing.png",
+      "group": "agro",
+      "groupLabel": "agro",
+      "path": "textures/agro/agro_casing.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/agro/agro_casing.png"
+    },
+    {
+      "id": "agro/agro_top_wood",
+      "name": "agro top wood",
+      "fileName": "agro_top_wood.png",
+      "group": "agro",
+      "groupLabel": "agro",
+      "path": "textures/agro/agro_top_wood.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/agro/agro_top_wood.png"
+    },
+    {
+      "id": "agro/auto_fisher",
+      "name": "auto fisher",
+      "fileName": "auto_fisher.png",
+      "group": "agro",
+      "groupLabel": "agro",
+      "path": "textures/agro/auto_fisher.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/agro/auto_fisher.png"
+    },
+    {
+      "id": "agro/copper_metal",
+      "name": "copper metal",
+      "fileName": "copper_metal.png",
+      "group": "agro",
+      "groupLabel": "agro",
+      "path": "textures/agro/copper_metal.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/agro/copper_metal.png"
+    },
+    {
+      "id": "agro/crop_harvester",
+      "name": "crop harvester",
+      "fileName": "crop_harvester.png",
+      "group": "agro",
+      "groupLabel": "agro",
+      "path": "textures/agro/crop_harvester.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/agro/crop_harvester.png"
+    },
+    {
+      "id": "agro/farm_manager",
+      "name": "farm manager",
+      "fileName": "farm_manager.png",
+      "group": "agro",
+      "groupLabel": "agro",
+      "path": "textures/agro/farm_manager.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/agro/farm_manager.png"
+    },
+    {
+      "id": "agro/greenhouse_sprinkler",
+      "name": "greenhouse sprinkler",
+      "fileName": "greenhouse_sprinkler.png",
+      "group": "agro",
+      "groupLabel": "agro",
+      "path": "textures/agro/greenhouse_sprinkler.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/agro/greenhouse_sprinkler.png"
+    },
+    {
+      "id": "agro/net_mesh",
+      "name": "net mesh",
+      "fileName": "net_mesh.png",
+      "group": "agro",
+      "groupLabel": "agro",
+      "path": "textures/agro/net_mesh.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/agro/net_mesh.png"
+    },
+    {
+      "id": "agro/ranch_collector",
+      "name": "ranch collector",
+      "fileName": "ranch_collector.png",
+      "group": "agro",
+      "groupLabel": "agro",
+      "path": "textures/agro/ranch_collector.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/agro/ranch_collector.png"
+    },
+    {
+      "id": "agro/saw_metal",
+      "name": "saw metal",
+      "fileName": "saw_metal.png",
+      "group": "agro",
+      "groupLabel": "agro",
+      "path": "textures/agro/saw_metal.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/agro/saw_metal.png"
+    },
+    {
+      "id": "agro/tree_forester",
+      "name": "tree forester",
+      "fileName": "tree_forester.png",
+      "group": "agro",
+      "groupLabel": "agro",
+      "path": "textures/agro/tree_forester.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/agro/tree_forester.png"
+    },
+    {
       "id": "bridge_terminal",
       "name": "實用橋接終端",
       "fileName": "bridge_terminal.png",
@@ -17062,6 +17253,114 @@
       "groupLabel": "核心裝置與能源",
       "path": "textures/bridge_terminal.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/bridge_terminal.png"
+    },
+    {
+      "id": "cableway/cable_coil",
+      "name": "cable coil",
+      "fileName": "cable_coil.png",
+      "group": "cableway",
+      "groupLabel": "cableway",
+      "path": "textures/cableway/cable_coil.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/cable_coil.png"
+    },
+    {
+      "id": "cableway/call_panel",
+      "name": "call panel",
+      "fileName": "call_panel.png",
+      "group": "cableway",
+      "groupLabel": "cableway",
+      "path": "textures/cableway/call_panel.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/call_panel.png"
+    },
+    {
+      "id": "cableway/cargo_basket",
+      "name": "cargo basket",
+      "fileName": "cargo_basket.png",
+      "group": "cableway",
+      "groupLabel": "cableway",
+      "path": "textures/cableway/cargo_basket.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/cargo_basket.png"
+    },
+    {
+      "id": "cableway/cargo_basket_item",
+      "name": "cargo basket item",
+      "fileName": "cargo_basket_item.png",
+      "group": "cableway",
+      "groupLabel": "cableway",
+      "path": "textures/cableway/cargo_basket_item.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/cargo_basket_item.png"
+    },
+    {
+      "id": "cableway/gondola_glass_capsule",
+      "name": "gondola glass capsule",
+      "fileName": "gondola_glass_capsule.png",
+      "group": "cableway",
+      "groupLabel": "cableway",
+      "path": "textures/cableway/gondola_glass_capsule.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/gondola_glass_capsule.png"
+    },
+    {
+      "id": "cableway/gondola_item",
+      "name": "gondola item",
+      "fileName": "gondola_item.png",
+      "group": "cableway",
+      "groupLabel": "cableway",
+      "path": "textures/cableway/gondola_item.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/gondola_item.png"
+    },
+    {
+      "id": "cableway/gondola_sakura_pavilion",
+      "name": "gondola sakura pavilion",
+      "fileName": "gondola_sakura_pavilion.png",
+      "group": "cableway",
+      "groupLabel": "cableway",
+      "path": "textures/cableway/gondola_sakura_pavilion.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/gondola_sakura_pavilion.png"
+    },
+    {
+      "id": "cableway/gondola_tech_maglev",
+      "name": "gondola tech maglev",
+      "fileName": "gondola_tech_maglev.png",
+      "group": "cableway",
+      "groupLabel": "cableway",
+      "path": "textures/cableway/gondola_tech_maglev.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/gondola_tech_maglev.png"
+    },
+    {
+      "id": "cableway/gondola_wooden_alpine",
+      "name": "gondola wooden alpine",
+      "fileName": "gondola_wooden_alpine.png",
+      "group": "cableway",
+      "groupLabel": "cableway",
+      "path": "textures/cableway/gondola_wooden_alpine.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/gondola_wooden_alpine.png"
+    },
+    {
+      "id": "cableway/linker",
+      "name": "linker",
+      "fileName": "linker.png",
+      "group": "cableway",
+      "groupLabel": "cableway",
+      "path": "textures/cableway/linker.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/linker.png"
+    },
+    {
+      "id": "cableway/pylon",
+      "name": "pylon",
+      "fileName": "pylon.png",
+      "group": "cableway",
+      "groupLabel": "cableway",
+      "path": "textures/cableway/pylon.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/pylon.png"
+    },
+    {
+      "id": "cableway/station",
+      "name": "station",
+      "fileName": "station.png",
+      "group": "cableway",
+      "groupLabel": "cableway",
+      "path": "textures/cableway/station.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/station.png"
     },
     {
       "id": "fish/amethyst_bass",

@@ -33,7 +33,7 @@ public final class FurnitureDisplaySlotMenu extends BaseMenu {
             Player viewer,
             UUID instanceId
     ) {
-        super(plugin, viewer, null, "&6&l傢俱展示格管理", 27);
+        super(plugin, viewer, null, "&8&lSFU 終端 &7| &6&l傢俱展示格管理", 27);
         this.manager = manager;
         this.instanceId = instanceId;
     }

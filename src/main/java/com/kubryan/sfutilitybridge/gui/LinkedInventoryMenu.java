@@ -57,7 +57,7 @@ public class LinkedInventoryMenu implements InventoryHolder {
         this.manager = manager;
         this.targetUuid = targetUuid;
         this.targetName = targetName;
-        Component title = BaseMenu.colorizeItemText("&8綁定背包 | &f" + targetName);
+        Component title = BaseMenu.colorizeTitle(GuiTitleFormatter.format("&e&l綁定背包 &7· &f&l" + targetName));
         this.inventory = Bukkit.createInventory(this, GUI_SIZE, title);
         setupStaticFrame(onlineMode);
     }

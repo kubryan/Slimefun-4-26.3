@@ -63,7 +63,7 @@ public class PlannerBrowseMenu extends BaseMenu {
         MaterialPlannerManager planner = plugin.getMaterialPlannerManager();
         new PlannerBrowseMenu(
                 plugin, viewer, ViewType.CATEGORIES,
-                "&8&l材料規劃器 &7| &aSlimefun 分類",
+                "&8&lSFU 終端 &7| &a&lSlimefun 分類",
                 "", page, planner.getCategories(), List.of(), List.of(),
                 () -> new PlannerHomeMenu(plugin, viewer).open()
         ).open();
@@ -78,7 +78,7 @@ public class PlannerBrowseMenu extends BaseMenu {
     ) {
         new PlannerBrowseMenu(
                 plugin, viewer, ViewType.CATEGORY_ITEMS,
-                "&8&l分類 &7| &f" + category.resolveDisplayNameFor(viewer),
+                "&8&lSFU 終端 &7| &a&l分類 &7· &f&l" + category.resolveDisplayNameFor(viewer),
                 category.key(), itemPage, List.of(), category.items(), List.of(),
                 () -> openCategories(plugin, viewer, categoryPage)
         ).open();
@@ -89,7 +89,7 @@ public class PlannerBrowseMenu extends BaseMenu {
         List<MaterialPlannerManager.IndexedItem> matched = planner.searchItems(query);
         new PlannerBrowseMenu(
                 plugin, viewer, ViewType.SEARCH_RESULTS,
-                "&8&l搜尋 &7| &b" + query,
+                "&8&lSFU 終端 &7| &b&l搜尋 &7· &f&l" + query,
                 query, page, List.of(), matched, List.of(),
                 () -> new PlannerHomeMenu(plugin, viewer).open()
         ).open();
@@ -99,7 +99,7 @@ public class PlannerBrowseMenu extends BaseMenu {
         MaterialPlannerManager planner = plugin.getMaterialPlannerManager();
         new PlannerBrowseMenu(
                 plugin, viewer, ViewType.SEARCH_HISTORY,
-                "&8&l材料規劃器 &7| &e搜尋歷史",
+                "&8&lSFU 終端 &7| &e&l搜尋歷史",
                 "", 0, List.of(), List.of(), planner.getSearchHistory(viewer),
                 () -> new PlannerHomeMenu(plugin, viewer).open()
         ).open();

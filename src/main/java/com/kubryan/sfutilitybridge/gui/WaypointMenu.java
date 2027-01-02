@@ -43,12 +43,12 @@ public class WaypointMenu extends BaseMenu {
                 viewer,
                 MENU_PATH,
                 switch (mode) {
-                    case DELETE -> "&8&lSFUtilityBridge &7| &c&l路徑點刪除模式";
-                    case SHARE -> "&8&lSFUtilityBridge &7| &b&l路徑點分享模式";
-                    case SQUAD_SHARE -> "&8&lSFUtilityBridge &7| &a&l小隊共用綁定模式";
-                    case ICON -> "&8&lSFUtilityBridge &7| &b&l路徑點圖示模式";
-                    case RELOCATE -> "&8&lSFUtilityBridge &7| &6&l路徑點重設位置";
-                    case NORMAL -> "&8&lSFUtilityBridge &7| &b個人探索路徑點";
+                    case DELETE -> "&8&lSFU 終端 &7| &c&l路徑點刪除模式";
+                    case SHARE -> "&8&lSFU 終端 &7| &b&l路徑點分享模式";
+                    case SQUAD_SHARE -> "&8&lSFU 終端 &7| &a&l小隊共用綁定";
+                    case ICON -> "&8&lSFU 終端 &7| &b&l路徑點圖示模式";
+                    case RELOCATE -> "&8&lSFU 終端 &7| &6&l路徑點重設位置";
+                    case NORMAL -> "&8&lSFU 終端 &7| &b&l個人探索路徑點";
                 },
                 54
         );
@@ -495,7 +495,7 @@ public class WaypointMenu extends BaseMenu {
         private final List<WaypointManager.SharedSquadWaypoint> items = new ArrayList<>();
 
         private SquadSharedWaypointMenu(SFUtilityBridge plugin, Player viewer) {
-            super(plugin, viewer, "gui.waypoint-squad-shared", "&b&l小隊共用路徑點", 54);
+            super(plugin, viewer, "gui.waypoint-squad-shared", "&8&lSFU 終端 &7| &b&l小隊共用路徑點", 54);
         }
 
         @Override
@@ -570,7 +570,7 @@ public class WaypointMenu extends BaseMenu {
         private final WaypointManager.SharedSquadWaypoint shared;
 
         private SquadSharedActionMenu(SFUtilityBridge plugin, Player viewer, WaypointManager.SharedSquadWaypoint shared) {
-            super(plugin, viewer, "gui.waypoint-squad-action", "&b&l共用路徑點：" + shared.waypoint().name(), 27);
+            super(plugin, viewer, "gui.waypoint-squad-action", "&8&lSFU 終端 &7| &b&l共用路徑點 &7· &f&l" + shared.waypoint().name(), 27);
             this.shared = shared;
         }
 

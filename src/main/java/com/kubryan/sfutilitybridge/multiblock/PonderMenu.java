@@ -40,7 +40,7 @@ public final class PonderMenu extends BaseMenu {
     }
 
     public PonderMenu(SFUtilityBridge plugin, Player viewer, int initialPage) {
-        super(plugin, viewer, "gui.ponder-menu", "&b&l🧱 Ponder 多方塊組裝教學", SIZE);
+        super(plugin, viewer, "gui.ponder-menu", "&8&lSFU 終端 &7| &b&lPonder 多方塊教學", SIZE);
         this.page = Math.max(0, initialPage);
     }
 

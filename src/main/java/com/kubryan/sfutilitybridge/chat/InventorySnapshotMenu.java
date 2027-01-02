@@ -17,7 +17,7 @@ public final class InventorySnapshotMenu extends BaseMenu {
     private final ChatItemShowcaseManager.InventorySnapshot snapshot;
 
     public InventorySnapshotMenu(SFUtilityBridge plugin, Player viewer, ChatItemShowcaseManager.InventorySnapshot snapshot) {
-        super(plugin, viewer, "gui.inv-snapshot-menu", "&6&l" + snapshot.ownerName() + " 的背包快照（唯讀）", 54);
+        super(plugin, viewer, "gui.inv-snapshot-menu", "&8&lSFU 終端 &7| &6&l" + snapshot.ownerName() + " 背包快照", 54);
         this.snapshot = snapshot;
     }
 

@@ -40,7 +40,7 @@ public final class SoulInscriptionMenu extends BaseMenu {
     private long confirmOverwriteUntil = 0L;
 
     public SoulInscriptionMenu(SFUtilityBridge plugin, Player viewer, String blockKey) {
-        super(plugin, viewer, "gui.soul-inscription", "&8&lSFUtilityBridge &7| &3鑄魂銘刻台", 27);
+        super(plugin, viewer, "gui.soul-inscription", "&8&lSFU 終端 &7| &3&l鑄魂銘刻台", 27);
         this.blockKey = blockKey;
     }
 

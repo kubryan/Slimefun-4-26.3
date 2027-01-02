@@ -45,7 +45,7 @@ public final class FurnitureEditMenu extends BaseMenu {
             UUID instanceId,
             Page initialPage
     ) {
-        super(plugin, viewer, null, "&6&l傢俱佈置與編輯面板", 54);
+        super(plugin, viewer, null, "&8&lSFU 終端 &7| &6&l傢俱編輯面板", 54);
         this.manager = manager;
         this.instanceId = instanceId;
         this.page = initialPage != null ? initialPage : Page.MAIN;

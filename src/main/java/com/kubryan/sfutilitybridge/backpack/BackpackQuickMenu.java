@@ -26,7 +26,7 @@ public final class BackpackQuickMenu extends BaseMenu {
             Player viewer,
             List<BackpackQuickService.FoundBackpack> backpacks
     ) {
-        super(plugin, viewer, "gui.backpack-quick-menu", "&8&lSFU 快速黏液背包管理", 36);
+        super(plugin, viewer, "gui.backpack-quick-menu", "&8&lSFU 終端 &7| &6&l快速黏液背包", 36);
         this.backpacks = backpacks != null ? backpacks : List.of();
     }
 

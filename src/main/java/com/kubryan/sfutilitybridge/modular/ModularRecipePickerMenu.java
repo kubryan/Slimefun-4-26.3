@@ -50,7 +50,7 @@ public final class ModularRecipePickerMenu extends BaseMenu {
                 plugin,
                 viewer,
                 "gui.modular-recipe-picker",
-                "&8&l「&e📖 選擇自動化配方&8&l」 &8▸ &f槽 #" + (targetSlotIndex + 1),
+                "&8&lSFU 終端 &7| &e&l自動化配方 &7· &f&l#" + (targetSlotIndex + 1),
                 54
         );
         this.manager = manager;

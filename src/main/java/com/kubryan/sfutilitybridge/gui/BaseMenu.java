@@ -78,7 +78,11 @@ public abstract class BaseMenu implements InventoryHolder {
                 ? menuSection.getInt("size", defaultSize)
                 : defaultSize;
 
-        this.inventory = Bukkit.createInventory(this, normalizeSize(rawSize, defaultSize), colorizeTitle(rawTitle));
+        this.inventory = Bukkit.createInventory(
+                this,
+                normalizeSize(rawSize, defaultSize),
+                colorizeTitle(GuiTitleFormatter.normalizeJavaTitle(rawTitle))
+        );
     }
 
     /** 供需要自訂 Adventure Component 標題（例如 Bitmap Font 底圖）之子類別使用。 */

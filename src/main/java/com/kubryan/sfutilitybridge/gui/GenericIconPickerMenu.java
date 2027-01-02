@@ -43,7 +43,7 @@ public final class GenericIconPickerMenu extends BaseMenu {
             Consumer<@Nullable Material> onSelect,
             Runnable onBack
     ) {
-        super(plugin, viewer, "gui.generic-icon-picker", "&b&l更換圖示 &7| &f" + targetDisplayName, 36);
+        super(plugin, viewer, "gui.generic-icon-picker", "&8&lSFU 終端 &7| &b&l更換圖示 &7· &f&l" + targetDisplayName, 36);
         this.defaultResetLabel = defaultResetLabel != null ? defaultResetLabel : "恢復預設圖示";
         this.onSelect = onSelect;
         this.onBack = onBack;

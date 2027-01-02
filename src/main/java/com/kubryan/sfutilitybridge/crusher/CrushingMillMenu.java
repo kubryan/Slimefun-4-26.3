@@ -40,8 +40,8 @@ public final class CrushingMillMenu extends BaseMenu {
                 viewer,
                 "gui.crushing-mill",
                 storagePage
-                        ? "&8&l「&6⚙️ 巨型雙齒輪粉碎磨坊&8&l」 &8▸ &e進料／出料儲物頁"
-                        : "&8&l「&6⚙️ 巨型雙齒輪粉碎磨坊&8&l」 &8▸ &b主控制台",
+                        ? "&8&lSFU 終端 &7| &6&l粉碎磨坊 &7· &e&l儲物頁"
+                        : "&8&lSFU 終端 &7| &6&l粉碎磨坊 &7· &b&l控制台",
                 54
         );
         this.manager = manager;

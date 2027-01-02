@@ -31,7 +31,7 @@ public class TrashFilterMenu extends BaseMenu {
     }
 
     public TrashFilterMenu(SFUtilityBridge plugin, Player viewer, int page) {
-        super(plugin, viewer, MENU_PATH, "&8&lSFUtilityBridge &7| &6隨身雜物過濾器", 54);
+        super(plugin, viewer, MENU_PATH, "&8&lSFU 終端 &7| &6&l隨身雜物過濾器", 54);
         this.page = Math.max(0, page);
     }
 

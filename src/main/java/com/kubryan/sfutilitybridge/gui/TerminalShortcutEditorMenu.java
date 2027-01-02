@@ -51,8 +51,8 @@ public final class TerminalShortcutEditorMenu extends BaseMenu {
     public TerminalShortcutEditorMenu(SFUtilityBridge plugin, Player viewer, int selectedIndex, int pickerPage) {
         super(plugin, viewer, "gui.terminal-shortcut-editor",
                 selectedIndex >= 0
-                        ? "&6&l✦ 更換第 " + (selectedIndex + 1) + " 格終端捷徑"
-                        : "&6&l✦ 自訂終端底部捷徑",
+                        ? GuiTitleFormatter.format("&6&l更換第 " + (selectedIndex + 1) + " 格捷徑")
+                        : GuiTitleFormatter.format("&6&l自訂底部捷徑"),
                 54);
         this.store = plugin.getTerminalShortcutStore();
         this.selectedIndex = (selectedIndex >= 0 && selectedIndex < TerminalShortcut.SLOT_COUNT) ? selectedIndex : -1;

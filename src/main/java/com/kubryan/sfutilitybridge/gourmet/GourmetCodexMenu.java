@@ -64,7 +64,7 @@ public final class GourmetCodexMenu extends BaseMenu {
     private final Map<Integer, Runnable> slotActions = new HashMap<>();
 
     public GourmetCodexMenu(SFUtilityBridge plugin, Player viewer, GourmetCodexManager manager) {
-        super(plugin, viewer, "gui.gourmet-codex", "&6&l🍽 美食料理圖鑑", SIZE);
+        super(plugin, viewer, "gui.gourmet-codex", "&8&lSFU 終端 &7| &6&l美食料理圖鑑", SIZE);
         this.manager = manager;
     }
 

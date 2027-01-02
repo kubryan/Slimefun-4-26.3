@@ -182,7 +182,7 @@ final class BedrockTeleportForms {
 
         return support.sendSimpleForm(
                 player,
-                "§8§lSFUtilityBridge §7| §b傳送系統",
+                "§8§lSFU 終端 §7| §b§l傳送系統",
                 content,
                 buttons,
                 clickedIndex -> {
@@ -462,7 +462,7 @@ final class BedrockTeleportForms {
 
         return support.sendSimpleForm(
                 player,
-                "§8§lSFUtilityBridge §7| §2家園系統",
+                "§8§lSFU 終端 §7| §2§l家園系統",
                 content,
                 buttons,
                 clickedIndex -> {
@@ -811,7 +811,7 @@ final class BedrockTeleportForms {
 
         return support.sendSimpleForm(
                 player,
-                "§8§lSFUtilityBridge §7| §6地點管理",
+                "§8§lSFU 終端 §7| §6§l地點管理",
                 content,
                 buttons,
                 clickedIndex -> {
@@ -1087,7 +1087,7 @@ final class BedrockTeleportForms {
 
         return support.sendSimpleForm(
                 player,
-                "§8§l「§6隨機傳送與預存§8§l」",
+                "§8§lSFU 終端 §7| §6§l隨機傳送與預存",
                 content,
                 buttons,
                 idx -> {
@@ -1185,7 +1185,7 @@ final class BedrockTeleportForms {
             manager.openCategoryForm(player, MainMenu.Category.LIFESTYLE);
         });
 
-        return support.sendSimpleForm(player, "§8§l「§3傳送動畫主題§8§l」", content, buttons,
+        return support.sendSimpleForm(player, "§8§lSFU 終端 §7| §3§l傳送動畫主題", content, buttons,
                 idx -> {
                     if (idx >= 0 && idx < actions.size()) {
                         actions.get(idx).run();

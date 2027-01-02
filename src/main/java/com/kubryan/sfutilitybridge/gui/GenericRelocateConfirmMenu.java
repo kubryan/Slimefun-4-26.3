@@ -37,7 +37,7 @@ public final class GenericRelocateConfirmMenu extends BaseMenu {
             Runnable onConfirm,
             Runnable onCancel
     ) {
-        super(plugin, viewer, "gui.generic-relocate-confirm", "&6&l重設位置 &7| &f" + label, 27);
+        super(plugin, viewer, "gui.generic-relocate-confirm", "&8&lSFU 終端 &7| &6&l重設位置 &7· &f&l" + label, 27);
         this.label = label;
         this.oldCoordsText = oldCoordsText != null ? oldCoordsText : "預設位置";
         this.newLoc = viewer.getLocation().clone();

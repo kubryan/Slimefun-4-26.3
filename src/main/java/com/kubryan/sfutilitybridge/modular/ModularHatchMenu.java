@@ -41,7 +41,7 @@ public final class ModularHatchMenu extends BaseMenu {
                 plugin,
                 viewer,
                 "gui.modular-hatch",
-                "&8&l「&b" + hatch.tier().label() + " " + hatch.kind().displayName() + "&8&l」",
+                "&8&lSFU 終端 &7| &b&l" + hatch.tier().label() + " " + hatch.kind().displayName(),
                 54
         );
         this.manager = manager;

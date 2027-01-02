@@ -148,7 +148,7 @@ final class BedrockSlimefunSyncForms {
         );
         support.sendSimpleForm(
                 player,
-                "§8§lSFUtilityBridge §7| §e隨身經驗銀行",
+                "§8§lSFU 終端 §7| §e§l隨身經驗銀行",
                 content,
                 buttons,
                 clicked -> {
@@ -210,7 +210,7 @@ final class BedrockSlimefunSyncForms {
 
         return support.sendSimpleForm(
                 player,
-                "§8§lSFUtilityBridge §7| §6隨身經驗存摺",
+                "§8§lSFU 終端 §7| §6§l隨身經驗存摺",
                 "§7存摺餘額：§b§l" + balance + " §7點 §8(約 0 → " + equivLevel + " 級)"
                         + "\n§7身上持有：§e" + currentXp + " §7點 §8(目前 " + player.getLevel() + " 級)",
                 buttons,
@@ -333,7 +333,7 @@ final class BedrockSlimefunSyncForms {
 
         return support.sendSimpleForm(
                 player,
-                "§8§lSFUtilityBridge §7| §e跨帳號背包",
+                "§8§lSFU 終端 §7| §e§l跨帳號背包",
                 content,
                 buttons,
                 clickedIndex -> {

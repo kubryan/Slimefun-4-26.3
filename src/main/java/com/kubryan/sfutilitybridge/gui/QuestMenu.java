@@ -25,7 +25,7 @@ public class QuestMenu extends BaseMenu {
     }
 
     public QuestMenu(SFUtilityBridge plugin, Player viewer, String selectedCategoryId) {
-        super(plugin, viewer, MENU_PATH, "&8&lSFU 任務書 &7| &6開荒導引與獎勵", 54);
+        super(plugin, viewer, MENU_PATH, "&8&lSFU 終端 &7| &6&l開荒任務書", 54);
         this.selectedCategoryId = selectedCategoryId;
     }
 

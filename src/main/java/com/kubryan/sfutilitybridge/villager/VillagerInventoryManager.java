@@ -324,9 +324,10 @@ public final class VillagerInventoryManager implements Listener {
 
     private static String buildTitle(AbstractVillager villager) {
         if (villager instanceof Villager v) {
-            return "&8&l村民背包 &7| &e" + VillagerTradeCatalog.formatProfession(v.getProfession());
+            return com.kubryan.sfutilitybridge.gui.GuiTitleFormatter.format(
+                    "&e&l村民背包 &7· &f&l" + VillagerTradeCatalog.formatProfession(v.getProfession()));
         }
-        return "&8&l流浪商人背包";
+        return com.kubryan.sfutilitybridge.gui.GuiTitleFormatter.format("&e&l流浪商人背包");
     }
 
     private static final class VillagerInvHolder implements InventoryHolder {

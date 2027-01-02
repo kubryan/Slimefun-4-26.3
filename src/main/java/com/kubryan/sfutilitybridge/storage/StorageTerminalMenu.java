@@ -79,7 +79,7 @@ public class StorageTerminalMenu extends BaseMenu {
                 plugin,
                 viewer,
                 "gui.storage-terminal-menu",
-                wireless ? "&b&l無線儲存終端" : "&6&l儲存終端",
+                wireless ? "&8&lSFU 終端 &7| &b&l無線儲存終端" : "&8&lSFU 終端 &7| &6&l儲存終端",
                 54
         );
         this.networkManager = networkManager;

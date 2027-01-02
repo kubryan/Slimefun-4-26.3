@@ -30,7 +30,7 @@ public final class FishingCodexMenu extends BaseMenu {
     private final List<FishSpecies> activeSpecies;
 
     public FishingCodexMenu(SFUtilityBridge plugin, Player viewer, FishingManager manager) {
-        super(plugin, viewer, "gui.fishing-codex", "&3&l🐟 生態釣魚圖鑑", 54);
+        super(plugin, viewer, "gui.fishing-codex", "&8&lSFU 終端 &7| &3&l生態釣魚圖鑑", 54);
         this.manager = manager;
         this.activeSpecies = FishSpecies.getActiveSpecies();
     }

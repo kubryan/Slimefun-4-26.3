@@ -42,7 +42,7 @@ public final class MusicMenu extends BaseMenu {
 
     private static final int SIZE = 54;
     public static final int PAGE_SIZE = 28;
-    public static final String DEFAULT_PLAIN_TITLE = "&d&l♪ 音樂播放器";
+    public static final String DEFAULT_PLAIN_TITLE = "&8&lSFU 終端 &7| &d&l音樂播放器";
     public static final Key MUSIC_UI_FONT = Key.key("sfutilitybridge", "music_ui");
     public static final String GLYPH_SHIFT_LEFT_8 = "\uF808";
     public static final String GLYPH_BG = "\uE100";

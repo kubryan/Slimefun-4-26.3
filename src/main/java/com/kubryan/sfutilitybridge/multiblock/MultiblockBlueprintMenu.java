@@ -45,8 +45,8 @@ public class MultiblockBlueprintMenu extends BaseMenu {
                 viewer,
                 "gui.multiblock-blueprint",
                 selected == null
-                        ? "&8&lSFU 多方塊藍圖目錄"
-                        : "&8&l藍圖 &7| &6" + com.kubryan.sfutilitybridge.planner.MaterialKey.stripColors(selected.getItemName()),
+                        ? "&8&lSFU 終端 &7| &6&l多方塊藍圖目錄"
+                        : "&8&lSFU 終端 &7| &6&l藍圖 &7· &e&l" + com.kubryan.sfutilitybridge.planner.MaterialKey.stripColors(selected.getItemName()),
                 54
         );
         this.selected = selected;

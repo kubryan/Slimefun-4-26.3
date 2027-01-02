@@ -51,7 +51,7 @@ public class PlayerInfoMenu extends BaseMenu {
     }
 
     public PlayerInfoMenu(SFUtilityBridge plugin, Player viewer) {
-        super(plugin, viewer, "gui.player-info", "&8&lSFUtilityBridge &7| &3個人資訊儀表板", 54);
+        super(plugin, viewer, "gui.player-info", "&8&lSFU 終端 &7| &3&l個人資訊儀表板", 54);
     }
 
     @Override

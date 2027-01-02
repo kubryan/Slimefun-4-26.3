@@ -29,7 +29,7 @@ public final class FishingWorkbenchGui extends BaseMenu {
     private static final int CLOSE_SLOT = 49;
 
     public FishingWorkbenchGui(SFUtilityBridge plugin, Player viewer) {
-        super(plugin, viewer, "gui.fishing-workbench", "&3&l⚓ SFU 釣魚工作台", 54);
+        super(plugin, viewer, "gui.fishing-workbench", "&8&lSFU 終端 &7| &3&l釣魚工作台", 54);
     }
 
     @Override

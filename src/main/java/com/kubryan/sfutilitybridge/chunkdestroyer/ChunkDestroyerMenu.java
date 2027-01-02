@@ -67,10 +67,10 @@ public final class ChunkDestroyerMenu extends BaseMenu {
     private static String resolveMenuTitle(ChunkDestroyerManager mgr, String key, boolean filterView) {
         DestroyerMachine m = mgr.getMachine(key);
         if (m == null) {
-            return "&8&l「&c區塊破壞器&8&l」";
+            return "&8&lSFU 終端 &7| &c&l區塊破壞器";
         }
-        String prefix = "&8&l「" + m.tier().coreDisplayName() + "&8&l」";
-        return filterView ? prefix + " &8▸ &d過濾名單" : prefix + " &8▸ &b控制台";
+        String prefix = "&8&lSFU 終端 &7| " + m.tier().coreDisplayName();
+        return filterView ? prefix + " &7· &d&l過濾名單" : prefix + " &7· &b&l控制台";
     }
 
     @Override

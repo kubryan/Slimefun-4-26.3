@@ -31,7 +31,7 @@ main-menu:
   size: 54
 
 home-menu:
-  title: "&8&lSFUtilityBridge &7| &a家園系統"
+  title: "&8&lSFU 終端 &7| &a&l家園系統"
   size: 54
   items:
     set-home:
@@ -57,7 +57,7 @@ home-menu:
       slot: 52
 
 warp-menu:
-  title: "&8&lSFUtilityBridge &7| &e地點管理"
+  title: "&8&lSFU 終端 &7| &e&l地點管理"
   size: 54
   items:
     create-warp:
@@ -79,11 +79,11 @@ warp-menu:
         - "&7重新載入目前所有可用地標"
 
 scoreboard-settings-menu:
-  title: "&8&lSFUtilityBridge &7| &3計分板設定"
+  title: "&8&lSFU 終端 &7| &3&l計分板設定"
   size: 54
 
 teleport-menu:
-  title: "&8&lSFUtilityBridge &7| &b傳送系統"
+  title: "&8&lSFU 終端 &7| &b&l傳送系統"
   size: 54
   items:
     accept-tpa:
@@ -114,5 +114,5 @@ teleport-menu:
         - "&7重新載入目前在線玩家列表"
 
 auto-sort-menu:
-  title: "&8&lSFUtilityBridge &7| &e自動整理設定"
+  title: "&8&lSFU 終端 &7| &e&l自動整理設定"
   size: 54

@@ -39,7 +39,7 @@ public final class AgroMachineMenu extends BaseMenu {
     private final AgroMachineRecord record;
 
     public AgroMachineMenu(SFUtilityBridge plugin, AgroMachineService service, Player viewer, AgroMachineRecord record) {
-        super(plugin, viewer, "gui.agro-machine-menu", "&a&l" + record.getType().getDisplayName(), 54);
+        super(plugin, viewer, "gui.agro-machine-menu", "&8&lSFU 終端 &7| &a&l" + record.getType().getDisplayName(), 54);
         this.service = service;
         this.record = record;
     }

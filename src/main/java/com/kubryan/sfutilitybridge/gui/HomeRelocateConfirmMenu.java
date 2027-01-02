@@ -34,7 +34,7 @@ public final class HomeRelocateConfirmMenu extends BaseMenu {
             String searchQuery,
             HomeMenu.SortMode sortMode
     ) {
-        super(plugin, viewer, "gui.home-relocate-confirm", "&6&l確認更新位置 &7| &f" + entry.name(), 27);
+        super(plugin, viewer, "gui.home-relocate-confirm", "&8&lSFU 終端 &7| &6&l更新位置 &7· &f&l" + entry.name(), 27);
         this.entry = entry;
         this.returnPage = returnPage;
         this.returnMode = returnMode;

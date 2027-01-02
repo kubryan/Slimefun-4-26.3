@@ -43,7 +43,7 @@ public final class FarmManagerMenu extends BaseMenu {
     private final FarmManagerRecord record;
 
     public FarmManagerMenu(SFUtilityBridge plugin, FarmManagerService service, Player viewer, FarmManagerRecord record) {
-        super(plugin, viewer, "gui.farm-manager-menu", "&8&lSFU 農場管理器", 54);
+        super(plugin, viewer, "gui.farm-manager-menu", "&8&lSFU 終端 &7| &a&l農場管理器", 54);
         this.service = service;
         this.record = record;
     }

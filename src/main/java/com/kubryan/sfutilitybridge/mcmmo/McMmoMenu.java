@@ -24,7 +24,7 @@ public final class McMmoMenu extends BaseMenu {
     private final Map<Integer, String> actions = new HashMap<>();
 
     public McMmoMenu(SFUtilityBridge plugin, Player viewer) {
-        super(plugin, viewer, "mcmmo-skills", "&6&l⚔ mcMMO 技能總覽", 36);
+        super(plugin, viewer, "mcmmo-skills", "&8&lSFU 終端 &7| &6&lmcMMO 技能總覽", 36);
     }
 
     @Override

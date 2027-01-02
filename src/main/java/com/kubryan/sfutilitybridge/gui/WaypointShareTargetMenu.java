@@ -25,7 +25,7 @@ public class WaypointShareTargetMenu extends BaseMenu {
     private final String waypointName;
 
     public WaypointShareTargetMenu(SFUtilityBridge plugin, Player viewer, String waypointId, String waypointName) {
-        super(plugin, viewer, "gui.waypoint-share-menu", "&8&l選擇路徑點分享對象", 54);
+        super(plugin, viewer, "gui.waypoint-share-menu", "&8&lSFU 終端 &7| &b&l路徑點分享對象", 54);
         this.waypointId = waypointId;
         this.waypointName = waypointName;
     }

@@ -108,7 +108,7 @@ public class CraftingTerminalMenu extends BaseMenu {
                 plugin,
                 viewer,
                 "gui.crafting-terminal-menu",
-                wireless ? "&b&l無線合成終端" : "&6&l合成終端",
+                wireless ? "&8&lSFU 終端 &7| &b&l無線合成終端" : "&8&lSFU 終端 &7| &6&l合成終端",
                 54
         );
         this.networkManager = networkManager;

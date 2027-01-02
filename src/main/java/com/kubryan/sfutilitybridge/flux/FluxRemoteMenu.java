@@ -45,7 +45,7 @@ public final class FluxRemoteMenu extends BaseMenu {
     private final Map<Integer, Runnable> handlers = new HashMap<>();
 
     public FluxRemoteMenu(SFUtilityBridge plugin, Player viewer, @Nullable UUID selectedNetworkId, int page) {
-        super(plugin, viewer, "gui.flux-remote", "&8&lSFUtilityBridge &7| &c通量無線電力遠端監控", 54);
+        super(plugin, viewer, "gui.flux-remote", "&8&lSFU 終端 &7| &c&l通量遠端監控", 54);
         this.selectedNetworkId = selectedNetworkId;
         this.page = Math.max(0, page);
     }

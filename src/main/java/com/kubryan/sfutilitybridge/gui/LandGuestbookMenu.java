@@ -41,7 +41,7 @@ public final class LandGuestbookMenu extends BaseMenu {
     private final Map<Integer, Runnable> handlers = new HashMap<>();
 
     public LandGuestbookMenu(SFUtilityBridge plugin, Player viewer, UUID claimId, @Nullable Runnable onBack) {
-        super(plugin, viewer, "gui.land-guestbook", "&8&lSFUtilityBridge &7| &b領地訪客留言板", 54);
+        super(plugin, viewer, "gui.land-guestbook", "&8&lSFU 終端 &7| &b&l領地訪客留言板", 54);
         this.claimId = claimId;
         this.onBack = onBack;
     }

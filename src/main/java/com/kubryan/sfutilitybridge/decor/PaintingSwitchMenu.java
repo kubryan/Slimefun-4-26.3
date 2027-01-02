@@ -42,7 +42,7 @@ public final class PaintingSwitchMenu extends BaseMenu {
                 plugin,
                 viewer,
                 "gui.painting-switch-menu",
-                "&8&l✦ &6&l畫作切換器 &8| &7" + PaintingSwitchSupport.formatFacingZh(painting != null ? painting.getFacing() : null),
+                "&8&lSFU 終端 &7| &6&l畫作切換器 &7· &7&l" + PaintingSwitchSupport.formatFacingZh(painting != null ? painting.getFacing() : null),
                 54
         );
         this.painting = painting;

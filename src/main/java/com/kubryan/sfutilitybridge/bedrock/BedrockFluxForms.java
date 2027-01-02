@@ -90,7 +90,7 @@ final class BedrockFluxForms {
             buttons.add("§6§l[設定密碼] 加鹽密碼保護§r\n§8設定或更新加入密碼");
             actions.add(() -> support.sendCustomInputForm(
                     player,
-                    "§8§l「§6設定網路密碼§8§l」",
+                    "§8§lSFU 終端 §7| §6§l設定網路密碼",
                     "請輸入新密碼（3～32 字元，不會公開顯示）：",
                     "輸入密碼...",
                     "",
@@ -104,7 +104,7 @@ final class BedrockFluxForms {
             buttons.add("§f§l[重新命名] 更改網路名稱§r\n§8目前：" + net.getName());
             actions.add(() -> support.sendCustomInputForm(
                     player,
-                    "§8§l「§f重新命名網路§8§l」",
+                    "§8§lSFU 終端 §7| §f§l重新命名網路",
                     "請輸入新網路名稱（最多 24 字）：",
                     net.getName(),
                     net.getName(),
@@ -148,7 +148,7 @@ final class BedrockFluxForms {
             ));
         }
 
-        return support.sendSimpleForm(player, "§8§l「§c通量總控制台§8§l」", content, buttons,
+        return support.sendSimpleForm(player, "§8§lSFU 終端 §7| §c§l通量總控制台", content, buttons,
                 idx -> {
                     if (idx >= 0 && idx < actions.size()) actions.get(idx).run();
                 }, null);
@@ -162,7 +162,7 @@ final class BedrockFluxForms {
         buttons.add("§a§l＋ 建立新無線電力網路§r\n§8建立後立即綁定並啟用");
         actions.add(() -> support.sendCustomInputForm(
                 player,
-                "§8§l「§a建立無線電力網路§8§l」",
+                "§8§lSFU 終端 §7| §a§l建立無線電力網路",
                 "請輸入新無線電力網路名稱（最多 24 字）：",
                 "例如：主基地紅網",
                 "",
@@ -183,7 +183,7 @@ final class BedrockFluxForms {
             });
         }
 
-        return support.sendSimpleForm(player, "§8§l「§c通量總控制台｜綁定§8§l」", content, buttons,
+        return support.sendSimpleForm(player, "§8§lSFU 終端 §7| §c§l通量總控制台 §7· §c§l綁定", content, buttons,
                 idx -> {
                     if (idx >= 0 && idx < actions.size()) actions.get(idx).run();
                 }, null);
@@ -207,7 +207,7 @@ final class BedrockFluxForms {
         buttons.add("§7« 返回總控制台");
         actions.add(() -> openFluxControllerForm(player, controllerKey));
 
-        support.sendSimpleForm(player, "§8§l「§b網路節點清單§8§l」",
+        support.sendSimpleForm(player, "§8§lSFU 終端 §7| §b§l網路節點清單",
                 "§7共 " + nodes.size() + " 個節點，點擊可進入單節點設定：",
                 buttons,
                 idx -> {
@@ -222,7 +222,7 @@ final class BedrockFluxForms {
         buttons.add("§a§l＋ 新增授權成員§r\n§8輸入玩家名稱加入授權清單");
         actions.add(() -> support.sendCustomInputForm(
                 player,
-                "§8§l「§a新增授權成員§8§l」",
+                "§8§lSFU 終端 §7| §a§l新增授權成員",
                 "請輸入玩家 ID：",
                 "玩家名稱",
                 "",
@@ -246,7 +246,7 @@ final class BedrockFluxForms {
         buttons.add("§7« 返回總控制台");
         actions.add(() -> openFluxControllerForm(player, controllerKey));
 
-        support.sendSimpleForm(player, "§8§l「§e授權成員管理§8§l」",
+        support.sendSimpleForm(player, "§8§lSFU 終端 §7| §e§l授權成員管理",
                 "§7目前共 " + net.getAuthorizedMembersView().size() + " 位授權成員：",
                 buttons,
                 idx -> {
@@ -312,7 +312,7 @@ final class BedrockFluxForms {
             buttons.add("§f§l[重新命名]§r\n§8更改此節點顯示標籤");
             actions.add(() -> support.sendCustomInputForm(
                     player,
-                    "§8§l「§f重新命名節點§8§l」",
+                    "§8§lSFU 終端 §7| §f§l重新命名節點",
                     "請輸入節點標籤（最多 28 字）：",
                     node.getLabel(),
                     node.getLabel(),
@@ -332,7 +332,7 @@ final class BedrockFluxForms {
             }
         }
 
-        return support.sendSimpleForm(player, "§8§l「§b通量節點設定§8§l」", content, buttons,
+        return support.sendSimpleForm(player, "§8§lSFU 終端 §7| §b§l通量節點設定", content, buttons,
                 idx -> {
                     if (idx >= 0 && idx < actions.size()) actions.get(idx).run();
                 }, null);
@@ -352,7 +352,7 @@ final class BedrockFluxForms {
                 if (needsPwd) {
                     support.sendCustomInputForm(
                             player,
-                            "§8§l「§e輸入網路密碼§8§l」",
+                            "§8§lSFU 終端 §7| §e§l輸入網路密碼",
                             "請輸入「" + candidate.getName() + "」的加入密碼：",
                             "輸入密碼...",
                             "",
@@ -371,7 +371,7 @@ final class BedrockFluxForms {
         buttons.add("§7« 返回節點設定");
         actions.add(() -> openFluxNodeForm(player, node.getBlockKey()));
 
-        support.sendSimpleForm(player, "§8§l「§b選擇無線電力網路§8§l」",
+        support.sendSimpleForm(player, "§8§lSFU 終端 §7| §b§l選擇無線電力網路",
                 candidates.isEmpty() ? "§7目前沒有可綁定的網路，請先放置並建立通量總控制台。" : "§7請選擇要綁定的無線電力網路：",
                 buttons,
                 idx -> {
@@ -411,7 +411,7 @@ final class BedrockFluxForms {
             manager.openCategoryForm(player, MainMenu.Category.SLIMEFUN);
         });
 
-        return support.sendSimpleForm(player, "§8§l「§c通量無線電力遠端監控§8§l」", content, buttons,
+        return support.sendSimpleForm(player, "§8§lSFU 終端 §7| §c§l通量遠端監控", content, buttons,
                 idx -> {
                     if (idx >= 0 && idx < actions.size()) actions.get(idx).run();
                 }, null);
@@ -480,7 +480,7 @@ final class BedrockFluxForms {
         buttons.add("§7« 返回網路清單");
         actions.add(() -> openFluxRemoteOverviewForm(player));
 
-        support.sendSimpleForm(player, "§8§l「§c遠端監控｜" + net.getName() + "§8§l」", content, buttons,
+        support.sendSimpleForm(player, "§8§lSFU 終端 §7| §c§l遠端監控 §7· §c§l" + net.getName(), content, buttons,
                 idx -> {
                     if (idx >= 0 && idx < actions.size()) actions.get(idx).run();
                 }, null);

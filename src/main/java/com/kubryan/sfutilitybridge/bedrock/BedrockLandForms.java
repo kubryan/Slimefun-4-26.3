@@ -227,7 +227,7 @@ final class BedrockLandForms {
 
         return support.sendSimpleForm(
                 player,
-                "§8§lSFUtilityBridge §7| §a領地管理",
+                "§8§lSFU 終端 §7| §a§l領地管理",
                 content,
                 buttons,
                 idx -> {

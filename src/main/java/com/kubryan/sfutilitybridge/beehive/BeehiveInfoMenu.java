@@ -40,7 +40,7 @@ public final class BeehiveInfoMenu extends BaseMenu {
                 plugin,
                 viewer,
                 "gui.beehive-info-menu",
-                hiveBlock.getType() == Material.BEE_NEST ? "&6&l蜂窩內部資訊" : "&e&l蜂箱內部資訊",
+                hiveBlock.getType() == Material.BEE_NEST ? "&8&lSFU 終端 &7| &6&l蜂窩內部資訊" : "&8&lSFU 終端 &7| &e&l蜂箱內部資訊",
                 27
         );
         this.hiveBlock = hiveBlock;

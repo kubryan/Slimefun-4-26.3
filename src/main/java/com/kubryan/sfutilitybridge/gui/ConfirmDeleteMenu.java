@@ -44,7 +44,7 @@ public class ConfirmDeleteMenu extends BaseMenu {
             int returnPage,
             boolean returnDeleteMode
     ) {
-        super(plugin, viewer, MENU_PATH, "&8&l確認刪除 &7| &c" + targetName, 27);
+        super(plugin, viewer, MENU_PATH, "&8&lSFU 終端 &7| &c&l確認刪除 &7· &f&l" + targetName, 27);
         this.targetType = targetType;
         this.targetName = targetName;
         this.returnPage = Math.max(0, returnPage);

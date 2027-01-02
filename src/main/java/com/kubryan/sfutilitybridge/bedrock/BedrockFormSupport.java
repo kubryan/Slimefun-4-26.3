@@ -346,7 +346,7 @@ final class BedrockFormSupport {
         }
         try {
             Object builder = simpleBuilderFactory.invoke(null);
-            simpleTitleMethod.invoke(builder, title);
+            simpleTitleMethod.invoke(builder, com.kubryan.sfutilitybridge.gui.GuiTitleFormatter.normalizeBedrockTitle(title));
             simpleContentMethod.invoke(builder, content);
             for (SimpleButton btn : buttons) {
                 if (btn.imagePath() != null && !btn.imagePath().isBlank()
@@ -452,7 +452,7 @@ final class BedrockFormSupport {
         }
         try {
             Object builder = modalBuilderFactory.invoke(null);
-            modalTitleMethod.invoke(builder, title);
+            modalTitleMethod.invoke(builder, com.kubryan.sfutilitybridge.gui.GuiTitleFormatter.normalizeBedrockTitle(title));
             modalContentMethod.invoke(builder, content);
             modalButton1Method.invoke(builder, button1);
             modalButton2Method.invoke(builder, button2);
@@ -503,7 +503,7 @@ final class BedrockFormSupport {
         }
         try {
             Object builder = customBuilderFactory.invoke(null);
-            customTitleMethod.invoke(builder, title);
+            customTitleMethod.invoke(builder, com.kubryan.sfutilitybridge.gui.GuiTitleFormatter.normalizeBedrockTitle(title));
             customInputMethod.invoke(builder, label, placeholder, defaultText);
 
             Consumer<Object> validHandler = response -> {
@@ -552,7 +552,7 @@ final class BedrockFormSupport {
 
     Object newCustomFormBuilder(String title) throws ReflectiveOperationException {
         Object builder = customBuilderFactory.invoke(null);
-        customTitleMethod.invoke(builder, title);
+        customTitleMethod.invoke(builder, com.kubryan.sfutilitybridge.gui.GuiTitleFormatter.normalizeBedrockTitle(title));
         return builder;
     }
 

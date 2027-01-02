@@ -59,11 +59,11 @@ public final class LightBlockMenu extends BaseMenu {
     }
 
     public static LightBlockMenu forHeldStack(SFUtilityBridge plugin, LightBlockManager manager, Player viewer) {
-        return new LightBlockMenu(plugin, manager, viewer, Mode.HELD_STACK, null, "&e&l光源方塊 · 預設亮度設定");
+        return new LightBlockMenu(plugin, manager, viewer, Mode.HELD_STACK, null, "&8&lSFU 終端 &7| &e&l光源預設亮度");
     }
 
     public static LightBlockMenu forPlacedBlock(SFUtilityBridge plugin, LightBlockManager manager, Player viewer, Block block) {
-        return new LightBlockMenu(plugin, manager, viewer, Mode.PLACED_BLOCK, block, "&e&l光源方塊編輯器");
+        return new LightBlockMenu(plugin, manager, viewer, Mode.PLACED_BLOCK, block, "&8&lSFU 終端 &7| &e&l光源方塊編輯器");
     }
 
     @Override

@@ -101,7 +101,7 @@ public class HomeMenu extends BaseMenu {
             String searchQuery,
             SortMode sortMode
     ) {
-        super(plugin, viewer, MENU_PATH, "&8&lSFUtilityBridge &7| &a家園系統", 54);
+        super(plugin, viewer, MENU_PATH, "&8&lSFU 終端 &7| &a&l家園系統", 54);
         this.page = Math.max(0, page);
         this.clickMode = (clickMode == null) ? ClickMode.TELEPORT : clickMode;
         this.searchQuery = (searchQuery == null) ? "" : searchQuery.trim();

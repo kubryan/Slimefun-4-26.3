@@ -52,7 +52,7 @@ public final class PortalGui extends BaseMenu {
             boolean deleteMode,
             String pendingDeleteFreqId
     ) {
-        super(plugin, viewer, "gui.portal-menu", "&3&l科技傳送門 &7| &f頻率管理", 54);
+        super(plugin, viewer, "gui.portal-menu", "&8&lSFU 終端 &7| &3&l科技傳送門", 54);
         this.module = module;
         this.nodeId = nodeId;
         this.page = Math.max(0, page);
@@ -431,7 +431,7 @@ public final class PortalGui extends BaseMenu {
         private final String frequencyId;
 
         private ColorPickerGui(SFUtilityBridge plugin, Player viewer, PortalModule module, String nodeId, String frequencyId) {
-            super(plugin, viewer, "gui.portal-colors", "&b&l選擇傳送門顏色（16 色）", 27);
+            super(plugin, viewer, "gui.portal-colors", "&8&lSFU 終端 &7| &b&l傳送門顏色", 27);
             this.module = module;
             this.nodeId = nodeId;
             this.frequencyId = frequencyId;
@@ -500,7 +500,7 @@ public final class PortalGui extends BaseMenu {
         private final String frequencyId;
 
         private TrustedPlayersGui(SFUtilityBridge plugin, Player viewer, PortalModule module, String nodeId, String frequencyId) {
-            super(plugin, viewer, "gui.portal-trusted", "&d&l信任好友名單", 36);
+            super(plugin, viewer, "gui.portal-trusted", "&8&lSFU 終端 &7| &d&l信任好友名單", 36);
             this.module = module;
             this.nodeId = nodeId;
             this.frequencyId = frequencyId;

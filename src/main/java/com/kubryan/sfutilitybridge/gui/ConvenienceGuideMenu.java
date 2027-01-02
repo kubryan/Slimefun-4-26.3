@@ -115,7 +115,7 @@ public final class ConvenienceGuideMenu extends BaseMenu {
                 plugin,
                 viewer,
                 "gui.convenience-guide-menu",
-                "&8&l「&b世界便利指南&8&l」 &8▸ " + (initialTab != null ? initialTab : GuideTab.WORLD).title(),
+                GuiTitleFormatter.format("&b&l便利指南 &7· " + (initialTab != null ? initialTab : GuideTab.WORLD).title()),
                 54
         );
         this.activeTab = (initialTab != null) ? initialTab : GuideTab.WORLD;

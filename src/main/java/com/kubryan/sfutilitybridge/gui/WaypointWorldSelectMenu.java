@@ -21,7 +21,7 @@ import java.util.List;
 public class WaypointWorldSelectMenu extends BaseMenu {
 
     public WaypointWorldSelectMenu(SFUtilityBridge plugin, Player viewer) {
-        super(plugin, viewer, "gui.waypoint-world-menu", "&8&l選擇路徑點目標世界", 36);
+        super(plugin, viewer, "gui.waypoint-world-menu", "&8&lSFU 終端 &7| &b&l路徑點目標世界", 36);
     }
 
     @Override

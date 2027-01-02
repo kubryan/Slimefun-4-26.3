@@ -41,7 +41,7 @@ public final class BiomeCompassMenu extends BaseMenu {
     private final Map<Integer, Runnable> actions = new HashMap<>();
 
     public BiomeCompassMenu(SFUtilityBridge plugin, Player viewer, BiomeCompassManager manager) {
-        super(plugin, viewer, "gui.biome-compass", "&b&l🧭 生態域指南針", SIZE);
+        super(plugin, viewer, "gui.biome-compass", "&8&lSFU 終端 &7| &b&l生態域指南針", SIZE);
         this.manager = manager;
     }
 

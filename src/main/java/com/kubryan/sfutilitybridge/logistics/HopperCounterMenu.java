@@ -56,7 +56,7 @@ public final class HopperCounterMenu extends BaseMenu {
                 plugin,
                 viewer,
                 "gui.hopper-counter-menu",
-                "&8&l✦ &6&l漏斗計數器統計",
+                "&8&lSFU 終端 &7| &6&l漏斗計數器統計",
                 54
         );
         this.manager = manager;

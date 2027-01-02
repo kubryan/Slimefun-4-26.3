@@ -216,7 +216,7 @@ final class BedrockMainForms {
 
         return support.sendSimpleForm(
                 player,
-                "§8§l「§bSFU 終端§8§l」 §8▸ §f主選單",
+                "§8§lSFU 終端 §7| §b§l主選單",
                 header + "\n\n§7請選擇分類或直接使用下方捷徑：",
                 buttons,
                 clickedIndex -> {
@@ -744,7 +744,7 @@ final class BedrockMainForms {
         String cleanTitle = BedrockFormSupport.toBedrockSafeText(category.title());
         return support.sendSimpleForm(
                 player,
-                "§8§lSFUtilityBridge §7| " + cleanTitle,
+                "§8§lSFU 終端 §7| §b§l" + cleanTitle,
                 "§7" + category.description() + "：",
                 buttons,
                 clickedIndex -> {
@@ -777,7 +777,7 @@ final class BedrockMainForms {
         );
         support.sendSimpleForm(
                 player,
-                "§8§lSFUtilityBridge §7| §a右鍵收割設定",
+                "§8§lSFU 終端 §7| §a§l右鍵收割設定",
                 content,
                 buttons,
                 clicked -> {
@@ -970,7 +970,7 @@ final class BedrockMainForms {
 
         return support.sendSimpleForm(
                 player,
-                "§8§lSFUtilityBridge §7| §3計分板設定",
+                "§8§lSFU 終端 §7| §3§l計分板設定",
                 "§7目前狀態：" + (masterOn ? "§a已開啟" : "§c已關閉")
                         + " §8| §7已啟用模組：§e" + enabledCount + " §7/ §f" + totalCount + " 項\n§7點擊下方項目即可即時切換顯示：",
                 buttons,
@@ -1006,7 +1006,7 @@ final class BedrockMainForms {
 
         return support.sendSimpleForm(
                 player,
-                "§8§lSFUtilityBridge §7| §e自動整理設定",
+                "§8§lSFU 終端 §7| §e§l自動整理設定",
                 "§7整理時僅合併完整資料完全相同的物品，\n§7並永遠保留快捷欄、裝備欄與副手位置不變。",
                 buttons,
                 clickedIndex -> {

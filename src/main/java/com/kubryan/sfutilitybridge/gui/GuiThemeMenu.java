@@ -21,7 +21,7 @@ public final class GuiThemeMenu extends BaseMenu {
     private static final int[] THEME_SLOTS = {11, 12, 13, 14, 15};
 
     public GuiThemeMenu(SFUtilityBridge plugin, Player viewer) {
-        super(plugin, viewer, "gui.gui-theme-menu", "&8&l「&d選單外觀主題&8&l」 &8▸ &7即時預覽", 27);
+        super(plugin, viewer, "gui.gui-theme-menu", GuiTitleFormatter.format("&d&l選單外觀主題"), 27);
     }
 
     @Override

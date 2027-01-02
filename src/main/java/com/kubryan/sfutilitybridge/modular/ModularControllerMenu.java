@@ -51,12 +51,12 @@ public final class ModularControllerMenu extends BaseMenu {
                 viewer,
                 "gui.modular-controller",
                 switch (record.machineType()) {
-                    case ASSEMBLY_LINE -> "&8&l「&b🤖 自動組裝線&8&l」 &8▸ &f模塊化主控台";
-                    case ALCHEMY_VAT -> "&8&l「&d⚗ 工業煉金發酵槽&8&l」 &8▸ &f模塊化主控台";
-                    case BLAST_FURNACE -> "&8&l「&6🔥 工業電弧高爐&8&l」 &8▸ &f模塊化主控台";
-                    case ORE_WASHER -> "&8&l「&3🌊 工業離心洗礦廠&8&l」 &8▸ &f模塊化主控台";
-                    case HYDROPONIC_GREENHOUSE -> "&8&l「&a🌱 無塵水培溫室&8&l」 &8▸ &f模塊化主控台";
-                    case SOUL_SIMULATOR -> "&8&l「&5👻 電磁靈魂模擬塔&8&l」 &8▸ &f模塊化主控台";
+                    case ASSEMBLY_LINE -> "&8&lSFU 終端 &7| &b&l自動組裝線";
+                    case ALCHEMY_VAT -> "&8&lSFU 終端 &7| &d&l工業煉金發酵槽";
+                    case BLAST_FURNACE -> "&8&lSFU 終端 &7| &6&l工業電弧高爐";
+                    case ORE_WASHER -> "&8&lSFU 終端 &7| &3&l工業離心洗礦廠";
+                    case HYDROPONIC_GREENHOUSE -> "&8&lSFU 終端 &7| &a&l無塵水培溫室";
+                    case SOUL_SIMULATOR -> "&8&lSFU 終端 &7| &5&l電磁靈魂模擬塔";
                 },
                 54
         );

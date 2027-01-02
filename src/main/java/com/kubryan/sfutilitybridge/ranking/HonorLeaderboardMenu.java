@@ -46,7 +46,7 @@ public final class HonorLeaderboardMenu extends BaseMenu {
                 plugin,
                 viewer,
                 "gui.honor-leaderboard",
-                "&8&l「&6榮譽排行榜&8&l」 &8▸ &e" + (category != null ? category.displayName() : "排行"),
+                "&8&lSFU 終端 &7| &6&l榮譽排行 &7· &e&l" + (category != null ? category.displayName() : "排行"),
                 54
         );
         this.activeCategory = (category != null) ? category : RankCategory.PLAYTIME;

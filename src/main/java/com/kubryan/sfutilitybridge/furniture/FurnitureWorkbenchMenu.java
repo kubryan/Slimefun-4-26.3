@@ -41,7 +41,7 @@ public final class FurnitureWorkbenchMenu extends BaseMenu {
                 plugin,
                 viewer,
                 null,
-                craftMode ? "&6&l木工傢俱工作台" : "&6&l傢俱裝潢圖鑑",
+                craftMode ? "&8&lSFU 終端 &7| &6&l木工傢俱工作台" : "&8&lSFU 終端 &7| &6&l傢俱裝潢圖鑑",
                 54
         );
         this.manager = manager;

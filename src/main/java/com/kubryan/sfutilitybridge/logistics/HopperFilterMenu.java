@@ -57,7 +57,7 @@ public final class HopperFilterMenu extends BaseMenu {
                 plugin,
                 viewer,
                 "gui.hopper-filter-menu",
-                "&8&l✦ &b&l" + FilterBlockKind.specificBlockLabel(targetBlock.getType().name()) + "過濾設定",
+                "&8&lSFU 終端 &7| &b&l" + FilterBlockKind.specificBlockLabel(targetBlock.getType().name()) + "過濾設定",
                 54
         );
         this.manager = manager;

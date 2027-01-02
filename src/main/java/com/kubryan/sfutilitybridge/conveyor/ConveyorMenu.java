@@ -59,7 +59,7 @@ public final class ConveyorMenu extends BaseMenu {
 
     /** 開啟個人視覺輸送帶總覽清單 */
     public ConveyorMenu(SFUtilityBridge plugin, Player viewer, ConveyorManager manager) {
-        super(plugin, viewer, null, "&6&l視覺輸送帶控制台", 54);
+        super(plugin, viewer, null, "&8&lSFU 終端 &7| &6&l視覺輸送帶控制台", 54);
         this.manager = manager;
         this.selectedBeltId = null;
         this.filteredEndpointBelts = null;
@@ -74,7 +74,7 @@ public final class ConveyorMenu extends BaseMenu {
             String beltId,
             @Nullable Block endpointInputBlock
     ) {
-        super(plugin, viewer, null, "&6&l視覺輸送帶設定", 54);
+        super(plugin, viewer, null, "&8&lSFU 終端 &7| &6&l視覺輸送帶設定", 54);
         this.manager = manager;
         this.selectedBeltId = beltId;
         this.filteredEndpointBelts = null;
@@ -89,7 +89,7 @@ public final class ConveyorMenu extends BaseMenu {
             List<ConveyorBelt> endpointBelts,
             @Nullable Block endpointInputBlock
     ) {
-        super(plugin, viewer, null, "&6&l端點視覺輸送帶清單", 54);
+        super(plugin, viewer, null, "&8&lSFU 終端 &7| &6&l端點輸送帶清單", 54);
         this.manager = manager;
         this.selectedBeltId = null;
         this.filteredEndpointBelts = List.copyOf(endpointBelts);

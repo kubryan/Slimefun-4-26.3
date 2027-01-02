@@ -30,7 +30,7 @@ public final class DecorEditorMenu extends BaseMenu {
                 plugin,
                 viewer,
                 "gui.decor-editor-menu",
-                target instanceof ArmorStand ? "&6&l盔甲座編輯器" : "&b&l展示框編輯器",
+                target instanceof ArmorStand ? "&8&lSFU 終端 &7| &6&l盔甲座編輯器" : "&8&lSFU 終端 &7| &b&l展示框編輯器",
                 27
         );
         this.target = target;

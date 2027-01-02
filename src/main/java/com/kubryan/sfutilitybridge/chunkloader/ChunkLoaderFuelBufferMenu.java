@@ -42,7 +42,7 @@ public class ChunkLoaderFuelBufferMenu extends BaseMenu {
                 plugin,
                 viewer,
                 "gui.chunk-loader-fuel-buffer",
-                record.isAdvanced() ? "&d&l進階加載器｜燃料緩存區" : "&b&l區塊加載器｜燃料緩存區",
+                record.isAdvanced() ? "&8&lSFU 終端 &7| &d&l進階加載器 &7· &e&l燃料區" : "&8&lSFU 終端 &7| &b&l區塊加載器 &7· &e&l燃料區",
                 36
         );
         this.manager = manager;

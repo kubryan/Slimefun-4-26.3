@@ -111,11 +111,11 @@ public final class SquadMenu extends BaseMenu {
 
     private static String resolveTitle(Tab tab, @Nullable ConfirmAction confirmAction) {
         return switch (tab) {
-            case HOME -> "&b&l統一小隊｜共居群組";
-            case MEMBERS -> "&b&l小隊成員管理";
-            case LINKS -> "&b&l跨模組資源授權";
-            case MEMBER_ACTION -> "&b&l成員操作";
-            case CONFIRM -> "&c&l確認：" + (confirmAction != null ? confirmAction.label() : "操作");
+            case HOME -> "&8&lSFU 終端 &7| &b&l統一小隊";
+            case MEMBERS -> "&8&lSFU 終端 &7| &b&l小隊成員管理";
+            case LINKS -> "&8&lSFU 終端 &7| &b&l跨模組授權";
+            case MEMBER_ACTION -> "&8&lSFU 終端 &7| &b&l成員操作";
+            case CONFIRM -> "&8&lSFU 終端 &7| &c&l確認 &7· &f&l" + (confirmAction != null ? confirmAction.label() : "操作");
         };
     }
 

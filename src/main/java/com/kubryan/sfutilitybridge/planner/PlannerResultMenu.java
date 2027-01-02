@@ -63,7 +63,7 @@ public class PlannerResultMenu extends BaseMenu {
                 plugin,
                 viewer,
                 "gui.material-planner-result",
-                "&8&l材料規劃 &7| &6" + MaterialKey.stripColors(target.getItemName()),
+                "&8&lSFU 終端 &7| &6&l規劃 &7· &e&l" + MaterialKey.stripColors(target.getItemName()),
                 54
         );
         this.planner = plugin.getMaterialPlannerManager();

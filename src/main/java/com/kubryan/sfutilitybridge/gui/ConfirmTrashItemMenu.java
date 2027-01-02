@@ -30,7 +30,7 @@ public class ConfirmTrashItemMenu extends BaseMenu {
             ItemStack previewSource,
             int returnPage
     ) {
-        super(plugin, viewer, MENU_PATH, "&8&l確認錄入銷毀清單 &7| &c黏液科技物品", 27);
+        super(plugin, viewer, MENU_PATH, "&8&lSFU 終端 &7| &c&l錄入銷毀清單", 27);
         this.filterToken = filterToken;
         this.previewSource = previewSource.clone();
         this.returnPage = Math.max(0, returnPage);

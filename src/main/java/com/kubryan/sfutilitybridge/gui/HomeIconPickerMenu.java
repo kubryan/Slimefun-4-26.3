@@ -71,7 +71,7 @@ public final class HomeIconPickerMenu extends BaseMenu {
             String searchQuery,
             HomeMenu.SortMode sortMode
     ) {
-        super(plugin, viewer, "gui.home-icon-picker", "&b&l更換圖示 &7| &f" + homeName, 36);
+        super(plugin, viewer, "gui.home-icon-picker", "&8&lSFU 終端 &7| &b&l更換圖示 &7· &f&l" + homeName, 36);
         this.homeName = homeName;
         this.returnPage = returnPage;
         this.returnMode = returnMode;

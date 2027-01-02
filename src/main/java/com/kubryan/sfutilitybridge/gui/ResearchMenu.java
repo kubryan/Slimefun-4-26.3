@@ -75,7 +75,7 @@ public class ResearchMenu extends BaseMenu {
     }
 
     public ResearchMenu(SFUtilityBridge plugin, Player viewer, int page, boolean onlyUnlockable, String searchQuery) {
-        super(plugin, viewer, MENU_PATH, "&8&lSFUtilityBridge &7| &d科技研究助手", 54);
+        super(plugin, viewer, MENU_PATH, "&8&lSFU 終端 &7| &d&l科技研究助手", 54);
         this.page = Math.max(0, page);
         this.onlyUnlockable = onlyUnlockable;
         this.searchQuery = (searchQuery == null) ? "" : searchQuery.trim();

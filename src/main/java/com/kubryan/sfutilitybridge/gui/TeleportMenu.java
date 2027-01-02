@@ -38,7 +38,7 @@ public class TeleportMenu extends BaseMenu {
     }
 
     public TeleportMenu(SFUtilityBridge plugin, Player viewer, int page, boolean tpaHereMode) {
-        super(plugin, viewer, MENU_PATH, "&8&lSFUtilityBridge &7| &b傳送系統", 54);
+        super(plugin, viewer, MENU_PATH, "&8&lSFU 終端 &7| &b&l傳送系統", 54);
         this.page = Math.max(0, page);
         this.tpaHereMode = tpaHereMode;
     }

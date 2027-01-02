@@ -50,7 +50,7 @@ public class ChunkLoaderMenu extends BaseMenu {
                 plugin,
                 viewer,
                 "gui.chunk-loader-menu",
-                record.isAdvanced() ? "&d&l進階區塊加載器管理" : "&b&l區塊加載器管理",
+                record.isAdvanced() ? "&8&lSFU 終端 &7| &d&l進階區塊加載器" : "&8&lSFU 終端 &7| &b&l區塊加載器管理",
                 27
         );
         this.manager = manager;

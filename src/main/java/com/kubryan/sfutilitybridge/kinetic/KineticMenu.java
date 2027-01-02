@@ -37,7 +37,7 @@ public final class KineticMenu extends BaseMenu {
     private final Map<Integer, String> actions = new HashMap<>();
 
     public KineticMenu(SFUtilityBridge plugin, KineticEnergyManager manager, Player viewer, KineticGeneratorRecord record) {
-        super(plugin, viewer, "gui.kinetic-console", "&8&lSFU 動能綠能 &7| " + record.type().displayName(), 45);
+        super(plugin, viewer, "gui.kinetic-console", "&8&lSFU 終端 &7| &b&l動能綠能 &7· " + record.type().displayName(), 45);
         this.manager = manager;
         this.record = record;
     }

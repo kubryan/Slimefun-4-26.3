@@ -45,7 +45,7 @@ public final class FluxNodeMenu extends BaseMenu {
     }
 
     public FluxNodeMenu(SFUtilityBridge plugin, Player viewer, String nodeBlockKey, @Nullable Runnable onBack) {
-        super(plugin, viewer, "gui.flux-node", "&8&lSFUtilityBridge &7| &b通量節點設定", 54);
+        super(plugin, viewer, "gui.flux-node", "&8&lSFU 終端 &7| &b&l通量節點設定", 54);
         this.nodeBlockKey = nodeBlockKey;
         this.onBack = onBack;
     }

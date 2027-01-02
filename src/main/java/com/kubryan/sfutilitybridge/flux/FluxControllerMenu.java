@@ -49,7 +49,7 @@ public final class FluxControllerMenu extends BaseMenu {
     private final Map<Integer, Runnable> handlers = new HashMap<>();
 
     public FluxControllerMenu(SFUtilityBridge plugin, Player viewer, String controllerBlockKey, Tab initialTab, int page) {
-        super(plugin, viewer, "gui.flux-controller", "&8&lSFUtilityBridge &7| &c通量總控制台", 54);
+        super(plugin, viewer, "gui.flux-controller", "&8&lSFU 終端 &7| &c&l通量總控制台", 54);
         this.controllerBlockKey = controllerBlockKey;
         this.currentTab = (initialTab != null) ? initialTab : Tab.OVERVIEW;
         this.page = Math.max(0, page);

@@ -79,7 +79,7 @@ public class LandDetailMenu extends BaseMenu {
             @Nullable LandFlag.Category flagCategory,
             int flagPage
     ) {
-        super(plugin, viewer, "gui.land-detail", "&8&lSFUtilityBridge &7| &a領地詳細管理", 54);
+        super(plugin, viewer, "gui.land-detail", "&8&lSFU 終端 &7| &a&l領地詳細管理", 54);
         this.claimId = claimId;
         this.mode = (mode != null) ? mode : ViewMode.OVERVIEW;
         this.targetPlayerUuid = targetPlayerUuid;

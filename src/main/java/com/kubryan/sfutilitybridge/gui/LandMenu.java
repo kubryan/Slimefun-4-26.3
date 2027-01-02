@@ -67,7 +67,7 @@ public class LandMenu extends BaseMenu {
 
     public LandMenu(SFUtilityBridge plugin, Player viewer, ListTab tab, int page) {
         super(plugin, viewer, "gui.land-menu",
-                "&8&l「&a領地管理&8&l」 &8▸ " + (tab != null ? tab : ListTab.OWNED).title(), 54);
+                GuiTitleFormatter.format("&a&l領地管理 &7· " + (tab != null ? tab : ListTab.OWNED).title()), 54);
         this.activeTab = (tab != null) ? tab : ListTab.OWNED;
         this.page = Math.max(0, page);
     }

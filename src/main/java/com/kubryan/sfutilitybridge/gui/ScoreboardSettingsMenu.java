@@ -22,7 +22,7 @@ public class ScoreboardSettingsMenu extends BaseMenu {
     };
 
     public ScoreboardSettingsMenu(SFUtilityBridge plugin, Player viewer) {
-        super(plugin, viewer, MENU_PATH, "&8&lSFUtilityBridge &7| &3計分板設定", 54);
+        super(plugin, viewer, MENU_PATH, "&8&lSFU 終端 &7| &3&l計分板設定", 54);
     }
 
     @Override

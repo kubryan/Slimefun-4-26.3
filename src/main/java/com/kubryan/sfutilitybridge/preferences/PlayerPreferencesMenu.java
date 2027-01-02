@@ -35,7 +35,7 @@ public final class PlayerPreferencesMenu extends BaseMenu {
     }
 
     public PlayerPreferencesMenu(SFUtilityBridge plugin, PlayerPreferencesManager prefs, Player viewer, int page) {
-        super(plugin, viewer, "gui.player-preferences-menu", "&b&l個人功能總控面板", 54);
+        super(plugin, viewer, "gui.player-preferences-menu", "&8&lSFU 終端 &7| &b&l個人功能總控面板", 54);
         this.prefs = prefs;
         this.page = Math.max(0, page);
     }

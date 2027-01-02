@@ -71,14 +71,14 @@ public final class CablewayMenu extends BaseMenu {
     private static String resolveTitle(CablewayManager mgr, UUID lineId, int stationIdx, boolean cargoView) {
         CablewayLine line = mgr.getLine(lineId);
         if (line == null) {
-            return "&8&l「&b空中纜車&8&l」";
+            return "&8&lSFU 終端 &7| &b&l空中纜車";
         }
         String stName = (stationIdx >= 0 && stationIdx < line.nodes().size())
                 ? line.nodes().get(stationIdx).stationName()
                 : line.name();
         return cargoView
-                ? "&8&l「&6貨運吊籃&8&l」 &8▸ &f" + line.name()
-                : "&8&l「&b纜車站&8&l」 &8▸ &f" + stName;
+                ? "&8&lSFU 終端 &7| &6&l貨運吊籃 &7· &f&l" + line.name()
+                : "&8&lSFU 終端 &7| &b&l纜車站 &7· &f&l" + stName;
     }
 
     @Override

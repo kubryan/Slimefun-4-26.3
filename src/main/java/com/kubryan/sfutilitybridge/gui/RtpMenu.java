@@ -30,7 +30,7 @@ public final class RtpMenu extends BaseMenu {
     private final Map<Integer, Runnable> handlers = new HashMap<>();
 
     public RtpMenu(SFUtilityBridge plugin, Player viewer) {
-        super(plugin, viewer, "gui.rtp", "&8&lSFUtilityBridge &7| &6隨機傳送與次數預存", 27);
+        super(plugin, viewer, "gui.rtp", "&8&lSFU 終端 &7| &6&l隨機傳送與預存", 27);
     }
 
     @Override
