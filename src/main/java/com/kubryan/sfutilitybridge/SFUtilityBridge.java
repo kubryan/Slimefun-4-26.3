@@ -222,6 +222,12 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     com.kubryan.sfutilitybridge.conveyor.ConveyorManager conveyorManager;
 
     @Override
+    public void onLoad() {
+        // 早於 Geyser-Spigot#onEnable() 自動同步新版基岩 .mcpack 與 Geyser v2 映射，換 JAR 第一次開服即生效
+        com.kubryan.sfutilitybridge.resourcepack.GeyserPackAutoSyncer.syncFromPlugin(this);
+    }
+
+    @Override
     public void onEnable() {
         instance = this;
         this.lifecycleCoordinator = new PluginLifecycleCoordinator(this);

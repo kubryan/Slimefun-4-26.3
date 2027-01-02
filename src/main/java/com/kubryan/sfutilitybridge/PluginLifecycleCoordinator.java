@@ -1302,7 +1302,7 @@ final class PluginLifecycleCoordinator {
         String existingUrl = existingCfg.getString("resource-pack.url", "").trim();
         String existingSha1 = existingCfg.getString("resource-pack.sha1", "").trim();
 
-        if (defaultUrl.isEmpty() || !existingUrl.startsWith(OFFICIAL_PACK_URL_PREFIX)) {
+        if (defaultUrl.isEmpty() || (!existingUrl.isEmpty() && !existingUrl.startsWith(OFFICIAL_PACK_URL_PREFIX))) {
             return null;
         }
         if (existingUrl.equals(defaultUrl) && existingSha1.equalsIgnoreCase(defaultSha1)) {

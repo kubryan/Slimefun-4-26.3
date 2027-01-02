@@ -53,8 +53,9 @@
   - 攔截聊天室 `A/B/C/D` 作答訊息，避免洗頻或誤轉發至 Discord。
 - **`ranking/`** — 跨端榮譽排行榜 `/rank`（純榮譽無經濟；1 測試）
   - 聚合 mcMMO 戰力、有效遊玩時數、釣魚／美食圖鑑與 SFU 任務進度。
-- **`resourcepack/`** — Paper 26.3 原生多材質包疊加推送（`config.yml` `resource-pack`）
+- **`resourcepack/`** — Paper 26.3 原生多材質包疊加推送與雙端全自動同步（`config.yml` `resource-pack`；1 測試）
   - 使用獨立 `pack-id` UUID 透過 `Player#addResourcePack` 疊加，不覆蓋 `server.properties` 的 Slimefun 主材質包；打包腳本 `resourcepack/build-pack.ps1` 同步產出 Java `.zip`、基岩 `.mcpack`（v1.11.0，152 張貼圖）與 Geyser v2 映射（108 項）並以 `pack-v11` 發佈於 GitHub Releases，音樂復古木質純視覺資產由 `resourcepack/tools/build_music_assets.py` 生成。
+  - **零手動改檔部署**：Java 端開服自動透過 `syncOfficialResourcePackConfig` 覆蓋升級官方 `pack-v*` URL 與 SHA-1；基岩端由 `build.gradle.kts` 將 `.mcpack` 與 `sfutilitybridge_mappings.json` 打進 JAR（`bundled-geyser/`），開服 `onLoad()` 早於 Geyser 啟用前自動 SHA-256 比對並覆蓋至 `plugins/Geyser-Spigot/`（`resource-pack.auto-sync-geyser: true`）。
 - **`service/`** — 核心服務介面與 `ServiceResult`（`Home`/`Warp`/`Back`/`Rtp`/`PlayerInfo`）
   - **`ServiceResult` 方法名為 `ok(...)` / `fail(...)`**（不是 `success`/`failure`）。
 - **`system/`** — 定時自動重啟管理（`config.yml` `auto-restart`，預設啟用）

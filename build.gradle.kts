@@ -119,5 +119,22 @@ tasks.processResources {
             }
         }
     }
+
+    // 建置期自動打包基岩版 .mcpack 與 Geyser v2 映射進 JAR（bundled-geyser/），
+    // 供伺服器啟動時在 onLoad() 自動同步覆蓋至 plugins/Geyser-Spigot/（免手動搬檔）。
+    val bedrockMcpack = file("resourcepack/dist/SFUtilityBridge-Pack-Bedrock.mcpack")
+    if (bedrockMcpack.isFile) {
+        inputs.file(bedrockMcpack)
+        from(bedrockMcpack) {
+            into("bundled-geyser")
+        }
+    }
+    val geyserMappings = file("resourcepack/geyser/sfutilitybridge_mappings.json")
+    if (geyserMappings.isFile) {
+        inputs.file(geyserMappings)
+        from(geyserMappings) {
+            into("bundled-geyser")
+        }
+    }
 }
 
