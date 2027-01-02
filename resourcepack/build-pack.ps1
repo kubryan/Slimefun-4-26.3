@@ -188,12 +188,13 @@ if (Test-Path $BedrockSrc) {
             }
         }
 
-        # --- Furniture System (Workbench, Wrench + 22 Builtin Furniture Items) ---
+        # --- Furniture System (Workbench, Wrench + 23 Builtin Furniture Items) ---
         & $addEntry "minecraft:crafting_table"  "sfutilitybridge:furniture/furniture_workbench" "sfub_furniture_furniture_workbench" $false
         & $addEntry "minecraft:blaze_rod"       "sfutilitybridge:furniture/furniture_wrench"    "sfub_furniture_furniture_wrench"    $true
         & $addEntry "minecraft:oak_stairs"      "sfutilitybridge:furniture/armchair"            "sfub_furniture_armchair"            $false
         & $addEntry "minecraft:red_wool"        "sfutilitybridge:furniture/sofa"                "sfub_furniture_sofa"                $false
         & $addEntry "minecraft:oak_slab"        "sfutilitybridge:furniture/coffee_table"        "sfub_furniture_coffee_table"        $false
+        & $addEntry "minecraft:dark_oak_slab"   "sfutilitybridge:furniture/board_game_table"    "sfub_furniture_board_game_table"    $false
         & $addEntry "minecraft:campfire"        "sfutilitybridge:furniture/fireplace"           "sfub_furniture_fireplace"           $false
         & $addEntry "minecraft:red_carpet"      "sfutilitybridge:furniture/woven_rug"           "sfub_furniture_woven_rug"           $false
         & $addEntry "minecraft:spruce_stairs"   "sfutilitybridge:furniture/dining_chair"        "sfub_furniture_dining_chair"        $false

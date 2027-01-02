@@ -837,6 +837,16 @@
                                                                      }
                                              }
                                          ],
+                  "minecraft:dark_oak_slab":  [
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:furniture_board_game_table",
+                                                      "model":  "sfutilitybridge:furniture/board_game_table",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_furniture_board_game_table"
+                                                                          }
+                                                  }
+                                              ],
                   "minecraft:campfire":  [
                                              {
                                                  "type":  "definition",
