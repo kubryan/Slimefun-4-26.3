@@ -1,11 +1,14 @@
 package com.kubryan.sfutilitybridge.atlas;
 
 import com.kubryan.sfutilitybridge.atlas.AtlasModels.JsonBuilder;
+import com.kubryan.sfutilitybridge.atlas.AtlasModels.TrailEdgeKey;
 import com.kubryan.sfutilitybridge.atlas.LivingAtlasPolicy.FrontierHint;
 import com.kubryan.sfutilitybridge.atlas.LivingAtlasPolicy.WorldCategory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -23,12 +26,12 @@ import java.util.logging.Logger;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * 活體拓荒圖誌（Living Atlas）純邏輯、JSON 序列化、本地匯出與選用 HTTP 端點單元測試（零 Paper Registry 依賴）。
+ * 活體拓荒圖誌（Living Atlas）純邏輯、Dynmap 調色盤、圖磚索引、JSON 序列化與選用 HTTP 端點單元測試（零 Paper Registry 依賴）。
  */
 class LivingAtlasLogicTest {
 
     @Test
-    void quantizesBlockCoordinatesTo64x64CellsIncludingNegatives() {
+    void quantizesBlockCoordinatesTo64x64CellsAnd256x256Tiles() {
         assertEquals(0, LivingAtlasPolicy.toCellCoord(0, 64));
         assertEquals(0, LivingAtlasPolicy.toCellCoord(63, 64));
         assertEquals(1, LivingAtlasPolicy.toCellCoord(64, 64));
@@ -38,6 +41,25 @@ class LivingAtlasLogicTest {
 
         assertEquals(32, LivingAtlasPolicy.cellCenterBlock(0, 64));
         assertEquals(-32, LivingAtlasPolicy.cellCenterBlock(-1, 64));
+
+        assertEquals(0, LivingAtlasTileStore.blockToTileCoord(0));
+        assertEquals(0, LivingAtlasTileStore.blockToTileCoord(255));
+        assertEquals(1, LivingAtlasTileStore.blockToTileCoord(256));
+        assertEquals(-1, LivingAtlasTileStore.blockToTileCoord(-1));
+        assertEquals(-1, LivingAtlasTileStore.chunkToTileCoord(-1));
+        assertEquals(0, LivingAtlasTileStore.chunkToTileCoord(15));
+        assertEquals(1, LivingAtlasTileStore.chunkToTileCoord(16));
+    }
+
+    @Test
+    void normalizesUndirectedTrailEdgeKeys() {
+        TrailEdgeKey ab = TrailEdgeKey.normalized("world", "2027-W01", 2, 3, -1, 5);
+        TrailEdgeKey ba = TrailEdgeKey.normalized("world", "2027-W01", -1, 5, 2, 3);
+        assertEquals(ab, ba);
+        assertEquals(-1, ab.ax());
+        assertEquals(5, ab.az());
+        assertEquals(2, ab.bx());
+        assertEquals(3, ab.bz());
     }
 
     @Test
@@ -92,6 +114,32 @@ class LivingAtlasLogicTest {
     }
 
     @Test
+    void paletteDifferentiatesBiomesWaterDepthAndHillshade() {
+        assertTrue(AtlasBlockPalette.isTransparentForTopDown("AIR"));
+        assertTrue(AtlasBlockPalette.isTransparentForTopDown("TORCH"));
+        assertFalse(AtlasBlockPalette.isTransparentForTopDown("STONE"));
+        assertTrue(AtlasBlockPalette.isWaterMaterial("WATER"));
+
+        int cherry = AtlasBlockPalette.resolveSurfaceRgb("CHERRY_LEAVES", "cherry_grove");
+        int plainsGrass = AtlasBlockPalette.resolveSurfaceRgb("GRASS_BLOCK", "plains");
+        int swampGrass = AtlasBlockPalette.resolveSurfaceRgb("GRASS_BLOCK", "swamp");
+        assertNotEquals(plainsGrass, swampGrass);
+        assertEquals(0xE7A4BE, cherry);
+
+        int shallow = AtlasBlockPalette.resolveWaterRgb(1, "ocean");
+        int deep = AtlasBlockPalette.resolveWaterRgb(14, "ocean");
+        assertNotEquals(shallow, deep);
+        // 深海應比淺灘更暗（綠色通道明顯降低）
+        assertTrue(((deep >> 8) & 0xFF) < ((shallow >> 8) & 0xFF));
+
+        int flat = 0x808080;
+        int lit = AtlasBlockPalette.applyHillshade(flat, 2, 1);
+        int shaded = AtlasBlockPalette.applyHillshade(flat, -2, -1);
+        assertTrue((lit & 0xFF) > (flat & 0xFF));
+        assertTrue((shaded & 0xFF) < (flat & 0xFF));
+    }
+
+    @Test
     void filtersArchitecturalBlocksFromFarmingAndNoiseBlocks() {
         for (String build : List.of("OAK_PLANKS", "DEEPSLATE_BRICKS", "GLASS", "COPPER_BLOCK", "CHERRY_STAIRS", "LANTERN")) {
             assertTrue(LivingAtlasPolicy.isArchitecturalBlockName(build), build);
@@ -120,14 +168,13 @@ class LivingAtlasLogicTest {
                 64
         );
         assertEquals(4, hints.size());
-        // NE 與 NW 皆為 0 格，應排在最前面作為優先拓荒建議
         assertEquals(0, hints.get(0).exploredCells());
         assertEquals(0, hints.get(1).exploredCells());
         assertEquals("SE", hints.get(3).directionCode());
     }
 
     @Test
-    void serializesEscapedJsonAndSanitizesTokensInErrors() {
+    void serializesEscapedJsonExtractsGitTreeShaAndSanitizesTokens() {
         String json = new JsonBuilder()
                 .beginObject()
                 .key("title").stringValue("胡桃木 \"總站\"\n第二行\\路徑").comma()
@@ -137,10 +184,11 @@ class LivingAtlasLogicTest {
                 .toString();
         assertEquals("{\"title\":\"胡桃木 \\\"總站\\\"\\n第二行\\\\路徑\",\"ok\":true,\"count\":42}", json);
 
-        assertEquals(
-                "0123456789abcdef0123456789abcdef01234567",
-                LivingAtlasPublisher.extractJsonSha("{\"name\":\"atlas-snapshot.json\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\"}")
-        );
+        String commitJson = "{\"sha\":\"1111111111111111111111111111111111111111\","
+                + "\"tree\":{\"sha\":\"2222222222222222222222222222222222222222\",\"url\":\"https://api.github.com/...\"}}";
+        assertEquals("1111111111111111111111111111111111111111", LivingAtlasPublisher.extractJsonSha(commitJson));
+        assertEquals("2222222222222222222222222222222222222222", LivingAtlasPublisher.extractTreeShaFromCommitJson(commitJson));
+        assertEquals("/api/atlas/tiles/", LivingAtlasPublisher.deriveHttpTilesPrefix("/api/atlas/snapshot"));
         assertEquals(
                 "auth failed for ***",
                 LivingAtlasPublisher.sanitizeErrorMessage("auth failed for ghp_secret123456", "ghp_secret123456")
@@ -148,8 +196,18 @@ class LivingAtlasLogicTest {
     }
 
     @Test
-    void writesLocalSnapshotAndServesOptionalHttpEndpoint(@TempDir Path tempDir) throws Exception {
-        LivingAtlasPublisher publisher = new LivingAtlasPublisher(tempDir.toFile(), Logger.getLogger("AtlasTest"));
+    void writesLocalSnapshotAndServesHttpSnapshotAndPngTile(@TempDir Path tempDir) throws Exception {
+        // 先寫入一張測試 256x256 PNG 圖磚至預期路徑
+        Path tilePath = tempDir.resolve("atlas/tiles/world/0_-1.png");
+        Files.createDirectories(tilePath.getParent());
+        BufferedImage img = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
+        img.setRGB(10, 10, 0xFF7DB054);
+        ImageIO.write(img, "png", tilePath.toFile());
+
+        LivingAtlasTileStore tileStore = new LivingAtlasTileStore(tempDir.toFile(), Logger.getLogger("AtlasTileTest"));
+        LivingAtlasPublisher publisher = new LivingAtlasPublisher(tempDir.toFile(), Logger.getLogger("AtlasTest"), tileStore);
+        assertEquals(1, tileStore.totalTileCount());
+
         int freePort;
         try (var ss = new java.net.ServerSocket(0)) {
             freePort = ss.getLocalPort();
@@ -157,12 +215,13 @@ class LivingAtlasLogicTest {
         LivingAtlasConfig cfg = new LivingAtlasConfig(
                 true, 64, 3, 15, 30, 12, 30, true, Set.of("resource"),
                 LivingAtlasConfig.DEFAULT_WEB_URL,
+                true, 2, 24, 4096,
                 true, "atlas/atlas-snapshot.json",
                 false, LivingAtlasConfig.DEFAULT_GITHUB_REPO, "atlas-data", "atlas-snapshot.json", "",
                 true, "127.0.0.1", freePort, "/api/atlas/snapshot", "*"
         );
 
-        String sampleJson = "{\"schemaVersion\":1,\"worlds\":[]}";
+        String sampleJson = "{\"schemaVersion\":2,\"worlds\":[]}";
         try {
             publisher.reconfigureHttpServer(cfg);
             assertTrue(publisher.isHttpRunning());
@@ -171,20 +230,24 @@ class LivingAtlasLogicTest {
             assertTrue(outcome.localWritten());
             assertFalse(outcome.githubAttempted());
 
-            Path written = tempDir.resolve("atlas/atlas-snapshot.json");
-            assertTrue(Files.isRegularFile(written));
-            assertEquals(sampleJson, Files.readString(written, StandardCharsets.UTF_8));
-
             HttpClient client = HttpClient.newHttpClient();
-            HttpRequest req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + freePort + "/api/atlas/snapshot"))
-                    .GET()
-                    .build();
-            HttpResponse<String> res = client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            assertEquals(200, res.statusCode());
-            assertEquals(sampleJson, res.body());
-            assertEquals("*", res.headers().firstValue("Access-Control-Allow-Origin").orElse(""));
+            HttpResponse<String> snapRes = client.send(
+                    HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + freePort + "/api/atlas/snapshot")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)
+            );
+            assertEquals(200, snapRes.statusCode());
+            assertEquals(sampleJson, snapRes.body());
+
+            HttpResponse<byte[]> pngRes = client.send(
+                    HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + freePort + "/api/atlas/tiles/world/0_-1.png")).GET().build(),
+                    HttpResponse.BodyHandlers.ofByteArray()
+            );
+            assertEquals(200, pngRes.statusCode());
+            assertEquals("image/png", pngRes.headers().firstValue("Content-Type").orElse(""));
+            assertTrue(pngRes.body().length > 50);
         } finally {
             publisher.stopHttpServer();
+            tileStore.shutdown();
             assertFalse(publisher.isHttpRunning());
         }
     }

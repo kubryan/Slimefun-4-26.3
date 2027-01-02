@@ -9,9 +9,9 @@
 
 - **`afk/`** — 智慧 AFK 掛機保護（`gameplay/afk-protection.yml`，預設啟用；1 測試）
   - 主來源依賴軟依賴 `Essentials`（`AfkStatusChangeEvent`／`isAfk()`），缺插件須維持降級運作；已掛 `ModuleRegistry`。
-- **`atlas/`** — 伺服器活體拓荒圖誌與熱力地圖 `/atlas`、`/sfbridge atlas`（`gameplay/living-atlas.yml`，預設啟用；1 測試）
-  - 64×64 格（4×4 區塊）粗粒度去識別化聚合＋單格門檻防定位孤立小屋、黑名單排除 `resource` 並動態收錄 Galactifun 等黏液擴充世界、12 週 ISO 週次時間軸（獨立 DB 遷移 `atlas` v1）、`PreferenceKey.LIVING_ATLAS_CONTRIBUTE` 雙端隱私開關與主選單「進度與排行」入口。
-  - 雙軌零開 port 免費發佈（本地原子 JSON＋GitHub 獨立資料分支 `atlas-data` 自動推送［Token 走設定或 `SFU_ATLAS_GITHUB_TOKEN`，Log 禁印 Token］＋選用 JDK 內建唯讀 HTTP 端點）；`web/` 整合 `#atlas` 羊皮紙古航海互動 Canvas 地圖（6 圖層、12 週回放、生態域覆蓋、空白邊境羅盤、開放領地／纜車／傳送門／地標誌）。
+- **`atlas/`** — 伺服器活體拓荒圖誌與 Dynmap 級高清實景熱力地圖 `/atlas`、`/sfbridge atlas`（`gameplay/living-atlas.yml`，預設啟用；1 測試）
+  - 內建 1px=1格（`256×256` RGBA PNG）背景非同步實景圖磚引擎（`AtlasBlockPalette`＋`LivingAtlasTileStore`，含生態域草木染色、水深漸層、西北光照坡度陰影、地獄防天花板切片、玩家周邊 5×5 自動增量＋方塊變更防抖重繪，以及 `/sfbridge atlas render [半徑|stop]` 不生新地形背景補掃）。
+  - 64×64 粗粒度建築／足跡統計、點對點移動廊道線段（DB 遷移 `atlas` v1+v2）、黑名單排除 `resource` 並動態收錄 Galactifun 等黏液擴充世界、12 週時間軸、`PreferenceKey.LIVING_ATLAS_CONTRIBUTE` 雙端隱私開關與主選單入口；雙軌免費發佈（開服 6 秒自動首推＋單筆原子 Commit 推送快照與變動圖磚至 GitHub `atlas-data`＋選用 HTTP 端點同步提供 `/tiles/`）；`web/` 整合 `#atlas` 銳利像素古地圖（移除霧狀光暈，改清晰分級格框＋角標＋點對點路徑線）。
 - **`bedrock/`** — Floodgate / Cumulus 基岩版原生表單門面與 24 支領域表單 + `PlayerPingResolver`（1 測試）
   - `BedrockFormManager` 為薄門面，新增 Java GUI 互動須同步補對應表單與委派方法；`Bedrock*Forms` 常見 CRLF 換行；`BedrockFormSupport` 支援 Cumulus `FormImage`（`PATH`）反射封裝與純文字降級。
   - 基岩真實延遲一律走 `PlayerPingResolver`；避開 Geyser 不相容的複雜巢狀 Component。
@@ -226,7 +226,7 @@
 
 ## 5. 近期已完成里程碑（維持最近 5 筆）
 
-- **伺服器活體拓荒圖誌與熱力地圖（Living Atlas）**（`2027-01-02`）：新增 `atlas/` 模組（`gameplay/living-atlas.yml`、DB 獨立遷移 `atlas` v1、`LivingAtlasManager`/`Publisher`/`SnapshotBuilder`）支援 64×64 粗格網防洩漏聚合、生態域種類覆蓋率與未踏足清單（含 Galactifun 等自訂世界動態收錄）、每週建築方塊淨變動（排農作／機器雜訊，保留 12 週）、開放領地造訪（排主人＋30 分鐘去重）與纜車／傳送門／地標／移動廊道熱度、雙軌免費發佈（本地 JSON＋GitHub `atlas-data` 孤立分支自動推送＋選用唯讀 HTTP 端點）、`/atlas` 與雙端主選單／個人隱私開關，以及 `web/` 胡桃木羊皮紙互動 Canvas 古地圖分頁 `#atlas`（`LivingAtlasLogicTest` 8/8 全過，Vite 正式建置通過）。
+- **伺服器活體拓荒圖誌與 Dynmap 級高清實景熱力地圖（Living Atlas）**（`2027-01-02`）：實作 `atlas/` 完整後端與 1px=1格 `256×256` 高清 PNG 實景圖磚引擎（`AtlasBlockPalette` 生態域草木染色／水深漸層／西北光照坡度陰影／地獄切片、`LivingAtlasTileStore` 背景非同步渲染、`/sfbridge atlas render` 不生新地形補掃、開服 6 秒自動首推、GitHub `atlas-data` 單筆原子 Commit 推送快照與變動圖磚、DB 遷移 `atlas` v1+v2 點對點移動廊道與 12 週時間軸、雙端 `/atlas` 與隱私開關），並全面升級 `web/#atlas` 為 `imageSmoothingEnabled=false` 銳利像素古地圖、移除模糊光暈改清晰分級格框與點對點路徑線（`LivingAtlasLogicTest` 10/10 全過，Vite 正式建置通過）。
 - **被擋箱子照常開啟模組（`chest/`）**（`2027-01-02`）：新增 `BlockedChestOpenManager`（`gameplay/decor-and-building.yml` `blocked-chest-open.enabled`，已掛入 `ModuleRegistry` 支援熱重載），解除上方完整方塊與坐貓阻擋，涵蓋普通箱、陷阱箱、全 8 種銅箱（含大箱）、終界箱與 6 朝向受阻的 17 色界伏盒；保留蹲下手持物品貼箱放置、排除 Slimefun 方塊與旁觀者／靈魂出竅、大箱雙半領地 `CONTAINER` 與 `Lockable` 驗證，並為終界箱補齊引用計數 `Lidded` 開關蓋動畫與音效（`BlockedChestOpenLogicTest` 6/6 全過）。
 - **自動化農牧林業防漏修復＋6 機立體 3D 材質包（`pack-v11`）**（`2027-01-02`）：重構 `ForestryTreeFeller` 與 `AgroMachineService` 導入安全跨葉側枝橋接、紅樹根系連砍與中心單點補種、距離 7 格／2560 片樹冠 BFS 清葉＋異種孤兒葉收尾、五向果實頭顱與藤蔓等附屬物清理（保護蜂窩與樹液龍頭）、邊界物理更新＋FastLeafDecay 銜接與圍欄模式分片空閒清掃（`ForestryTreeFellerTest` 13/13 全過）；同步完成 6 台自動化農牧機器 64×64 貼圖、立體 3D 模型、`AgroMachineDisplayManager` 世界貼皮渲染與 `pack-v11` 雙端資源包發佈。
 - **Slimefun CargoNet 3D 視覺輸送帶 `/conveyor`**（`2027-01-02`）：實作 100% 只讀容器快照引擎（`WITHDRAW`/`INSERT` 槽位＋`DoubleChest` 歸一化）、Create 風格正交／45° 斜坡幾何、每 2 格分段磨製深板岩槽型台階＋兩側切製銅細條＋無侵入頻道色環滾輪機匣、48 格休眠與全服 1500 實體／80 條智慧降級、`/conveyor toggle` 個人偏好持久化、研究 `#850028`、Java／基岩雙端鋪設與管理控制台、主選單「黏液科技」入口與網頁圖鑑 259 筆同步（4 支新單元測試通過；規格書已標記 `✅ 已實作`）。

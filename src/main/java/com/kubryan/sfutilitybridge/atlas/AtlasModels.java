@@ -77,6 +77,29 @@ public final class AtlasModels {
     }
 
     /**
+     * 點對點無向移動廊道線段鍵（已正規化端點順序，確保 A↔B 與 B↔A 合併計算）。
+     */
+    public record TrailEdgeKey(String world, String weekKey, int ax, int az, int bx, int bz) {
+        public static TrailEdgeKey normalized(String world, String weekKey, int x1, int z1, int x2, int z2) {
+            if (x1 < x2 || (x1 == x2 && z1 <= z2)) {
+                return new TrailEdgeKey(world, weekKey, x1, z1, x2, z2);
+            }
+            return new TrailEdgeKey(world, weekKey, x2, z2, x1, z1);
+        }
+    }
+
+    public record WeeklyTrailRecord(
+            String world,
+            String weekKey,
+            int ax,
+            int az,
+            int bx,
+            int bz,
+            int count
+    ) {
+    }
+
+    /**
      * 輕量 RFC-8259 JSON 建構器（不引入外部函式庫）。
      */
     public static final class JsonBuilder {

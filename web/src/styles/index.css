@@ -3411,3 +3411,13 @@ input[type="checkbox"] {
     height: 440px;
   }
 }
+
+.atlas-biome-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  margin-right: 6px;
+  vertical-align: middle;
+  border: 1px solid rgba(40, 26, 16, 0.35);
+}

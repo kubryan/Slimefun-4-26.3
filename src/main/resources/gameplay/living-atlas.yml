@@ -35,6 +35,16 @@ living-atlas:
   # 玩家執行 /atlas 或點擊主選單按鈕時開啟的網頁圖誌網址
   web-url: "https://kubryan.github.io/Slimefun-4-26.3/#atlas"
 
+  # Dynmap 風格 1px=1格 高清實景 PNG 圖磚設定（256×256 格／張，100% 背景執行緒渲染，零 TPS 負擔）
+  hd-tiles:
+    enabled: true
+    # 玩家探索時被動自動渲染周邊區塊半徑（2 = 5×5 區塊）
+    passive-chunk-radius: 2
+    # 每次自動同步最多一併推送幾張變動圖磚至 GitHub（單筆原子 Commit，剩餘下一輪續推）
+    max-tiles-per-push: 24
+    # 管理員 /sfbridge atlas render <半徑> 允許的最大掃描半徑（格）
+    max-render-radius-blocks: 4096
+
   # 本地 JSON 快照匯出（始終免費，寫於 plugins/SFUtilityBridge/ 下）
   local-export:
     enabled: true

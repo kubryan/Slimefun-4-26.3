@@ -24,6 +24,10 @@ public record LivingAtlasConfig(
         boolean showPublicCreators,
         Set<String> excludedWorlds,
         String webUrl,
+        boolean tilesEnabled,
+        int passiveTileChunkRadius,
+        int maxTilesPerPush,
+        int maxRenderRadiusBlocks,
         boolean localExportEnabled,
         String localExportFile,
         boolean githubEnabled,
@@ -72,6 +76,11 @@ public record LivingAtlasConfig(
 
         String webUrl = safeString(root.getString("web-url"), DEFAULT_WEB_URL);
 
+        boolean tilesEnabled = root.getBoolean("hd-tiles.enabled", true);
+        int passiveChunkRadius = clamp(root.getInt("hd-tiles.passive-chunk-radius", 2), 0, 5);
+        int maxTilesPerPush = clamp(root.getInt("hd-tiles.max-tiles-per-push", 24), 4, 128);
+        int maxRenderRadius = clamp(root.getInt("hd-tiles.max-render-radius-blocks", 4096), 128, 8192);
+
         boolean localEnabled = root.getBoolean("local-export.enabled", true);
         String localFile = safeString(root.getString("local-export.file"), "atlas/atlas-snapshot.json");
 
@@ -101,6 +110,10 @@ public record LivingAtlasConfig(
                 showCreators,
                 Collections.unmodifiableSet(excluded),
                 webUrl,
+                tilesEnabled,
+                passiveChunkRadius,
+                maxTilesPerPush,
+                maxRenderRadius,
                 localEnabled,
                 localFile,
                 ghEnabled,
@@ -129,6 +142,10 @@ public record LivingAtlasConfig(
                 Set.of("resource"),
                 DEFAULT_WEB_URL,
                 true,
+                2,
+                24,
+                4096,
+                true,
                 "atlas/atlas-snapshot.json",
                 false,
                 DEFAULT_GITHUB_REPO,
@@ -149,6 +166,10 @@ public record LivingAtlasConfig(
 
     public boolean isGithubPushReady() {
         return githubEnabled && hasGithubToken() && githubRepo.contains("/");
+    }
+
+    public String deriveGithubTilesBaseUrl() {
+        return "https://raw.githubusercontent.com/" + githubRepo + "/" + githubBranch + "/tiles";
     }
 
     private static String resolveGithubToken(@Nullable String configValue) {

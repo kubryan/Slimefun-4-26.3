@@ -6,9 +6,11 @@ import com.kubryan.sfutilitybridge.atlas.AtlasModels.CounterKey;
 import com.kubryan.sfutilitybridge.atlas.AtlasModels.FacilityCounterRecord;
 import com.kubryan.sfutilitybridge.atlas.AtlasModels.JsonBuilder;
 import com.kubryan.sfutilitybridge.atlas.AtlasModels.WeeklyCellRecord;
+import com.kubryan.sfutilitybridge.atlas.AtlasModels.WeeklyTrailRecord;
 import com.kubryan.sfutilitybridge.atlas.AtlasModels.WorldBiomeRecord;
 import com.kubryan.sfutilitybridge.atlas.LivingAtlasPolicy.FrontierHint;
 import com.kubryan.sfutilitybridge.atlas.LivingAtlasPolicy.WorldCategory;
+import com.kubryan.sfutilitybridge.atlas.LivingAtlasTileStore.TileMeta;
 import com.kubryan.sfutilitybridge.cableway.CablewayModels.AccessPolicy;
 import com.kubryan.sfutilitybridge.cableway.CablewayModels.CablewayLine;
 import com.kubryan.sfutilitybridge.cableway.CablewayModels.CablewayNode;
@@ -39,11 +41,11 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * 將主執行緒採集到的世界公開設施與聚合統計建構為去識別化、符合隱私門檻的 RFC-8259 快照 JSON。
+ * 將主執行緒採集到的世界公開設施、高清圖磚索引、點對點交通廊道與聚合統計建構為 RFC-8259 快照 JSON。
  */
 public final class LivingAtlasSnapshotBuilder {
 
-    public static final int SCHEMA_VERSION = 1;
+    public static final int SCHEMA_VERSION = 2;
 
     private LivingAtlasSnapshotBuilder() {
     }
@@ -103,7 +105,7 @@ public final class LivingAtlasSnapshotBuilder {
     }
 
     /**
-     * 必須於主執行緒呼叫以安全讀取 Bukkit Worlds、公開領地、公開纜車、公開傳送門與公開地標。
+     * 必須於主執行緒呼叫以安全讀取 Bukkit Worlds、公開領地、公開纜車、公開傳送門、公開地標與圖磚索引。
      */
     public static String buildSnapshotJson(
             SFUtilityBridge plugin,
@@ -111,22 +113,21 @@ public final class LivingAtlasSnapshotBuilder {
             Collection<WeeklyCellRecord> weeklyCells,
             Collection<WorldBiomeRecord> worldBiomes,
             Map<CounterKey, FacilityCounterRecord> counters,
+            Collection<WeeklyTrailRecord> weeklyTrails,
+            @Nullable LivingAtlasTileStore tileStore,
             Instant now
     ) {
         ZoneId zone = ZoneId.systemDefault();
         List<String> recentWeeks = LivingAtlasPolicy.recentWeekKeys(now, zone, config.historyWeeks());
         Set<String> weekSet = new LinkedHashSet<>(recentWeeks);
 
-        // 讀取 config.yml 世界中文別名
         Map<String, String> worldAliases = loadWorldAliases(plugin);
 
-        // 收集公開設施（嚴格僅公開項目）
         List<PublicClaimDto> allClaims = collectPublicClaims(plugin, config, counters);
         List<PublicCablewayDto> allCableways = collectPublicCableways(plugin, config, counters);
         List<PublicPortalDto> allPortals = collectPublicPortals(plugin, config, counters);
         List<PublicWarpDto> allWarps = collectPublicWarps(plugin, config, counters);
 
-        // 整理所有要輸出的世界：三核心載入世界 + 有探索／建築／公開設施的非排除世界
         Map<String, WorldCategory> worldCategories = new LinkedHashMap<>();
         for (World w : Bukkit.getWorlds()) {
             String wName = w.getName();
@@ -138,30 +139,17 @@ public final class LivingAtlasSnapshotBuilder {
                 worldCategories.put(wName, cat);
             }
         }
-        // 加入所有有實際資料（含 Galactifun 等自訂世界）的非排除世界
-        for (WeeklyCellRecord r : weeklyCells) {
-            registerWorldIfEligible(r.world(), config, worldCategories);
-        }
-        for (WorldBiomeRecord b : worldBiomes) {
-            registerWorldIfEligible(b.world(), config, worldCategories);
-        }
-        for (PublicClaimDto c : allClaims) {
-            registerWorldIfEligible(c.world(), config, worldCategories);
-        }
-        for (PublicCablewayDto c : allCableways) {
-            registerWorldIfEligible(c.world(), config, worldCategories);
-        }
-        for (PublicWarpDto w : allWarps) {
-            registerWorldIfEligible(w.world(), config, worldCategories);
-        }
+        for (WeeklyCellRecord r : weeklyCells) registerWorldIfEligible(r.world(), config, worldCategories);
+        for (WorldBiomeRecord b : worldBiomes) registerWorldIfEligible(b.world(), config, worldCategories);
+        for (PublicClaimDto c : allClaims) registerWorldIfEligible(c.world(), config, worldCategories);
+        for (PublicCablewayDto c : allCableways) registerWorldIfEligible(c.world(), config, worldCategories);
+        for (PublicWarpDto w : allWarps) registerWorldIfEligible(w.world(), config, worldCategories);
 
-        // 排序：OVERWORLD -> NETHER -> THE_END -> CUSTOM（依名稱）
         List<String> orderedWorlds = new ArrayList<>(worldCategories.keySet());
         orderedWorlds.sort(Comparator
                 .comparingInt((String w) -> categorySortRank(worldCategories.get(w)))
                 .thenComparing(String::compareToIgnoreCase));
 
-        // 依世界分組資料
         Map<String, List<WeeklyCellRecord>> cellsByWorld = new HashMap<>();
         for (WeeklyCellRecord r : weeklyCells) {
             if (weekSet.contains(r.weekKey()) && worldCategories.containsKey(r.world())) {
@@ -176,13 +164,21 @@ public final class LivingAtlasSnapshotBuilder {
             }
         }
 
-        // 序列化 JSON
+        Map<String, List<WeeklyTrailRecord>> trailsByWorld = new HashMap<>();
+        for (WeeklyTrailRecord t : weeklyTrails) {
+            if (weekSet.contains(t.weekKey()) && worldCategories.containsKey(t.world())) {
+                trailsByWorld.computeIfAbsent(t.world(), ignored -> new ArrayList<>()).add(t);
+            }
+        }
+
         JsonBuilder jb = new JsonBuilder();
         jb.beginObject()
                 .key("schemaVersion").numberValue(SCHEMA_VERSION).comma()
                 .key("generatedAt").stringValue(now.toString()).comma()
                 .key("generatedAtMs").numberValue(now.toEpochMilli()).comma()
                 .key("cellSize").numberValue(config.cellSizeBlocks()).comma()
+                .key("tileSize").numberValue(LivingAtlasTileStore.TILE_SIZE_BLOCKS).comma()
+                .key("tilesBaseUrl").stringValue(config.deriveGithubTilesBaseUrl()).comma()
                 .key("minCellThreshold").numberValue(config.minCellActivityThreshold()).comma()
                 .key("historyWeeks").numberValue(config.historyWeeks()).comma()
                 .key("weeks").stringArray(recentWeeks).comma()
@@ -197,6 +193,10 @@ public final class LivingAtlasSnapshotBuilder {
 
             List<WeeklyCellRecord> wCells = cellsByWorld.getOrDefault(worldName, List.of());
             List<WorldBiomeRecord> wBiomes = biomesByWorld.getOrDefault(worldName, List.of());
+            List<WeeklyTrailRecord> wTrails = trailsByWorld.getOrDefault(worldName, List.of());
+            List<TileMeta> wTiles = (tileStore != null && config.tilesEnabled())
+                    ? tileStore.listWorldTiles(worldName)
+                    : List.of();
             List<PublicClaimDto> wClaims = allClaims.stream().filter(c -> worldName.equals(c.world())).toList();
             List<PublicCablewayDto> wCableways = allCableways.stream().filter(c -> worldName.equals(c.world())).toList();
             List<PublicWarpDto> wWarps = allWarps.stream().filter(w -> worldName.equals(w.world())).toList();
@@ -204,7 +204,7 @@ public final class LivingAtlasSnapshotBuilder {
                     .filter(p -> p.nodes().stream().anyMatch(n -> worldName.equals(n.world())))
                     .toList();
 
-            writeWorldJson(jb, worldName, displayName, cat, config, recentWeeks, wCells, wBiomes, wClaims, wCableways, wPortals, wWarps);
+            writeWorldJson(jb, worldName, displayName, cat, config, recentWeeks, wCells, wBiomes, wTrails, wTiles, wClaims, wCableways, wPortals, wWarps);
         }
 
         jb.endArray().endObject();
@@ -220,6 +220,8 @@ public final class LivingAtlasSnapshotBuilder {
             List<String> recentWeeks,
             List<WeeklyCellRecord> weeklyRecords,
             List<WorldBiomeRecord> biomeRecords,
+            List<WeeklyTrailRecord> weeklyTrails,
+            List<TileMeta> worldTiles,
             List<PublicClaimDto> claims,
             List<PublicCablewayDto> cableways,
             List<PublicPortalDto> portals,
@@ -228,7 +230,6 @@ public final class LivingAtlasSnapshotBuilder {
         int cellSize = config.cellSizeBlocks();
         int threshold = config.minCellActivityThreshold();
 
-        // 彙總每格累計數據（跨越保留週數）
         final class CellAgg {
             int cx, cz;
             long placed, broken, walk, vehicle, elytra;
@@ -259,7 +260,6 @@ public final class LivingAtlasSnapshotBuilder {
             }
         }
 
-        // 套用隱私門檻：僅匯出總活躍度 >= threshold 的粗粒度格網
         List<CellAgg> visibleCells = new ArrayList<>();
         List<int[]> exploredCoords = new ArrayList<>();
         long worldPlaced = 0, worldBroken = 0, worldTravel = 0;
@@ -275,6 +275,28 @@ public final class LivingAtlasSnapshotBuilder {
             }
         }
         visibleCells.sort(Comparator.comparingInt((CellAgg a) -> a.cx).thenComparingInt(a -> a.cz));
+
+        Set<CellCoord> allowedCoords = new LinkedHashSet<>();
+        for (CellAgg a : visibleCells) {
+            allowedCoords.add(new CellCoord(worldName, a.cx, a.cz));
+        }
+
+        // 彙總點對點移動廊道線段（只保留兩端皆通過隱私門檻且累計 >= 2 的熱門路線）
+        record EdgePair(int ax, int az, int bx, int bz) {}
+        Map<EdgePair, Integer> trailAgg = new HashMap<>();
+        for (WeeklyTrailRecord tr : weeklyTrails) {
+            if (!allowedCoords.contains(new CellCoord(worldName, tr.ax(), tr.az()))
+                    || !allowedCoords.contains(new CellCoord(worldName, tr.bx(), tr.bz()))) {
+                continue;
+            }
+            EdgePair pair = new EdgePair(tr.ax(), tr.az(), tr.bx(), tr.bz());
+            trailAgg.merge(pair, tr.count(), Integer::sum);
+        }
+        List<Map.Entry<EdgePair, Integer>> visibleTrails = trailAgg.entrySet().stream()
+                .filter(e -> e.getValue() >= 2)
+                .sorted(Map.Entry.<EdgePair, Integer>comparingByValue().reversed())
+                .limit(400)
+                .toList();
 
         // 生態域覆蓋統計
         Set<String> discoveredKeys = new LinkedHashSet<>();
@@ -294,10 +316,12 @@ public final class LivingAtlasSnapshotBuilder {
 
         jb.beginObject()
                 .key("world").stringValue(worldName).comma()
+                .key("tileFolder").stringValue(LivingAtlasTileStore.sanitizeWorldFolder(worldName)).comma()
                 .key("displayName").stringValue(displayName).comma()
                 .key("category").stringValue(category.name()).comma()
                 .key("summary").beginObject()
                 .key("exploredCells").numberValue(visibleCells.size()).comma()
+                .key("tileCount").numberValue(worldTiles.size()).comma()
                 .key("totalPlaced").numberValue(worldPlaced).comma()
                 .key("totalBroken").numberValue(worldBroken).comma()
                 .key("totalNet").numberValue(worldPlaced - worldBroken).comma()
@@ -307,6 +331,34 @@ public final class LivingAtlasSnapshotBuilder {
                 .key("publicPortalCount").numberValue(portals.size()).comma()
                 .key("publicWarpCount").numberValue(warps.size())
                 .endObject().comma();
+
+        // HD PNG Tiles index
+        jb.key("tiles").beginArray();
+        for (int i = 0; i < worldTiles.size(); i++) {
+            if (i > 0) jb.comma();
+            TileMeta tm = worldTiles.get(i);
+            jb.beginObject()
+                    .key("tx").numberValue(tm.tx()).comma()
+                    .key("tz").numberValue(tm.tz()).comma()
+                    .key("rev").numberValue(tm.rev())
+                    .endObject();
+        }
+        jb.endArray().comma();
+
+        // Point-to-point transit trails
+        jb.key("trails").beginArray();
+        for (int i = 0; i < visibleTrails.size(); i++) {
+            if (i > 0) jb.comma();
+            EdgePair ep = visibleTrails.get(i).getKey();
+            jb.beginObject()
+                    .key("ax").numberValue(LivingAtlasPolicy.cellCenterBlock(ep.ax(), cellSize)).comma()
+                    .key("az").numberValue(LivingAtlasPolicy.cellCenterBlock(ep.az(), cellSize)).comma()
+                    .key("bx").numberValue(LivingAtlasPolicy.cellCenterBlock(ep.bx(), cellSize)).comma()
+                    .key("bz").numberValue(LivingAtlasPolicy.cellCenterBlock(ep.bz(), cellSize)).comma()
+                    .key("weight").numberValue(visibleTrails.get(i).getValue())
+                    .endObject();
+        }
+        jb.endArray().comma();
 
         // Biomes block
         jb.key("biomes").beginObject()
@@ -379,12 +431,7 @@ public final class LivingAtlasSnapshotBuilder {
         }
         jb.endArray().comma();
 
-        // Weekly timeline snapshots (12 weeks)
-        Set<CellCoord> allowedCoords = new LinkedHashSet<>();
-        for (CellAgg a : visibleCells) {
-            allowedCoords.add(new CellCoord(worldName, a.cx, a.cz));
-        }
-
+        // Weekly timeline snapshots
         jb.key("weekly").beginArray();
         for (int i = 0; i < recentWeeks.size(); i++) {
             if (i > 0) jb.comma();
@@ -575,21 +622,11 @@ public final class LivingAtlasSnapshotBuilder {
             String owner = config.showPublicCreators() ? resolvePlayerName(line.ownerUuid()) : null;
             List<PublicCablewayNodeDto> nodes = new ArrayList<>(line.nodes().size());
             for (CablewayNode node : line.nodes()) {
-                nodes.add(new PublicCablewayNodeDto(
-                        node.x(), node.y(), node.z(),
-                        node.type().name(),
-                        node.stationName()
-                ));
+                nodes.add(new PublicCablewayNodeDto(node.x(), node.y(), node.z(), node.type().name(), node.stationName()));
             }
             out.add(new PublicCablewayDto(
-                    lineId,
-                    line.name(),
-                    owner,
-                    line.worldName(),
-                    line.isLoop(),
-                    line.totalArcLength(),
-                    rides,
-                    nodes
+                    lineId, line.name(), owner, line.worldName(),
+                    line.isLoop(), line.totalArcLength(), rides, nodes
             ));
         }
         out.sort(Comparator.comparingLong(PublicCablewayDto::rides).reversed().thenComparing(PublicCablewayDto::name));
@@ -629,14 +666,7 @@ public final class LivingAtlasSnapshotBuilder {
             }
             long uses = counterValue(counters, AtlasModels.COUNTER_PORTAL_USE, freq.id());
             String owner = config.showPublicCreators() ? resolvePlayerName(freq.ownerUuid()) : null;
-            out.add(new PublicPortalDto(
-                    freq.id(),
-                    freq.name(),
-                    owner,
-                    freq.color().name(),
-                    uses,
-                    nodes
-            ));
+            out.add(new PublicPortalDto(freq.id(), freq.name(), owner, freq.color().name(), uses, nodes));
         }
         out.sort(Comparator.comparingLong(PublicPortalDto::uses).reversed().thenComparing(PublicPortalDto::name));
         return out;
@@ -659,15 +689,7 @@ public final class LivingAtlasSnapshotBuilder {
             String key = entry.name().toLowerCase(Locale.ROOT);
             long uses = counterValue(counters, AtlasModels.COUNTER_WARP_USE, key);
             String owner = config.showPublicCreators() ? entry.ownerName() : null;
-            out.add(new PublicWarpDto(
-                    entry.name(),
-                    owner,
-                    entry.worldName(),
-                    entry.x(),
-                    entry.y(),
-                    entry.z(),
-                    uses
-            ));
+            out.add(new PublicWarpDto(entry.name(), owner, entry.worldName(), entry.x(), entry.y(), entry.z(), uses));
         }
         out.sort(Comparator.comparingLong(PublicWarpDto::uses).reversed().thenComparing(PublicWarpDto::name));
         return out;

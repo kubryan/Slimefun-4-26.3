@@ -1,5 +1,6 @@
 package com.kubryan.sfutilitybridge.atlas;
 
+import com.kubryan.sfutilitybridge.atlas.LivingAtlasTileStore.TileUpload;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.jetbrains.annotations.Nullable;
@@ -19,7 +20,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -31,28 +34,36 @@ import java.util.regex.Pattern;
 /**
  * 活體拓荒圖誌（Living Atlas）雙軌發佈器（零外部依賴）：
  * <ul>
- *     <li>本地原子寫檔：{@code plugins/SFUtilityBridge/atlas/atlas-snapshot.json}</li>
- *     <li>GitHub 獨立資料分支推送（預設 {@code atlas-data}）：使用 {@link HttpClient} 非同步推送，首次自動建立孤立分支，絕不觸動 {@code main}，Log 嚴禁印出 Token。</li>
- *     <li>選用唯讀 HTTP 端點：使用 JDK 內建 {@link HttpServer}（預設關閉），開啟後直接提供記憶體快取快照 JSON。</li>
+ *     <li>本地原子寫檔：{@code plugins/SFUtilityBridge/atlas/atlas-snapshot.json}（圖磚由 {@link LivingAtlasTileStore} 落盤）。</li>
+ *     <li>GitHub 獨立資料分支單一原子 Commit 推送（預設 {@code atlas-data}）：使用 Git Data API 一次合併推送
+ *     {@code atlas-snapshot.json} 與所有變更中的高清 PNG 圖磚，首次自動建立純淨孤立分支，絕不觸動 {@code main}，Log 嚴禁印出 Token。</li>
+ *     <li>選用唯讀 HTTP 端點：同時提供快照 JSON（{@code /api/atlas/snapshot}）與高清 PNG 圖磚（{@code /api/atlas/tiles/<world>/<tx>_<tz>.png}）。</li>
  * </ul>
  */
 public final class LivingAtlasPublisher {
 
     private static final String GITHUB_API_BASE = "https://api.github.com";
     private static final Pattern JSON_SHA_PATTERN = Pattern.compile("\"sha\"\\s*:\\s*\"([0-9a-fA-F]{40})\"");
+    private static final Pattern COMMIT_TREE_SHA_PATTERN = Pattern.compile("\"tree\"\\s*:\\s*\\{[^}]*\"sha\"\\s*:\\s*\"([0-9a-fA-F]{40})\"");
+    private static final Pattern TILE_HTTP_PATH_PATTERN = Pattern.compile("^/([^/]+)/(-?\\d+)_(-?\\d+)\\.png$");
 
     public record PublishOutcome(
             boolean localWritten,
             @Nullable String localPath,
             boolean githubAttempted,
             boolean githubSucceeded,
+            int uploadedTiles,
             String githubMessage,
             long timestampMs
     ) {
     }
 
+    private record BlobEntry(String path, String sha) {
+    }
+
     private final File dataFolder;
     private final Logger logger;
+    private final @Nullable LivingAtlasTileStore tileStore;
     private final HttpClient httpClient;
     private final AtomicReference<byte[]> cachedJsonBytes = new AtomicReference<>("{}".getBytes(StandardCharsets.UTF_8));
     private final AtomicReference<PublishOutcome> lastOutcome = new AtomicReference<>(null);
@@ -61,10 +72,15 @@ public final class LivingAtlasPublisher {
     private volatile ExecutorService httpExecutor;
 
     public LivingAtlasPublisher(File dataFolder, Logger logger) {
+        this(dataFolder, logger, null);
+    }
+
+    public LivingAtlasPublisher(File dataFolder, Logger logger, @Nullable LivingAtlasTileStore tileStore) {
         this.dataFolder = dataFolder;
         this.logger = logger;
+        this.tileStore = tileStore;
         this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
+                .connectTimeout(Duration.ofSeconds(12))
                 .build();
     }
 
@@ -93,11 +109,15 @@ public final class LivingAtlasPublisher {
         }
         try {
             InetSocketAddress addr = new InetSocketAddress(config.httpBindHost(), config.httpPort());
-            HttpServer server = HttpServer.create(addr, 16);
+            HttpServer server = HttpServer.create(addr, 32);
             String endpointPath = config.httpPath();
             String corsOrigin = config.httpCorsOrigin();
 
             server.createContext(endpointPath, exchange -> handleHttpSnapshot(exchange, corsOrigin));
+
+            String tilesPrefix = deriveHttpTilesPrefix(endpointPath);
+            server.createContext(tilesPrefix, exchange -> handleHttpTile(exchange, tilesPrefix, corsOrigin));
+
             ExecutorService exec = Executors.newSingleThreadExecutor(r -> {
                 Thread t = new Thread(r, "SFU-LivingAtlas-HTTP");
                 t.setDaemon(true);
@@ -108,7 +128,8 @@ public final class LivingAtlasPublisher {
             this.httpServer = server;
             this.httpExecutor = exec;
             logger.info("[LivingAtlas] 唯讀 HTTP 端點已啟動：http://"
-                    + config.httpBindHost() + ":" + config.httpPort() + endpointPath);
+                    + config.httpBindHost() + ":" + config.httpPort() + endpointPath
+                    + "（圖磚前綴：" + tilesPrefix + "）");
         } catch (Exception e) {
             logger.warning("[LivingAtlas] 無法啟動選用 HTTP 端點（" + config.httpBindHost() + ":" + config.httpPort()
                     + "）：" + e.getMessage());
@@ -133,7 +154,18 @@ public final class LivingAtlasPublisher {
     }
 
     public CompletableFuture<PublishOutcome> publishAsync(String json, LivingAtlasConfig config, boolean pushGithub) {
+        return publishAsync(json, List.of(), config, pushGithub);
+    }
+
+    public CompletableFuture<PublishOutcome> publishAsync(
+            String json,
+            List<TileUpload> dirtyTiles,
+            LivingAtlasConfig config,
+            boolean pushGithub
+    ) {
         updateCachedSnapshot(json);
+        List<TileUpload> tilesCopy = dirtyTiles != null ? List.copyOf(dirtyTiles) : List.of();
+
         return CompletableFuture.supplyAsync(() -> {
             long now = System.currentTimeMillis();
             boolean localOk = false;
@@ -151,6 +183,7 @@ public final class LivingAtlasPublisher {
 
             boolean ghAttempted = false;
             boolean ghOk = false;
+            int uploadedTiles = 0;
             String ghMsg = "未啟用 GitHub 推送";
 
             if (pushGithub) {
@@ -163,17 +196,20 @@ public final class LivingAtlasPublisher {
                 } else {
                     ghAttempted = true;
                     try {
-                        ghMsg = pushToGithubBranch(json, config);
+                        ghMsg = pushAtomicToGithubBranch(json, tilesCopy, config);
                         ghOk = true;
+                        uploadedTiles = tilesCopy.size();
                     } catch (Exception e) {
-                        // 嚴禁輸出 Token，僅記錄安全錯誤摘要
+                        if (tileStore != null && !tilesCopy.isEmpty()) {
+                            tileStore.requeueDirtyTiles(tilesCopy);
+                        }
                         ghMsg = "推送失敗：" + sanitizeErrorMessage(e.getMessage(), config.githubToken());
                         logger.warning("[LivingAtlas] GitHub 分支推送失敗：" + ghMsg);
                     }
                 }
             }
 
-            PublishOutcome outcome = new PublishOutcome(localOk, localPathStr, ghAttempted, ghOk, ghMsg, now);
+            PublishOutcome outcome = new PublishOutcome(localOk, localPathStr, ghAttempted, ghOk, uploadedTiles, ghMsg, now);
             lastOutcome.set(outcome);
             return outcome;
         });
@@ -200,131 +236,153 @@ public final class LivingAtlasPublisher {
     }
 
     /**
-     * 推送快照 JSON 至 GitHub 獨立資料分支（預設 {@code atlas-data}）：
-     * 若分支不存在，會透過 Git Data API 建立純淨孤立分支（僅含快照檔，不複製任何原始碼與不觸發 {@code main} CI）。
+     * 使用 GitHub Git Data API 以「單一原子 Commit」同步更新 {@code atlas-snapshot.json} 與所有變更 PNG 圖磚：
+     * 分支不存在時自動建立純淨孤立分支；已存在時沿用 {@code base_tree} 只覆寫有變動的檔案。
      */
-    private String pushToGithubBranch(String json, LivingAtlasConfig config) throws IOException, InterruptedException {
+    private String pushAtomicToGithubBranch(
+            String json,
+            List<TileUpload> dirtyTiles,
+            LivingAtlasConfig config
+    ) throws IOException, InterruptedException {
         String repo = config.githubRepo().trim();
         String branch = config.githubBranch().trim();
-        String filePath = trimLeadingSlash(config.githubPath().trim());
+        String snapshotPath = trimLeadingSlash(config.githubPath().trim());
         String token = config.githubToken();
 
         String encodedBranch = URLEncoder.encode(branch, StandardCharsets.UTF_8);
         String refUrl = GITHUB_API_BASE + "/repos/" + repo + "/git/ref/heads/" + encodedBranch;
         HttpResponse<String> refRes = sendGithubRequest("GET", refUrl, token, null);
 
+        String parentCommitSha = null;
+        String baseTreeSha = null;
+        boolean branchExists;
+
         if (refRes.statusCode() == 404) {
-            bootstrapOrphanBranch(repo, branch, filePath, json, token);
-            return "已建立獨立資料分支 " + branch + " 並推送 " + filePath;
-        }
-        if (refRes.statusCode() < 200 || refRes.statusCode() >= 300) {
+            branchExists = false;
+        } else if (refRes.statusCode() >= 200 && refRes.statusCode() < 300) {
+            branchExists = true;
+            parentCommitSha = extractJsonSha(refRes.body());
+            if (parentCommitSha == null) {
+                throw new IOException("查詢分支 " + branch + " 回應缺少 commit sha");
+            }
+            HttpResponse<String> commitGet = sendGithubRequest(
+                    "GET", GITHUB_API_BASE + "/repos/" + repo + "/git/commits/" + parentCommitSha, token, null);
+            if (commitGet.statusCode() < 200 || commitGet.statusCode() >= 300) {
+                throw new IOException("查詢分支頭端 commit 回傳 HTTP " + commitGet.statusCode());
+            }
+            baseTreeSha = extractTreeShaFromCommitJson(commitGet.body());
+        } else {
             throw new IOException("查詢分支 " + branch + " 回傳 HTTP " + refRes.statusCode());
         }
 
-        String contentsUrl = GITHUB_API_BASE + "/repos/" + repo + "/contents/" + encodePathSegments(filePath);
-        HttpResponse<String> existingRes = sendGithubRequest("GET", contentsUrl + "?ref=" + encodedBranch, token, null);
-        String existingSha = null;
-        if (existingRes.statusCode() == 200) {
-            existingSha = extractJsonSha(existingRes.body());
-        } else if (existingRes.statusCode() != 404) {
-            throw new IOException("查詢既有快照回傳 HTTP " + existingRes.statusCode());
+        // 1. 建立所有檔案 Blobs（atlas-snapshot.json + dirty PNG tiles）
+        List<BlobEntry> blobs = new ArrayList<>(1 + dirtyTiles.size());
+        blobs.add(new BlobEntry(snapshotPath, createGitBlob(repo, token, json.getBytes(StandardCharsets.UTF_8))));
+        for (TileUpload tile : dirtyTiles) {
+            blobs.add(new BlobEntry(tile.relativePath(), createGitBlob(repo, token, tile.pngBytes())));
         }
 
-        String contentB64 = Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8));
-        String commitMsg = "chore(atlas): update living atlas snapshot (" + Instant.now().toString() + ")";
-
-        AtlasModels.JsonBuilder body = new AtlasModels.JsonBuilder();
-        body.beginObject()
-                .key("message").stringValue(commitMsg).comma()
-                .key("content").stringValue(contentB64).comma()
-                .key("branch").stringValue(branch);
-        if (existingSha != null) {
-            body.comma().key("sha").stringValue(existingSha);
+        // 2. 建立單一 Tree（分支已存在時掛載 base_tree 保留其餘未變動圖磚）
+        AtlasModels.JsonBuilder treeBody = new AtlasModels.JsonBuilder().beginObject();
+        if (baseTreeSha != null) {
+            treeBody.key("base_tree").stringValue(baseTreeSha).comma();
         }
-        body.endObject();
-
-        HttpResponse<String> putRes = sendGithubRequest("PUT", contentsUrl, token, body.toString());
-        if (putRes.statusCode() < 200 || putRes.statusCode() >= 300) {
-            throw new IOException("更新快照回傳 HTTP " + putRes.statusCode());
+        treeBody.key("tree").beginArray();
+        for (int i = 0; i < blobs.size(); i++) {
+            if (i > 0) treeBody.comma();
+            BlobEntry b = blobs.get(i);
+            treeBody.beginObject()
+                    .key("path").stringValue(b.path()).comma()
+                    .key("mode").stringValue("100644").comma()
+                    .key("type").stringValue("blob").comma()
+                    .key("sha").stringValue(b.sha())
+                    .endObject();
         }
-        return "已推送至 " + repo + "@" + branch + "/" + filePath;
+        treeBody.endArray().endObject();
+
+        HttpResponse<String> treeRes = sendGithubRequest(
+                "POST", GITHUB_API_BASE + "/repos/" + repo + "/git/trees", token, treeBody.toString());
+        if (treeRes.statusCode() != 201) {
+            throw new IOException("建立 Git Tree 失敗（HTTP " + treeRes.statusCode() + "）");
+        }
+        String newTreeSha = extractJsonSha(treeRes.body());
+        if (newTreeSha == null) {
+            throw new IOException("建立 Git Tree 回應缺少 sha");
+        }
+
+        // 3. 建立單一 Commit
+        String commitMessage = branchExists
+                ? "chore(atlas): update snapshot & " + dirtyTiles.size() + " HD tiles (" + Instant.now() + ")"
+                : "chore(atlas): initialize living atlas data branch (" + dirtyTiles.size() + " HD tiles)";
+
+        AtlasModels.JsonBuilder commitBody = new AtlasModels.JsonBuilder()
+                .beginObject()
+                .key("message").stringValue(commitMessage).comma()
+                .key("tree").stringValue(newTreeSha).comma()
+                .key("parents").beginArray();
+        if (parentCommitSha != null) {
+            commitBody.stringValue(parentCommitSha);
+        }
+        commitBody.endArray().endObject();
+
+        HttpResponse<String> commitRes = sendGithubRequest(
+                "POST", GITHUB_API_BASE + "/repos/" + repo + "/git/commits", token, commitBody.toString());
+        if (commitRes.statusCode() != 201) {
+            throw new IOException("建立 Git Commit 失敗（HTTP " + commitRes.statusCode() + "）");
+        }
+        String newCommitSha = extractJsonSha(commitRes.body());
+        if (newCommitSha == null) {
+            throw new IOException("建立 Git Commit 回應缺少 sha");
+        }
+
+        // 4. 建立或推進分支 Ref
+        if (!branchExists) {
+            String createRefBody = new AtlasModels.JsonBuilder()
+                    .beginObject()
+                    .key("ref").stringValue("refs/heads/" + branch).comma()
+                    .key("sha").stringValue(newCommitSha)
+                    .endObject()
+                    .toString();
+            HttpResponse<String> createRefRes = sendGithubRequest(
+                    "POST", GITHUB_API_BASE + "/repos/" + repo + "/git/refs", token, createRefBody);
+            if (createRefRes.statusCode() != 201) {
+                throw new IOException("建立資料分支 refs/heads/" + branch + " 失敗（HTTP " + createRefRes.statusCode() + "）");
+            }
+            return "已建立獨立資料分支 " + branch + " 並推送快照與 " + dirtyTiles.size() + " 張高清圖磚";
+        } else {
+            String patchRefBody = new AtlasModels.JsonBuilder()
+                    .beginObject()
+                    .key("sha").stringValue(newCommitSha).comma()
+                    .key("force").boolValue(false)
+                    .endObject()
+                    .toString();
+            HttpResponse<String> patchRes = sendGithubRequest(
+                    "PATCH", GITHUB_API_BASE + "/repos/" + repo + "/git/refs/heads/" + encodedBranch, token, patchRefBody);
+            if (patchRes.statusCode() < 200 || patchRes.statusCode() >= 300) {
+                throw new IOException("推進分支 " + branch + " 失敗（HTTP " + patchRes.statusCode() + "）");
+            }
+            return "已單筆原子推送至 " + repo + "@" + branch + "（含 " + dirtyTiles.size() + " 張更新圖磚）";
+        }
     }
 
-    private void bootstrapOrphanBranch(
-            String repo,
-            String branch,
-            String filePath,
-            String json,
-            String token
-    ) throws IOException, InterruptedException {
-        String contentB64 = Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8));
-
-        // 1. 建立 Blob
+    private String createGitBlob(String repo, String token, byte[] bytes) throws IOException, InterruptedException {
+        String contentB64 = Base64.getEncoder().encodeToString(bytes);
         String blobBody = new AtlasModels.JsonBuilder()
                 .beginObject()
                 .key("content").stringValue(contentB64).comma()
                 .key("encoding").stringValue("base64")
                 .endObject()
                 .toString();
-        HttpResponse<String> blobRes = sendGithubRequest("POST", GITHUB_API_BASE + "/repos/" + repo + "/git/blobs", token, blobBody);
+        HttpResponse<String> blobRes = sendGithubRequest(
+                "POST", GITHUB_API_BASE + "/repos/" + repo + "/git/blobs", token, blobBody);
         if (blobRes.statusCode() != 201) {
             throw new IOException("建立 Git Blob 失敗（HTTP " + blobRes.statusCode() + "）");
         }
-        String blobSha = extractJsonSha(blobRes.body());
-        if (blobSha == null) {
+        String sha = extractJsonSha(blobRes.body());
+        if (sha == null) {
             throw new IOException("建立 Git Blob 回應缺少 sha");
         }
-
-        // 2. 建立僅含快照檔的 Tree
-        String treeBody = new AtlasModels.JsonBuilder()
-                .beginObject()
-                .key("tree").beginArray()
-                .beginObject()
-                .key("path").stringValue(filePath).comma()
-                .key("mode").stringValue("100644").comma()
-                .key("type").stringValue("blob").comma()
-                .key("sha").stringValue(blobSha)
-                .endObject()
-                .endArray()
-                .endObject()
-                .toString();
-        HttpResponse<String> treeRes = sendGithubRequest("POST", GITHUB_API_BASE + "/repos/" + repo + "/git/trees", token, treeBody);
-        if (treeRes.statusCode() != 201) {
-            throw new IOException("建立 Git Tree 失敗（HTTP " + treeRes.statusCode() + "）");
-        }
-        String treeSha = extractJsonSha(treeRes.body());
-        if (treeSha == null) {
-            throw new IOException("建立 Git Tree 回應缺少 sha");
-        }
-
-        // 3. 建立無父提交的孤立 Commit
-        String commitBody = new AtlasModels.JsonBuilder()
-                .beginObject()
-                .key("message").stringValue("chore(atlas): initialize living atlas data branch").comma()
-                .key("tree").stringValue(treeSha).comma()
-                .key("parents").beginArray().endArray()
-                .endObject()
-                .toString();
-        HttpResponse<String> commitRes = sendGithubRequest("POST", GITHUB_API_BASE + "/repos/" + repo + "/git/commits", token, commitBody);
-        if (commitRes.statusCode() != 201) {
-            throw new IOException("建立初始 Commit 失敗（HTTP " + commitRes.statusCode() + "）");
-        }
-        String commitSha = extractJsonSha(commitRes.body());
-        if (commitSha == null) {
-            throw new IOException("建立初始 Commit 回應缺少 sha");
-        }
-
-        // 4. 建立分支 Ref
-        String refBody = new AtlasModels.JsonBuilder()
-                .beginObject()
-                .key("ref").stringValue("refs/heads/" + branch).comma()
-                .key("sha").stringValue(commitSha)
-                .endObject()
-                .toString();
-        HttpResponse<String> refRes = sendGithubRequest("POST", GITHUB_API_BASE + "/repos/" + repo + "/git/refs", token, refBody);
-        if (refRes.statusCode() != 201) {
-            throw new IOException("建立資料分支 refs/heads/" + branch + " 失敗（HTTP " + refRes.statusCode() + "）");
-        }
+        return sha;
     }
 
     private HttpResponse<String> sendGithubRequest(
@@ -335,7 +393,7 @@ public final class LivingAtlasPublisher {
     ) throws IOException, InterruptedException {
         HttpRequest.Builder req = HttpRequest.newBuilder()
                 .uri(URI.create(url))
-                .timeout(Duration.ofSeconds(15))
+                .timeout(Duration.ofSeconds(20))
                 .header("Accept", "application/vnd.github+json")
                 .header("Authorization", "Bearer " + token)
                 .header("X-GitHub-Api-Version", "2022-11-28")
@@ -352,10 +410,7 @@ public final class LivingAtlasPublisher {
 
     private void handleHttpSnapshot(HttpExchange exchange, String corsOrigin) throws IOException {
         try {
-            exchange.getResponseHeaders().set("Access-Control-Allow-Origin", corsOrigin);
-            exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, OPTIONS");
-            exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type");
-
+            applyCorsHeaders(exchange, corsOrigin);
             if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
                 exchange.sendResponseHeaders(204, -1);
                 return;
@@ -364,7 +419,6 @@ public final class LivingAtlasPublisher {
                 exchange.sendResponseHeaders(405, -1);
                 return;
             }
-
             byte[] payload = cachedJsonBytes.get();
             exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
             exchange.getResponseHeaders().set("Cache-Control", "public, max-age=60");
@@ -377,11 +431,68 @@ public final class LivingAtlasPublisher {
         }
     }
 
+    private void handleHttpTile(HttpExchange exchange, String prefix, String corsOrigin) throws IOException {
+        try {
+            applyCorsHeaders(exchange, corsOrigin);
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                exchange.sendResponseHeaders(204, -1);
+                return;
+            }
+            if (!"GET".equalsIgnoreCase(exchange.getRequestMethod()) || tileStore == null) {
+                exchange.sendResponseHeaders(404, -1);
+                return;
+            }
+            String reqPath = exchange.getRequestURI().getPath();
+            String sub = reqPath.startsWith(prefix) ? "/" + reqPath.substring(prefix.length()) : "";
+            Matcher m = TILE_HTTP_PATH_PATTERN.matcher(sub);
+            if (!m.matches()) {
+                exchange.sendResponseHeaders(404, -1);
+                return;
+            }
+            String world = m.group(1);
+            int tx = Integer.parseInt(m.group(2));
+            int tz = Integer.parseInt(m.group(3));
+            byte[] png = tileStore.readTileBytes(world, tx, tz);
+            if (png == null) {
+                exchange.sendResponseHeaders(404, -1);
+                return;
+            }
+            exchange.getResponseHeaders().set("Content-Type", "image/png");
+            exchange.getResponseHeaders().set("Cache-Control", "public, max-age=300");
+            exchange.sendResponseHeaders(200, png.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(png);
+            }
+        } finally {
+            exchange.close();
+        }
+    }
+
+    private static void applyCorsHeaders(HttpExchange exchange, String corsOrigin) {
+        exchange.getResponseHeaders().set("Access-Control-Allow-Origin", corsOrigin);
+        exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, OPTIONS");
+        exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type");
+    }
+
+    static String deriveHttpTilesPrefix(String snapshotPath) {
+        int lastSlash = snapshotPath.lastIndexOf('/');
+        String parent = lastSlash > 0 ? snapshotPath.substring(0, lastSlash) : "";
+        return parent + "/tiles/";
+    }
+
     static @Nullable String extractJsonSha(@Nullable String jsonBody) {
         if (jsonBody == null || jsonBody.isEmpty()) {
             return null;
         }
         Matcher m = JSON_SHA_PATTERN.matcher(jsonBody);
+        return m.find() ? m.group(1) : null;
+    }
+
+    static @Nullable String extractTreeShaFromCommitJson(@Nullable String commitJson) {
+        if (commitJson == null || commitJson.isEmpty()) {
+            return null;
+        }
+        Matcher m = COMMIT_TREE_SHA_PATTERN.matcher(commitJson);
         return m.find() ? m.group(1) : null;
     }
 
@@ -401,15 +512,5 @@ public final class LivingAtlasPublisher {
             s = s.substring(1);
         }
         return s.isEmpty() ? LivingAtlasConfig.DEFAULT_GITHUB_PATH : s;
-    }
-
-    private static String encodePathSegments(String path) {
-        String[] parts = path.split("/");
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < parts.length; i++) {
-            if (i > 0) sb.append('/');
-            sb.append(URLEncoder.encode(parts[i], StandardCharsets.UTF_8).replace("+", "%20"));
-        }
-        return sb.toString();
     }
 }
