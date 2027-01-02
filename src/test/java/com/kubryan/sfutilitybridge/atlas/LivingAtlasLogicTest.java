@@ -52,6 +52,21 @@ class LivingAtlasLogicTest {
     }
 
     @Test
+    void scansRegionMcaFileCoordsWithoutBlockingMainThread(@TempDir Path tempDir) throws Exception {
+        Files.createFile(tempDir.resolve("r.0.0.mca"));
+        Files.createFile(tempDir.resolve("r.-1.2.mca"));
+        Files.createFile(tempDir.resolve("r.-3.-4.mca"));
+        Files.createFile(tempDir.resolve("not_a_region.txt"));
+
+        Set<Long> regions = LivingAtlasManager.scanExistingRegionCoords(tempDir.toFile());
+        assertEquals(3, regions.size());
+        assertTrue(regions.contains(LivingAtlasManager.packRegionKey(0, 0)));
+        assertTrue(regions.contains(LivingAtlasManager.packRegionKey(-1, 2)));
+        assertTrue(regions.contains(LivingAtlasManager.packRegionKey(-3, -4)));
+        assertFalse(regions.contains(LivingAtlasManager.packRegionKey(5, 5)));
+    }
+
+    @Test
     void normalizesUndirectedTrailEdgeKeys() {
         TrailEdgeKey ab = TrailEdgeKey.normalized("world", "2027-W01", 2, 3, -1, 5);
         TrailEdgeKey ba = TrailEdgeKey.normalized("world", "2027-W01", -1, 5, 2, 3);

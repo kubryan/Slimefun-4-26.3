@@ -520,37 +520,45 @@ public final class LivingAtlasManager implements BridgeModule, Listener {
         int chunkRadius = (clampedRadius + 15) >> 4;
         int centerCx = centerX >> 4;
         int centerCz = centerZ >> 4;
+        final String worldName = world.getName();
+        final java.io.File regionDir = resolveRegionDirectory(world);
 
-        // 僅排入已經存在於磁碟的已生成區塊（isChunkGenerated == true），由中心向外螺旋排序
+        // 純記憶體產生螺旋座標清單（絕不在主執行緒呼叫會阻塞磁碟 I/O 的 world.isChunkGenerated！）
+        // 僅先以極輕量的 region/*.mca 檔案存在清單過濾完全空白的 32×32 大區，其餘交由 getChunkAtAsync(cx, cz, false) 全非同步判定
+        Set<Long> existingRegions = scanExistingRegionCoords(regionDir);
         List<int[]> targets = new ArrayList<>();
         for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
             for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
                 if (dx * dx + dz * dz > chunkRadius * chunkRadius) continue;
                 int cx = centerCx + dx;
                 int cz = centerCz + dz;
-                if (world.isChunkGenerated(cx, cz)) {
-                    targets.add(new int[]{cx, cz, dx * dx + dz * dz});
+                if (!existingRegions.isEmpty()) {
+                    long rKey = packRegionKey(Math.floorDiv(cx, 32), Math.floorDiv(cz, 32));
+                    if (!existingRegions.contains(rKey)) {
+                        continue;
+                    }
                 }
+                targets.add(new int[]{cx, cz, dx * dx + dz * dz});
             }
         }
         targets.sort(java.util.Comparator.comparingInt(a -> a[2]));
 
         if (targets.isEmpty()) {
-            sender.sendMessage(BaseMenu.colorizeItemText("&e[LivingAtlas] 指定範圍內沒有已生成的區塊可渲染。"));
+            sender.sendMessage(BaseMenu.colorizeItemText("&e[LivingAtlas] 指定範圍內沒有已生成的區域檔可渲染。"));
             return;
         }
 
         sender.sendMessage(BaseMenu.colorizeItemText(
-                "&a[LivingAtlas] 開始低速背景補掃 &f" + world.getName()
+                "&a[LivingAtlas] 開始零阻塞背景補掃 &f" + worldName
                         + " &a中心 (" + centerX + ", " + centerZ + ") 半徑 &e" + clampedRadius + " 格&a，"
-                        + "共 &e" + targets.size() + " &a個已生成區塊（不生成新地形；可隨時 /sfbridge atlas render stop 停止）。"
+                        + "待檢視 &e" + targets.size() + " &a個候選區塊（全程非同步、絕不生成新地形；可隨時 /sfbridge atlas render stop 停止）。"
         ));
 
         final int total = targets.size();
         final int[] cursor = {0};
+        final int[] scanned = {0};
         final int[] rendered = {0};
         final int[] inFlight = {0};
-        final String worldName = world.getName();
 
         this.backfillTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             World w = Bukkit.getWorld(worldName);
@@ -558,11 +566,11 @@ public final class LivingAtlasManager implements BridgeModule, Listener {
                 cancelBackfillTask();
                 return;
             }
-            if (inFlight[0] >= 4) {
+            if (inFlight[0] >= 6) {
                 return;
             }
             int dispatched = 0;
-            while (dispatched < 2 && cursor[0] < total && inFlight[0] < 4) {
+            while (dispatched < 4 && cursor[0] < total && inFlight[0] < 6) {
                 int[] pair = targets.get(cursor[0]++);
                 int cx = pair[0];
                 int cz = pair[1];
@@ -571,6 +579,7 @@ public final class LivingAtlasManager implements BridgeModule, Listener {
 
                 w.getChunkAtAsync(cx, cz, false).whenComplete((chunk, ex) -> Bukkit.getScheduler().runTask(plugin, () -> {
                     inFlight[0] = Math.max(0, inFlight[0] - 1);
+                    scanned[0]++;
                     if (ex == null && chunk != null) {
                         tileStore.submitChunkSnapshot(
                                 chunk.getChunkSnapshot(true, true, false),
@@ -580,10 +589,10 @@ public final class LivingAtlasManager implements BridgeModule, Listener {
                         );
                         rendered[0]++;
                     }
-                    if (rendered[0] > 0 && rendered[0] % 256 == 0) {
+                    if (scanned[0] % 512 == 0) {
                         sender.sendMessage(BaseMenu.colorizeItemText(
-                                "&7[LivingAtlas] 補掃進度：&e" + rendered[0] + " / " + total
-                                        + " &7區塊（累計圖磚：&f" + tileStore.totalTileCount() + " 張&7）"
+                                "&7[LivingAtlas] 補掃進度：已檢視 &e" + scanned[0] + " / " + total
+                                        + " &7格（已渲染 &a" + rendered[0] + " &7區塊｜圖磚 &f" + tileStore.totalTileCount() + " 張&7）"
                         ));
                     }
                 }));
@@ -592,12 +601,51 @@ public final class LivingAtlasManager implements BridgeModule, Listener {
             if (cursor[0] >= total && inFlight[0] == 0) {
                 cancelBackfillTask();
                 sender.sendMessage(BaseMenu.colorizeItemText(
-                        "&a[LivingAtlas] 背景補掃完成！共渲染 &e" + rendered[0] + " &a個區塊，"
+                        "&a[LivingAtlas] 背景補掃完成！共渲染 &e" + rendered[0] + " &a個既有區塊，"
                                 + "目前共 &e" + tileStore.totalTileCount() + " 張高清圖磚（待推送 " + tileStore.dirtyTileCount() + " 張）。"
                                 + " &7輸入 &f/sfbridge atlas push &7即可立即推送至網頁！"
                 ));
             }
         }, 2L, 2L);
+    }
+
+    private static java.io.File resolveRegionDirectory(World world) {
+        java.io.File folder = world.getWorldFolder();
+        java.io.File direct = new java.io.File(folder, "region");
+        if (direct.isDirectory()) return direct;
+        java.io.File dimNether = new java.io.File(folder, "DIM-1/region");
+        if (dimNether.isDirectory()) return dimNether;
+        java.io.File dimEnd = new java.io.File(folder, "DIM1/region");
+        if (dimEnd.isDirectory()) return dimEnd;
+        return direct;
+    }
+
+    static Set<Long> scanExistingRegionCoords(@Nullable java.io.File regionDir) {
+        if (regionDir == null || !regionDir.isDirectory()) {
+            return Set.of();
+        }
+        String[] names = regionDir.list();
+        if (names == null || names.length == 0) {
+            return Set.of();
+        }
+        Set<Long> out = new HashSet<>(names.length);
+        for (String name : names) {
+            if (!name.startsWith("r.") || !name.endsWith(".mca")) continue;
+            String middle = name.substring(2, name.length() - 4);
+            int dot = middle.indexOf('.');
+            if (dot <= 0 || dot >= middle.length() - 1) continue;
+            try {
+                int rx = Integer.parseInt(middle.substring(0, dot));
+                int rz = Integer.parseInt(middle.substring(dot + 1));
+                out.add(packRegionKey(rx, rz));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return out;
+    }
+
+    static long packRegionKey(int rx, int rz) {
+        return (((long) rx) << 32) | (rz & 0xFFFFFFFFL);
     }
 
     private void cancelBackfillTask() {
