@@ -89,7 +89,6 @@ public final class ElevatorManager implements Listener, BridgeModule {
 
     // ==================== 設定快取 ====================
     private volatile boolean enabled = true;
-    private volatile boolean use3dPackModels = true;
     private volatile boolean consumeCabinKitToUnlock = true;
     private volatile int maxShaftsPerClaim = 4;
     private volatile int maxActiveRidesGlobal = 20;
@@ -193,7 +192,6 @@ public final class ElevatorManager implements Listener, BridgeModule {
         FileConfiguration cfg = plugin.getConfig();
         String p = "elevator.";
         this.enabled = cfg.getBoolean(p + "enabled", true);
-        this.use3dPackModels = cfg.getBoolean(p + "use-3d-pack-models", true);
         this.consumeCabinKitToUnlock = cfg.getBoolean(p + "consume-cabin-kit-to-unlock", true);
         this.maxShaftsPerClaim = Math.max(1, cfg.getInt(p + "max-shafts-per-claim", 4));
         this.maxActiveRidesGlobal = Math.max(1, cfg.getInt(p + "max-active-rides-global", 20));
@@ -209,7 +207,6 @@ public final class ElevatorManager implements Listener, BridgeModule {
         this.defaultMusicMinBlocks = Math.max(0, cfg.getInt(p + "default-music-min-blocks", 20));
         this.musicPriority = cfg.getInt(p + "music-priority", 290);
         this.audioService.setSoundsEnabled(cfg.getBoolean(p + "sounds.enabled", true));
-        this.renderer.setUse3dPackModels(this.use3dPackModels);
     }
 
     private void loadFromRepository() {
@@ -254,7 +251,6 @@ public final class ElevatorManager implements Listener, BridgeModule {
     // ==================== Getters ====================
 
     public boolean isFeatureEnabled() { return enabled; }
-    public boolean isUse3dPackModels() { return use3dPackModels; }
     public boolean isConsumeCabinKitToUnlock() { return consumeCabinKitToUnlock; }
     public double getBaseSpeed() { return baseSpeed; }
     public double getOverclockSpeed() { return overclockSpeed; }

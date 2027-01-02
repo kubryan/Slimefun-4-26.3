@@ -76,7 +76,7 @@ public final class ElevatorSlimefunRegistry {
                 "",
                 "&e▸ 支援 3×3（4 人）與 2×2（2 人）規格，內外雙滑門同步開關"
         );
-        applyOptionalItemModel(pulleyItem, ElevatorModels.MODEL_PULLEY);
+        applyItemModel(pulleyItem, ElevatorModels.MODEL_PULLEY);
         ItemStack[] pulleyRecipe = {
                 new ItemStack(Material.IRON_BLOCK), new ItemStack(chainMat), new ItemStack(Material.IRON_BLOCK),
                 SlimefunItems.REINFORCED_ALLOY_INGOT, SlimefunItems.ELECTRIC_MOTOR, SlimefunItems.REINFORCED_ALLOY_INGOT,
@@ -94,7 +94,7 @@ public final class ElevatorSlimefunRegistry {
                 "&7使用「&a電梯調校扳手&7」先點擊頂部捲揚機、再點擊此面板完成綁定",
                 "&8系統自動偵測前方安全出口落腳點與開門朝向（可隨時重設）"
         );
-        applyOptionalItemModel(panelItem, ElevatorModels.MODEL_CALL_PANEL);
+        applyItemModel(panelItem, ElevatorModels.MODEL_CALL_PANEL);
         ItemStack[] panelRecipe = {
                 new ItemStack(Material.POLISHED_DEEPSLATE), new ItemStack(Material.GLASS_PANE), new ItemStack(Material.POLISHED_DEEPSLATE),
                 new ItemStack(Material.COPPER_INGOT), new ItemStack(Material.STONE_BUTTON), new ItemStack(Material.COPPER_INGOT),
@@ -114,7 +114,7 @@ public final class ElevatorSlimefunRegistry {
                 "",
                 "&e▸ 首次解鎖新主題消耗 1 個套件，解鎖後該電梯永久免費切換！"
         );
-        applyOptionalItemModel(kitItem, ElevatorModels.MODEL_CABIN_KIT);
+        applyItemModel(kitItem, ElevatorModels.MODEL_CABIN_KIT);
         ItemStack[] kitRecipe = {
                 new ItemStack(Material.DARK_OAK_PLANKS), new ItemStack(Material.GLASS), new ItemStack(Material.DARK_OAK_PLANKS),
                 new ItemStack(Material.COPPER_INGOT), new ItemStack(Material.IRON_INGOT), new ItemStack(Material.COPPER_INGOT),
@@ -133,7 +133,7 @@ public final class ElevatorSlimefunRegistry {
                 "&f▪ 再點擊樓層面板 &7→ 將該樓層綁定至已選電梯",
                 "&f▪ 點擊空氣 &7→ 清除目前選取狀態（雙端免潛行鍵操作）"
         );
-        applyOptionalItemModel(wrenchItem, ElevatorModels.MODEL_WRENCH);
+        applyItemModel(wrenchItem, ElevatorModels.MODEL_WRENCH);
         ItemStack[] wrenchRecipe = {
                 null, new ItemStack(Material.COPPER_INGOT), new ItemStack(Material.IRON_INGOT),
                 null, new ItemStack(Material.REDSTONE), new ItemStack(Material.COPPER_INGOT),
@@ -236,10 +236,7 @@ public final class ElevatorSlimefunRegistry {
         return isHoldingWrench(player) || isHoldingCabinKit(player);
     }
 
-    private void applyOptionalItemModel(ItemStack stack, String modelPath) {
-        if (!manager.isUse3dPackModels()) {
-            return;
-        }
+    private static void applyItemModel(ItemStack stack, String modelPath) {
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
             meta.setItemModel(new NamespacedKey("sfutilitybridge", modelPath));

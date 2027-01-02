@@ -62,7 +62,6 @@ public final class ElevatorCabinRenderer {
     private final NamespacedKey seatShaftKey;
     private final NamespacedKey anchorShaftKey;
 
-    private volatile boolean use3dPackModels = true;
     private final Map<UUID, ShaftVisual> visuals = new ConcurrentHashMap<>();
     private volatile @Nullable java.util.function.Consumer<UUID> onBeforeProgrammaticEject;
     private volatile @Nullable java.util.function.Consumer<UUID> onAfterProgrammaticEject;
@@ -77,14 +76,6 @@ public final class ElevatorCabinRenderer {
         this.entityTagKey = entityTagKey;
         this.seatShaftKey = seatShaftKey;
         this.anchorShaftKey = anchorShaftKey;
-    }
-
-    public void setUse3dPackModels(boolean enabled) {
-        this.use3dPackModels = enabled;
-    }
-
-    public boolean isUse3dPackModels() {
-        return use3dPackModels;
     }
 
     public void setProgrammaticEjectHooks(
@@ -155,6 +146,7 @@ public final class ElevatorCabinRenderer {
         final List<BlockDisplay> shellParts = new ArrayList<>();
         final List<BlockDisplay> guideRails = new ArrayList<>();
         @Nullable ItemDisplay modelDisplay;
+        @Nullable ItemDisplay pulleyBlockSkin;
         @Nullable ItemDisplay pulleyDrumModel;
         @Nullable BlockDisplay pulleyDrumFallback;
         @Nullable BlockDisplay cableDisplay;
@@ -163,6 +155,7 @@ public final class ElevatorCabinRenderer {
         @Nullable Interaction cabinAnchor;
         @Nullable DualDoorPair innerDoors;
         final Map<UUID, DualDoorPair> outerFloorDoors = new HashMap<>();
+        final Map<UUID, ItemDisplay> panelBlockSkins = new HashMap<>();
         final Map<UUID, TextDisplay> floorWallIndicators = new HashMap<>();
         final List<ArmorStand> seats = new ArrayList<>();
 
@@ -208,6 +201,8 @@ public final class ElevatorCabinRenderer {
             removeSeats();
             if (modelDisplay != null && modelDisplay.isValid()) modelDisplay.remove();
             modelDisplay = null;
+            if (pulleyBlockSkin != null && pulleyBlockSkin.isValid()) pulleyBlockSkin.remove();
+            pulleyBlockSkin = null;
             if (pulleyDrumModel != null && pulleyDrumModel.isValid()) pulleyDrumModel.remove();
             pulleyDrumModel = null;
             if (pulleyDrumFallback != null && pulleyDrumFallback.isValid()) pulleyDrumFallback.remove();
@@ -234,6 +229,10 @@ public final class ElevatorCabinRenderer {
                 dp.remove();
             }
             outerFloorDoors.clear();
+            for (ItemDisplay ps : panelBlockSkins.values()) {
+                if (ps != null && ps.isValid()) ps.remove();
+            }
+            panelBlockSkins.clear();
             for (TextDisplay td : floorWallIndicators.values()) {
                 if (td != null && td.isValid()) td.remove();
             }
@@ -498,10 +497,12 @@ public final class ElevatorCabinRenderer {
         float hw = w / 2.0f;
         float h = (float) size.cabinHeight();
 
-        // 1. Java 3D 單實體高精細轎廂（已載入 pack-v15 玩家顯示）
-        if (use3dPackModels) {
-            vis.modelDisplay = spawnCabinModelDisplay(world, cx, cabinY + h / 2.0, cz, doorFacing.yawDeg(), theme.modelPath(), size);
-        }
+        // 1. Java 3D 單實體高精細轎廂（已載入 pack-v15 玩家顯示，基岩與無包自動降級 BlockDisplay）
+        vis.modelDisplay = spawnCabinModelDisplay(world, cx, cabinY + h / 2.0, cz, doorFacing.yawDeg(), theme.modelPath(), size);
+
+        // 1B. 頂部捲揚機方塊 3D 貼皮外殼（對已載包 Java 玩家覆蓋立體捲揚機模型，基岩自然顯示底層方塊）
+        Location pulleySkinLoc = new Location(world, shaft.pulleyX() + 0.5, shaft.pulleyY() + 0.5, shaft.pulleyZ() + 0.5, 0f, 0f);
+        vis.pulleyBlockSkin = spawnRawModelDisplay(world, pulleySkinLoc, ElevatorModels.MODEL_PULLEY, 2.02f, 2.02f, 2.02f, 1.4f);
 
         // 2. 基岩／無包降級複合 BlockDisplay 外殼
         Material floorMat = resolveMaterial(theme.floorMaterialKey(), Material.DARK_OAK_PLANKS);
@@ -547,9 +548,7 @@ public final class ElevatorCabinRenderer {
         // 4. 頂部動態旋轉 3D 捲揚滾筒（掛於捲揚機下方，運行時即時正反轉！）
         Location drumLoc = new Location(world, cx, shaft.pulleyY() - 0.35, cz, 0f, 0f);
         float drumScale = (size == ShaftSize.COMPACT_2X2) ? 0.82f : 1.12f;
-        if (use3dPackModels) {
-            vis.pulleyDrumModel = spawnRawModelDisplay(world, drumLoc, ElevatorModels.MODEL_PULLEY_DRUM, drumScale, drumScale, drumScale, 1.4f);
-        }
+        vis.pulleyDrumModel = spawnRawModelDisplay(world, drumLoc, ElevatorModels.MODEL_PULLEY_DRUM, drumScale, drumScale, drumScale, 1.4f);
         float fbW = drumScale * 0.72f;
         float fbD = drumScale * 0.42f;
         vis.pulleyDrumFallback = world.spawn(drumLoc, BlockDisplay.class, d -> {
@@ -612,11 +611,23 @@ public final class ElevatorCabinRenderer {
             ia.getPersistentDataContainer().set(anchorShaftKey, PersistentDataType.STRING, shaftIdStr);
         });
 
-        // 10. 各樓層井道口同步 3D 帶窗外門＋各層壁面「發光數位樓層顯示器」
+        // 10. 各樓層井道口同步 3D 帶窗外門＋樓層面板 3D 立體貼皮＋壁面發光數位樓層顯示器
         for (ElevatorFloor floor : shaft.floors()) {
             Location floorAnchor = new Location(world, cx, floor.floorY(), cz, 0f, 0f);
             vis.outerFloorDoors.put(floor.floorId(),
                     spawnDualDoorPair(world, floorAnchor, theme, doorMat, floor.doorFacing()));
+
+            DoorFacing pf = floor.doorFacing();
+            Location panelSkinLoc = new Location(
+                    world,
+                    floor.panelX() + 0.5 + pf.dirX() * 0.34,
+                    floor.panelY() + 0.5,
+                    floor.panelZ() + 0.5 + pf.dirZ() * 0.34,
+                    pf.yawDeg(),
+                    0f
+            );
+            vis.panelBlockSkins.put(floor.floorId(),
+                    spawnRawModelDisplay(world, panelSkinLoc, ElevatorModels.MODEL_CALL_PANEL, 1.38f, 1.38f, 1.38f, 1.15f));
 
             Location wallLedLoc = new Location(world, floor.panelX() + 0.5, floor.panelY() + 1.12, floor.panelZ() + 0.5);
             vis.floorWallIndicators.put(floor.floorId(), spawnDigitalDisplay(world, wallLedLoc, 0.68f));
@@ -705,12 +716,8 @@ public final class ElevatorCabinRenderer {
     private DualDoorPair spawnDualDoorPair(
             World world, Location anchor, CabinTheme theme, Material fallbackMat, DoorFacing facing
     ) {
-        ItemDisplay mLeft = null;
-        ItemDisplay mRight = null;
-        if (use3dPackModels) {
-            mLeft = spawnRawModelDisplay(world, anchor, theme.doorModelPath(), 1f, 1f, 1f, 1.25f);
-            mRight = spawnRawModelDisplay(world, anchor, theme.doorModelPath(), 1f, 1f, 1f, 1.25f);
-        }
+        ItemDisplay mLeft = spawnRawModelDisplay(world, anchor, theme.doorModelPath(), 1f, 1f, 1f, 1.25f);
+        ItemDisplay mRight = spawnRawModelDisplay(world, anchor, theme.doorModelPath(), 1f, 1f, 1f, 1.25f);
         BlockDisplay fbLeft = spawnFallbackDoorLeaf(world, anchor, fallbackMat);
         BlockDisplay fbRight = spawnFallbackDoorLeaf(world, anchor, fallbackMat);
         return new DualDoorPair(mLeft, mRight, fbLeft, fbRight, facing);
@@ -1073,6 +1080,10 @@ public final class ElevatorCabinRenderer {
         boolean use3d = shouldUse3dModel(player) && vis.modelDisplay != null && vis.modelDisplay.isValid();
         if (use3d) {
             player.showEntity(plugin, vis.modelDisplay);
+            if (vis.pulleyBlockSkin != null && vis.pulleyBlockSkin.isValid()) player.showEntity(plugin, vis.pulleyBlockSkin);
+            for (ItemDisplay ps : vis.panelBlockSkins.values()) {
+                if (ps != null && ps.isValid()) player.showEntity(plugin, ps);
+            }
             if (vis.pulleyDrumModel != null && vis.pulleyDrumModel.isValid()) player.showEntity(plugin, vis.pulleyDrumModel);
             if (vis.pulleyDrumFallback != null && vis.pulleyDrumFallback.isValid()) player.hideEntity(plugin, vis.pulleyDrumFallback);
             for (BlockDisplay bd : vis.shellParts) {
@@ -1084,6 +1095,10 @@ public final class ElevatorCabinRenderer {
             }
         } else {
             if (vis.modelDisplay != null && vis.modelDisplay.isValid()) player.hideEntity(plugin, vis.modelDisplay);
+            if (vis.pulleyBlockSkin != null && vis.pulleyBlockSkin.isValid()) player.hideEntity(plugin, vis.pulleyBlockSkin);
+            for (ItemDisplay ps : vis.panelBlockSkins.values()) {
+                if (ps != null && ps.isValid()) player.hideEntity(plugin, ps);
+            }
             if (vis.pulleyDrumModel != null && vis.pulleyDrumModel.isValid()) player.hideEntity(plugin, vis.pulleyDrumModel);
             if (vis.pulleyDrumFallback != null && vis.pulleyDrumFallback.isValid()) player.showEntity(plugin, vis.pulleyDrumFallback);
             for (BlockDisplay bd : vis.shellParts) {
@@ -1112,7 +1127,7 @@ public final class ElevatorCabinRenderer {
     }
 
     private boolean shouldUse3dModel(Player player) {
-        if (!use3dPackModels || player == null || InputValidator.isBedrockPlayer(player)) {
+        if (player == null || InputValidator.isBedrockPlayer(player)) {
             return false;
         }
         ResourcePackManager rpm = plugin.getResourcePackManager();
