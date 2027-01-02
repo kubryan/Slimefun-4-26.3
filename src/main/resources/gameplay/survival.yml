@@ -362,3 +362,21 @@ ladder-qol:
   extend-downward: true
   # 單次向下延伸最大深度（格，上限 64）
   max-extend-depth: 32
+
+# 混凝土粉末「裝滿水煉藥鍋整組硬化」（僅限丟入裝滿水的煉藥鍋觸發，不攔截右鍵操作）
+bulk-concrete:
+  enabled: true
+  # 掉落物進入滿水煉藥鍋後轉化延遲（ticks，預設 10 = 0.5 秒）
+  drop-convert-delay-ticks: 10
+  # 每次整組轉化是否消耗 1 格煉藥鍋水位（預設 false 不消耗）
+  consume-water-level: false
+
+# 附魔台「青金石常駐留存」（關閉介面時保留槽位 1 的青金石，槽位 0 裝備／書本照原版退回）
+enchanting-lapis:
+  enabled: true
+  # 單座附魔台最多留存青金石數量（1..64）
+  max-stored-lapis: 64
+  # 領地內當附魔台已有留存青金石時，是否檢查訪客 CONTAINER 容器權限
+  check-land-container-permission: true
+  # 附魔台遭破壞或炸毀時是否自然掉落留存青金石
+  drop-on-break: true

@@ -209,6 +209,8 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     com.kubryan.sfutilitybridge.chest.PassThroughLabelManager passThroughLabelManager;
     com.kubryan.sfutilitybridge.slotlock.SlotLockManager slotLockManager;
     com.kubryan.sfutilitybridge.ladder.LadderQolManager ladderQolManager;
+    com.kubryan.sfutilitybridge.concrete.BulkConcreteManager bulkConcreteManager;
+    com.kubryan.sfutilitybridge.enchanting.PersistentEnchantingManager persistentEnchantingManager;
     ToolTransformGuardManager toolTransformGuardManager;
     ShulkerOpenInHandManager shulkerOpenInHandManager;
     DecorToolManager decorToolManager;
@@ -365,6 +367,8 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public com.kubryan.sfutilitybridge.chest.PassThroughLabelManager getPassThroughLabelManager() { return passThroughLabelManager; }
     public com.kubryan.sfutilitybridge.slotlock.SlotLockManager getSlotLockManager() { return slotLockManager; }
     public com.kubryan.sfutilitybridge.ladder.LadderQolManager getLadderQolManager() { return ladderQolManager; }
+    public com.kubryan.sfutilitybridge.concrete.BulkConcreteManager getBulkConcreteManager() { return bulkConcreteManager; }
+    public com.kubryan.sfutilitybridge.enchanting.PersistentEnchantingManager getPersistentEnchantingManager() { return persistentEnchantingManager; }
     public ToolTransformGuardManager getToolTransformGuardManager() { return toolTransformGuardManager; }
     public ShulkerOpenInHandManager getShulkerOpenInHandManager() { return shulkerOpenInHandManager; }
     public DecorToolManager getDecorToolManager() { return decorToolManager; }

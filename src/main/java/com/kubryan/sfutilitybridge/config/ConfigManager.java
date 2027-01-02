@@ -95,7 +95,8 @@ public final class ConfigManager {
                 "special-naming", "copper-oxidation", "beehive-info",
                 "auto-best-tool", "nether-roof-pass", "phantom-control",
                 "anvil-penalty", "chat-showcase", "decor-editor",
-                "pose", "mcmmo-bridge", "xp-orb", "slot-lock", "ladder-qol"
+                "pose", "mcmmo-bridge", "xp-orb", "slot-lock", "ladder-qol",
+                "bulk-concrete", "enchanting-lapis"
         ));
         MODULE_SECTIONS.put(STORAGE_PATH, List.of(
                 "storage-network", "chunk-loader", "flux-energy", "soul-inscription", "chunk-destroyer"

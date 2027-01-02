@@ -32,7 +32,8 @@ public enum PreferenceKey {
     VISUAL_CONVEYOR("visual_conveyor", "視覺輸送帶動畫", "顯示或隱藏所有 3D 視覺輸送帶實體（/conveyor toggle）", Material.POLISHED_DEEPSLATE_SLAB),
     LIVING_ATLAS_CONTRIBUTE("living_atlas_contribute", "公開拓荒統計貢獻", "允許將你的匿名 64×64 格足跡與手動建築量彙入伺服器活體拓荒圖誌", Material.FILLED_MAP),
     PASS_THROUGH_LABELS("pass_through_labels", "穿透標籤開箱", "右鍵貼在箱子上的告示牌或展示框直接開啟後方容器（蹲下右鍵可照常編輯）", Material.OAK_SIGN),
-    LADDER_FAST_CLIMB("ladder_fast_climb", "梯子速滑與速爬", "爬梯看下方快速滑落、看上方輕量加速，並支援手持梯子向下延伸鋪設", Material.LADDER);
+    LADDER_FAST_CLIMB("ladder_fast_climb", "梯子速滑與速爬", "爬梯看下方快速滑落、看上方輕量加速，並支援手持梯子向下延伸鋪設", Material.LADDER),
+    BULK_CONCRETE("bulk_concrete", "煉藥鍋混凝土硬化", "將混凝土粉末丟入裝滿水的煉藥鍋後自動整組硬化為混凝土", Material.LIGHT_BLUE_CONCRETE);
 
     private final String id;
     private final String displayName;
@@ -75,6 +76,7 @@ public enum PreferenceKey {
             case LIVING_ATLAS_CONTRIBUTE -> plugin.getLivingAtlasManager() != null && plugin.getLivingAtlasManager().isFeatureEnabled();
             case PASS_THROUGH_LABELS -> plugin.getPassThroughLabelManager() != null && plugin.getPassThroughLabelManager().isFeatureEnabled();
             case LADDER_FAST_CLIMB -> plugin.getLadderQolManager() != null && plugin.getLadderQolManager().isFeatureEnabled();
+            case BULK_CONCRETE -> plugin.getBulkConcreteManager() != null && plugin.getBulkConcreteManager().isFeatureEnabled();
         };
     }
 
@@ -104,6 +106,7 @@ public enum PreferenceKey {
             case LIVING_ATLAS_CONTRIBUTE -> plugin.getLivingAtlasManager() == null || plugin.getLivingAtlasManager().isContributeEnabledFor(player);
             case PASS_THROUGH_LABELS -> plugin.getPassThroughLabelManager() != null && plugin.getPassThroughLabelManager().isEnabledFor(player);
             case LADDER_FAST_CLIMB -> plugin.getLadderQolManager() != null && plugin.getLadderQolManager().isEnabledFor(player);
+            case BULK_CONCRETE -> plugin.getBulkConcreteManager() != null && plugin.getBulkConcreteManager().isEnabledFor(player);
         };
     }
 
@@ -140,6 +143,7 @@ public enum PreferenceKey {
             case LIVING_ATLAS_CONTRIBUTE -> plugin.getLivingAtlasManager().toggleContribute(player);
             case PASS_THROUGH_LABELS -> plugin.getPassThroughLabelManager().toggle(player);
             case LADDER_FAST_CLIMB -> plugin.getLadderQolManager().toggle(player);
+            case BULK_CONCRETE -> plugin.getBulkConcreteManager().toggle(player);
         }
     }
 

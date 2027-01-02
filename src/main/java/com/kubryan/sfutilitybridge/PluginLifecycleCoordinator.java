@@ -55,6 +55,8 @@ import com.kubryan.sfutilitybridge.atlas.AtlasCommand;
 import com.kubryan.sfutilitybridge.atlas.LivingAtlasManager;
 import com.kubryan.sfutilitybridge.chest.BlockedChestOpenManager;
 import com.kubryan.sfutilitybridge.chest.PassThroughLabelManager;
+import com.kubryan.sfutilitybridge.concrete.BulkConcreteManager;
+import com.kubryan.sfutilitybridge.enchanting.PersistentEnchantingManager;
 import com.kubryan.sfutilitybridge.ladder.LadderQolManager;
 import com.kubryan.sfutilitybridge.slotlock.SlotLockCommand;
 import com.kubryan.sfutilitybridge.slotlock.SlotLockManager;
@@ -365,6 +367,11 @@ final class PluginLifecycleCoordinator {
         plugin.moduleRegistry.register(plugin.slotLockManager);
         plugin.ladderQolManager = new LadderQolManager(plugin);
         plugin.moduleRegistry.register(plugin.ladderQolManager);
+        plugin.bulkConcreteManager = new BulkConcreteManager(plugin);
+        plugin.moduleRegistry.register(plugin.bulkConcreteManager);
+        plugin.persistentEnchantingManager = new PersistentEnchantingManager(plugin);
+        plugin.persistentEnchantingManager.initializeDatabase();
+        plugin.moduleRegistry.register(plugin.persistentEnchantingManager);
         plugin.toolTransformGuardManager = new ToolTransformGuardManager(plugin);
         plugin.moduleRegistry.register(plugin.toolTransformGuardManager);
         plugin.shulkerOpenInHandManager = new ShulkerOpenInHandManager(plugin);
@@ -515,6 +522,12 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.ladderQolManager != null) {
             pm.registerEvents(plugin.ladderQolManager, plugin);
+        }
+        if (plugin.bulkConcreteManager != null) {
+            pm.registerEvents(plugin.bulkConcreteManager, plugin);
+        }
+        if (plugin.persistentEnchantingManager != null) {
+            pm.registerEvents(plugin.persistentEnchantingManager, plugin);
         }
         if (plugin.toolTransformGuardManager != null) {
             pm.registerEvents(plugin.toolTransformGuardManager, plugin);
@@ -871,6 +884,9 @@ final class PluginLifecycleCoordinator {
         if (plugin.livingAtlasManager != null) {
             plugin.livingAtlasManager.start();
         }
+        if (plugin.bulkConcreteManager != null) {
+            plugin.bulkConcreteManager.start();
+        }
     }
 
     /**
@@ -1056,6 +1072,8 @@ final class PluginLifecycleCoordinator {
         if (plugin.passThroughLabelManager != null) plugin.passThroughLabelManager.reload();
         if (plugin.slotLockManager != null) plugin.slotLockManager.reload();
         if (plugin.ladderQolManager != null) plugin.ladderQolManager.reload();
+        if (plugin.bulkConcreteManager != null) plugin.bulkConcreteManager.reload();
+        if (plugin.persistentEnchantingManager != null) plugin.persistentEnchantingManager.reload();
         if (plugin.toolTransformGuardManager != null) plugin.toolTransformGuardManager.reload();
         if (plugin.shulkerOpenInHandManager != null) plugin.shulkerOpenInHandManager.reload();
         if (plugin.decorToolManager != null) plugin.decorToolManager.reload();
@@ -1285,6 +1303,12 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.persistentWorkbenchManager != null) {
             runShutdownSafely("PersistentWorkbenchManager", plugin.persistentWorkbenchManager::shutdown);
+        }
+        if (plugin.persistentEnchantingManager != null) {
+            runShutdownSafely("PersistentEnchantingManager", plugin.persistentEnchantingManager::shutdown);
+        }
+        if (plugin.bulkConcreteManager != null) {
+            runShutdownSafely("BulkConcreteManager", plugin.bulkConcreteManager::shutdown);
         }
         if (plugin.accurateBlockPlacementManager != null) {
             runShutdownSafely("AccurateBlockPlacementManager", plugin.accurateBlockPlacementManager::shutdown);

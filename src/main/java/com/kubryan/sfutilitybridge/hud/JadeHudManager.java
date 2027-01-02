@@ -655,6 +655,23 @@ public class JadeHudManager implements Listener {
                 progress = Math.clamp(wb.occupiedSlots() / 9.0f, 0.0f, 1.0f);
             }
         }
+        // 0b. 附魔台青金石留存摘要
+        else if (type == Material.ENCHANTING_TABLE && plugin.getPersistentEnchantingManager() != null) {
+            var enc = plugin.getPersistentEnchantingManager().inspectTable(block);
+            if (enc != null) {
+                if (enc.activeUserName() != null) {
+                    title = title.append(BaseMenu.colorizeItemText(
+                            " &8| &e使用中: &b" + enc.activeUserName()
+                                    + " &8| &9青金石 &f" + enc.lapisAmount() + "&7/" + enc.maxLapis()));
+                    color = BossBar.Color.YELLOW;
+                } else {
+                    title = title.append(BaseMenu.colorizeItemText(
+                            " &8| &9留存青金石: &f" + enc.lapisAmount() + "&7/" + enc.maxLapis()));
+                    color = BossBar.Color.BLUE;
+                }
+                progress = Math.clamp(enc.lapisAmount() / (float) Math.max(1, enc.maxLapis()), 0.0f, 1.0f);
+            }
+        }
         // 1. 農作物與可成長方塊進度
         else if (data instanceof Ageable ageable && isGrowableCrop(type)) {
             int age = ageable.getAge();

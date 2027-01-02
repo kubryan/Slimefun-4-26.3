@@ -1,6 +1,6 @@
 # SFUtilityBridge — PROJECT_STATUS.md
 
-> 最後更新：**2027-01-02**｜全專案共 **94 個 Java 套件**、`119` 支 `*Test.java`（462 項 JUnit 5 純邏輯 + 記憶體 SQLite 測試）。  
+> 最後更新：**2027-01-02**｜全專案共 **96 個 Java 套件**、`121` 支 `*Test.java`（470 項 JUnit 5 純邏輯 + 記憶體 SQLite 測試）。  
 > 常駐規則見 [AGENTS.md](./AGENTS.md)。本檔**不常駐載入**，採「**每個模組獨立一條、原地更新**」原則，只記錄經程式碼／設定確認的注意事項，不堆疊流水帳（完整歷史請查 `git log`）。
 
 ---
@@ -49,7 +49,7 @@
 - **`module/`** — `BridgeModule` 與 `ModuleRegistry` 分模組熱重載框架（1 測試）
   - 新支援 `/sfbridge reload <模組>` 的子系統請掛入 `PluginLifecycleCoordinator` 的註冊表。
 - **`preferences/`** — 個人功能總控面板與 DB 持久化（`PlayerPreferencesManager`、`PreferencesRepository`）
-  - 首次開啟會自動同步既有 PDC 個人設定（無痛遷移不重置）；同一 `prefs_data` 欄位同時承載布林開關（含 `PASS_THROUGH_LABELS`、`LADDER_FAST_CLIMB`）與輕量整數偏好（如 `slot_lock_mask`，免新資料表）；同時維護 Java 選單與基岩表單（皆附 `/sl` 鎖格快捷入口）。
+  - 首次開啟會自動同步既有 PDC 個人設定（無痛遷移不重置）；同一 `prefs_data` 欄位同時承載布林開關（含 `PASS_THROUGH_LABELS`、`LADDER_FAST_CLIMB`、`BULK_CONCRETE`）與輕量整數偏好（如 `slot_lock_mask`，免新資料表）；同時維護 Java 選單與基岩表單（皆附 `/sl` 鎖格快捷入口）。
 - **`provider/`** — `Essentials`／`LuckPerms`／`NoOp` 服務實作與降級層（1 測試）
   - 缺軟依賴時自動切到 `NoOp*Service`，不可假設 provider 必為非 null 或已安裝。
 - **`quiz/`** — 全服彈藥教冊快問快答搶答（`content/quiz.yml`）
@@ -102,7 +102,7 @@
 
 ---
 
-## 3. 生存便利、世界互動與裝飾（31 模組）
+## 3. 生存便利、世界互動與裝飾（33 模組）
 
 - **`alchemy/`** — 靈魂火焰世界內轉化（`gameplay/survival.yml` `soul-fire-alchemy`；1 測試）
   - 留意 `SOUL_SAND` 碰撞箱高度 `0.875`，偵測上方 `SOUL_FIRE` 不可只寫死整格 `dy = +1` 偏移。
@@ -117,6 +117,8 @@
   - **穿透標籤開箱**：未蹲下右鍵貼在原版容器上的牆面告示牌或展示框／螢光展示框，直接委託 `BlockedChestOpenManager#openVanillaContainer` 開啟後方容器（並於 `LandInteractProtectionListener` 放行僅具 `CONTAINER` 權限之訪客穿透）；蹲下右鍵保留編輯／上蠟／旋轉，空展示框手持物品不攔截，自動避讓快捷路牌與裝飾工具。
 - **`chop/`** — 連鎖砍樹（`gameplay/survival.yml` `tree-chop`）
   - 與 `mining/SlimefunToolCompatPolicy` 共用邏輯，自動避開 `SlimyTreeTaps` 樹液龍頭與擴充神斧；完成後銜接 `leafdecay/`。
+- **`concrete/`** — 混凝土粉末「裝滿水煉藥鍋整組硬化」（`gameplay/survival.yml` `bulk-concrete`，預設啟用；1 測試）
+  - 僅保留「丟入裝滿水之煉藥鍋（`WATER_CAULDRON` 滿水位）」觸發整組原地硬化（不攔截右鍵煉藥鍋），同時支援玩家丟棄與漏斗／投擲器投入，透過近期掉落追蹤表批次掃描（預設延遲 10 ticks）、排除 Slimefun 與自訂 Meta 物品，並提供 `PreferenceKey.BULK_CONCRETE` 個人開關；預設不消耗水位且免領地權限（設 `consume-water-level: true` 時檢查領地 `USE`）。
 - **`copper/`** — 原版斧頭蹲下調整未上蠟銅塊氧化階級（`gameplay/survival.yml` `copper-oxidation`）
   - 已上蠟銅方塊受保護不可改；耗耐久需遵守耐久附魔與剩 1 耐久防爆。
 - **`decor/`** — 盔甲座／展示框編輯器、畫作切換器、裝飾調整工具與玻璃展示封裝 `/encase`（`gameplay/decor-and-building.yml`；3 測試）
@@ -125,6 +127,8 @@
   - 僅針對木門（含緋紅／扭曲木門），排除鐵門／銅門／柵欄門／活板門；蹲下右鍵改單開。
 - **`durability/`** — 工具耐久防爆與頭飾防誤戴（`gameplay/survival.yml`；1 測試）
   - `DurabilityGuardManager` **必須維持 `EventPriority.LOWEST`**，搶在 Slimefun4／擴充工具監聽器之前攔截（多格爆發鎬按 27 點安全門檻保護）。
+- **`enchanting/`** — 附魔台「青金石常駐留存」（`gameplay/survival.yml` `enchanting-lapis`，預設啟用；1 測試）
+  - 對齊 `workbench/` Checkout 單一所有權架構，僅持久化槽位 1 的純原版青金石（1..64，槽位 0 裝備／書本照原版退回）；使用 DB 遷移 `persistent_enchanting` v1（`<prefix>persistent_enchanting_tables`）與原子 YAML 降級（`persistent-enchanting-data.yml`）；同一附魔台僅限單人開啟（第二人提示使用中並阻擋）、領地內有留存青金石時強制檢查 `CONTAINER` 權限、破壞／爆炸自動掉落、關服／重載先結算落盤，並整合 Jade HUD 顯示青金石留存與使用中狀態。
 - **`filter/`** — 隨身雜物過濾器（`gameplay/survival.yml` `trash-filter`）
   - 鍵值標準為 `sf:<ID>` 或 `vanilla:<MATERIAL>`；保守過濾，避免誤刪背包／界伏盒／終端等重要物。
 - **`furniture/`** — 傢俱裝潢系統 `/furniture`、木工工作台與 23 款五主題精選套組（`gameplay/furniture.yml`，預設啟用；9 測試）
@@ -235,11 +239,11 @@
 
 ## 5. 近期已完成里程碑（維持最近 5 筆）
 
+- **生存 QoL 雙件組：煉藥鍋丟入硬化混凝土與附魔台青金石常駐留存（`concrete/`、`enchanting/`）**（`2027-01-02`）：實作 `BulkConcreteManager`（依玩家拍板僅保留丟入滿水煉藥鍋觸發整組原地硬化、不攔截右鍵；支援玩家與漏斗／投擲器投入、低頻掉落追蹤批次掃描、排除 Slimefun／自訂 Meta 與 `PreferenceKey.BULK_CONCRETE` 開關）與 `PersistentEnchantingManager`＋`PersistentEnchantingRepository`（對齊 `workbench/` Checkout 零複製鎖、單人獨占、DB 遷移 `persistent_enchanting` v1＋原子 YAML 降級、領地 `CONTAINER` 保護、破壞掉落與 Jade HUD 留存數顯示）；全專案 470 項單元測試（含記憶體 SQLite CRUD 測試）通過並標記規格書 `✅ 已實作`。
 - **生存 QoL 三件組：穿透標籤開箱、快捷欄防誤丟鎖定與梯子體驗升級（`chest/`、`slotlock/`、`ladder/`）**（`2027-01-02`）：擴充 `PreferencesRepository`／`PlayerPreferencesManager` 支援同欄位整數偏好（`slot_lock_mask`，零新資料表）並為 `BlockedChestOpenManager` 新增通用原版容器安全開啟 API；實作 `PassThroughLabelManager`（牆面告示牌／展示框未蹲下穿透開箱＋領地 `CONTAINER` 放行＋避讓路牌／裝飾工具／空框置入）、`SlotLockManager`＋`SlotLockMenu`＋`SlotLockCommand`（`/lockslot`、`/sl`）＋`BedrockSlotLockForms`（自身背包僅防丟棄、開外部容器嚴格鎖死，雙端個人設定入口）與 `LadderQolManager`（快速滑落清摔傷、輕量加速上爬與最深 32 格含水向下延伸）；全專案 462 項單元測試通過並標記規格書 `✅ 已實作`。
 - **平滑實體電梯系統全套實作與精雕 3D 資源包 `pack-v15`（`elevator/`）**（`2027-01-02`）：完成 `elevator/` 全三階段＋高精緻視覺體驗升級（S-curve 運動與井道校驗、SQLite/MySQL 版本化遷移＋YAML 降級、3 款 50～62 元素 3D 主題轎廂＋對應風格 3D 帶窗雙開滑門適配 `3×3`/`2×2`＋頂部動態旋轉 3D 捲揚滾筒＋井道導軌＋各層壁掛數位樓層螢幕＋門楣狀態燈＋過層跳數微音＋主題粒子／超頻電弧＋抵達儀式感、`MusicModule` 優先級 `290`、4 件套與研究 `#850029`、雙端 UI 與主選單掛入）；發佈 `pack-v15`（173 張貼圖／120 項 Geyser 映射）與同步 `web/` 圖鑑 264 項（448 項單元測試與 Vite 建置全過；規格書已標記 `✅ 已實作`）。
 - **空中纜車全套 3D 建模、材質包與雙端分流渲染（`pack-v12`）**（`2027-01-02`）：新增 `resourcepack/tools/build_cableway_assets.py` 產出 4 套主題客運車廂（經典原木雪山／全景玻璃膠囊／科技磁浮飛梭／櫻花和風觀光轎）與空車／滿載貨運吊籃之 3D JSON 模型、64×64 專屬圖集、Blockbench `.bbmodel` 原始檔及 7 件套 Slimefun 物品貼圖／3D 模型；升級 `CablewayGondolaRenderer`、`CablewayManager` 與 `ResourcePackManager` 依材質包載入狀態動態切換 Java 單實體 3D 建模／基岩與無包 `BlockDisplay` 降級，同步補齊 Geyser v2 映射（115 項）並發佈 `pack-v12`（`CablewayLogicTest` 全過）。
 - **伺服器活體拓荒圖誌與 Dynmap 級高清實景熱力地圖（Living Atlas）**（`2027-01-02`）：實作 `atlas/` 完整後端與 1px=1格 `256×256` 高清 PNG 實景圖磚引擎（`AtlasBlockPalette` 生態域草木染色／水深漸層／西北光照坡度陰影／地獄切片、`LivingAtlasTileStore` 背景非同步渲染、`/sfbridge atlas render` 不生新地形補掃、開服 6 秒自動首推、GitHub `atlas-data` 單筆原子 Commit 推送快照與變動圖磚、DB 遷移 `atlas` v1+v2 點對點移動廊道與 12 週時間軸、雙端 `/atlas` 與隱私開關），並全面升級 `web/#atlas` 為 `imageSmoothingEnabled=false` 銳利像素古地圖、移除模糊光暈改清晰分級格框與點對點路徑線（`LivingAtlasLogicTest` 10/10 全過，Vite 正式建置通過）。
-- **被擋箱子照常開啟模組（`chest/`）**（`2027-01-02`）：新增 `BlockedChestOpenManager`（`gameplay/decor-and-building.yml` `blocked-chest-open.enabled`，已掛入 `ModuleRegistry` 支援熱重載），解除上方完整方塊與坐貓阻擋，涵蓋普通箱、陷阱箱、全 8 種銅箱（含大箱）、終界箱與 6 朝向受阻的 17 色界伏盒；保留蹲下手持物品貼箱放置、排除 Slimefun 方塊與旁觀者／靈魂出竅、大箱雙半領地 `CONTAINER` 與 `Lockable` 驗證，並為終界箱補齊引用計數 `Lidded` 開關蓋動畫與音效（`BlockedChestOpenLogicTest` 6/6 全過）。
 
 ## 6. 待確認／設計中文件
 
