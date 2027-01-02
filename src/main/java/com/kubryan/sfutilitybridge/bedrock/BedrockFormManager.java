@@ -113,6 +113,10 @@ public class BedrockFormManager {
         return mainForms.openHonorLeaderboardForm(player, category);
     }
 
+    public boolean openLivingAtlasForm(Player player) {
+        return mainForms.openLivingAtlasForm(player);
+    }
+
     public boolean openCategoryForm(Player player, MainMenu.Category category) {
         return mainForms.openCategoryForm(player, category);
     }

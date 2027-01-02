@@ -5,6 +5,7 @@ import { createItemsView, renderItemDetailContent } from './views/itemsView.js';
 import { createPlannerView } from './views/plannerView.js';
 import { createFishingView, renderTextureDetailContent } from './views/fishingView.js';
 import { createStructuresView } from './views/structuresView.js';
+import { createAtlasView } from './views/atlasView.js';
 
 const engine = new RecipePlannerEngine(catalog);
 
@@ -95,6 +96,10 @@ const VIEW_META = {
     heading: '結構藍圖與野外遺跡',
     subtitle: `收錄 ${catalog.stats.structures} 座結構：涵蓋大型模塊化機器、風車與水車、區塊破壞器、Slimefun4 基礎多方塊與野外遺跡。`,
   },
+  atlas: {
+    heading: '伺服器活體拓荒圖誌（Living Atlas）',
+    subtitle: '以 64×64 粗格網去識別化呈現全服生態域探索進度、12 週建築施工熱度、交通廊道與開放領地造訪誌，守護私人倉庫隱私。',
+  },
 };
 
 const navTabs = [...document.querySelectorAll('.nav-tab')];
@@ -103,12 +108,13 @@ const panels = {
   planner: document.getElementById('view-planner'),
   fishing: document.getElementById('view-fishing'),
   structures: document.getElementById('view-structures'),
+  atlas: document.getElementById('view-atlas'),
 };
 const headingEl = document.getElementById('page-heading');
 const subtitleEl = document.getElementById('page-subtitle');
 
 let activeView = 'items';
-let itemsCtrl, plannerCtrl, fishingCtrl, structuresCtrl;
+let itemsCtrl, plannerCtrl, fishingCtrl, structuresCtrl, atlasCtrl;
 
 function switchView(viewName, updateHash = true) {
   if (!panels[viewName]) viewName = 'items';
@@ -124,6 +130,10 @@ function switchView(viewName, updateHash = true) {
 
   headingEl.textContent = VIEW_META[viewName].heading;
   subtitleEl.textContent = VIEW_META[viewName].subtitle;
+
+  if (viewName === 'atlas' && atlasCtrl) {
+    atlasCtrl.onActivated();
+  }
 
   if (updateHash) {
     history.replaceState(null, '', `#${viewName}`);
@@ -193,6 +203,7 @@ itemsCtrl = createItemsView(panels.items, sharedCtx);
 plannerCtrl = createPlannerView(panels.planner, sharedCtx);
 fishingCtrl = createFishingView(panels.fishing, sharedCtx);
 structuresCtrl = createStructuresView(panels.structures, sharedCtx);
+atlasCtrl = createAtlasView(panels.atlas, sharedCtx);
 
 // Navigation clicks & keyboard arrow support for tablist
 navTabs.forEach((tab, idx) => {
@@ -236,6 +247,11 @@ async function applyHashRoute() {
 
   if (view === 'planner' && params.get('item')) {
     plannerCtrl.selectTarget(params.get('item'), Number(params.get('qty')) || 1);
+  }
+  if (view === 'atlas' && params.get('url')) {
+    switchView('atlas', false);
+    atlasCtrl.onActivated(params.get('url'));
+    return;
   }
   switchView(panels[view] ? view : 'items', false);
 }

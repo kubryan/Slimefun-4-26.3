@@ -375,9 +375,10 @@ final class MainMenuCategoryRenderer {
         registerFishingCodexButton(22);
         registerGourmetCodexButton(24);
 
-        // 下排（技能與榮譽排行，2 顆內縮置中：39 / 41）
-        registerMcMmoButton(39);
-        registerHonorLeaderboardButton(41);
+        // 下排（技能、榮譽排行與活體拓荒圖誌，3 顆對稱置中：38 / 40 / 42）
+        registerMcMmoButton(38);
+        registerHonorLeaderboardButton(40);
+        registerLivingAtlasButton(42);
     }
 
     private void registerFurnitureCatalogButton(int slot) {
@@ -418,6 +419,29 @@ final class MainMenuCategoryRenderer {
                         "&e▸ 點擊開啟榮譽排行榜"
                 ),
                 true
+        );
+    }
+
+    private void registerLivingAtlasButton(int slot) {
+        var atlas = plugin.getLivingAtlasManager();
+        boolean on = atlas != null && atlas.isFeatureEnabled();
+        double overworldPct = on ? atlas.getOverworldCoveragePercent() : 0.0;
+        boolean contrib = on && atlas.isContributeEnabledFor(viewer);
+        placeCustomIcon(
+                slot,
+                "living-atlas",
+                Material.FILLED_MAP,
+                "&6&l活體拓荒圖誌 &7(/atlas)",
+                List.of(
+                        "&7網頁古地圖即時呈現全服拓荒史與熱力分布：",
+                        "&8• &a生態域探索進度 &8| &e12 週建築施工熱度",
+                        "&8• &b纜車／地標／移動廊道 &8| &6開放領地造訪人次",
+                        "&7主世界生態域完成度：&e" + overworldPct + "%",
+                        "&7個人匿名貢獻：" + (contrib ? "&a✔ 開啟" : "&c✘ 關閉") + " &8（64×64 粗格網防洩漏）",
+                        "",
+                        on ? "&e▸ 點擊於聊天室取得網頁互動地圖連結" : "&c目前尚未啟用（gameplay/living-atlas.yml）"
+                ),
+                on
         );
     }
 

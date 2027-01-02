@@ -290,6 +290,9 @@ public final class PortalTeleportService {
                 cooldownTracker.recordTeleportArrival(pid, freshDest.id(), System.currentTimeMillis(), module.getConfig().getCooldownSeconds());
 
                 player.teleport(safeExit);
+                if (plugin.getLivingAtlasManager() != null) {
+                    plugin.getLivingAtlasManager().recordPortalUse(freq, source, player);
+                }
                 destWorld.spawnParticle(Particle.DUST, safeExit.clone().add(0, 1, 0), 20, 0.35, 0.6, 0.35, 0.0, dust);
                 destWorld.playSound(safeExit, Sound.BLOCK_BEACON_ACTIVATE, 0.55f, 1.6f);
                 player.sendActionBar(BaseMenu.colorizeItemText("&b✦ 已傳送至頻率「&f" + freq.name() + "&b」"));

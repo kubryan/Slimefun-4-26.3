@@ -60,6 +60,7 @@ public final class ConfigManager {
     public static final String MODULAR_MACHINERY_PATH = "gameplay/modular-machinery.yml";
     public static final String FURNITURE_PATH = "gameplay/furniture.yml";
     public static final String VISUAL_CONVEYOR_PATH = "gameplay/visual-conveyor.yml";
+    public static final String LIVING_ATLAS_PATH = "gameplay/living-atlas.yml";
 
     /** 舊版根目錄檔案 -> 新版分類子路徑 */
     private static final Map<String, String> LEGACY_FILE_MOVES = new LinkedHashMap<>();
@@ -121,6 +122,7 @@ public final class ConfigManager {
         MODULE_SECTIONS.put(MODULAR_MACHINERY_PATH, List.of("modular-machinery"));
         MODULE_SECTIONS.put(FURNITURE_PATH, List.of("furniture"));
         MODULE_SECTIONS.put(VISUAL_CONVEYOR_PATH, List.of("visual-conveyor"));
+        MODULE_SECTIONS.put(LIVING_ATLAS_PATH, List.of("living-atlas"));
     }
 
     private final SFUtilityBridge plugin;

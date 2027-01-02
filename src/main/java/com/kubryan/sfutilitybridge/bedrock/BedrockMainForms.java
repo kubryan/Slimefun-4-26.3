@@ -588,6 +588,16 @@ final class BedrockMainForms {
                     support.playClickSound(player);
                     openHonorLeaderboardForm(player, null);
                 });
+
+                var atlasMgr = plugin.getLivingAtlasManager();
+                if (atlasMgr != null && atlasMgr.isFeatureEnabled()) {
+                    double pct = atlasMgr.getOverworldCoveragePercent();
+                    buttons.add("§6§l[圖誌] 活體拓荒圖誌 (/atlas) §7(" + pct + "%)§r\n§8查看全服生態域探索覆蓋、交通廊道、開放領地與 12 週熱力地圖");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        openLivingAtlasForm(player);
+                    });
+                }
             }
             case SETTINGS -> {
                 var prefsMgr = plugin.getPlayerPreferencesManager();
@@ -1616,6 +1626,54 @@ final class BedrockMainForms {
                     support.playClickSound(player);
                     if (idx >= 0 && idx < categories.length) {
                         openHonorLeaderboardForm(player, categories[idx]);
+                    } else {
+                        openCategoryForm(player, MainMenu.Category.COLLECTION);
+                    }
+                },
+                () -> openCategoryForm(player, MainMenu.Category.COLLECTION)
+        );
+    }
+
+    public boolean openLivingAtlasForm(Player player) {
+        if (!support.isAvailableFor(player)) {
+            return false;
+        }
+        var atlas = plugin.getLivingAtlasManager();
+        if (atlas == null || !atlas.isFeatureEnabled()) {
+            return false;
+        }
+        double overworldPct = atlas.getOverworldCoveragePercent();
+        int worldCount = Math.max(1, atlas.countActiveWorlds());
+        boolean contrib = atlas.isContributeEnabledFor(player);
+        String url = atlas.config().webUrl();
+
+        String content = "§7以 64×64 粗格網安全呈現全服拓荒史與熱力分佈，絕不揭露私人倉庫或私人領地。\n\n"
+                + "§6• 主世界生態域探索進度：§e" + overworldPct + "%\n"
+                + "§6• 已收錄探索世界數：§f" + worldCount + " 個\n"
+                + "§6• 個人匿名統計貢獻：§r" + (contrib ? "§a✔ 開啟中" : "§c✘ 已關閉") + "\n\n"
+                + "§7網頁互動古地圖網址：\n§b" + url;
+
+        List<String> buttons = List.of(
+                "§a§l[網址] 傳送網址至聊天室方便複製",
+                (contrib ? "§c§l[隱私] 關閉個人匿名拓荒貢獻" : "§a§l[隱私] 開啟個人匿名拓荒貢獻"),
+                "§e◀ 返回進度與排行"
+        );
+
+        return support.sendSimpleForm(
+                player,
+                "§6§l活體拓荒圖誌 · Living Atlas",
+                content,
+                buttons,
+                idx -> {
+                    support.playClickSound(player);
+                    if (idx == 0) {
+                        player.sendMessage(BaseMenu.colorizeItemText("&6[活體拓荒圖誌] &f網頁地圖網址：&b" + url));
+                    } else if (idx == 1) {
+                        boolean next = atlas.toggleContribute(player);
+                        player.sendMessage(BaseMenu.colorizeItemText(
+                                "&6[活體拓荒圖誌] &7已" + (next ? "&a開啟" : "&c關閉") + "&7個人匿名拓荒統計貢獻。"
+                        ));
+                        openLivingAtlasForm(player);
                     } else {
                         openCategoryForm(player, MainMenu.Category.COLLECTION);
                     }

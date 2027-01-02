@@ -1,0 +1,59 @@
+# ==============================================================================
+# 伺服器活體拓荒圖誌與熱力地圖設定（gameplay/living-atlas.yml）
+# ------------------------------------------------------------------------------
+# 低頻、區塊級純聚合統計，於網頁圖鑑站繪製伺服器活體拓荒史與熱力地圖：
+#   - 生態域全服探索覆蓋率 %（三核心維度計算標準完成度；Galactifun 等星際世界自動收錄）
+#   - 熱門交通廊道（公開纜車、公開傳送門、公開地標與 15 秒低頻移動熱力）
+#   - 開放領地累計造訪人次（排除領地主人＋30 分鐘冷卻去重）
+#   - 每週各區塊建築方塊淨變動量（僅計玩家手動建築方塊，保留最近 12 週時間軸）
+# 隱私防線：
+#   - 未公開區域聚合於 64×64 格（4×4 區塊），單格活躍低於門檻不匯出
+#   - 玩家可於 /sfu 個人設定隨時關閉「公開拓荒統計貢獻」
+#   - 私人領地與私人倉庫永不匯出
+# 修改後輸入 /sfbridge reload living-atlas 即可熱重載。
+# ==============================================================================
+
+living-atlas:
+  enabled: true
+  # 未公開區域的空間聚合格網尺寸（格，預設 64 = 4×4 區塊，建議 64 或 128）
+  cell-size-blocks: 64
+  # 未公開區域單格匯出隱私門檻（低於此活躍度的零星格不輸出至公開快照，防定位孤立小屋）
+  min-cell-activity-threshold: 3
+  # 線上玩家位置與生態域低頻採樣間隔（秒，預設 15 秒）
+  sample-interval-seconds: 15
+  # 定時彙整本地快照（與 GitHub 推送）間隔（分鐘，預設 30 分鐘）
+  sync-interval-minutes: 30
+  # 歷史時間軸保留週數（預設 12 週 = 約 1 季，上限 52 週）
+  history-weeks: 12
+  # 同一訪客進入同一開放領地的造訪去重冷卻（分鐘，預設 30 分鐘）
+  claim-visit-cooldown-minutes: 30
+  # 開放領地、公開纜車、公開傳送門與公開地標是否於網頁標示建立者／主人 ID
+  show-public-creators: true
+  # 黑名單排除世界（預設僅排除會定期重置的資源界；其餘世界含 Galactifun 星球自動收錄）
+  excluded-worlds:
+    - resource
+  # 玩家執行 /atlas 或點擊主選單按鈕時開啟的網頁圖誌網址
+  web-url: "https://kubryan.github.io/Slimefun-4-26.3/#atlas"
+
+  # 本地 JSON 快照匯出（始終免費，寫於 plugins/SFUtilityBridge/ 下）
+  local-export:
+    enabled: true
+    file: "atlas/atlas-snapshot.json"
+
+  # GitHub 獨立資料分支自動推送（免費、免開對外 port、不觸發 main CI）
+  # 建議申請僅具單一 Repo「Contents: Read and write」權限的 Fine-grained PAT，
+  # 並優先透過環境變數 SFU_ATLAS_GITHUB_TOKEN 注入（此處留空即可），Log 絕不會印出 Token。
+  github-push:
+    enabled: false
+    repo: "kubryan/Slimefun-4-26.3"
+    branch: "atlas-data"
+    path: "atlas-snapshot.json"
+    token: ""
+
+  # 選用內建輕量唯讀 HTTP 端點（預設關閉；若日後自架反代／Cloudflare Tunnel 可開啟）
+  http-endpoint:
+    enabled: false
+    bind-host: "127.0.0.1"
+    port: 8765
+    path: "/api/atlas/snapshot"
+    cors-origin: "*"

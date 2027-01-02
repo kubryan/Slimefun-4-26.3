@@ -175,7 +175,13 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
                         HomeTeleportAnimationSession.TeleportKind.WARP,
                         matched,
                         warpLocation,
-                        () -> recordWarpBackLocation(player, origin)
+                        () -> {
+                            recordWarpBackLocation(player, origin);
+                            if (plugin.getLivingAtlasManager() != null) {
+                                String wName = warpLocation.getWorld() != null ? warpLocation.getWorld().getName() : "";
+                                plugin.getLivingAtlasManager().recordWarpUse(matched, wName, player);
+                            }
+                        }
                 );
             }
 
@@ -212,6 +218,10 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
     ) {
         return player.teleportAsync(warpLocation).thenApply(success -> {
             if (Boolean.TRUE.equals(success)) {
+                if (plugin.getLivingAtlasManager() != null) {
+                    String wName = warpLocation.getWorld() != null ? warpLocation.getWorld().getName() : "";
+                    plugin.getLivingAtlasManager().recordWarpUse(warpName, wName, player);
+                }
                 return ServiceResult.ok(
                         "messages.warp-teleport-requested",
                         "&a已傳送至地標：&f%warp%",
@@ -369,6 +379,38 @@ public class EssentialsWarpService extends EssentialsServiceSupport implements W
 
             String iconMat = warpsConfig.getString("warps." + warpKey.toLowerCase(Locale.ROOT) + ".icon");
             entries.add(new WarpEntry(displayName, ownerUuid, ownerName, canDelete, worldName, x, y, z, validWorld, iconMat));
+        }
+        return entries;
+    }
+
+    @Override
+    public List<WarpEntry> getAllWarpEntries() {
+        List<String> keys = ess.getWarps().getList().stream()
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+        List<WarpEntry> entries = new ArrayList<>(keys.size());
+        for (String warpKey : keys) {
+            String displayName = getDisplayName(warpKey);
+            UUID ownerUuid = getWarpOwnerUuid(warpKey);
+            String ownerName = getWarpOwnerName(warpKey);
+            String worldName = "unknown";
+            int x = 0;
+            int y = 0;
+            int z = 0;
+            boolean validWorld = false;
+            try {
+                Location loc = ess.getWarps().getWarp(warpKey);
+                if (loc != null && loc.getWorld() != null) {
+                    worldName = loc.getWorld().getName();
+                    x = loc.getBlockX();
+                    y = loc.getBlockY();
+                    z = loc.getBlockZ();
+                    validWorld = Bukkit.getWorld(loc.getWorld().getUID()) != null;
+                }
+            } catch (Exception ignored) {
+            }
+            String iconMat = warpsConfig.getString("warps." + warpKey.toLowerCase(Locale.ROOT) + ".icon");
+            entries.add(new WarpEntry(displayName, ownerUuid, ownerName, false, worldName, x, y, z, validWorld, iconMat));
         }
         return entries;
     }

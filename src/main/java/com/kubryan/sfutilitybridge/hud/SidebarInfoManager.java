@@ -1066,6 +1066,10 @@ public class SidebarInfoManager implements Listener {
         map.put("soul_sand_valley", "靈魂砂谷");
         map.put("basalt_deltas", "玄武岩三角洲");
         map.put("the_end", "終界");
+        map.put("end_highlands", "終界高地");
+        map.put("end_midlands", "終界中部");
+        map.put("end_barrens", "終界荒地");
+        map.put("small_end_islands", "終界小型島嶼");
         return map;
     }
 

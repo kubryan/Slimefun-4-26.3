@@ -90,6 +90,7 @@ import com.kubryan.sfutilitybridge.gourmet.GourmetCodexManager;
 import com.kubryan.sfutilitybridge.cardboard.CardboardBoxModule;
 import com.kubryan.sfutilitybridge.compass.BiomeCompassManager;
 import com.kubryan.sfutilitybridge.decor.GlassDisplayManager;
+import com.kubryan.sfutilitybridge.atlas.LivingAtlasManager;
 import com.kubryan.sfutilitybridge.chest.BlockedChestOpenManager;
 import com.kubryan.sfutilitybridge.door.DoubleDoorSyncManager;
 import com.kubryan.sfutilitybridge.jei.JeiBridgeModule;
@@ -222,6 +223,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     AccurateBlockPlacementManager accurateBlockPlacementManager;
     com.kubryan.sfutilitybridge.furniture.FurnitureManager furnitureManager;
     com.kubryan.sfutilitybridge.conveyor.ConveyorManager conveyorManager;
+    LivingAtlasManager livingAtlasManager;
 
     @Override
     public void onLoad() {
@@ -373,6 +375,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public AccurateBlockPlacementManager getAccurateBlockPlacementManager() { return accurateBlockPlacementManager; }
     public com.kubryan.sfutilitybridge.furniture.FurnitureManager getFurnitureManager() { return furnitureManager; }
     public com.kubryan.sfutilitybridge.conveyor.ConveyorManager getConveyorManager() { return conveyorManager; }
+    public LivingAtlasManager getLivingAtlasManager() { return livingAtlasManager; }
 
     @Override
     public @NotNull JavaPlugin getJavaPlugin() { return this; }

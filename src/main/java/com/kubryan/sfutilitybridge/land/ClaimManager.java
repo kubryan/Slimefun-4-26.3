@@ -327,6 +327,21 @@ public final class ClaimManager {
     }
 
     /**
+     * 取得全服所有設為公開的領地（唯讀快照，供活體拓荒圖誌等伺服器級彙整使用）。
+     */
+    public List<Claim> getAllPublicClaims() {
+        List<Claim> list = new ArrayList<>();
+        for (Claim claim : claimsById.values()) {
+            if (claim.isPublic()) {
+                list.add(claim);
+            }
+        }
+        list.sort(Comparator.comparing(Claim::name, String.CASE_INSENSITIVE_ORDER)
+                .thenComparingLong(Claim::createdAt));
+        return list;
+    }
+
+    /**
      * 取得所有設為公開且此玩家有權傳送進入的領地（比照 Residence 公開傳送列表）。
      */
     public List<Claim> getPublicClaimsFor(@Nullable Player player) {

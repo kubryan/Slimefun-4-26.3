@@ -55,6 +55,13 @@ public interface WarpService {
         return List.of();
     }
 
+    /**
+     * 取得全服所有公開地標清單（無須指定單一玩家視角，供活體拓荒圖誌等伺服器級彙整使用）。
+     */
+    default List<WarpEntry> getAllWarpEntries() {
+        return List.of();
+    }
+
     default int getOwnedWarpCount(Player player) {
         return 0;
     }

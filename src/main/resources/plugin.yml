@@ -27,7 +27,7 @@ libraries:
 commands:
   sfbridge:
     description: 開啟 SFUtilityBridge 主選單或重載設定
-    usage: /sfbridge [reload|hud|guard|research|trash|homeanim|discord|restart|cleanup|afk|gourmet|box|rollback|quiz|soul|pack|fish|shortcuts|prefs|wp|tutorial|planner|multiblock|bp]
+    usage: /sfbridge [reload|hud|guard|research|trash|homeanim|discord|restart|cleanup|afk|gourmet|box|rollback|quiz|soul|pack|fish|shortcuts|prefs|wp|tutorial|planner|multiblock|bp|atlas]
   linv:
     description: 雙向綁定帳號跨線上／離線背包
     usage: /linv [open|code|bind|unbind|status]
@@ -151,6 +151,11 @@ commands:
     usage: /conveyor [list|toggle|cleanup]
     aliases: [ belt ]
     permission: sfutilitybridge.conveyor.use
+  atlas:
+    description: 檢視伺服器活體拓荒圖誌摘要並取得網頁互動熱力地圖連結
+    usage: /atlas
+    aliases: [ livingatlas, worldmap ]
+    permission: sfutilitybridge.use
 
 permissions:
   sfutilitybridge.use:

@@ -519,6 +519,9 @@ final class LandEntityProtectionListener implements Listener {
             deliverClaimMessage(player, fromClaim.messageChannel(), formatted, null);
         }
         if (toClaim != null) {
+            if (toClaim.isPublic() && support.plugin.getLivingAtlasManager() != null) {
+                support.plugin.getLivingAtlasManager().recordPublicClaimVisit(toClaim, player);
+            }
             String ownerName = support.resolveOwnerName(toClaim.owner());
             if (toClaim.enterMessage() != null) {
                 String formatted = Claim.formatBoundaryMessage(toClaim.enterMessage(), player.getName(), toClaim.name(), ownerName);

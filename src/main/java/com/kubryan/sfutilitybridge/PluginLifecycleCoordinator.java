@@ -49,6 +49,8 @@ import com.kubryan.sfutilitybridge.logistics.FurnaceIngredientGuardManager;
 import com.kubryan.sfutilitybridge.logistics.HopperCounterManager;
 import com.kubryan.sfutilitybridge.logistics.HopperFilterManager;
 import com.kubryan.sfutilitybridge.decor.GlassDisplayManager;
+import com.kubryan.sfutilitybridge.atlas.AtlasCommand;
+import com.kubryan.sfutilitybridge.atlas.LivingAtlasManager;
 import com.kubryan.sfutilitybridge.chest.BlockedChestOpenManager;
 import com.kubryan.sfutilitybridge.door.DoubleDoorSyncManager;
 import com.kubryan.sfutilitybridge.jei.JeiBridgeModule;
@@ -373,6 +375,9 @@ final class PluginLifecycleCoordinator {
         plugin.conveyorManager = new com.kubryan.sfutilitybridge.conveyor.ConveyorManager(plugin);
         plugin.conveyorManager.initializeDatabase();
         plugin.moduleRegistry.register(plugin.conveyorManager);
+        plugin.livingAtlasManager = new LivingAtlasManager(plugin);
+        plugin.livingAtlasManager.initializeDatabase();
+        plugin.moduleRegistry.register(plugin.livingAtlasManager);
     }
 
     /** 階段 3：顯式註冊所有事件監聽器（維持既有優先順序） */
@@ -525,6 +530,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.conveyorManager != null) {
             pm.registerEvents(plugin.conveyorManager, plugin);
+        }
+        if (plugin.livingAtlasManager != null) {
+            pm.registerEvents(plugin.livingAtlasManager, plugin);
         }
         if (pm.isPluginEnabled("Slimefun")) {
             plugin.fishingManager.registerSlimefunItems();
@@ -743,6 +751,12 @@ final class PluginLifecycleCoordinator {
             conveyorCommand.setExecutor(cc);
             conveyorCommand.setTabCompleter(cc);
         }
+        PluginCommand atlasCommand = plugin.getCommand("atlas");
+        if (atlasCommand != null) {
+            var ac = new AtlasCommand(plugin);
+            atlasCommand.setExecutor(ac);
+            atlasCommand.setTabCompleter(ac);
+        }
     }
 
     private void startScheduledModules() {
@@ -808,6 +822,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.conveyorManager != null) {
             plugin.conveyorManager.start();
+        }
+        if (plugin.livingAtlasManager != null) {
+            plugin.livingAtlasManager.start();
         }
     }
 
@@ -1002,6 +1019,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.signWaypointManager != null) plugin.signWaypointManager.reload();
         if (plugin.furnitureManager != null) plugin.furnitureManager.reload();
         if (plugin.conveyorManager != null) plugin.conveyorManager.reload();
+        if (plugin.livingAtlasManager != null) plugin.livingAtlasManager.reload();
     }
 
     boolean reloadSingleModule(String moduleId) {
@@ -1202,6 +1220,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.conveyorManager != null) {
             runShutdownSafely("ConveyorManager", plugin.conveyorManager::shutdown);
+        }
+        if (plugin.livingAtlasManager != null) {
+            runShutdownSafely("LivingAtlasManager", plugin.livingAtlasManager::shutdown);
         }
         if (plugin.furnaceIngredientGuardManager != null) {
             runShutdownSafely("FurnaceIngredientGuardManager", plugin.furnaceIngredientGuardManager::shutdown);

@@ -862,6 +862,9 @@ public final class CablewayManager implements Listener, BridgeModule {
         boolean alreadyCountingDown = (rt.phase() == PassengerCarPhase.BOARDING_COUNTDOWN && !rt.riderUuids().isEmpty());
         rt.riderUuids().add(player.getUniqueId());
         ridingPlayerToLine.put(player.getUniqueId(), line.lineId());
+        if (plugin.getLivingAtlasManager() != null) {
+            plugin.getLivingAtlasManager().recordCablewayRide(line, player);
+        }
 
         // 若已在發車倒數且有第一位乘客，第 2~4 位共乘者沿用既有目的地與方向，避免搶改路線
         int targetIdx;

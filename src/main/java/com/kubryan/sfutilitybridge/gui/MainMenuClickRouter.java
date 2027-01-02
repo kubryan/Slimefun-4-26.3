@@ -119,6 +119,17 @@ final class MainMenuClickRouter {
                 playClickSound(player);
                 openSubMenu(player, () -> new com.kubryan.sfutilitybridge.ranking.HonorLeaderboardMenu(plugin, player).open());
             }
+            case "living-atlas" -> {
+                var atlas = plugin.getLivingAtlasManager();
+                if (atlas == null || !atlas.isFeatureEnabled()) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e活體拓荒圖誌目前已停用。");
+                    return;
+                }
+                playClickSound(player);
+                player.closeInventory();
+                atlas.handlePlayerAtlasCommand(player);
+            }
             case "flux-energy" -> {
                 var flux = plugin.getFluxEnergyManager();
                 if (flux == null || !flux.isFeatureEnabled()) {

@@ -132,6 +132,16 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args.length > 0 && args[0].equalsIgnoreCase("atlas")) {
+            var atlas = plugin.getLivingAtlasManager();
+            if (atlas == null) {
+                sender.sendMessage(BaseMenu.colorizeItemText("&e活體拓荒圖誌模組尚未初始化。"));
+                return true;
+            }
+            atlas.handleAdminCommand(sender, args);
+            return true;
+        }
+
         if (args.length > 0 && args[0].equalsIgnoreCase("abp")) {
             if (sender instanceof Player p && !p.hasPermission(PERMISSION_USE)) {
                 BaseMenu.sendConfigMessage(plugin, p, "messages.no-permission", "&c你沒有使用此功能的權限。");
@@ -740,6 +750,9 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             if (sender.hasPermission(PERMISSION_ADMIN) && "box".startsWith(prefix)) {
                 suggestions.add("box");
             }
+            if (sender.hasPermission(PERMISSION_ADMIN) && "atlas".startsWith(prefix)) {
+                suggestions.add("atlas");
+            }
             if ("quiz".startsWith(prefix)) {
                 suggestions.add("quiz");
             }
@@ -821,6 +834,10 @@ public class MainCommand implements CommandExecutor, TabCompleter {
                 }
             }
             return sub;
+        }
+        if (args.length >= 2 && args[0].equalsIgnoreCase("atlas") && sender.hasPermission(PERMISSION_ADMIN)) {
+            var atlas = plugin.getLivingAtlasManager();
+            return atlas != null ? atlas.tabCompleteAdmin(args) : Collections.emptyList();
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("cleanup")) {
             String prefix = args[1].toLowerCase(Locale.ROOT);
