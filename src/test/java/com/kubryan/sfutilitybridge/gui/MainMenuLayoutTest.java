@@ -10,19 +10,22 @@ import static org.junit.jupiter.api.Assertions.*;
 class MainMenuLayoutTest {
 
     @Test
-    void definesSixUniqueCategoriesOccupyingTopSlotsOneThroughSix() {
+    void definesSevenUniqueCategoriesOccupyingTopSlotsOneThroughSeven() {
         MainMenu.Category[] categories = MainMenu.Category.values();
-        assertEquals(6, categories.length);
+        assertEquals(7, categories.length);
 
         Set<Integer> tabSlots = new HashSet<>();
         for (MainMenu.Category cat : categories) {
-            assertTrue(cat.tabSlot() >= 1 && cat.tabSlot() <= 6, "Tab slot out of 1..6: " + cat);
+            assertTrue(cat.tabSlot() >= 1 && cat.tabSlot() <= 7, "Tab slot out of 1..7: " + cat);
             assertTrue(tabSlots.add(cat.tabSlot()), "Duplicate tab slot: " + cat.tabSlot());
             assertEquals(4, cat.leftGradient().length, "Gradient must have 4 rows for: " + cat);
             assertFalse(cat.title().isBlank());
             assertFalse(cat.description().isBlank());
             assertTrue(cat.dimmedTitle().startsWith("&7"));
         }
+        assertEquals(4, MainMenu.Category.LIFESTYLE.tabSlot());
+        assertTrue(MainMenu.Category.LIFESTYLE.title().contains("生活與裝潢"));
+        assertTrue(MainMenu.Category.COLLECTION.title().contains("進度與排行"));
     }
 
     @Test

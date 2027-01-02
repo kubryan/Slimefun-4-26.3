@@ -146,14 +146,6 @@ final class BedrockMainForms {
             openPlayerInfoForm(player);
         });
 
-        buttons.add("§a§l[指南] 黏液科技指南書§r\n§8常駐入口 · 免攜帶實體書一鍵開啟");
-        actions.add(() -> {
-            support.playClickSound(player);
-            if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
-                SlimefunGuide.openGuide(player, SlimefunGuideMode.SURVIVAL_MODE);
-            }
-        });
-
         buttons.add("§b§l[便利] 世界便利功能指南§r\n§8查看本服特色互動與玩法教學");
         actions.add(() -> {
             support.playClickSound(player);
@@ -409,34 +401,21 @@ final class BedrockMainForms {
                     });
                 }
 
-                var lightManager = plugin.getLightBlockManager();
-                if (lightManager != null && lightManager.isFeatureEnabled()) {
-                    boolean visionOn = lightManager.isVisionEnabled(player);
-                    buttons.add(visionOn
-                            ? "§e§l[光源] 周圍光源顯示 §7[§a開啟中§7]§r\n§8點擊關閉（/sfu light · 半徑 " + lightManager.getVisionRadius() + " 格）"
-                            : "§e§l[光源] 周圍光源顯示 §7[§8已關閉§7]§r\n§8點擊開啟顯示周圍隱形光源與準星亮度（/sfu light）");
-                    actions.add(() -> {
-                        lightManager.toggleVision(player);
-                        openCategoryForm(player, MainMenu.Category.SURVIVAL);
-                    });
-                }
-
                 buttons.add("§a§l[副手] 快捷交換主／副手物品 §7[/offhand]§r\n§8手機基岩版免按 F 鍵一鍵交換主副手");
                 actions.add(() -> {
                     support.playClickSound(player);
                     com.kubryan.sfutilitybridge.command.OffhandCommand.swapOffhand(player);
                 });
-
-                var poseMgr = plugin.getPoseManager();
-                if (poseMgr != null && poseMgr.isFeatureEnabled()) {
-                    buttons.add("§d§l[動作] 原地坐下 §7[/sit]§r\n§8原地坐下休息（也可空手右鍵樓梯／半磚／地毯）");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        poseMgr.toggleSitInPlace(player);
-                    });
-                }
             }
             case SLIMEFUN -> {
+                if (Bukkit.getPluginManager().isPluginEnabled("Slimefun")) {
+                    buttons.add("§a§l[指南] 黏液科技指南書§r\n§8免攜帶實體書，隨時一鍵開啟指南");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        SlimefunGuide.openGuide(player, SlimefunGuideMode.SURVIVAL_MODE);
+                    });
+                }
+
                 if (plugin.getConfig().getBoolean("research.enabled", true)) {
                     buttons.add("§d§l[研究] 科技研究助手§r\n§8檢視並一鍵解鎖黏液科技研究");
                     actions.add(() -> {
@@ -484,6 +463,81 @@ final class BedrockMainForms {
                         manager.openPlannerHomeForm(player);
                     });
                 }
+
+                var conveyorManager = plugin.getConveyorManager();
+                if (conveyorManager != null && conveyorManager.isFeatureEnabled()) {
+                    int beltCount = conveyorManager.getRepository().countByOwner(player.getUniqueId());
+                    int discCount = conveyorManager.countDisconnectedFor(player.getUniqueId());
+                    buttons.add("§6§l[物流] 視覺輸送帶 §7(" + beltCount + " 條)§r\n§8Create 風格 3D 純視覺覆蓋層 (/conveyor)"
+                            + (discCount > 0 ? " · §c斷線 " + discCount : ""));
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openConveyorListForm(player);
+                    });
+                }
+            }
+            case LIFESTYLE -> {
+                var furnMgr = plugin.getFurnitureManager();
+                if (furnMgr != null && furnMgr.isEnabled()) {
+                    int totalFurn = furnMgr.getRegistry().catalogDefinitions().size();
+                    boolean layoutOn = furnMgr.isLayoutMode(player);
+                    buttons.add("§6§l[傢俱] 傢俱裝潢圖鑑 §7(" + totalFurn + " 款)§r\n§8佈置模式：" + (layoutOn ? "§a開" : "§7關")
+                            + " §8· 查看 5 大主題傢俱與快速切換佈置模式");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        furnMgr.openCatalogUI(player, com.kubryan.sfutilitybridge.furniture.FurnitureCategory.LIVING_ROOM);
+                    });
+                }
+
+                var musicMod = plugin.getMusicModule();
+                if (musicMod != null && musicMod.isEnabled()) {
+                    var pb = musicMod.getCoordinator().getActivePlayback(player.getUniqueId());
+                    String sub = pb.isPlaying() ? "播放中 · 點擊控制與選曲" : "點擊開啟音樂播放器 (/music)";
+                    buttons.add("§d§l[音樂] ♪ 音樂播放器§r\n§8" + sub);
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        musicMod.openMenu(player);
+                    });
+                }
+
+                var lightManager = plugin.getLightBlockManager();
+                if (lightManager != null && lightManager.isFeatureEnabled()) {
+                    boolean visionOn = lightManager.isVisionEnabled(player);
+                    buttons.add(visionOn
+                            ? "§e§l[光源] 周圍光源顯示 §7[§a開啟中§7]§r\n§8點擊關閉（/sfu light · 半徑 " + lightManager.getVisionRadius() + " 格）"
+                            : "§e§l[光源] 周圍光源顯示 §7[§8已關閉§7]§r\n§8點擊開啟顯示周圍隱形光源與準星亮度（/sfu light）");
+                    actions.add(() -> {
+                        lightManager.toggleVision(player);
+                        openCategoryForm(player, MainMenu.Category.LIFESTYLE);
+                    });
+                }
+
+                HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
+                if (animManager != null && animManager.isFeatureEnabled()) {
+                    var curTheme = animManager.getTheme(player);
+                    boolean animOn = animManager.isAnimationEnabledFor(player);
+                    buttons.add("§b§l[動畫] 傳送動畫主題 §7[" + (animOn ? "§a" + curTheme.displayName() : "§c已關閉") + "§7]§r\n§8切換 10 種傳送特效、配色與 3 秒原地預覽");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        manager.openTeleportAnimationForm(player);
+                    });
+                }
+
+                var curGuiTheme = com.kubryan.sfutilitybridge.gui.GuiTheme.readFor(plugin, player);
+                buttons.add("§d§l[外觀] 選單外觀主題 §7[" + curGuiTheme.plainName() + "§7]§r\n§8自訂箱子介面邊框與分隔線配色（5 套高對比主題）");
+                actions.add(() -> {
+                    support.playClickSound(player);
+                    openGuiThemeForm(player);
+                });
+
+                var poseMgr = plugin.getPoseManager();
+                if (poseMgr != null && poseMgr.isFeatureEnabled()) {
+                    buttons.add("§d§l[動作] 原地坐下 §7[/sit]§r\n§8原地坐下休息（也可空手右鍵樓梯／半磚／地毯）");
+                    actions.add(() -> {
+                        support.playClickSound(player);
+                        poseMgr.toggleSitInPlace(player);
+                    });
+                }
             }
             case COLLECTION -> {
                 QuestManager questManager = plugin.getQuestManager();
@@ -519,18 +573,6 @@ final class BedrockMainForms {
                     });
                 }
 
-                var furnMgr = plugin.getFurnitureManager();
-                if (furnMgr != null && furnMgr.isEnabled()) {
-                    int totalFurn = furnMgr.getRegistry().catalogDefinitions().size();
-                    boolean layoutOn = furnMgr.isLayoutMode(player);
-                    buttons.add("§6§l[傢俱] 傢俱裝潢圖鑑 §7(" + totalFurn + " 款)§r\n§8佈置模式：" + (layoutOn ? "§a開" : "§7關")
-                            + " §8· 查看 5 大主題傢俱與快速切換佈置模式");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        furnMgr.openCatalogUI(player, com.kubryan.sfutilitybridge.furniture.FurnitureCategory.LIVING_ROOM);
-                    });
-                }
-
                 var mcmmoMgr = plugin.getMcMmoBridgeManager();
                 if (mcmmoMgr != null && mcmmoMgr.isAvailable()) {
                     int power = mcmmoMgr.getPowerLevel(player);
@@ -546,17 +588,6 @@ final class BedrockMainForms {
                     support.playClickSound(player);
                     openHonorLeaderboardForm(player, null);
                 });
-
-                var musicMod = plugin.getMusicModule();
-                if (musicMod != null && musicMod.isEnabled()) {
-                    var pb = musicMod.getCoordinator().getActivePlayback(player.getUniqueId());
-                    String sub = pb.isPlaying() ? "播放中 · 點擊控制與選曲" : "點擊開啟音樂播放器 (/music)";
-                    buttons.add("§d§l[音樂] ♪ 音樂播放器§r\n§8" + sub);
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        musicMod.openMenu(player);
-                    });
-                }
             }
             case SETTINGS -> {
                 var prefsMgr = plugin.getPlayerPreferencesManager();
@@ -603,25 +634,7 @@ final class BedrockMainForms {
                     });
                 }
 
-                HomeTeleportAnimationManager animManager = plugin.getHomeTeleportAnimationManager();
-                if (animManager != null && animManager.isFeatureEnabled()) {
-                    var curTheme = animManager.getTheme(player);
-                    boolean animOn = animManager.isAnimationEnabledFor(player);
-                    buttons.add("§b§l[動畫] 傳送動畫主題 §7[" + (animOn ? "§a" + curTheme.displayName() : "§c已關閉") + "§7]§r\n§8切換 10 種傳送特效、配色與 3 秒原地預覽");
-                    actions.add(() -> {
-                        support.playClickSound(player);
-                        manager.openTeleportAnimationForm(player);
-                    });
-                }
-
-                // 「自訂終端底部捷徑」已常駐於主選單首頁，設定分頁不再重複擺放
-
-                var curGuiTheme = com.kubryan.sfutilitybridge.gui.GuiTheme.readFor(plugin, player);
-                buttons.add("§d§l[外觀] 選單外觀主題 §7[" + curGuiTheme.plainName() + "§7]§r\n§8自訂箱子介面邊框與分隔線配色（5 套高對比主題）");
-                actions.add(() -> {
-                    support.playClickSound(player);
-                    openGuiThemeForm(player);
-                });
+                // 「自訂終端底部捷徑」已常駐於主選單首頁；「傳送動畫／選單主題」已移至「生活與裝潢」分類
             }
             case ACCOUNT -> {
                 ResearchSyncManager syncManager = plugin.getResearchSyncManager();
@@ -1529,7 +1542,7 @@ final class BedrockMainForms {
             String suffix = (t == current) ? " §a[使用中]" : "";
             buttons.add(prefix + t.plainName() + suffix + "§r\n§8" + t.description());
         }
-        buttons.add("§e◀ 返回個人設定");
+        buttons.add("§e◀ 返回生活與裝潢");
 
         return support.sendSimpleForm(
                 player,
@@ -1546,10 +1559,10 @@ final class BedrockMainForms {
                         openGuiThemeForm(player);
                     } else {
                         support.playClickSound(player);
-                        openCategoryForm(player, MainMenu.Category.SETTINGS);
+                        openCategoryForm(player, MainMenu.Category.LIFESTYLE);
                     }
                 },
-                () -> openCategoryForm(player, MainMenu.Category.SETTINGS)
+                () -> openCategoryForm(player, MainMenu.Category.LIFESTYLE)
         );
     }
 

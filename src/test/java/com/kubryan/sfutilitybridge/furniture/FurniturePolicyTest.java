@@ -89,4 +89,54 @@ class FurniturePolicyTest {
         assertFalse(FurniturePolicy.exceedsChunkLimit(23, 24));
         assertTrue(FurniturePolicy.exceedsChunkLimit(24, 24));
     }
+
+    @Test
+    void seatSpawnHeightClearsBarrierTopForAllBuiltinSeats() {
+        int anchorY = 64;
+        double barrierTopY = anchorY + 1.0;
+
+        // 檢驗內建所有可入座傢俱在預設偏移與最大向下微調時，玩家眼高皆嚴格高於 BARRIER 頂面（不窒息）
+        int seatFurnitureCount = 0;
+        for (FurnitureDefinition def : FurnitureBuiltinDefinitions.createAllCatalogDefinitions()) {
+            if (!def.isSeat()) {
+                continue;
+            }
+            seatFurnitureCount++;
+            boolean usesBarrier = def.placementType().usesBarrier();
+            for (LocalVec3 seat : def.seatOffsets()) {
+                double defaultSpawnY = FurniturePolicy.computeSeatSpawnY(anchorY, seat.y(), usesBarrier);
+                double defaultEyeY = FurniturePolicy.estimateSeatedEyeY(defaultSpawnY);
+                assertTrue(defaultEyeY > barrierTopY + 0.30,
+                        def.id() + " 預設入座眼高應高於 BARRIER 頂面，實際=" + defaultEyeY);
+
+                float nudgedDownOffsetY = seat.y() - FurniturePolicy.DEFAULT_MAX_OFFSET;
+                double nudgedSpawnY = FurniturePolicy.computeSeatSpawnY(anchorY, nudgedDownOffsetY, usesBarrier);
+                double nudgedEyeY = FurniturePolicy.estimateSeatedEyeY(nudgedSpawnY);
+                assertTrue(nudgedEyeY >= barrierTopY + 0.08,
+                        def.id() + " 向下微調後眼高仍應高於 BARRIER 頂面，實際=" + nudgedEyeY);
+            }
+        }
+        assertTrue(seatFurnitureCount >= 7, "應至少檢驗 7 款內建座椅傢俱");
+
+        // 極低自訂 BARRIER 座椅會被安全下限托高至不窒息高度；非 BARRIER 座椅則保留原偏移
+        double clampedBarrierY = FurniturePolicy.computeSeatSpawnY(anchorY, -0.30f, true);
+        assertEquals(anchorY + FurniturePolicy.MIN_BARRIER_SAFE_SEAT_LOCAL_Y, clampedBarrierY, 1e-6);
+        assertTrue(FurniturePolicy.estimateSeatedEyeY(clampedBarrierY) >= barrierTopY + 0.10);
+
+        double nonBarrierY = FurniturePolicy.computeSeatSpawnY(anchorY, -0.10f, false);
+        assertEquals(anchorY - 0.10, nonBarrierY, 1e-6);
+    }
+
+    @Test
+    void seatSelectionPrefersClickedSeatOverPlayerProximity() {
+        // 模擬雙人沙發 [1 2]：玩家站在 2 號位旁，但右鍵點擊 1 號位
+        // 座位 1 距點擊點較近（0.20），距玩家較遠（2.50）
+        // 座位 2 距點擊點較遠（0.95），距玩家較近（0.30）
+        assertTrue(FurniturePolicy.isBetterSeatCandidate(0.20, 2.50, 0.95, 0.30));
+        assertFalse(FurniturePolicy.isBetterSeatCandidate(0.95, 0.30, 0.20, 2.50));
+
+        // 若兩座位距點擊點幾乎等距（例如點擊野餐桌正中線），則改採距離玩家本人較近者決勝
+        assertTrue(FurniturePolicy.isBetterSeatCandidate(0.5002, 0.40, 0.5000, 1.80));
+        assertFalse(FurniturePolicy.isBetterSeatCandidate(0.5000, 1.80, 0.5002, 0.40));
+    }
 }

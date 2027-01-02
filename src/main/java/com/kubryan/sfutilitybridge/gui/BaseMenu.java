@@ -81,6 +81,17 @@ public abstract class BaseMenu implements InventoryHolder {
         this.inventory = Bukkit.createInventory(this, normalizeSize(rawSize, defaultSize), colorizeTitle(rawTitle));
     }
 
+    /** 供需要自訂 Adventure Component 標題（例如 Bitmap Font 底圖）之子類別使用。 */
+    protected BaseMenu(SFUtilityBridge plugin, Player viewer, Component customTitle, int size) {
+        this.plugin = plugin;
+        this.viewer = viewer;
+        this.inventory = Bukkit.createInventory(
+                this,
+                normalizeSize(size, 54),
+                customTitle != null ? customTitle : Component.empty()
+        );
+    }
+
     protected ConfigurationSection getItemsSection(String menuPath) {
         String itemsPath = menuPath + ".items";
         return (plugin.getConfigManager() != null)

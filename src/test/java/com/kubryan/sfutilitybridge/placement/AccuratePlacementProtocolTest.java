@@ -5,9 +5,14 @@ import com.kubryan.sfutilitybridge.placement.AccuratePlacementProtocol.ProtocolM
 import org.bukkit.Axis;
 import org.bukkit.Material;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.Bisected;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.type.Stairs;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -113,5 +118,68 @@ class AccuratePlacementProtocolTest {
 
         assertFalse(AccuratePlacementProtocol.V3_WHITELISTED_PROPERTIES.contains("waterlogged"));
         assertTrue(AccuratePlacementProtocol.V3_BLACKLISTED_PROPERTIES.contains("waterlogged"));
+    }
+
+    @Test
+    void computeStairsShapeMatchesVanillaCornerRules() {
+        // 無鄰居 -> STRAIGHT
+        assertEquals(Stairs.Shape.STRAIGHT, AccuratePlacementProtocol.computeStairsShape(
+                BlockFace.NORTH, Bisected.Half.BOTTOM, face -> null));
+
+        // 前方(NORTH)有面向 WEST(逆時針) 的同半部樓梯 -> OUTER_LEFT
+        Map<BlockFace, BlockData> outerLeft = Map.of(
+                BlockFace.NORTH, mockStairs(BlockFace.WEST, Bisected.Half.BOTTOM)
+        );
+        assertEquals(Stairs.Shape.OUTER_LEFT, AccuratePlacementProtocol.computeStairsShape(
+                BlockFace.NORTH, Bisected.Half.BOTTOM, outerLeft::get));
+
+        // 前方(NORTH)有面向 EAST(順時針) 的同半部樓梯 -> OUTER_RIGHT
+        Map<BlockFace, BlockData> outerRight = Map.of(
+                BlockFace.NORTH, mockStairs(BlockFace.EAST, Bisected.Half.TOP)
+        );
+        assertEquals(Stairs.Shape.OUTER_RIGHT, AccuratePlacementProtocol.computeStairsShape(
+                BlockFace.NORTH, Bisected.Half.TOP, outerRight::get));
+
+        // 若對側(EAST, frontFacing.opposite) 已有同方向同半部樓梯阻擋 -> 保持 STRAIGHT
+        Map<BlockFace, BlockData> blockedOuter = Map.of(
+                BlockFace.NORTH, mockStairs(BlockFace.WEST, Bisected.Half.BOTTOM),
+                BlockFace.EAST, mockStairs(BlockFace.NORTH, Bisected.Half.BOTTOM)
+        );
+        assertEquals(Stairs.Shape.STRAIGHT, AccuratePlacementProtocol.computeStairsShape(
+                BlockFace.NORTH, Bisected.Half.BOTTOM, blockedOuter::get));
+
+        // 後方(SOUTH)有面向 WEST(逆時針) 的同半部樓梯 -> INNER_LEFT
+        Map<BlockFace, BlockData> innerLeft = Map.of(
+                BlockFace.SOUTH, mockStairs(BlockFace.WEST, Bisected.Half.BOTTOM)
+        );
+        assertEquals(Stairs.Shape.INNER_LEFT, AccuratePlacementProtocol.computeStairsShape(
+                BlockFace.NORTH, Bisected.Half.BOTTOM, innerLeft::get));
+
+        // 後方(SOUTH)有面向 EAST(順時針) 的同半部樓梯 -> INNER_RIGHT
+        Map<BlockFace, BlockData> innerRight = Map.of(
+                BlockFace.SOUTH, mockStairs(BlockFace.EAST, Bisected.Half.BOTTOM)
+        );
+        assertEquals(Stairs.Shape.INNER_RIGHT, AccuratePlacementProtocol.computeStairsShape(
+                BlockFace.NORTH, Bisected.Half.BOTTOM, innerRight::get));
+
+        // 半部不同(TOP vs BOTTOM) 不連線 -> STRAIGHT
+        Map<BlockFace, BlockData> diffHalf = Map.of(
+                BlockFace.NORTH, mockStairs(BlockFace.WEST, Bisected.Half.TOP)
+        );
+        assertEquals(Stairs.Shape.STRAIGHT, AccuratePlacementProtocol.computeStairsShape(
+                BlockFace.NORTH, Bisected.Half.BOTTOM, diffHalf::get));
+    }
+
+    private static Stairs mockStairs(BlockFace facing, Bisected.Half half) {
+        return (Stairs) Proxy.newProxyInstance(
+                Stairs.class.getClassLoader(),
+                new Class<?>[]{Stairs.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getFacing" -> facing;
+                    case "getHalf" -> half;
+                    case "toString" -> "MockStairs[" + facing + "," + half + "]";
+                    default -> null;
+                }
+        );
     }
 }

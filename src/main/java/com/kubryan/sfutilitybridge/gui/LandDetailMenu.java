@@ -331,18 +331,20 @@ public class LandDetailMenu extends BaseMenu {
         var musicMod = plugin.getMusicModule();
         if (musicMod != null && musicMod.isEnabled()) {
             String curTrackId = claim.musicTrackId();
-            var curTrack = (curTrackId != null) ? musicMod.getLibrary().get(curTrackId) : null;
-            String curLabel = (curTrack != null) ? curTrack.title() : (curTrackId != null ? "&f" + curTrackId : "&7關閉");
+            String curLabel = (curTrackId != null)
+                    ? musicMod.getLibrary().describeTarget(curTrackId)
+                    : "&7關閉";
+            if (curLabel == null) curLabel = "&7關閉";
             placeIcon(
                     51,
                     "cycle-claim-music",
                     curTrackId != null ? Material.JUKEBOX : Material.NOTE_BLOCK,
                     "&d&l領地背景音樂：" + curLabel,
                     List.of(
-                            "&7進入此領地時自動切換為指定 BGM",
+                            "&7進入此領地時自動切換為指定曲目或歌單",
                             "&7（個人手動點歌優先於領地 BGM）",
                             "",
-                            "&e▸ 左鍵：切換下一首曲目",
+                            "&e▸ 左鍵：切換下一個歌單／曲目",
                             "&7▸ 右鍵：關閉領地背景音樂"
                     ),
                     curTrackId != null
@@ -785,25 +787,25 @@ public class LandDetailMenu extends BaseMenu {
                     claim.setMusicTrackId(null);
                     player.sendMessage(colorizeItemText("&7[領地音樂] 已關閉領地「&f" + claim.name() + "&7」的背景音樂。"));
                 } else {
-                    var list = new ArrayList<>(musicMod.getLibrary().all());
+                    var list = musicMod.getLibrary().allSelectableTargets();
                     if (list.isEmpty()) {
                         claim.setMusicTrackId(null);
                     } else {
                         String curId = claim.musicTrackId();
-                        String nextId = list.get(0).id();
+                        String nextId = list.get(0);
                         if (curId != null) {
                             for (int i = 0; i < list.size(); i++) {
-                                if (list.get(i).id().equalsIgnoreCase(curId)) {
-                                    nextId = (i + 1 < list.size()) ? list.get(i + 1).id() : null;
+                                if (list.get(i).equalsIgnoreCase(curId)) {
+                                    nextId = (i + 1 < list.size()) ? list.get(i + 1) : null;
                                     break;
                                 }
                             }
                         }
                         claim.setMusicTrackId(nextId);
                         if (nextId != null) {
-                            var picked = musicMod.getLibrary().get(nextId);
+                            String pickedLabel = musicMod.getLibrary().describeTarget(nextId);
                             player.sendMessage(colorizeItemText("&d[領地音樂] &a已設定領地「&f" + claim.name()
-                                    + "&a」BGM：" + (picked != null ? picked.title() : nextId)));
+                                    + "&a」BGM：" + (pickedLabel != null ? pickedLabel : nextId)));
                         } else {
                             player.sendMessage(colorizeItemText("&7[領地音樂] 已關閉領地「&f" + claim.name() + "&7」的背景音樂。"));
                         }

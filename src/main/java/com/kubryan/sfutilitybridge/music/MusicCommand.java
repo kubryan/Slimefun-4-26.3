@@ -38,7 +38,7 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length == 0) {
             if (!(sender instanceof Player player)) {
-                sender.sendMessage(BaseMenu.colorizeItemText("&e用法：&f/music [broadcast|playfor|reload|list]"));
+                sender.sendMessage(BaseMenu.colorizeItemText("&e用法：&f/music [broadcast|playfor|reload|list|playlist]"));
                 return true;
             }
             module.openMenu(player);
@@ -50,8 +50,9 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
             case "reload" -> {
                 if (!requireAdmin(sender)) return true;
                 plugin.reloadSingleModule("music");
-                sender.sendMessage(BaseMenu.colorizeItemText("&a[音樂] 已重新載入 gameplay/music.yml 與曲庫快取（共 "
-                        + module.getLibrary().all().size() + " 首）。"));
+                sender.sendMessage(BaseMenu.colorizeItemText("&a[音樂] 已重新載入音樂設定與曲庫快取（共 "
+                        + module.getLibrary().all().size() + " 首曲目、"
+                        + module.getLibrary().allPlaylists().size() + " 組歌單）。"));
             }
             case "broadcast" -> {
                 if (!requireAdmin(sender)) return true;
@@ -97,9 +98,14 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
                 }
             }
             case "list" -> {
-                sender.sendMessage(BaseMenu.colorizeItemText("&d[音樂] 目前曲庫（共 " + module.getLibrary().all().size() + " 首）："));
-                for (MusicModels.MusicTrack t : module.getLibrary().all()) {
-                    sender.sendMessage(BaseMenu.colorizeItemText(" &8- &e" + t.id() + " &7| &f" + t.title() + " &8[" + t.type() + "]"));
+                var sorted = MusicCatalogSorter.sortTracks(module.getLibrary().all(), MusicCatalogSorter.SortMode.CATEGORY_ARTIST);
+                sender.sendMessage(BaseMenu.colorizeItemText("&d[音樂] 目前曲庫（共 " + sorted.size() + " 首）："));
+                for (MusicModels.MusicTrack t : sorted) {
+                    String catLabel = MusicCatalogSorter.categoryDisplayName(MusicCatalogSorter.effectiveCategory(t));
+                    String typeLabel = MusicCatalogSorter.typeDisplayName(t.type());
+                    sender.sendMessage(BaseMenu.colorizeItemText(" &8- &e" + t.id() + " &7| &f" + t.title()
+                            + (t.artist() != null && !t.artist().isBlank() ? " &8- &7" + t.artist() : "")
+                            + " &8[" + catLabel + "｜" + typeLabel + "]"));
                 }
             }
             default -> handlePlayerSubcommand(sender, sub, args);
@@ -129,7 +135,16 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
                     var t = module.getLibrary().get(args[1]);
                     player.sendMessage(BaseMenu.colorizeItemText("&d♪ 開始播放：&f" + (t != null ? t.title() : args[1])));
                 } else {
-                    player.sendMessage(BaseMenu.colorizeItemText("&c[音樂] 找不到曲目 ID：&f" + args[1]));
+                    player.sendMessage(BaseMenu.colorizeItemText("&c[音樂] 找不到或無權播放曲目 ID：&f" + args[1]));
+                }
+            }
+            case "playlist", "pl" -> handlePlaylistCommand(player, args);
+            case "favorites", "fav" -> {
+                boolean shuffle = args.length >= 2 && "shuffle".equalsIgnoreCase(args[1]);
+                if (coord.playFavorites(player, null, shuffle)) {
+                    var pb = coord.getActivePlayback(player.getUniqueId());
+                    player.sendMessage(BaseMenu.colorizeItemText("&d♪ 開始" + (shuffle ? "隨機" : "順序") + "連播「我的收藏」："
+                            + (pb.effectiveTrack() != null ? pb.effectiveTrack().title() : "")));
                 }
             }
             case "stop" -> {
@@ -192,6 +207,7 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
                 var pb = coord.getActivePlayback(player.getUniqueId());
                 var ctx = coord.inspectContextMatch(player);
                 player.sendMessage(BaseMenu.colorizeItemText("&d&l[音樂診斷] &7目前播放層級：&e" + pb.layer().name()));
+                player.sendMessage(BaseMenu.colorizeItemText(" &7個人播放來源：&f" + coord.describePersonalSource(player.getUniqueId())));
                 if (pb.isPlaying() && pb.effectiveTrack() != null) {
                     player.sendMessage(BaseMenu.colorizeItemText(" &7目前曲目：&f" + pb.effectiveTrack().title()
                             + " &8(" + pb.effectiveTrack().id() + (pb.fallbackUsed() ? "｜已自動降級" : "") + ")"));
@@ -208,9 +224,69 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
                         + String.join(" > ", coord.getRegisteredProviderLabels())));
                 player.sendMessage(BaseMenu.colorizeItemText(" &7個人設定：音量 &e" + settings.volumePercent()
                         + "% &8| &7靜音 " + (settings.muted() ? "&c開" : "&a關")
-                        + " &8| &7區域情境 " + (settings.contextEnabled() ? "&a開" : "&c關")));
+                        + " &8| &7區域情境 " + (settings.contextEnabled() ? "&a開" : "&c關")
+                        + " &8| &7循環 &f" + settings.repeatMode().displayName()));
             }
             default -> module.openMenu(player);
+        }
+    }
+
+    private void handlePlaylistCommand(Player player, String[] args) {
+        MusicLibrary lib = module.getLibrary();
+        if (args.length < 2 || "list".equalsIgnoreCase(args[1])) {
+            List<MusicModels.MusicPlaylist> accessible = new ArrayList<>();
+            for (MusicModels.MusicPlaylist pl : lib.allPlaylists()) {
+                if (pl.permission() == null || player.hasPermission(pl.permission())) {
+                    accessible.add(pl);
+                }
+            }
+            if (accessible.isEmpty()) {
+                player.sendMessage(BaseMenu.colorizeItemText("&e[音樂] 目前尚未設定任何可用的歌單。"));
+                return;
+            }
+            player.sendMessage(BaseMenu.colorizeItemText("&d[音樂] 可用歌單（共 " + accessible.size() + " 組）："));
+            for (MusicModels.MusicPlaylist pl : accessible) {
+                int count = lib.tracksInPlaylist(pl.normalizedId()).size();
+                player.sendMessage(BaseMenu.colorizeItemText(" &8- &e" + pl.id() + " &7| &f" + pl.title() + " &8(" + count + " 首)"));
+            }
+            player.sendMessage(BaseMenu.colorizeItemText("&7用法：&f/music playlist <歌單ID> [shuffle] &8| &f/music playlist info <歌單ID>"));
+            return;
+        }
+        if ("info".equalsIgnoreCase(args[1])) {
+            if (args.length < 3) {
+                player.sendMessage(BaseMenu.colorizeItemText("&e用法：&f/music playlist info <歌單ID>"));
+                return;
+            }
+            MusicModels.MusicPlaylist pl = lib.getPlaylist(args[2]);
+            if (pl == null) {
+                player.sendMessage(BaseMenu.colorizeItemText("&c[音樂] 找不到歌單：&f" + args[2]));
+                return;
+            }
+            if (pl.permission() != null && !player.hasPermission(pl.permission())) {
+                player.sendMessage(BaseMenu.colorizeItemText("&c[音樂] 你沒有檢視此歌單的權限。"));
+                return;
+            }
+            List<MusicModels.MusicTrack> tracks = lib.tracksInPlaylist(pl.normalizedId());
+            player.sendMessage(BaseMenu.colorizeItemText("&d[歌單] &f" + pl.title() + " &8(" + pl.id() + "，共 " + tracks.size() + " 首)"));
+            if (pl.description() != null) {
+                player.sendMessage(BaseMenu.colorizeItemText(" &7" + pl.description()));
+            }
+            for (int i = 0; i < tracks.size(); i++) {
+                MusicModels.MusicTrack t = tracks.get(i);
+                player.sendMessage(BaseMenu.colorizeItemText(" &e" + (i + 1) + ". &f" + t.title() + " &8(" + t.id() + ")"));
+            }
+            return;
+        }
+
+        String playlistId = args[1];
+        Boolean shuffleOverride = (args.length >= 3 && "shuffle".equalsIgnoreCase(args[2])) ? Boolean.TRUE : null;
+        if (module.getCoordinator().playPlaylist(player, playlistId, null, shuffleOverride)) {
+            MusicModels.MusicPlaylist pl = lib.getPlaylist(playlistId);
+            var pb = module.getCoordinator().getActivePlayback(player.getUniqueId());
+            boolean shuffled = shuffleOverride != null ? shuffleOverride : (pl != null && pl.shuffleDefault());
+            player.sendMessage(BaseMenu.colorizeItemText("&d♪ 開始" + (shuffled ? "隨機" : "順序") + "播放歌單「&f"
+                    + (pl != null ? pl.title() : playlistId) + "&d」："
+                    + (pb.effectiveTrack() != null ? pb.effectiveTrack().title() : "")));
         }
     }
 
@@ -227,17 +303,29 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         List<String> out = new ArrayList<>();
         String prefix = args.length > 0 ? args[args.length - 1].toLowerCase(Locale.ROOT) : "";
         if (args.length == 1) {
-            List<String> base = new ArrayList<>(List.of("play", "stop", "next", "prev", "mute", "volume", "context", "repeat", "check", "list"));
+            List<String> base = new ArrayList<>(List.of(
+                    "play", "playlist", "fav", "stop", "next", "prev", "mute", "volume", "context", "repeat", "check", "list"
+            ));
             if (sender.hasPermission(PERM_ADMIN)) {
                 base.addAll(List.of("broadcast", "playfor", "reload"));
             }
             for (String s : base) if (s.startsWith(prefix)) out.add(s);
             return out;
         }
+        String first = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 2) {
-            String first = args[0].toLowerCase(Locale.ROOT);
             if ("play".equals(first)) {
                 for (var t : module.getLibrary().all()) if (t.id().startsWith(prefix)) out.add(t.id());
+            } else if ("playlist".equals(first) || "pl".equals(first)) {
+                if ("list".startsWith(prefix)) out.add("list");
+                if ("info".startsWith(prefix)) out.add("info");
+                for (var pl : module.getLibrary().allPlaylists()) {
+                    if ((pl.permission() == null || sender.hasPermission(pl.permission())) && pl.id().startsWith(prefix)) {
+                        out.add(pl.id());
+                    }
+                }
+            } else if ("favorites".equals(first) || "fav".equals(first)) {
+                if ("shuffle".startsWith(prefix)) out.add("shuffle");
             } else if ("broadcast".equals(first) && sender.hasPermission(PERM_ADMIN)) {
                 if ("stop".startsWith(prefix)) out.add("stop");
                 for (var t : module.getLibrary().all()) if (t.id().startsWith(prefix)) out.add(t.id());
@@ -250,9 +338,21 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
             } else if ("volume".equals(first)) {
                 for (String s : List.of("0", "25", "50", "75", "100")) if (s.startsWith(prefix)) out.add(s);
             }
-        } else if (args.length == 3 && "playfor".equalsIgnoreCase(args[0]) && sender.hasPermission(PERM_ADMIN)) {
-            if ("stop".startsWith(prefix)) out.add("stop");
-            for (var t : module.getLibrary().all()) if (t.id().startsWith(prefix)) out.add(t.id());
+        } else if (args.length == 3) {
+            if ("playfor".equals(first) && sender.hasPermission(PERM_ADMIN)) {
+                if ("stop".startsWith(prefix)) out.add("stop");
+                for (var t : module.getLibrary().all()) if (t.id().startsWith(prefix)) out.add(t.id());
+            } else if ("playlist".equals(first) || "pl".equals(first)) {
+                if ("info".equalsIgnoreCase(args[1])) {
+                    for (var pl : module.getLibrary().allPlaylists()) {
+                        if ((pl.permission() == null || sender.hasPermission(pl.permission())) && pl.id().startsWith(prefix)) {
+                            out.add(pl.id());
+                        }
+                    }
+                } else if (!"list".equalsIgnoreCase(args[1])) {
+                    if ("shuffle".startsWith(prefix)) out.add("shuffle");
+                }
+            }
         }
         return out;
     }

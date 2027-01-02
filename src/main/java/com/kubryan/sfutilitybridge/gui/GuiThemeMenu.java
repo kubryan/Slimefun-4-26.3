@@ -76,8 +76,8 @@ public final class GuiThemeMenu extends BaseMenu {
         }
         inventory.setItem(22, buildIcon(
                 Material.ARROW,
-                "&e◀ 返回個人設定",
-                List.of("&7回到 SFUtilityBridge 主選單「個人設定」"),
+                "&e◀ 返回生活與裝潢",
+                List.of("&7回到 SFUtilityBridge 主選單「生活與裝潢」"),
                 false
         ));
         slotActions.put(22, "back");
@@ -99,7 +99,7 @@ public final class GuiThemeMenu extends BaseMenu {
         }
         if ("back".equals(action)) {
             playClickSound(viewer);
-            new MainMenu(plugin, viewer, MainMenu.Category.SETTINGS).open();
+            new MainMenu(plugin, viewer, MainMenu.Category.LIFESTYLE).open();
             return;
         }
         if ("close".equals(action)) {

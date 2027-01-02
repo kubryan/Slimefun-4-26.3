@@ -54,6 +54,7 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("org.xerial:sqlite-jdbc:3.55.0.0")
+    testImplementation("io.netty:netty-transport:4.1.115.Final")
     testImplementation("io.papermc.paper:paper-api:26.3.build.+")
     testImplementation("com.github.Slimefun:Slimefun4:RC-37") {
         exclude(group = "io.papermc.paper", module = "paper-api")
@@ -83,6 +84,40 @@ tasks.processResources {
     filteringCharset = "UTF-8"
     filesMatching("plugin.yml") {
         expand(props)
+    }
+
+    // 建置期本地音樂打包（local-music/ 受 .gitignore 排除，不進公開 Git repo）：
+    // 若本機存在 local-music/，自動打包 *.nbs（附 bundled-music/index.txt）與 music-local.yml 進 JAR；
+    // 若不存在（例如乾淨 clone），建置依然完全正常通過。
+    val localMusicDir = file("local-music")
+    val bundledIndexDir = layout.buildDirectory.dir("generated/bundled-music")
+    if (localMusicDir.isDirectory) {
+        val nbsFiles = localMusicDir.listFiles { f -> f.isFile && f.name.endsWith(".nbs", ignoreCase = true) }
+            ?.sortedBy { it.name.lowercase() }
+            ?: emptyList()
+        if (nbsFiles.isNotEmpty()) {
+            inputs.files(nbsFiles)
+            val indexFile = bundledIndexDir.get().file("index.txt").asFile
+            doFirst {
+                indexFile.parentFile.mkdirs()
+                indexFile.writeText(nbsFiles.joinToString("\n") { it.name } + "\n", Charsets.UTF_8)
+            }
+            from(localMusicDir) {
+                include("*.nbs")
+                into("bundled-music")
+            }
+            from(bundledIndexDir) {
+                include("index.txt")
+                into("bundled-music")
+            }
+        }
+        val localMusicYaml = File(localMusicDir, "music-local.yml")
+        if (localMusicYaml.isFile) {
+            inputs.file(localMusicYaml)
+            from(localMusicYaml) {
+                into("gameplay")
+            }
+        }
     }
 }
 

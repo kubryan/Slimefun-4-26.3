@@ -9,18 +9,24 @@ import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 
 /**
  * 輕量 NBS 逐 tick 排程播放器（全服共用單一 {@link BukkitTask}，無人聽歌時 O(1) 早退）。
+ * 支援開服／重載非同步預載快取與 {@code stillValid} 請求序號競態防護。
  */
 public final class NbsPlaybackEngine implements MusicEngine {
 
@@ -63,8 +69,8 @@ public final class NbsPlaybackEngine implements MusicEngine {
     private final Path musicDir;
     private final Map<String, NbsSong> songCache = new ConcurrentHashMap<>();
     /** 負快取：不存在或解析失敗的 .nbs 檔名，避免每秒輪詢重複讀碟與洗主控台警告（重載時清空） */
-    private final java.util.Set<String> failedSongCache = ConcurrentHashMap.newKeySet();
-    private final java.util.Set<String> loadingSongs = ConcurrentHashMap.newKeySet();
+    private final Set<String> failedSongCache = ConcurrentHashMap.newKeySet();
+    private final Set<String> loadingSongs = ConcurrentHashMap.newKeySet();
     private final Map<UUID, PlaybackState> activePlayers = new ConcurrentHashMap<>();
     private volatile SoundCategory category = SoundCategory.RECORDS;
     private volatile int maxFileSizeMb = 4;
@@ -88,6 +94,35 @@ public final class NbsPlaybackEngine implements MusicEngine {
         loadingSongs.clear();
     }
 
+    /**
+     * 於背景執行緒批次預載所有設定的 NBS 樂譜至快取，避免玩家首次播放時閃現 fallback。
+     */
+    public void preloadAsync(@Nullable Collection<MusicModels.MusicTrack> tracks) {
+        if (tracks == null || tracks.isEmpty() || !plugin.isEnabled()) {
+            return;
+        }
+        Set<String> sources = new LinkedHashSet<>();
+        for (MusicModels.MusicTrack t : tracks) {
+            if (t != null && t.type() == MusicModels.TrackType.NBS && t.source() != null && !t.source().isBlank()) {
+                sources.add(t.source().trim());
+            }
+        }
+        if (sources.isEmpty()) {
+            return;
+        }
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            int loaded = 0;
+            for (String src : sources) {
+                if (loadSongBlocking(src) != null) {
+                    loaded++;
+                }
+            }
+            if (loaded > 0) {
+                plugin.getLogger().info("[Music] 已預載 " + loaded + "/" + sources.size() + " 首紅石音符盒（NBS）樂譜至快取。");
+            }
+        });
+    }
+
     public @Nullable NbsSong loadSong(String fileName) {
         if (fileName == null || fileName.isBlank()) {
             return null;
@@ -100,8 +135,8 @@ public final class NbsPlaybackEngine implements MusicEngine {
         if (failedSongCache.contains(safe)) {
             return null;
         }
-        Path resolved = musicDir.resolve(fileName).normalize();
-        if (!resolved.startsWith(musicDir.normalize())) {
+        Path resolved = resolveSafePath(fileName);
+        if (resolved == null) {
             failedSongCache.add(safe);
             return null;
         }
@@ -110,16 +145,32 @@ public final class NbsPlaybackEngine implements MusicEngine {
             if (loadingSongs.add(safe)) {
                 Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
                     try {
-                        NbsSong parsed = NbsParser.parseFile(resolved, maxFileSizeMb);
-                        songCache.put(safe, parsed);
-                    } catch (Exception ex) {
-                        failedSongCache.add(safe);
-                        plugin.getLogger().log(Level.WARNING, "[Music] 讀取 NBS 樂譜失敗（已快取略過，重載可重試）：" + fileName + " -> " + ex.getMessage());
+                        loadSongBlocking(fileName);
                     } finally {
                         loadingSongs.remove(safe);
                     }
                 });
             }
+            return null;
+        }
+        return loadSongBlocking(fileName);
+    }
+
+    private @Nullable NbsSong loadSongBlocking(String fileName) {
+        if (fileName == null || fileName.isBlank()) {
+            return null;
+        }
+        String safe = Path.of(fileName).getFileName().toString().toLowerCase(Locale.ROOT);
+        NbsSong cached = songCache.get(safe);
+        if (cached != null) {
+            return cached;
+        }
+        if (failedSongCache.contains(safe)) {
+            return null;
+        }
+        Path resolved = resolveSafePath(fileName);
+        if (resolved == null) {
+            failedSongCache.add(safe);
             return null;
         }
         try {
@@ -133,8 +184,33 @@ public final class NbsPlaybackEngine implements MusicEngine {
         }
     }
 
+    private @Nullable Path resolveSafePath(String fileName) {
+        Path resolved = musicDir.resolve(fileName).normalize();
+        if (!resolved.startsWith(musicDir.normalize())) {
+            return null;
+        }
+        return resolved;
+    }
+
     public boolean canLoad(MusicModels.MusicTrack track) {
-        return track != null && track.type() == MusicModels.TrackType.NBS && loadSong(track.source()) != null;
+        if (track == null || track.type() != MusicModels.TrackType.NBS || track.source() == null || track.source().isBlank()) {
+            return false;
+        }
+        String safe = Path.of(track.source()).getFileName().toString().toLowerCase(Locale.ROOT);
+        if (songCache.containsKey(safe)) {
+            return true;
+        }
+        if (failedSongCache.contains(safe)) {
+            return false;
+        }
+        Path resolved = resolveSafePath(track.source());
+        if (resolved == null || !Files.isRegularFile(resolved)) {
+            failedSongCache.add(safe);
+            return false;
+        }
+        // 若尚未在快取中，觸發非同步預載並視為可播（start 會於讀取完成後檢查 requestSeq 再啟動）
+        loadSong(track.source());
+        return true;
     }
 
     @Override
@@ -144,13 +220,67 @@ public final class NbsPlaybackEngine implements MusicEngine {
 
     @Override
     public void start(Player player, MusicModels.MusicTrack track, float volumeMultiplier, boolean loop) {
+        start(player, track, volumeMultiplier, loop, () -> true);
+    }
+
+    /**
+     * 啟動播放；若樂譜尚未進入快取，將於背景讀檔後切回主執行緒再次驗證 {@code stillValid}，
+     * 防止玩家快速切歌時過期的非同步回呼覆蓋正在播放的新曲（QA 護欄 2）。
+     */
+    public void start(
+            Player player,
+            MusicModels.MusicTrack track,
+            float volumeMultiplier,
+            boolean loop,
+            @Nullable BooleanSupplier stillValid
+    ) {
         if (player == null || track == null) return;
-        NbsSong song = loadSong(track.source());
-        if (song == null) {
+        UUID uuid = player.getUniqueId();
+        float clampedVol = Math.clamp(volumeMultiplier, 0f, 1.5f);
+        String safe = Path.of(track.source()).getFileName().toString().toLowerCase(Locale.ROOT);
+        NbsSong cached = songCache.get(safe);
+        if (cached != null) {
+            if (stillValid != null && !stillValid.getAsBoolean()) {
+                return;
+            }
+            activePlayers.put(uuid, new PlaybackState(track, cached, loop, clampedVol));
+            ensureTaskRunning();
+            return;
+        }
+        if (failedSongCache.contains(safe)) {
             stop(player);
             return;
         }
-        activePlayers.put(player.getUniqueId(), new PlaybackState(track, song, loop, Math.clamp(volumeMultiplier, 0f, 1.5f)));
+        if (Bukkit.isPrimaryThread() && plugin.isEnabled()) {
+            stop(player);
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+                NbsSong parsed = loadSongBlocking(track.source());
+                if (parsed == null || !plugin.isEnabled()) {
+                    return;
+                }
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    Player online = Bukkit.getPlayer(uuid);
+                    if (online == null || !online.isOnline()) {
+                        return;
+                    }
+                    if (stillValid != null && !stillValid.getAsBoolean()) {
+                        return;
+                    }
+                    activePlayers.put(uuid, new PlaybackState(track, parsed, loop, clampedVol));
+                    ensureTaskRunning();
+                });
+            });
+            return;
+        }
+        NbsSong parsed = loadSongBlocking(track.source());
+        if (parsed == null) {
+            stop(player);
+            return;
+        }
+        if (stillValid != null && !stillValid.getAsBoolean()) {
+            return;
+        }
+        activePlayers.put(uuid, new PlaybackState(track, parsed, loop, clampedVol));
         ensureTaskRunning();
     }
 

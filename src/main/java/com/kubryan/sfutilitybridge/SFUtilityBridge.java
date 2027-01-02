@@ -217,6 +217,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     PersistentWorkbenchManager persistentWorkbenchManager;
     AccurateBlockPlacementManager accurateBlockPlacementManager;
     com.kubryan.sfutilitybridge.furniture.FurnitureManager furnitureManager;
+    com.kubryan.sfutilitybridge.conveyor.ConveyorManager conveyorManager;
 
     @Override
     public void onEnable() {
@@ -359,6 +360,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public PersistentWorkbenchManager getPersistentWorkbenchManager() { return persistentWorkbenchManager; }
     public AccurateBlockPlacementManager getAccurateBlockPlacementManager() { return accurateBlockPlacementManager; }
     public com.kubryan.sfutilitybridge.furniture.FurnitureManager getFurnitureManager() { return furnitureManager; }
+    public com.kubryan.sfutilitybridge.conveyor.ConveyorManager getConveyorManager() { return conveyorManager; }
 
     @Override
     public @NotNull JavaPlugin getJavaPlugin() { return this; }

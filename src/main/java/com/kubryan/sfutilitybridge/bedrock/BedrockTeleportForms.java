@@ -1179,10 +1179,10 @@ final class BedrockTeleportForms {
             });
         }
 
-        buttons.add("§7« 返回傳送分類");
+        buttons.add("§7« 返回生活與裝潢");
         actions.add(() -> {
             support.playClickSound(player);
-            manager.openCategoryForm(player, MainMenu.Category.TELEPORT);
+            manager.openCategoryForm(player, MainMenu.Category.LIFESTYLE);
         });
 
         return support.sendSimpleForm(player, "§8§l「§3傳送動畫主題§8§l」", content, buttons,

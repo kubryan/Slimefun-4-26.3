@@ -265,11 +265,20 @@ public final class CablewayMenu extends BaseMenu {
             ));
             slotActions.put(42, "cycle-access");
 
-            String bgmLabel = (line.bgmTrackId() != null) ? "&d" + line.bgmTrackId() : "&8未設定（沿用環境／領地）";
+            var musicForLabel = plugin.getMusicModule();
+            String bgmLabel;
+            if (line.bgmTrackId() != null) {
+                String desc = (musicForLabel != null) ? musicForLabel.getLibrary().describeTarget(line.bgmTrackId()) : null;
+                bgmLabel = (desc != null) ? desc : "&d" + line.bgmTrackId();
+            } else {
+                String defTrack = (musicForLabel != null) ? musicForLabel.config().cablewayDefaultTrack() : null;
+                String defDesc = (musicForLabel != null && defTrack != null) ? musicForLabel.getLibrary().describeTarget(defTrack) : null;
+                bgmLabel = (defDesc != null) ? "&7預設：" + defDesc : "&8未設定（沿用環境／領地）";
+            }
             inventory.setItem(43, buildIcon(
                     Material.JUKEBOX,
                     "&d&l觀光車廂 BGM：&f" + bgmLabel,
-                    List.of("&7乘車時自動播放指定曲目，下車自動恢復原音樂", "", "&e▸ 左鍵切換曲目 ｜ 右鍵清除 BGM"),
+                    List.of("&7乘車時自動播放指定曲目或歌單，下車自動恢復原音樂", "", "&e▸ 左鍵切換歌單／曲目 ｜ 右鍵恢復預設"),
                     line.bgmTrackId() != null
             ));
             slotActions.put(43, "cycle-bgm");
@@ -524,18 +533,18 @@ public final class CablewayMenu extends BaseMenu {
                 } else {
                     var music = plugin.getMusicModule();
                     if (music != null && music.isEnabled()) {
-                        List<MusicModels.MusicTrack> tracks = new ArrayList<>(music.getLibrary().all());
-                        if (!tracks.isEmpty()) {
+                        List<String> targets = music.getLibrary().allSelectableTargets();
+                        if (!targets.isEmpty()) {
                             int idx = -1;
                             if (line.bgmTrackId() != null) {
-                                for (int i = 0; i < tracks.size(); i++) {
-                                    if (tracks.get(i).id().equalsIgnoreCase(line.bgmTrackId())) {
+                                for (int i = 0; i < targets.size(); i++) {
+                                    if (targets.get(i).equalsIgnoreCase(line.bgmTrackId())) {
                                         idx = i;
                                         break;
                                     }
                                 }
                             }
-                            line.setBgmTrackId(tracks.get((idx + 1) % tracks.size()).id());
+                            line.setBgmTrackId(targets.get((idx + 1) % targets.size()));
                         }
                     }
                 }

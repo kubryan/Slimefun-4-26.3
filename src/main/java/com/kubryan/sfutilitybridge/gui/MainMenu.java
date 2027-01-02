@@ -92,21 +92,32 @@ public class MainMenu extends BaseMenu {
                         Material.PURPLE_STAINED_GLASS_PANE
                 },
                 "&d&l黏液科技",
-                "研究助手、新手教學、Ponder 投影、黏液背包與材料規劃"
+                "指南書、研究助手、新手教學、Ponder 投影、黏液背包與材料規劃"
+        ),
+        LIFESTYLE(
+                4, Material.JUKEBOX, Material.ORANGE_STAINED_GLASS_PANE,
+                new Material[]{
+                        Material.WHITE_STAINED_GLASS_PANE,
+                        Material.ORANGE_STAINED_GLASS_PANE,
+                        Material.BROWN_STAINED_GLASS_PANE,
+                        Material.YELLOW_STAINED_GLASS_PANE
+                },
+                "&6&l生活與裝潢",
+                "傢俱裝潢、音樂播放器、周圍光源、傳送動畫與選單主題"
         ),
         COLLECTION(
-                4, Material.FILLED_MAP, Material.YELLOW_STAINED_GLASS_PANE,
+                5, Material.FILLED_MAP, Material.YELLOW_STAINED_GLASS_PANE,
                 new Material[]{
                         Material.WHITE_STAINED_GLASS_PANE,
                         Material.YELLOW_STAINED_GLASS_PANE,
                         Material.ORANGE_STAINED_GLASS_PANE,
                         Material.BROWN_STAINED_GLASS_PANE
                 },
-                "&e&l收集與任務",
-                "開荒任務書、生態釣魚與美食圖鑑、mcMMO、榮譽排行與音樂"
+                "&e&l進度與排行",
+                "開荒任務書、生態釣魚與美食圖鑑、mcMMO 與榮譽排行"
         ),
         SETTINGS(
-                5, Material.COMPARATOR, Material.CYAN_STAINED_GLASS_PANE,
+                6, Material.COMPARATOR, Material.CYAN_STAINED_GLASS_PANE,
                 new Material[]{
                         Material.WHITE_STAINED_GLASS_PANE,
                         Material.LIGHT_GRAY_STAINED_GLASS_PANE,
@@ -114,10 +125,10 @@ public class MainMenu extends BaseMenu {
                         Material.GRAY_STAINED_GLASS_PANE
                 },
                 "&3&l個人設定",
-                "個人總控、自動整理、雜物過濾、記分板、傳送動畫、外觀主題與捷徑"
+                "個人總控、自動整理、雜物過濾、記分板與底部捷徑"
         ),
         ACCOUNT(
-                6, Material.ENDER_EYE, Material.PURPLE_STAINED_GLASS_PANE,
+                7, Material.ENDER_EYE, Material.PURPLE_STAINED_GLASS_PANE,
                 new Material[]{
                         Material.WHITE_STAINED_GLASS_PANE,
                         Material.MAGENTA_STAINED_GLASS_PANE,
@@ -215,18 +226,19 @@ public class MainMenu extends BaseMenu {
     protected void setupItems() {
         ServiceManager services = plugin.getServiceManager();
 
-        // 1. 頂部常駐列（0 頭顱｜1-6 分類頁籤｜7 黏液指南｜8 便利指南）與 L 形分隔骨架
+        // 1. 頂部常駐列（0 頭顱｜1-7 七大分類頁籤｜8 便利指南）與 L 形分隔骨架
         setupCategoryTabs();
         setupSeparatorRows();
 
         // 2. 左排 3 顆實體資訊圖示（18 個人狀態、27 伺服器狀態、36 待處理提醒；Slot 9 併入第 2 排黑框貫通）
         categoryRenderer.setupLeftInfoColumn();
 
-        // 3. 依目前頁籤顯示對應功能按鈕（第 3～4 排：19-25、28-34）
+        // 3. 依目前頁籤顯示對應功能按鈕（第 3～5 排 7×3 內畫布）
         switch (currentCategory) {
             case TELEPORT -> categoryRenderer.setupTeleportTab(services);
             case SURVIVAL -> categoryRenderer.setupSurvivalTab();
             case SLIMEFUN -> categoryRenderer.setupSlimefunTab();
+            case LIFESTYLE -> categoryRenderer.setupLifestyleTab();
             case COLLECTION -> categoryRenderer.setupCollectionTab();
             case SETTINGS -> categoryRenderer.setupSettingsTab();
             case ACCOUNT -> categoryRenderer.setupAccountTab();
@@ -273,19 +285,6 @@ public class MainMenu extends BaseMenu {
         }
         getInventory().setItem(0, head);
         slotActions.put(0, "player-info");
-
-        // Slot 7: 常駐黏液科技指南書入口（分類 3 不再重複擺放）
-        boolean sfAvailable = Bukkit.getPluginManager().isPluginEnabled("Slimefun");
-        placeCustomIcon(
-                7,
-                "sf-guide",
-                sfAvailable ? Material.KNOWLEDGE_BOOK : Material.GRAY_DYE,
-                sfAvailable ? "&a&l黏液科技指南書" : "&7黏液科技指南書",
-                sfAvailable
-                        ? List.of("&7免攜帶實體書，隨時一鍵開啟指南", "", "&e▸ 點擊開啟黏液指南")
-                        : List.of("&cSlimefun 尚未啟用"),
-                false
-        );
 
         // Slot 8: 常駐世界便利功能指南入口（5 分類完整手冊）
         placeCustomIcon(

@@ -27,6 +27,14 @@
                                                        "bedrock_options":  {
                                                                                "icon":  "sfub_modular_controller_assembly"
                                                                            }
+                                                   },
+                                                   {
+                                                       "type":  "definition",
+                                                       "bedrock_identifier":  "sfutilitybridge:furniture_furniture_workbench",
+                                                       "model":  "sfutilitybridge:furniture/furniture_workbench",
+                                                       "bedrock_options":  {
+                                                                               "icon":  "sfub_furniture_furniture_workbench"
+                                                                           }
                                                    }
                                                ],
                   "minecraft:compass":  [
@@ -46,6 +54,14 @@
                                               "model":  "sfutilitybridge:storage/wireless_crafting_terminal",
                                               "bedrock_options":  {
                                                                       "icon":  "sfub_storage_wireless_crafting_terminal"
+                                                                  }
+                                          },
+                                          {
+                                              "type":  "definition",
+                                              "bedrock_identifier":  "sfutilitybridge:furniture_grandfather_clock",
+                                              "model":  "sfutilitybridge:furniture/grandfather_clock",
+                                              "bedrock_options":  {
+                                                                      "icon":  "sfub_furniture_grandfather_clock"
                                                                   }
                                           }
                                       ],
@@ -97,6 +113,14 @@
                                                "bedrock_options":  {
                                                                        "icon":  "sfub_modular_hatch_output"
                                                                    }
+                                           },
+                                           {
+                                               "type":  "definition",
+                                               "bedrock_identifier":  "sfutilitybridge:furniture_display_cabinet",
+                                               "model":  "sfutilitybridge:furniture/display_cabinet",
+                                               "bedrock_options":  {
+                                                                       "icon":  "sfub_furniture_display_cabinet"
+                                                                   }
                                            }
                                        ],
                   "minecraft:shulker_box":  [
@@ -134,6 +158,14 @@
                                                       "model":  "sfutilitybridge:modular/hatch_energy",
                                                       "bedrock_options":  {
                                                                               "icon":  "sfub_modular_hatch_energy"
+                                                                          }
+                                                  },
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:furniture_floor_lamp",
+                                                      "model":  "sfutilitybridge:furniture/floor_lamp",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_furniture_floor_lamp"
                                                                           }
                                                   }
                                               ],
@@ -316,6 +348,14 @@
                                                      "model":  "sfutilitybridge:soul_inscription_forge",
                                                      "bedrock_options":  {
                                                                              "icon":  "sfub_soul_inscription_forge"
+                                                                         }
+                                                 },
+                                                 {
+                                                     "type":  "definition",
+                                                     "bedrock_identifier":  "sfutilitybridge:furniture_wall_sconce",
+                                                     "model":  "sfutilitybridge:furniture/wall_sconce",
+                                                     "bedrock_options":  {
+                                                                             "icon":  "sfub_furniture_wall_sconce"
                                                                          }
                                                  }
                                              ],
@@ -695,6 +735,195 @@
                                                                               "icon":  "sfub_fish_wither_lava_dragonfish"
                                                                           }
                                                   }
-                                              ]
+                                              ],
+                  "minecraft:blaze_rod":  [
+                                              {
+                                                  "type":  "definition",
+                                                  "bedrock_identifier":  "sfutilitybridge:furniture_furniture_wrench",
+                                                  "model":  "sfutilitybridge:furniture/furniture_wrench",
+                                                  "bedrock_options":  {
+                                                                          "icon":  "sfub_furniture_furniture_wrench",
+                                                                          "display_handheld":  true
+                                                                      }
+                                              }
+                                          ],
+                  "minecraft:oak_stairs":  [
+                                               {
+                                                   "type":  "definition",
+                                                   "bedrock_identifier":  "sfutilitybridge:furniture_armchair",
+                                                   "model":  "sfutilitybridge:furniture/armchair",
+                                                   "bedrock_options":  {
+                                                                           "icon":  "sfub_furniture_armchair"
+                                                                       }
+                                               }
+                                           ],
+                  "minecraft:red_wool":  [
+                                             {
+                                                 "type":  "definition",
+                                                 "bedrock_identifier":  "sfutilitybridge:furniture_sofa",
+                                                 "model":  "sfutilitybridge:furniture/sofa",
+                                                 "bedrock_options":  {
+                                                                         "icon":  "sfub_furniture_sofa"
+                                                                     }
+                                             }
+                                         ],
+                  "minecraft:oak_slab":  [
+                                             {
+                                                 "type":  "definition",
+                                                 "bedrock_identifier":  "sfutilitybridge:furniture_coffee_table",
+                                                 "model":  "sfutilitybridge:furniture/coffee_table",
+                                                 "bedrock_options":  {
+                                                                         "icon":  "sfub_furniture_coffee_table"
+                                                                     }
+                                             }
+                                         ],
+                  "minecraft:campfire":  [
+                                             {
+                                                 "type":  "definition",
+                                                 "bedrock_identifier":  "sfutilitybridge:furniture_fireplace",
+                                                 "model":  "sfutilitybridge:furniture/fireplace",
+                                                 "bedrock_options":  {
+                                                                         "icon":  "sfub_furniture_fireplace"
+                                                                     }
+                                             },
+                                             {
+                                                 "type":  "definition",
+                                                 "bedrock_identifier":  "sfutilitybridge:furniture_picnic_table",
+                                                 "model":  "sfutilitybridge:furniture/picnic_table",
+                                                 "bedrock_options":  {
+                                                                         "icon":  "sfub_furniture_picnic_table"
+                                                                     }
+                                             }
+                                         ],
+                  "minecraft:red_carpet":  [
+                                               {
+                                                   "type":  "definition",
+                                                   "bedrock_identifier":  "sfutilitybridge:furniture_woven_rug",
+                                                   "model":  "sfutilitybridge:furniture/woven_rug",
+                                                   "bedrock_options":  {
+                                                                           "icon":  "sfub_furniture_woven_rug"
+                                                                       }
+                                               }
+                                           ],
+                  "minecraft:spruce_stairs":  [
+                                                  {
+                                                      "type":  "definition",
+                                                      "bedrock_identifier":  "sfutilitybridge:furniture_dining_chair",
+                                                      "model":  "sfutilitybridge:furniture/dining_chair",
+                                                      "bedrock_options":  {
+                                                                              "icon":  "sfub_furniture_dining_chair"
+                                                                          }
+                                                  }
+                                              ],
+                  "minecraft:dark_oak_planks":  [
+                                                    {
+                                                        "type":  "definition",
+                                                        "bedrock_identifier":  "sfutilitybridge:furniture_dining_table",
+                                                        "model":  "sfutilitybridge:furniture/dining_table",
+                                                        "bedrock_options":  {
+                                                                                "icon":  "sfub_furniture_dining_table"
+                                                                            }
+                                                    }
+                                                ],
+                  "minecraft:bamboo_fence":  [
+                                                 {
+                                                     "type":  "definition",
+                                                     "bedrock_identifier":  "sfutilitybridge:furniture_bar_stool",
+                                                     "model":  "sfutilitybridge:furniture/bar_stool",
+                                                     "bedrock_options":  {
+                                                                             "icon":  "sfub_furniture_bar_stool"
+                                                                         }
+                                                 }
+                                             ],
+                  "minecraft:lectern":  [
+                                            {
+                                                "type":  "definition",
+                                                "bedrock_identifier":  "sfutilitybridge:furniture_study_desk",
+                                                "model":  "sfutilitybridge:furniture/study_desk",
+                                                "bedrock_options":  {
+                                                                        "icon":  "sfub_furniture_study_desk"
+                                                                    }
+                                            }
+                                        ],
+                  "minecraft:dark_oak_stairs":  [
+                                                    {
+                                                        "type":  "definition",
+                                                        "bedrock_identifier":  "sfutilitybridge:furniture_study_chair",
+                                                        "model":  "sfutilitybridge:furniture/study_chair",
+                                                        "bedrock_options":  {
+                                                                                "icon":  "sfub_furniture_study_chair"
+                                                                            }
+                                                    }
+                                                ],
+                  "minecraft:jukebox":  [
+                                            {
+                                                "type":  "definition",
+                                                "bedrock_identifier":  "sfutilitybridge:furniture_gramophone",
+                                                "model":  "sfutilitybridge:furniture/gramophone",
+                                                "bedrock_options":  {
+                                                                        "icon":  "sfub_furniture_gramophone"
+                                                                    }
+                                            }
+                                        ],
+                  "minecraft:oak_trapdoor":  [
+                                                 {
+                                                     "type":  "definition",
+                                                     "bedrock_identifier":  "sfutilitybridge:furniture_wall_shelf",
+                                                     "model":  "sfutilitybridge:furniture/wall_shelf",
+                                                     "bedrock_options":  {
+                                                                             "icon":  "sfub_furniture_wall_shelf"
+                                                                         }
+                                                 }
+                                             ],
+                  "minecraft:lantern":  [
+                                            {
+                                                "type":  "definition",
+                                                "bedrock_identifier":  "sfutilitybridge:furniture_table_lamp",
+                                                "model":  "sfutilitybridge:furniture/table_lamp",
+                                                "bedrock_options":  {
+                                                                        "icon":  "sfub_furniture_table_lamp"
+                                                                    }
+                                            }
+                                        ],
+                  "minecraft:end_rod":  [
+                                            {
+                                                "type":  "definition",
+                                                "bedrock_identifier":  "sfutilitybridge:furniture_chandelier",
+                                                "model":  "sfutilitybridge:furniture/chandelier",
+                                                "bedrock_options":  {
+                                                                        "icon":  "sfub_furniture_chandelier"
+                                                                    }
+                                            }
+                                        ],
+                  "minecraft:oak_fence":  [
+                                              {
+                                                  "type":  "definition",
+                                                  "bedrock_identifier":  "sfutilitybridge:furniture_garden_bench",
+                                                  "model":  "sfutilitybridge:furniture/garden_bench",
+                                                  "bedrock_options":  {
+                                                                          "icon":  "sfub_furniture_garden_bench"
+                                                                      }
+                                              }
+                                          ],
+                  "minecraft:flower_pot":  [
+                                               {
+                                                   "type":  "definition",
+                                                   "bedrock_identifier":  "sfutilitybridge:furniture_large_planter",
+                                                   "model":  "sfutilitybridge:furniture/large_planter",
+                                                   "bedrock_options":  {
+                                                                           "icon":  "sfub_furniture_large_planter"
+                                                                       }
+                                               }
+                                           ],
+                  "minecraft:stone_bricks":  [
+                                                 {
+                                                     "type":  "definition",
+                                                     "bedrock_identifier":  "sfutilitybridge:furniture_stone_lantern",
+                                                     "model":  "sfutilitybridge:furniture/stone_lantern",
+                                                     "bedrock_options":  {
+                                                                             "icon":  "sfub_furniture_stone_lantern"
+                                                                         }
+                                                 }
+                                             ]
               }
 }

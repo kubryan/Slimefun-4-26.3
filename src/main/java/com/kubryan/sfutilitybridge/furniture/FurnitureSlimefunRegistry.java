@@ -67,6 +67,7 @@ public final class FurnitureSlimefunRegistry {
                             "&8• 也可輸入 &f/furniture &8隨時遠端瀏覽圖鑑"
                     )
             );
+            applyItemModelPath(workbenchItem, FurnitureBuiltinDefinitions.WORKBENCH_ICON_MODEL_PATH);
             ItemStack[] workbenchRecipe = new ItemStack[]{
                     new ItemStack(Material.OAK_PLANKS), new ItemStack(Material.IRON_AXE), new ItemStack(Material.OAK_PLANKS),
                     new ItemStack(Material.CRAFTING_TABLE), SlimefunItems.STEEL_INGOT, new ItemStack(Material.CRAFTING_TABLE),
@@ -87,6 +88,7 @@ public final class FurnitureSlimefunRegistry {
                             "&8• 點擊空氣可快速切換「佈置模式」"
                     )
             );
+            applyItemModelPath(wrenchItem, FurnitureBuiltinDefinitions.WRENCH_ICON_MODEL_PATH);
             ItemStack[] wrenchRecipe = new ItemStack[]{
                     null, new ItemStack(Material.GOLD_INGOT), new ItemStack(Material.IRON_INGOT),
                     null, new ItemStack(Material.STICK), new ItemStack(Material.GOLD_INGOT),
@@ -129,9 +131,22 @@ public final class FurnitureSlimefunRegistry {
                 meta.setItemModel(mk);
                 sfStack.setItemMeta(meta);
             }
+        } else {
+            applyItemModelPath(sfStack, FurnitureBuiltinDefinitions.defaultIconModelPath(def.id()));
         }
         ItemStack[] previewGrid = buildNineSlotPreviewRecipe(def.recipeIngredients());
         registerIfAbsent(new NotPlaceableSlimefunItem(group, sfStack, workbenchRecipeType, previewGrid));
+    }
+
+    static void applyItemModelPath(ItemStack stack, @Nullable String modelPath) {
+        if (stack == null || modelPath == null || modelPath.isBlank()) {
+            return;
+        }
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.setItemModel(new NamespacedKey("sfutilitybridge", modelPath));
+            stack.setItemMeta(meta);
+        }
     }
 
     private void registerIfAbsent(SlimefunItem item) {

@@ -1,0 +1,22 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        "": -1,
+        "": -8,
+        "": -16,
+        "": -169
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "sfutilitybridge:gui/music_player_bg.png",
+      "ascent": 13,
+      "height": 256,
+      "chars": [
+        ""
+      ]
+    }
+  ]
+}

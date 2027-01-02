@@ -330,7 +330,8 @@ final class PluginLifecycleCoordinator {
         plugin.musicModule.registerContextProvider(
                 new com.kubryan.sfutilitybridge.music.provider.LandMusicProvider(plugin.claimManager));
         plugin.musicModule.registerContextProvider(
-                new com.kubryan.sfutilitybridge.music.provider.CablewayMusicProvider(plugin.cablewayManager));
+                new com.kubryan.sfutilitybridge.music.provider.CablewayMusicProvider(
+                        plugin.cablewayManager, () -> plugin.musicModule.config()));
         plugin.moduleRegistry.register(plugin.musicModule);
         plugin.glassDisplayManager = new GlassDisplayManager(plugin);
         plugin.moduleRegistry.register(plugin.glassDisplayManager);
@@ -364,6 +365,9 @@ final class PluginLifecycleCoordinator {
         plugin.moduleRegistry.register(plugin.signWaypointManager);
         plugin.furnitureManager = new com.kubryan.sfutilitybridge.furniture.FurnitureManager(plugin);
         plugin.moduleRegistry.register(plugin.furnitureManager);
+        plugin.conveyorManager = new com.kubryan.sfutilitybridge.conveyor.ConveyorManager(plugin);
+        plugin.conveyorManager.initializeDatabase();
+        plugin.moduleRegistry.register(plugin.conveyorManager);
     }
 
     /** 階段 3：顯式註冊所有事件監聽器（維持既有優先順序） */
@@ -507,6 +511,9 @@ final class PluginLifecycleCoordinator {
             pm.registerEvents(new com.kubryan.sfutilitybridge.furniture.FurnitureListener(plugin.furnitureManager), plugin);
             pm.registerEvents(plugin.furnitureManager.getSeatManager(), plugin);
         }
+        if (plugin.conveyorManager != null) {
+            pm.registerEvents(plugin.conveyorManager, plugin);
+        }
         if (pm.isPluginEnabled("Slimefun")) {
             plugin.fishingManager.registerSlimefunItems();
             if (plugin.cardboardBoxModule != null) {
@@ -529,6 +536,9 @@ final class PluginLifecycleCoordinator {
             }
             if (plugin.furnitureManager != null) {
                 plugin.furnitureManager.registerSlimefunItems();
+            }
+            if (plugin.conveyorManager != null) {
+                plugin.conveyorManager.registerSlimefunItems();
             }
         }
         pm.registerEvents(new LinkedInventoryMenu.MenuListener(plugin, plugin.linkedInventoryManager), plugin);
@@ -715,6 +725,12 @@ final class PluginLifecycleCoordinator {
             vtCommand.setExecutor(vtc);
             vtCommand.setTabCompleter(vtc);
         }
+        PluginCommand conveyorCommand = plugin.getCommand("conveyor");
+        if (conveyorCommand != null) {
+            var cc = new com.kubryan.sfutilitybridge.conveyor.ConveyorCommand(plugin);
+            conveyorCommand.setExecutor(cc);
+            conveyorCommand.setTabCompleter(cc);
+        }
     }
 
     private void startScheduledModules() {
@@ -777,6 +793,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.furnitureManager != null) {
             plugin.furnitureManager.start();
+        }
+        if (plugin.conveyorManager != null) {
+            plugin.conveyorManager.start();
         }
     }
 
@@ -967,6 +986,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.vehicleQoLManager != null) plugin.vehicleQoLManager.reload();
         if (plugin.signWaypointManager != null) plugin.signWaypointManager.reload();
         if (plugin.furnitureManager != null) plugin.furnitureManager.reload();
+        if (plugin.conveyorManager != null) plugin.conveyorManager.reload();
     }
 
     boolean reloadSingleModule(String moduleId) {
@@ -1158,6 +1178,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.furnitureManager != null) {
             runShutdownSafely("FurnitureManager", plugin.furnitureManager::shutdown);
+        }
+        if (plugin.conveyorManager != null) {
+            runShutdownSafely("ConveyorManager", plugin.conveyorManager::shutdown);
         }
         if (plugin.furnaceIngredientGuardManager != null) {
             runShutdownSafely("FurnaceIngredientGuardManager", plugin.furnaceIngredientGuardManager::shutdown);

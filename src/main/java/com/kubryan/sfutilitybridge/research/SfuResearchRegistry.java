@@ -322,6 +322,13 @@ public final class SfuResearchRegistry {
                         "木工與室內裝潢",
                         12,
                         buildFurnitureResearchIds()
+                ),
+                new ResearchSpec(
+                        "visual_conveyor",
+                        850028,
+                        "視覺輸送帶",
+                        15,
+                        List.of(com.kubryan.sfutilitybridge.conveyor.ConveyorModels.BELT_ITEM_ID)
                 )
         );
     }

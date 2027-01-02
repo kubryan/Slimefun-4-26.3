@@ -1,6 +1,7 @@
 package com.kubryan.sfutilitybridge.furniture;
 
 import com.kubryan.sfutilitybridge.service.ServiceResult;
+import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -100,7 +101,11 @@ public final class FurnitureListener implements Listener {
                 return;
             }
             boolean forceEdit = holdingWrench || player.isSneaking() || manager.isLayoutMode(player);
-            manager.handleClickFurniture(player, existing, forceEdit);
+            Location clickPoint = event.getInteractionPoint();
+            if (clickPoint == null || clickPoint.getWorld() == null) {
+                clickPoint = clicked.getLocation().toCenterLocation();
+            }
+            manager.handleClickFurniture(player, existing, forceEdit, clickPoint);
             return;
         }
 
@@ -138,7 +143,8 @@ public final class FurnitureListener implements Listener {
         boolean forceEdit = manager.getSlimefunRegistry().isWrenchItem(player.getInventory().getItemInMainHand())
                 || player.isSneaking()
                 || manager.isLayoutMode(player);
-        manager.handleClickFurniture(player, inst, forceEdit);
+        Location clickPoint = entity.getLocation().clone().add(event.getClickedPosition());
+        manager.handleClickFurniture(player, inst, forceEdit, clickPoint);
     }
 
     /** 左鍵（含手機基岩單擊）輕型燈具／無碰撞飾品的互動錨點。 */
@@ -160,7 +166,7 @@ public final class FurnitureListener implements Listener {
         boolean forceEdit = manager.getSlimefunRegistry().isWrenchItem(player.getInventory().getItemInMainHand())
                 || player.isSneaking()
                 || manager.isLayoutMode(player);
-        manager.handleClickFurniture(player, inst, forceEdit);
+        manager.handleClickFurniture(player, inst, forceEdit, victim.getLocation());
     }
 
     /** 阻止任何非玩家來源傷害或清除互動錨點。 */

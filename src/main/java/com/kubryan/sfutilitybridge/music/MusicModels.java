@@ -5,7 +5,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -14,7 +16,53 @@ import java.util.UUID;
  */
 public final class MusicModels {
 
+    /** 情境／地點欄位引用歌單的標準前綴（例：{@code playlist:daytime}）。 */
+    public static final String PLAYLIST_PREFIX = "playlist:";
+
     private MusicModels() {
+    }
+
+    public static boolean isPlaylistReference(@Nullable String raw) {
+        return raw != null && raw.trim().toLowerCase(Locale.ROOT).startsWith(PLAYLIST_PREFIX);
+    }
+
+    public static @Nullable String extractPlaylistId(@Nullable String raw) {
+        if (!isPlaylistReference(raw)) {
+            return null;
+        }
+        String id = raw.trim().substring(PLAYLIST_PREFIX.length()).trim().toLowerCase(Locale.ROOT);
+        return id.isEmpty() ? null : id;
+    }
+
+    /**
+     * 將 Java {@code item_model} 鍵（例：{@code sfutilitybridge:music/cover_jaychou}）
+     * 推導為基岩版 {@code .mcpack} 內由 {@code build-pack.ps1} 同步的 {@code FormImage} 路徑
+     * （{@code textures/items/sfutilitybridge/music/cover_jaychou.png}）。
+     */
+    public static @Nullable String toBedrockFormImagePath(@Nullable String iconModel) {
+        if (iconModel == null || iconModel.isBlank()) {
+            return null;
+        }
+        String norm = iconModel.trim().toLowerCase(Locale.ROOT);
+        if (norm.startsWith("textures/")) {
+            return norm.endsWith(".png") ? norm : norm + ".png";
+        }
+        String rel = norm;
+        int colon = norm.indexOf(':');
+        if (colon >= 0) {
+            String ns = norm.substring(0, colon);
+            if (!"sfutilitybridge".equals(ns)) {
+                return null;
+            }
+            rel = norm.substring(colon + 1);
+        }
+        if (rel.isEmpty() || rel.contains("..")) {
+            return null;
+        }
+        if (rel.endsWith(".png")) {
+            rel = rel.substring(0, rel.length() - 4);
+        }
+        return "textures/items/sfutilitybridge/" + rel + ".png";
     }
 
     public enum TrackType {
@@ -58,7 +106,7 @@ public final class MusicModels {
     }
 
     public enum RepeatMode {
-        OFF("不循環"),
+        OFF("播完即停（單輪）"),
         REPEAT_ONE("單曲循環"),
         REPEAT_LIST("列表循環");
 
@@ -113,6 +161,13 @@ public final class MusicModels {
         }
     }
 
+    public enum PlaybackSourceType {
+        ALL,        // 全曲庫
+        CATEGORY,   // 分類篩選
+        PLAYLIST,   // 指定歌單
+        FAVORITES   // 玩家個人收藏
+    }
+
     public record MusicTrack(
             String id,
             String title,
@@ -126,10 +181,88 @@ public final class MusicModels {
             @Nullable String fallbackId,
             @Nullable String permission,
             Material icon,
-            boolean loopByDefault
+            boolean loopByDefault,
+            @Nullable String iconModel
     ) {
+        /** 向後相容建構子（不含 {@code iconModel}）。 */
+        public MusicTrack(
+                String id,
+                String title,
+                String artist,
+                String category,
+                TrackType type,
+                String source,
+                int durationSeconds,
+                float volume,
+                float pitch,
+                @Nullable String fallbackId,
+                @Nullable String permission,
+                Material icon,
+                boolean loopByDefault
+        ) {
+            this(id, title, artist, category, type, source, durationSeconds, volume, pitch, fallbackId, permission, icon, loopByDefault, null);
+        }
+
         public String normalizedId() {
             return id.trim().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    public record MusicPlaylist(
+            String id,
+            String title,
+            @Nullable String description,
+            Material icon,
+            @Nullable String iconModel,
+            @Nullable String permission,
+            boolean shuffleDefault,
+            List<String> trackIds
+    ) {
+        public MusicPlaylist {
+            Objects.requireNonNull(id, "id");
+            id = id.trim().toLowerCase(Locale.ROOT);
+            title = (title == null || title.isBlank()) ? id : title;
+            description = (description == null || description.isBlank()) ? null : description;
+            icon = (icon == null) ? Material.JUKEBOX : icon;
+            iconModel = (iconModel == null || iconModel.isBlank()) ? null : iconModel.trim().toLowerCase(Locale.ROOT);
+            permission = (permission == null || permission.isBlank()) ? null : permission.trim();
+            if (trackIds == null || trackIds.isEmpty()) {
+                trackIds = List.of();
+            } else {
+                LinkedHashSet<String> dedup = new LinkedHashSet<>();
+                for (String raw : trackIds) {
+                    if (raw == null) continue;
+                    String norm = raw.trim().toLowerCase(Locale.ROOT);
+                    if (!norm.isEmpty()) {
+                        dedup.add(norm);
+                    }
+                }
+                trackIds = List.copyOf(dedup);
+            }
+        }
+
+        public String normalizedId() {
+            return id.trim().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    public record PlaybackQueue(
+            PlaybackSourceType sourceType,
+            @Nullable String sourceId,
+            List<String> trackIds,
+            int currentIndex,
+            boolean shuffled
+    ) {
+        public PlaybackQueue {
+            sourceType = (sourceType != null) ? sourceType : PlaybackSourceType.ALL;
+            sourceId = (sourceId == null || sourceId.isBlank()) ? null : sourceId.trim();
+            trackIds = (trackIds == null) ? List.of() : List.copyOf(trackIds);
+            currentIndex = Math.max(0, currentIndex);
+        }
+
+        public boolean hasSnapshot() {
+            return (sourceType == PlaybackSourceType.PLAYLIST || sourceType == PlaybackSourceType.FAVORITES)
+                    && !trackIds.isEmpty();
         }
     }
 

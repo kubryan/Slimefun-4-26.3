@@ -332,6 +332,19 @@ final class MainMenuClickRouter {
                 playClickSound(player);
                 com.kubryan.sfutilitybridge.backpack.BackpackQuickService.quickOpen(plugin, player);
             }
+            case "visual-conveyor" -> {
+                var cm = plugin.getConveyorManager();
+                if (cm == null || !cm.isFeatureEnabled()) {
+                    playErrorSound(player);
+                    sendConfigMessage(plugin, player, "messages.feature-not-enabled", "&e視覺輸送帶目前尚未啟用。");
+                    return;
+                }
+                playClickSound(player);
+                if (plugin.getBedrockFormManager() != null && plugin.getBedrockFormManager().openConveyorListForm(player)) {
+                    return;
+                }
+                new com.kubryan.sfutilitybridge.conveyor.ConveyorMenu(plugin, player, cm).open();
+            }
             case "auto-restart-status" -> handleAutoRestartStatusClick(player);
             case "biome-compass" -> {
                 var mgr = plugin.getBiomeCompassManager();

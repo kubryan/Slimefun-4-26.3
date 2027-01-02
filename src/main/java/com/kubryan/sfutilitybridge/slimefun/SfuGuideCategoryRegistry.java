@@ -181,7 +181,7 @@ public final class SfuGuideCategoryRegistry {
                 "sfu_sub_furniture",
                 14,
                 Material.OAK_STAIRS,
-                null,
+                "furniture/armchair",
                 "&6&l傢俱裝潢工坊",
                 List.of(
                         "&7木工傢俱工作台、傢俱調整扳手與 22 款五主題精選傢俱",

@@ -180,6 +180,32 @@ if (Test-Path $BedrockSrc) {
             }
         }
 
+        # --- Furniture System (Workbench, Wrench + 22 Builtin Furniture Items) ---
+        & $addEntry "minecraft:crafting_table"  "sfutilitybridge:furniture/furniture_workbench" "sfub_furniture_furniture_workbench" $false
+        & $addEntry "minecraft:blaze_rod"       "sfutilitybridge:furniture/furniture_wrench"    "sfub_furniture_furniture_wrench"    $true
+        & $addEntry "minecraft:oak_stairs"      "sfutilitybridge:furniture/armchair"            "sfub_furniture_armchair"            $false
+        & $addEntry "minecraft:red_wool"        "sfutilitybridge:furniture/sofa"                "sfub_furniture_sofa"                $false
+        & $addEntry "minecraft:oak_slab"        "sfutilitybridge:furniture/coffee_table"        "sfub_furniture_coffee_table"        $false
+        & $addEntry "minecraft:campfire"        "sfutilitybridge:furniture/fireplace"           "sfub_furniture_fireplace"           $false
+        & $addEntry "minecraft:red_carpet"      "sfutilitybridge:furniture/woven_rug"           "sfub_furniture_woven_rug"           $false
+        & $addEntry "minecraft:spruce_stairs"   "sfutilitybridge:furniture/dining_chair"        "sfub_furniture_dining_chair"        $false
+        & $addEntry "minecraft:dark_oak_planks" "sfutilitybridge:furniture/dining_table"        "sfub_furniture_dining_table"        $false
+        & $addEntry "minecraft:bamboo_fence"    "sfutilitybridge:furniture/bar_stool"           "sfub_furniture_bar_stool"           $false
+        & $addEntry "minecraft:barrel"          "sfutilitybridge:furniture/display_cabinet"     "sfub_furniture_display_cabinet"     $false
+        & $addEntry "minecraft:lectern"         "sfutilitybridge:furniture/study_desk"          "sfub_furniture_study_desk"          $false
+        & $addEntry "minecraft:dark_oak_stairs" "sfutilitybridge:furniture/study_chair"         "sfub_furniture_study_chair"         $false
+        & $addEntry "minecraft:clock"           "sfutilitybridge:furniture/grandfather_clock"   "sfub_furniture_grandfather_clock"   $false
+        & $addEntry "minecraft:jukebox"         "sfutilitybridge:furniture/gramophone"          "sfub_furniture_gramophone"          $false
+        & $addEntry "minecraft:oak_trapdoor"    "sfutilitybridge:furniture/wall_shelf"          "sfub_furniture_wall_shelf"          $false
+        & $addEntry "minecraft:lantern"         "sfutilitybridge:furniture/table_lamp"          "sfub_furniture_table_lamp"          $false
+        & $addEntry "minecraft:redstone_lamp"   "sfutilitybridge:furniture/floor_lamp"          "sfub_furniture_floor_lamp"          $false
+        & $addEntry "minecraft:soul_lantern"    "sfutilitybridge:furniture/wall_sconce"         "sfub_furniture_wall_sconce"         $false
+        & $addEntry "minecraft:end_rod"         "sfutilitybridge:furniture/chandelier"          "sfub_furniture_chandelier"          $false
+        & $addEntry "minecraft:oak_fence"       "sfutilitybridge:furniture/garden_bench"        "sfub_furniture_garden_bench"        $false
+        & $addEntry "minecraft:campfire"        "sfutilitybridge:furniture/picnic_table"        "sfub_furniture_picnic_table"        $false
+        & $addEntry "minecraft:flower_pot"      "sfutilitybridge:furniture/large_planter"       "sfub_furniture_large_planter"       $false
+        & $addEntry "minecraft:stone_bricks"    "sfutilitybridge:furniture/stone_lantern"       "sfub_furniture_stone_lantern"       $false
+
         # Group by vanilla item & guarantee globally unique bedrock_identifier + (vanilla, model) pairs
         $itemsMap = [ordered]@{}
         $usedBedrockIds = New-Object 'System.Collections.Generic.HashSet[string]'

@@ -60,24 +60,27 @@ public final class FurnitureWorkbenchMenu extends BaseMenu {
             FurnitureCategory cat = cats[i];
             int slot = 1 + i;
             boolean selected = cat == activeCategory;
-            Material icon = FurnitureRenderer.resolveMaterialOrFallback(cat.iconMaterialName(), Material.OAK_STAIRS);
+            Material icon = categoryTabMaterial(cat);
+            String tabModelPath = categoryTabModelPath(cat);
             int count = manager.getRegistry().catalogByCategory(cat).size();
             List<String> lore = new ArrayList<>();
             lore.add("&7" + cat.description());
             lore.add("&7收錄件數：&f" + count + " &7款");
             lore.add("");
             lore.add(selected ? "&a✔ 目前瀏覽中" : "&e▸ 單擊切換至此分類");
-            inventory.setItem(slot, guiItem(
+            var tabItem = guiItem(
                     icon,
                     (selected ? "&a&l▶ " : "&f") + cat.plainName() + " &7(" + count + ")",
                     lore
-            ));
+            );
+            FurnitureSlimefunRegistry.applyItemModelPath(tabItem, tabModelPath);
+            inventory.setItem(slot, tabItem);
             slotActions.put(slot, "cat:" + cat.id());
         }
 
         // 頂排右側：佈置模式開關（Slot 7）
         boolean layoutOn = manager.isLayoutMode(viewer);
-        inventory.setItem(7, guiItem(
+        var layoutItem = guiItem(
                 layoutOn ? Material.LIME_DYE : Material.BLAZE_ROD,
                 layoutOn ? "&a&l佈置模式：開啟中" : "&e&l佈置模式：已關閉",
                 List.of(
@@ -87,7 +90,11 @@ public final class FurnitureWorkbenchMenu extends BaseMenu {
                         "",
                         layoutOn ? "&e▸ 單擊關閉佈置模式" : "&a▸ 單擊開啟佈置模式"
                 )
-        ));
+        );
+        if (!layoutOn) {
+            FurnitureSlimefunRegistry.applyItemModelPath(layoutItem, FurnitureBuiltinDefinitions.WRENCH_ICON_MODEL_PATH);
+        }
+        inventory.setItem(7, layoutItem);
         slotActions.put(7, "toggle-layout");
 
         // 中央區域（Slot 10..16, 19..25, 28..34, 37..43）：顯示當前分類傢俱
@@ -137,7 +144,18 @@ public final class FurnitureWorkbenchMenu extends BaseMenu {
                 lore.add("&e▸ 請於「木工傢俱工作台」製作此傢俱");
             }
 
-            inventory.setItem(slot, guiItem(icon, "&6&l" + def.displayName(), lore));
+            var displayItem = guiItem(icon, "&6&l" + def.displayName(), lore);
+            if (def.hasCustomItemModel()) {
+                org.bukkit.NamespacedKey mk = org.bukkit.NamespacedKey.fromString(def.itemModelOverride());
+                org.bukkit.inventory.meta.ItemMeta meta = displayItem.getItemMeta();
+                if (mk != null && meta != null) {
+                    meta.setItemModel(mk);
+                    displayItem.setItemMeta(meta);
+                }
+            } else {
+                FurnitureSlimefunRegistry.applyItemModelPath(displayItem, FurnitureBuiltinDefinitions.defaultIconModelPath(def.id()));
+            }
+            inventory.setItem(slot, displayItem);
             slotToDef.put(slot, def);
             slotActions.put(slot, "def:" + def.id());
         }
@@ -170,7 +188,7 @@ public final class FurnitureWorkbenchMenu extends BaseMenu {
         }
         if ("back-main".equals(action)) {
             playClickSound(viewer);
-            new MainMenu(plugin, viewer, MainMenu.Category.COLLECTION).open();
+            new MainMenu(plugin, viewer, MainMenu.Category.LIFESTYLE).open();
             return;
         }
         if ("toggle-layout".equals(action)) {
@@ -215,6 +233,26 @@ public final class FurnitureWorkbenchMenu extends BaseMenu {
                 inventory.setItem(i, filler);
             }
         }
+    }
+
+    private static Material categoryTabMaterial(FurnitureCategory cat) {
+        return switch (cat) {
+            case LIVING_ROOM -> Material.RED_WOOL;
+            case DINING -> Material.DARK_OAK_PLANKS;
+            case STUDY_LEISURE -> Material.LECTERN;
+            case LIGHTING -> Material.LANTERN;
+            case GARDEN -> Material.FLOWER_POT;
+        };
+    }
+
+    private static String categoryTabModelPath(FurnitureCategory cat) {
+        return switch (cat) {
+            case LIVING_ROOM -> "furniture/sofa";
+            case DINING -> "furniture/dining_table";
+            case STUDY_LEISURE -> "furniture/study_desk";
+            case LIGHTING -> "furniture/table_lamp";
+            case GARDEN -> "furniture/large_planter";
+        };
     }
 
     static org.bukkit.inventory.ItemStack guiItem(Material material, String name, List<String> loreLines) {

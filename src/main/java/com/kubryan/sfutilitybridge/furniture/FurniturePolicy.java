@@ -21,6 +21,20 @@ public final class FurniturePolicy {
     public static final int DEFAULT_MAX_PER_CHUNK = 24;
     public static final double MAX_INTERACT_DISTANCE_SQUARED = 36.0; // 6 格
 
+    /**
+     * 玩家騎乘 {@code Marker(true)} {@code ArmorStand} 時，座位實體高度為 0，
+     * 玩家自身的載具附著點為 {@code -0.60}、眼高為 {@code +1.62}，
+     * 故入座後的眼睛實際 Y 座標約為 {@code seatSpawnY + 1.02}。
+     */
+    public static final double MARKER_SEAT_EYE_HEIGHT_OFFSET = 1.02;
+
+    /**
+     * 佔位格放置實心 {@code BARRIER}（佔據 {@code [anchorY, anchorY + 1.0]}）時，
+     * 座位生成 Y 至少維持在 {@code anchorY + 0.08}（使玩家眼高 ≥ {@code anchorY + 1.10}），
+     * 確保即使向下微調或使用低矮自訂傢俱，頭部也不會陷入 {@code BARRIER} 導致窒息。
+     */
+    public static final double MIN_BARRIER_SAFE_SEAT_LOCAL_Y = 0.08;
+
     /** 花盆允許插入的原版植物材質名稱白名單（純字串，不觸發 Paper Tag 靜態初始化）。 */
     private static final Set<String> FLOWER_POT_PLANT_MATERIALS = Set.of(
             "DANDELION", "POPPY", "BLUE_ORCHID", "ALLIUM", "AZURE_BLUET",
@@ -157,6 +171,46 @@ public final class FurniturePolicy {
         float ry = localY + offsetY;
         float rz = (float) (localX * sin + localZ * cos) + offsetZ;
         return new LocalVec3(rx, ry, rz);
+    }
+
+    /**
+     * 計算 {@code Marker(true)} {@code ArmorStand} 座位實體的實際生成 Y 座標。
+     * <p>
+     * 注意：{@code Marker} 盔甲座本身高度為 {@code 0}（不同於非 Marker 小型盔甲座），
+     * 不應額外扣除 {@code 0.52}，否則玩家入座後眼睛會落入 {@code anchorY + [0, 1]} 的 {@code BARRIER} 內造成窒息。
+     */
+    public static double computeSeatSpawnY(int anchorY, float worldSeatOffsetY, boolean usesBarrier) {
+        double safeOffsetY = Double.isFinite(worldSeatOffsetY) ? worldSeatOffsetY : 0.0;
+        if (usesBarrier) {
+            safeOffsetY = Math.max(safeOffsetY, MIN_BARRIER_SAFE_SEAT_LOCAL_Y);
+        }
+        return anchorY + safeOffsetY;
+    }
+
+    /** 估算玩家騎乘於指定 {@code Marker} 座位 Y 座標時的眼睛高度 Y。 */
+    public static double estimateSeatedEyeY(double seatSpawnY) {
+        return seatSpawnY + MARKER_SEAT_EYE_HEIGHT_OFFSET;
+    }
+
+    /**
+     * 判斷候選座位是否優於目前最佳座位：
+     * 優先選擇距離「玩家實際點擊位置」較近的座位；若兩座位與點擊點近乎等距（如對稱雙側桌椅中線），
+     * 再以距離玩家本人較近者作為平手決勝。
+     */
+    public static boolean isBetterSeatCandidate(
+            double candidateTargetDistSq,
+            double candidatePlayerDistSq,
+            double bestTargetDistSq,
+            double bestPlayerDistSq
+    ) {
+        final double tieEpsilon = 1e-3;
+        if (candidateTargetDistSq + tieEpsilon < bestTargetDistSq) {
+            return true;
+        }
+        if (Math.abs(candidateTargetDistSq - bestTargetDistSq) <= tieEpsilon) {
+            return candidatePlayerDistSq < bestPlayerDistSq;
+        }
+        return false;
     }
 
     /** 檢查指定原版材質名稱是否可插入花盆。 */

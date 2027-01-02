@@ -1,13 +1,13 @@
 # SFUtilityBridge — AGENTS.md
 
-> 最後更新：**2026-12-31**｜此檔為**精簡常駐規則**（Antigravity 自動載入，目標維持 **≤ 8 KB**，**禁止堆疊歷史紀錄**）。  
+> 最後更新：**2027-01-02**｜此檔為**精簡常駐規則**（Antigravity 自動載入，目標維持 **≤ 8 KB**，**禁止堆疊歷史紀錄**）。  
 > 完整模組盤點、里程碑與待辦清單見 [PROJECT_STATUS.md](./PROJECT_STATUS.md)（按需查閱，不常駐載入）。
 
 ## 1. 溝通、推送與文件同步規則（必遵守）
 
 - **語言與風格**：一律使用簡潔的**繁體中文**回覆，所有檔案與符號附可點擊連結。
 - **設計文件**：產出或修改 `.md` 設計文件時，直接提供檔案連結與重點摘要，**不要在聊天室貼出全文**。
-- **Git 推送**：作者已授權**測試通過後直接 commit 並 push 到 `origin/main`**。提交前確認 `git status`，勿混入無關檔案（建置產物、`.idea`、無關 `catalog.json` 時間戳變動）。
+- **Git 推送**：作者已授權**測試通過後直接 commit 並 push 到 `origin/main`**。提交前確認 `git status`，勿混入無關檔案（建置產物、`.idea`、無關 `catalog.json` 時間戳變動）或任何受版權保護的曲檔（`*.nbs`／`*.mp3`／`*.ogg`／`local-music/`）。
 - **強制同步更新進度（防膨脹）**：
   - 每次完成功能新增、重大修改、修復或架構變更並驗證通過後，**必須同步更新 [PROJECT_STATUS.md](./PROJECT_STATUS.md)**（更新「最後更新」日期、模組狀態與里程碑；舊細目適時收合，歷史細節交給 `git log`）。
   - 本檔 `AGENTS.md` 僅在**規則、架構硬原則、建置方式或關鍵踩雷變更時**才更新，不附加每次 commit 的流水帳。
@@ -36,6 +36,7 @@
 - **指令／權限／熱重載**：新增指令或權限必須同步更新 `plugin.yml` 與 `PluginLifecycleCoordinator`；支援分模組重載者掛入 `ModuleRegistry`。
 - **Slimefun 指南分類**：統一走 `SfuGuideCategoryRegistry`，勿自行 `new ItemGroup(...)`。
 - **資料庫與既有 API**：DB 結構變更一律使用版本化 `DatabaseMigration`（確保覆蓋 `.jar` 不遺失資料）；`DatabaseManager` 使用 `withConnection(...)` 與 `getConfig().tablePrefix()`（無 `getProvider()`）；`ServiceResult` 用 `ok(...)` / `fail(...)`。
+- **主選單分類與純視覺降級**：`MainMenu` 採 7 大分類（`1–7`：傳送／生存與領地／黏液科技／生活與裝潢／進度與排行／個人設定／帳號與系統，Java／基岩同步；傢俱、音樂、光源、傳送動畫與選單主題歸「生活與裝潢」）。任何使用附加材質包 Bitmap Font／`item_model` 的 Java GUI 必須嚴格以 `ResourcePackManager.hasLoadedPack(player)` 判定並提供無材質包降級，避免被黏液科技主包誤判產生 `□□□` 亂碼。
 - **禁忌區域**：`MenuSessionManager` 除非明確要求，勿刪除、初始化或擴充。
 - **換行格式**：`MainMenu`、`BaseMenu`、`WarpMenu`、`ClaimManager`、`Bedrock*Forms`、`plugin.yml` 等檔案可能是 CRLF，編輯時留意換行一致。
 

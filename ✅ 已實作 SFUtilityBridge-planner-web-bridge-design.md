@@ -1,4 +1,15 @@
-# SFUtilityBridge 配方規劃器 × 網頁圖鑑連動設計文件（v2 修訂版）
+# SFUtilityBridge 配方規劃器 × 網頁圖鑑連動設計文件（v2 修訂版）（✅ 已實作）
+
+- **結案日期**：2027-01-02
+- **端到端驗證結果**：
+  - [x] **Java 單元測試**：`.\gradlew.bat test --tests "com.kubryan.sfutilitybridge.planner.*" --no-daemon` 通過（`PlannerWebExporterTest`、`PlannerAddonCompatTest`）
+  - [x] **前端提取與建置**：`npm ci`＋`npm run build` 通過（258 項物品、227 可拆解配方、0 筆 `NaN`/`undefined`/佔位文案、`planner-web-catalog-ids.txt` 258/258 `git diff --exit-code == 0`）
+  - [x] **跨語言編解碼＋舊 Safari 回退**：`v1.` 與 `z1.`（RFC 1950 zlib）於原生 `DecompressionStream` 與 `fflate.unzlibSync` 回退皆正確解碼，16 筆超限合併淘汰最舊紀錄驗證通過
+  - [x] **實機 Chrome 瀏覽器 QA（0 console error）**：
+    - 桌面 1280×800：空白 `localStorage` 直接無彈窗匯入、`#planner` Hash 自動清理、研究徽章與第三方擴充快照（`無盡錠`）材料表正常渲染、重整持久化無重彈
+    - 15+2 超限合併：原生 `<dialog>` 準確預警將淘汰最舊項目 `舊紀錄_14`，點擊「合併加入」後精確保留 16 筆且新匯入置頂
+    - 手機 375×812：`scrollWidth === innerWidth === 375`，零橫向捲動
+  - [x] **設定備註**：現行 `gameplay/survival.yml` 之 `material-planner.web-url` 預設指向官方圖鑑站 `"https://kubryan.github.io/Slimefun-4-26.3/"`（改為空字串 `""` 即可停用網頁購物車與連結入口）
 
 > **目標**：讓 Java 版與基岩版玩家在遊戲內透過「配方規劃器」挑選多個目標物品、設定數量與拆解模式後，按下「完成並產生網頁連結」，即可取得指向靜態圖鑑站的個人規劃連結；點開網頁後自動解讀、記錄（`localStorage`）並逐筆顯示玩家所要的物品、研究解鎖狀態與完整材料清單（包含第三方擴充插件物品）。
 

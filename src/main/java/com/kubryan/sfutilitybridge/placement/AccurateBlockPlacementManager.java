@@ -21,6 +21,7 @@ import org.bukkit.block.data.type.Bed;
 import org.bukkit.block.data.type.Comparator;
 import org.bukkit.block.data.type.Door;
 import org.bukkit.block.data.type.Repeater;
+import org.bukkit.block.data.type.Stairs;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -40,6 +41,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Litematica Easy Place（V2 / V3）與 Tweakeroo 精準方塊放置模組：
@@ -83,7 +85,12 @@ public final class AccurateBlockPlacementManager implements BridgeModule, Listen
     private final Map<UUID, PendingPlacement> pendingByPlayer = new ConcurrentHashMap<>();
     private final Map<UUID, ProtocolMode> playerModeOverrides = new ConcurrentHashMap<>();
     private final Set<UUID> debugPlayers = ConcurrentHashMap.newKeySet();
+    private static final String SERVUX_LITEMATICS_CHANNEL = "servux:litematics";
+
     private final Set<UUID> carpetHandshakePlayers = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> carpetHelloSentPlayers = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Set<String>> servuxChannelsByPlayer = new ConcurrentHashMap<>();
+    private final Map<UUID, AtomicInteger> encodedPacketCounts = new ConcurrentHashMap<>();
 
     private volatile boolean enabled = true;
     private volatile boolean announceCarpetHello = true;
@@ -105,7 +112,10 @@ public final class AccurateBlockPlacementManager implements BridgeModule, Listen
         registerCarpetChannels();
         if (enabled && bridge.isNettyReady()) {
             for (Player online : Bukkit.getOnlinePlayers()) {
-                bridge.inject(online, this::onEncodedPacketReceived);
+                bridge.inject(online, this::onEncodedPacketReceived, this::onServuxOutboundPacket);
+                if (announceCarpetHello) {
+                    sendCarpetHello(online);
+                }
             }
         }
     }
@@ -142,7 +152,7 @@ public final class AccurateBlockPlacementManager implements BridgeModule, Listen
             }
         } else if (bridge.isNettyReady()) {
             for (Player online : Bukkit.getOnlinePlayers()) {
-                bridge.inject(online, this::onEncodedPacketReceived);
+                bridge.inject(online, this::onEncodedPacketReceived, this::onServuxOutboundPacket);
             }
         }
     }
@@ -150,6 +160,9 @@ public final class AccurateBlockPlacementManager implements BridgeModule, Listen
     public void shutdown() {
         pendingByPlayer.clear();
         carpetHandshakePlayers.clear();
+        carpetHelloSentPlayers.clear();
+        servuxChannelsByPlayer.clear();
+        encodedPacketCounts.clear();
         for (Player online : Bukkit.getOnlinePlayers()) {
             bridge.uninject(online);
         }
@@ -163,6 +176,14 @@ public final class AccurateBlockPlacementManager implements BridgeModule, Listen
             if (p != null && p.isEnabled() && p.getName().toLowerCase(Locale.ROOT).contains("servux")) {
                 foundServux = true;
                 break;
+            }
+        }
+        if (!foundServux) {
+            for (String ch : Bukkit.getMessenger().getOutgoingChannels()) {
+                if (ch != null && ch.toLowerCase(Locale.ROOT).startsWith("servux:")) {
+                    foundServux = true;
+                    break;
+                }
             }
         }
         this.servuxPluginPresent = foundServux;
@@ -193,12 +214,12 @@ public final class AccurateBlockPlacementManager implements BridgeModule, Listen
 
     // ==================== 握手與 Netty 掛載事件 ====================
 
-    @EventHandler(priority = EventPriority.MONITOR)
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         if (!enabled) return;
         if (bridge.isNettyReady()) {
-            bridge.inject(player, this::onEncodedPacketReceived);
+            bridge.inject(player, this::onEncodedPacketReceived, this::onServuxOutboundPacket);
         }
         if (announceCarpetHello) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -223,6 +244,9 @@ public final class AccurateBlockPlacementManager implements BridgeModule, Listen
         UUID uuid = player.getUniqueId();
         pendingByPlayer.remove(uuid);
         carpetHandshakePlayers.remove(uuid);
+        carpetHelloSentPlayers.remove(uuid);
+        servuxChannelsByPlayer.remove(uuid);
+        encodedPacketCounts.remove(uuid);
         debugPlayers.remove(uuid);
         bridge.uninject(player);
     }
@@ -233,29 +257,43 @@ public final class AccurateBlockPlacementManager implements BridgeModule, Listen
         if (!AccuratePlacementProtocol.CARPET_HELLO_CHANNEL.equalsIgnoreCase(channel)) return;
         carpetHandshakePlayers.add(player.getUniqueId());
         // 客戶端回覆 carpet:hello 後，同步推送 accurateBlockPlacement=true 規則給 Carpet / Tweakeroo
-        try {
-            player.sendPluginMessage(
-                    plugin,
-                    AccuratePlacementProtocol.CARPET_HELLO_CHANNEL,
-                    AccuratePlacementProtocol.buildCarpetAccuratePlacementRulePayload()
-            );
-        } catch (Throwable ignored) {
+        byte[] rulePayload = AccuratePlacementProtocol.buildCarpetAccuratePlacementRulePayload();
+        if (!bridge.sendRawCustomPayload(player, AccuratePlacementProtocol.CARPET_HELLO_CHANNEL, rulePayload)) {
+            try {
+                player.sendPluginMessage(plugin, AccuratePlacementProtocol.CARPET_HELLO_CHANNEL, rulePayload);
+            } catch (Throwable ignored) {
+            }
         }
     }
 
     private void sendCarpetHello(Player player) {
         if (!channelsRegistered) return;
-        try {
-            player.sendPluginMessage(
-                    plugin,
-                    AccuratePlacementProtocol.CARPET_HELLO_CHANNEL,
-                    AccuratePlacementProtocol.buildCarpetHelloPayload(AccuratePlacementProtocol.DEFAULT_CARPET_VERSION)
-            );
-        } catch (Throwable ignored) {
+        byte[] helloPayload = AccuratePlacementProtocol.buildCarpetHelloPayload(AccuratePlacementProtocol.DEFAULT_CARPET_VERSION);
+        boolean sent = bridge.sendRawCustomPayload(player, AccuratePlacementProtocol.CARPET_HELLO_CHANNEL, helloPayload);
+        if (!sent) {
+            try {
+                player.sendPluginMessage(plugin, AccuratePlacementProtocol.CARPET_HELLO_CHANNEL, helloPayload);
+                sent = player.getListeningPluginChannels().contains(AccuratePlacementProtocol.CARPET_HELLO_CHANNEL);
+            } catch (Throwable ignored) {
+            }
+        }
+        if (sent) {
+            carpetHelloSentPlayers.add(player.getUniqueId());
         }
     }
 
     // ==================== Netty 執行緒封包回呼 ====================
+
+    private void onServuxOutboundPacket(UUID playerUuid, String channelId) {
+        servuxChannelsByPlayer
+                .computeIfAbsent(playerUuid, k -> ConcurrentHashMap.newKeySet())
+                .add(channelId);
+    }
+
+    private boolean playerReceivedServuxLitematics(UUID playerUuid) {
+        Set<String> channels = servuxChannelsByPlayer.get(playerUuid);
+        return channels != null && channels.contains(SERVUX_LITEMATICS_CHANNEL);
+    }
 
     private void onEncodedPacketReceived(
             UUID playerUuid,
@@ -266,6 +304,7 @@ public final class AccurateBlockPlacementManager implements BridgeModule, Listen
             DecodedHitVec decoded
     ) {
         if (!enabled) return;
+        encodedPacketCounts.computeIfAbsent(playerUuid, k -> new AtomicInteger()).incrementAndGet();
         BlockFace face = AccuratePlacementProtocol.directionFrom3dValue(clickedFace3d);
         int adjX = clickX + (face != null ? face.getModX() : 0);
         int adjY = clickY + (face != null ? face.getModY() : 0);
@@ -286,7 +325,13 @@ public final class AccurateBlockPlacementManager implements BridgeModule, Listen
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
         PendingPlacement pending = pendingByPlayer.get(uuid);
-        if (pending == null) return;
+        if (pending == null) {
+            if (debugPlayers.contains(uuid)) {
+                player.sendActionBar(BaseMenu.colorizeItemText(
+                        "&7[精準放置] &e未收到編碼封包 &8| &7請確認 Litematica Easy Place 已開啟"));
+            }
+            return;
+        }
 
         long now = System.currentTimeMillis();
         if (pending.isExpired(now)) {
@@ -337,6 +382,16 @@ public final class AccurateBlockPlacementManager implements BridgeModule, Listen
             effectiveMode = ProtocolMode.V2;
         }
 
+        // V2 不編碼樓梯 shape；在旋轉 facing／翻轉 half 後須依原版規則重新計算轉角形狀
+        if (effectiveMode == ProtocolMode.V2 && targetData instanceof Stairs stairs) {
+            Stairs.Shape computed = AccuratePlacementProtocol.computeStairsShape(
+                    stairs.getFacing(),
+                    stairs.getHalf(),
+                    face -> placed.getRelative(face).getBlockData()
+            );
+            stairs.setShape(computed);
+        }
+
         if (targetData.equals(currentData)) {
             notifyDebugIfEnabled(player, effectiveMode, pending.protocolValue(), targetData, false);
             return;
@@ -354,7 +409,9 @@ public final class AccurateBlockPlacementManager implements BridgeModule, Listen
             return;
         }
 
-        boolean applyPhysics = (targetData instanceof Repeater) || (targetData instanceof Comparator);
+        boolean applyPhysics = (targetData instanceof Repeater)
+                || (targetData instanceof Comparator)
+                || (targetData instanceof Stairs);
         placed.setBlockData(targetData, applyPhysics);
         notifyDebugIfEnabled(player, effectiveMode, pending.protocolValue(), targetData, true);
     }
@@ -405,20 +462,11 @@ public final class AccurateBlockPlacementManager implements BridgeModule, Listen
         if (AccuratePlacementProtocol.resolvePacketProtocol(ProtocolMode.AUTO, protocolValue, mat) == ProtocolMode.V2) {
             return ProtocolMode.V2;
         }
-        // 偵測伺服器有 Servux 插件或玩家有註冊 servux:* 頻道 → Litematica Auto 會主動送 V3
-        if (servuxPluginPresent || playerListensToServux(player)) {
-            return ProtocolMode.V3;
-        }
+        // AUTO 模式一律以本插件主動協商的 carpet:hello（V2）為準：
+        // 即使伺服器裝有其他 Servux 插件並送出 servux:litematics，若該插件協定版本未被新版 Litematica 接受，
+        // 客戶端 Auto 仍會依 carpet:hello 送出 V2（若誤切 V3 會把 V2 的 bit5 half=top 解成 open=true）。
+        // 如需使用 V3，可由玩家執行 /sfbridge abp mode v3 或在 survival.yml 設定 default-protocol: v3。
         return ProtocolMode.V2;
-    }
-
-    private static boolean playerListensToServux(Player player) {
-        for (String ch : player.getListeningPluginChannels()) {
-            if (ch != null && ch.toLowerCase(Locale.ROOT).startsWith("servux:")) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static boolean isBlockDataSupported(Block block, BlockData data) {
@@ -486,18 +534,36 @@ public final class AccurateBlockPlacementManager implements BridgeModule, Listen
         }
 
         if (args.length < 2 || args[1].equalsIgnoreCase("status")) {
+            detectInstalledCompanionPlugins();
             ProtocolMode override = playerModeOverrides.getOrDefault(player.getUniqueId(), ProtocolMode.AUTO);
             String effective = (override != ProtocolMode.AUTO)
                     ? override.name()
-                    : ((servuxPluginPresent || playerListensToServux(player)) ? "V3 (偵測到 Servux)" : "V2 (Carpet 握手)");
+                    : (configDefaultMode != ProtocolMode.AUTO
+                            ? configDefaultMode.name() + " (設定檔指定)"
+                            : "V2 (Carpet 握手)");
             boolean dbg = debugPlayers.contains(player.getUniqueId());
+            boolean injected = bridge.isInjected(player);
+            boolean helloSent = carpetHelloSentPlayers.contains(player.getUniqueId());
+            int packetCount = encodedPacketCounts.getOrDefault(player.getUniqueId(), new AtomicInteger()).get();
             player.sendMessage(BaseMenu.colorizeItemText(
                     "&b[精準放置狀態] &f模組=" + (enabled ? "&a啟用" : "&c停用")
-                            + " &8| &7Netty=" + (bridge.isNettyReady() ? "&a就緒" : "&c失敗")
+                            + " &8| &7Netty=" + (injected ? "&a已掛載" : (bridge.isNettyReady() ? "&e未掛載" : "&c失敗"))
+                            + " &8| &7Hello=" + (helloSent ? "&a已送出" : "&e未送出")
                             + " &8| &7模式=&e" + override.name() + " &7(實際: &f" + effective + "&7)"
+                            + " &8| &7已攔截=&f" + packetCount
                             + " &8| &7除錯=" + (dbg ? "&a開" : "&7關")));
             player.sendMessage(BaseMenu.colorizeItemText(
-                    "&7用法：&f/sfbridge abp debug &7(切換即時除錯) &8| &f/sfbridge abp mode <auto|v3|v2>"));
+                    "&7用法：&f/sfbridge abp debug &7(即時除錯) &8| &f/sfbridge abp mode <auto|v3|v2> &8| &f/sfbridge abp hello &7(重送握手)"));
+            return;
+        }
+
+        if (args[1].equalsIgnoreCase("hello")) {
+            if (enabled && bridge.isNettyReady() && !bridge.isInjected(player)) {
+                bridge.inject(player, this::onEncodedPacketReceived, this::onServuxOutboundPacket);
+            }
+            sendCarpetHello(player);
+            player.sendMessage(BaseMenu.colorizeItemText(
+                    "&b[精準放置] &f已重新傳送 &ecarpet:hello &f握手封包（Litematica Auto 將切換為 V2 精準放置）。"));
             return;
         }
 

@@ -1,8 +1,12 @@
 # ==============================================================================
 # SFUtilityBridge 音樂系統設定（gameplay/music.yml）
 # ------------------------------------------------------------------------------
-# 支援 VANILLA 原版唱片／音效、OGG_PACK 材質包音檔（智慧降級）與 NBS 音符盒樂譜。
-# 內建空中纜車觀光、領地自訂、情境自動與世界預設多層優先權 BGM 引擎。
+# 支援 VANILLA 原版唱片／音效、OGG_PACK 材質包音檔（智慧降級）與 NBS 紅石音符盒樂譜。
+# 內建多層優先權 BGM 引擎：
+#   個人點播/歌單 > 空中纜車 (300) > 傢俱留聲機 (250) > 領地自訂 (200)
+#   > 動態環境（釣魚/雷雨/下雨, 130） > 生態域 (120) > 日夜環境 (100) > 世界預設 (10)
+# 任何情境／地點欄位皆支援填入單曲 ID 或「playlist:<歌單ID>」進行自動輪播。
+# 本地私有曲庫與歌單可置於 gameplay/music-local.yml（不進公開 Git），系統會自動疊加合併。
 # 修改後輸入 /music reload 或 /sfbridge reload music 即可單獨熱重載。
 # ==============================================================================
 
@@ -29,17 +33,27 @@ music:
     # Paper 無法直接偵測 Geyser .mcpack 是否安裝完成。
     # false = 保守降級（基岩版改播 fallbackId）；true = 已確認部署含 .ogg 之 .mcpack
     bedrock-pack-assumed-loaded: false
+    # Java 復古木質音樂選單底圖與 item_model：預設僅於 ResourcePackManager 確認附加包載入完成時啟用（100% 防 □□□ 亂碼）。
+    # 若在本機以客戶端手動套用 SFUtilityBridge-Pack.zip 進行測試，可暫時改為 true。
+    java-ui-pack-assumed-loaded: false
+    # 基岩版 SimpleForm 是否附帶復古木質 16x16 圖示（路徑自動對應 build-pack.ps1 打包至 .mcpack 的 textures/items/sfutilitybridge/music/）
+    bedrock-form-images-enabled: true
 
-  # 區域／情境 BGM 設定（留空代表預設不強制播放）
-  # 優先權重：領地自訂 BGM (200) > 情境自動 BGM (100) > 世界預設 BGM (10)
+  # 區域／情境 BGM 設定（留空代表預設不強制播放；皆支援單曲 ID 或 playlist:<歌單ID>）
   contexts:
+    # 空中纜車全域預設觀光 BGM（當某條路線未單獨指定 BGM 時自動套用）
+    cableway-default: ""
+
     worlds:
       world: ""
+      resource: ""
       world_nether: ""
       world_the_end: ""
       default: ""
-    # Phase 2 情境自動 BGM（內部優先序：fishing > thunder > rain > night > day）
-    # 填入下方曲庫 ID（例如 disc_cat、disc_stal）即可啟用，留空則不強制切換
+
+    # 環境情境 BGM：
+    # 動態事件（priority 130，高於生態域）：fishing > thunder > rain
+    # 主世界日夜（priority 100，低於生態域）：night / day
     environment:
       enabled: true
       fishing: ""
@@ -48,7 +62,39 @@ music:
       night: ""
       day: ""
 
-  # 內建原版唱片範例曲庫（開箱即用）
+    # 生態域自動 BGM（priority 120：高於日夜、低於釣魚/雨雷與領地）
+    # 支援精確原版生態域鍵名（如 cherry_grove、bamboo_jungle、deep_dark、lush_caves）
+    # 與語義群組別名（ocean、beach、snowy、desert、badlands、jungle、swamp）
+    biomes:
+      enabled: true
+      cherry_grove: ""
+      bamboo_jungle: ""
+      ocean: ""
+      beach: ""
+      lush_caves: ""
+      deep_dark: ""
+      snowy: ""
+      desert: ""
+      badlands: ""
+      jungle: ""
+      swamp: ""
+
+  # 主題歌單定義（支援 /music playlist <id> [shuffle] 與情境欄位引用 playlist:<id>）
+  playlists:
+    vanilla_classics:
+      title: "&b原版唱片精選"
+      description: "Minecraft 經典原版唱片連播"
+      icon: JUKEBOX
+      icon-model: "sfutilitybridge:music/cover_vinyl"
+      shuffle-default: false
+      tracks:
+        - disc_otherside
+        - disc_relic
+        - disc_cat
+        - disc_stal
+        - disc_pigstep
+
+  # 內建原版唱片範例曲庫（開箱即用，亦作為缺檔時的安全 fallback）
   tracks:
     disc_pigstep:
       title: "&cPigstep（豬靈舞步）"

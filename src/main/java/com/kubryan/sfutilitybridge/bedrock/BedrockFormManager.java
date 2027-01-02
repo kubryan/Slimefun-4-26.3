@@ -50,6 +50,7 @@ public class BedrockFormManager {
     private final BedrockModularForms modularForms;
     private final BedrockVillagerTradeForms villagerTradeForms;
     private final BedrockFurnitureForms furnitureForms;
+    private final BedrockConveyorForm conveyorForm;
 
     public BedrockFormManager(SFUtilityBridge plugin) {
         this.support = new BedrockFormSupport(plugin);
@@ -77,6 +78,7 @@ public class BedrockFormManager {
         this.modularForms = new BedrockModularForms(plugin, support);
         this.villagerTradeForms = new BedrockVillagerTradeForms(support);
         this.furnitureForms = new BedrockFurnitureForms(support);
+        this.conveyorForm = new BedrockConveyorForm(support);
     }
 
     // ==================== 生命週期與可用性 ====================
@@ -477,5 +479,23 @@ public class BedrockFormManager {
 
     public boolean openFurnitureMusicForm(Player player, java.util.UUID instanceId) {
         return furnitureForms.openMusicForm(player, instanceId);
+    }
+
+    // ==================== 視覺輸送帶（CargoNet 純視覺覆蓋層） ====================
+
+    public boolean openConveyorNodeInteractForm(Player player, Block clicked) {
+        return conveyorForm.openNodeInteractForm(player, clicked);
+    }
+
+    public boolean openConveyorSessionControlForm(Player player) {
+        return conveyorForm.openSessionControlForm(player);
+    }
+
+    public boolean openConveyorListForm(Player player) {
+        return conveyorForm.openListForm(player);
+    }
+
+    public boolean openConveyorDetailForm(Player player, String beltId) {
+        return conveyorForm.openDetailForm(player, beltId);
     }
 }

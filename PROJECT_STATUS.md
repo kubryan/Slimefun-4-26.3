@@ -1,6 +1,6 @@
 # SFUtilityBridge — PROJECT_STATUS.md
 
-> 最後更新：**2027-01-01**｜全專案共 **88 個 Java 套件**、`98` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
+> 最後更新：**2027-01-02**｜全專案共 **89 個 Java 套件**、`106` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
 > 常駐規則見 [AGENTS.md](./AGENTS.md)。本檔**不常駐載入**，採「**每個模組獨立一條、原地更新**」原則，只記錄經程式碼／設定確認的注意事項，不堆疊流水帳（完整歷史請查 `git log`）。
 
 ---
@@ -10,7 +10,7 @@
 - **`afk/`** — 智慧 AFK 掛機保護（`gameplay/afk-protection.yml`，預設啟用；1 測試）
   - 主來源依賴軟依賴 `Essentials`（`AfkStatusChangeEvent`／`isAfk()`），缺插件須維持降級運作；已掛 `ModuleRegistry`。
 - **`bedrock/`** — Floodgate / Cumulus 基岩版原生表單門面與 24 支領域表單 + `PlayerPingResolver`（1 測試）
-  - `BedrockFormManager` 為薄門面，新增 Java GUI 互動須同步補對應表單與委派方法；`Bedrock*Forms` 常見 CRLF 換行。
+  - `BedrockFormManager` 為薄門面，新增 Java GUI 互動須同步補對應表單與委派方法；`Bedrock*Forms` 常見 CRLF 換行；`BedrockFormSupport` 支援 Cumulus `FormImage`（`PATH`）反射封裝與純文字降級。
   - 基岩真實延遲一律走 `PlayerPingResolver`；避開 Geyser 不相容的複雜巢狀 Component。
 - **`chat/`** — 聊天室物品／背包展示（`[item]`/`[i]`、`[inv]`，可轉發摘要至 Discord）
   - 快照與冷卻須在玩家離線／`shutdown()`／`reload()` 時正確清理，並遵守聊天非同步執行緒邊界。
@@ -30,7 +30,7 @@
 - **`food/`** — Slimefun／擴充食物飽食度與飽和度純 Lore 標示（`ui/display.yml`）
   - **刻意不改原版食物、不寫 `DataComponentTypes.FOOD`**，確保免模組 Java 與基岩版皆可見且新舊物品可正常堆疊。
 - **`gui/`** — Java 版箱子 GUI 基礎與 30+ 選單（`ui/gui.yml`、`ConvenienceGuideMenu`、`MainMenu` 等；3 測試）
-  - `MainMenu`、`BaseMenu`、`WarpMenu` 等檔可能為 CRLF；改動選單互動時須確認基岩版同步路徑與點擊類型防誤觸。
+  - `MainMenu` 採 7 大分類（`1–7`：傳送／生存與領地／黏液科技／生活與裝潢／進度與排行／個人設定／帳號與系統，與基岩版同步）；`BaseMenu` 支援 Adventure `Component` 標題重載（供 Bitmap Font 底圖使用）；`MainMenu`、`BaseMenu`、`WarpMenu` 等檔可能為 CRLF。
 - **`hud/`** — Jade 頂部 HUD、側邊欄資訊板與 SlimeHUD 橋接（`ui/display.yml`，預設啟用；4 測試）
   - 優先顯示 SFU 核心機器進階 HUD（避免被 `EnergyNetComponent`／`yield-to-slimehud` 蓋掉）；透過 `SlimeHudSuppressor`（純反射軟依賴）在 SFU BossBar 顯示期間暫時抑制 `SlimeHUD` `PlayerWAILA` 防雙重 BossBar 疊加，禮讓或隱藏時清空 `previousFacing` 並無閃現即時恢復，同時尊重玩家 `/slimehud toggle` 與世界停用設定。
 - **`input/`** — 聊天輸入等待與零阻塞玩家名稱解析（`ChatInputManager`、`InputValidator`）
@@ -54,7 +54,7 @@
 - **`ranking/`** — 跨端榮譽排行榜 `/rank`（純榮譽無經濟；1 測試）
   - 聚合 mcMMO 戰力、有效遊玩時數、釣魚／美食圖鑑與 SFU 任務進度。
 - **`resourcepack/`** — Paper 26.3 原生多材質包疊加推送（`config.yml` `resource-pack`）
-  - 使用獨立 `pack-id` UUID 透過 `Player#addResourcePack` 疊加，不覆蓋 `server.properties` 的 Slimefun 主材質包。
+  - 使用獨立 `pack-id` UUID 透過 `Player#addResourcePack` 疊加，不覆蓋 `server.properties` 的 Slimefun 主材質包；打包腳本 `resourcepack/build-pack.bat` 同步產出 Java `.zip` 與基岩 `.mcpack`（v1.10.0），音樂復古木質純視覺資產由 `resourcepack/tools/build_music_assets.py` 生成。
 - **`service/`** — 核心服務介面與 `ServiceResult`（`Home`/`Warp`/`Back`/`Rtp`/`PlayerInfo`）
   - **`ServiceResult` 方法名為 `ok(...)` / `fail(...)`**（不是 `success`/`failure`）。
 - **`system/`** — 定時自動重啟管理（`config.yml` `auto-restart`，預設啟用）
@@ -159,10 +159,13 @@
 
 ---
 
-## 4. Slimefun 整合、物流與工業擴充（23 模組）
+## 4. Slimefun 整合、物流與工業擴充（24 模組）
 
 - **`cardboard/`** — 領地搬家「方塊打包箱」（`gameplay/cardboard-box.yml`，預設啟用；1 測試）
   - 限領地內白名單容器（DB `WRAPPED`）；**嚴禁界伏盒／背包套娃**。
+- **`conveyor/`** — Slimefun CargoNet 專用 Create 風格 3D 視覺輸送帶 `/conveyor`（`gameplay/visual-conveyor.yml`，預設啟用；4 測試）
+  - 100% 只讀快照比對（Slimefun `BlockMenu` 優先掃 `WITHDRAW`/`INSERT` 槽位＋`DoubleChest` 歸一化），嚴格限定同張 `CargoNet` 同頻道、水平正交或 45° 斜坡，允許 1 對多分流與共用中繼節點；預設磨製深板岩台階槽型基底（`0.84×0.44`）＋兩側切製銅細條（總寬 `1.00`，每 2 格分段拼接）＋無碰撞 `0.66×0.58×0.66` 帶頻道色環滾輪機匣完整包覆真實節點頭顱。
+  - 48 格自動休眠＋全服 `1500` 實體／`80` 條「近 60 秒有流動 → 距離近」優先降級、`/conveyor toggle` 接入 `PlayerPreferencesManager` 持久化、研究 `#850028`、雙端控制台（Java `ConveyorMenu`＋基岩 `BedrockConveyorForm`）與主選單／網頁圖鑑（259 筆）同步。
 - **`chunkdestroyer/`** — T1～T5 區塊破壞器（`gameplay/storage.yml` `chunk-destroyer`，預設啟用；1 測試）
   - 固定 1×1 區塊（16×16），單一共享排程器每 10 ticks 輪巡，受全服每批破壞格數預算保護防掉 TPS。
 - **`chunkloader/`** — 區塊加載器與燃料緩存預警（`gameplay/storage.yml` `chunk-loader`，預設啟用；2 測試）
@@ -191,8 +194,10 @@
   - 5 類 15 款通用倉室＋多擴充自動組裝線／工業煉金與發酵蒸餾槽，並與 `crusher/` 共掛橋接。
 - **`multiblock/`** — 多方塊結構基底、診斷扳手與 Ponder 3D 投影 `/ponder`（2 測試）
   - `BlockDisplay` 投影需在離線／停止／關服時徹底清理；與基岩 `BedrockPonderForms` 同步。
-- **`music/`** — 音樂系統與歌單／NBS／`.ogg` 播放引擎 `/music`（`gameplay/music.yml`，預設啟用；6 測試）
-  - 已含 `MusicEngine`、`MusicMenu`、`NbsParser`、`NbsPlaybackEngine`、`SoundTrackEngine` 與 `MusicRepository`；詳見待結案規格書 `SFUtilityBridge-music-playlists-design.md`。
+- **`music/`** — 音樂系統、主題歌單、地點情境 BGM、NBS 引擎與復古木質純視覺 UI `/music`（`gameplay/music.yml`＋選用本地覆寫 `gameplay/music-local.yml`，預設啟用；8 測試）
+  - Phase 1+2+3 全數完成：`MusicPlaylist`／`PlaybackQueue` 洗牌快照、`/music playlist`／`/music fav`、Java 54 格 28 格分頁與單擊收藏切換、基岩 3 層 `SimpleForm`＋`FormImage` 復古圖示、`NbsPlaybackEngine` 非同步預載＋`requestSeq` 競態防護。
+  - Phase 3 純視覺資源包（`resourcepack/tools/build_music_assets.py` 產出 256×256 胡桃木底圖、`font/music_ui.json`、28 張 16×16 像素圖示，總體積 16.14 KB）：Java `MusicMenu` 嚴格以 `ResourcePackManager.hasLoadedPack(viewer)`（＋選填 `java-ui-pack-assumed-loaded`）自動降級防 `□□□`；基岩端由 `bedrock-form-images-enabled` 控制 `FormImage` 路徑 `textures/items/sfutilitybridge/music/*.png`。
+  - 地點優先級：纜車（`300`，含 `contexts.cableway-default`）> 留聲機（`250`）> 領地（`200`）> 動態環境（`130`：`fishing > thunder > rain`）> 生態域（`120`：`BiomeMusicProvider`）> 日夜（`100`）> 世界（`10`）；所有情境／領地／纜車皆支援 `playlist:<id>` 輪播；`local-music/` 與 `*.nbs` 受 `.gitignore` 隔離、本地建置自動打進 JAR 並增量釋放。
 - **`planner/`** — 製作材料規劃器與網頁圖鑑連動（`gameplay/survival.yml` `material-planner`；2 測試）
   - `web-url` 內建預設 `"https://kubryan.github.io/Slimefun-4-26.3/"`；支援 Java 購物車（`PlannerWebCartMenu`）與基岩表單輸出連結。
   - **材質清單同步**：`src/main/resources/planner-web-catalog-ids.txt` 須與圖鑑站 `web/` 同步。
@@ -204,8 +209,9 @@
   - 充能賽特斯石英水晶＋下界石英＋紅石粉丟入同一格水催化。
 - **`slimefun/`** — 指南分類統一註冊、多方塊批次合成、等價材料引擎（`system/integrations.yml` `recipe-equivalence`；1 測試）
   - **指南分類一律走 `SfuGuideCategoryRegistry`**（勿自行 `new ItemGroup(...)`）；等價材料預設僅啟用「原版銅錠 ↔ 黏液銅錠」。
-- **`storage/`** — 簡易儲物網路（免電力，仿 Tom's Storage）（`gameplay/storage.yml` `storage-network`，預設啟用；5 測試）
+- **`storage/`** — 簡易儲物網路（免電力，仿 Tom's Storage）（`gameplay/storage.yml` `storage-network`，預設啟用；6 測試）
   - 整合原版箱／木桶／無盡儲存／量子儲存等；強制防溢出銷毀與禁界伏盒套娃，機器自動存檔已優化為 60s 週期。
+  - 參考 AE2 模組實作分層快取：不可變零深拷貝 `StorageItemKey`、網路級共享 `SharedStorageNetworkCache`＋`StorageKeyCounter` 單箱 Delta 差值同步、`StorageDirtyEventListener`（Paper 容器／漏斗／方塊事件精準標髒＋自適應退避輪詢）、端點與槽位雙層 O(1) 提示直抽、原地單格更新＋500ms 防抖對帳及合成終端批次拉料。
 - **`tutorial/`** — 遊戲內 Slimefun 新手教學（`content/tutorial.yml`，預設啟用）
   - Java 走 `TutorialDialog`、基岩走 `BedrockTutorialForms`。
 
@@ -213,14 +219,12 @@
 
 ## 5. 近期已完成里程碑（維持最近 5 筆）
 
+- **Slimefun CargoNet 3D 視覺輸送帶 `/conveyor`**（`2027-01-02`）：實作 100% 只讀容器快照引擎（`WITHDRAW`/`INSERT` 槽位＋`DoubleChest` 歸一化）、Create 風格正交／45° 斜坡幾何、每 2 格分段磨製深板岩槽型台階＋兩側切製銅細條＋無侵入頻道色環滾輪機匣、48 格休眠與全服 1500 實體／80 條智慧降級、`/conveyor toggle` 個人偏好持久化、研究 `#850028`、Java／基岩雙端鋪設與管理控制台、主選單「黏液科技」入口與網頁圖鑑 259 筆同步（4 支新單元測試通過；規格書已標記 `✅ 已實作`）。
+- **主選單 7 分類直覺重整（Java＋基岩同步）**（`2027-01-02`）：將常駐黏液指南書收進「黏液科技」頁籤首位，釋出頂排第 7 格新增獨立分類「**生活與裝潢**」（傢俱裝潢、音樂播放器、周圍光源、傳送動畫、選單主題；基岩版含坐下），原「收集與任務」純化為「**進度與排行**」（開荒任務、釣魚／美食圖鑑、mcMMO、榮譽排行），並同步更新所有子選單返回指向與 `MainMenuLayoutTest`。
+- **音樂歌單 Phase 3 復古木質純視覺改版與全案結案**（`2027-01-02`）：新增純 Python 標準庫資產生成器 `resourcepack/tools/build_music_assets.py`（256×256 復古胡桃木底圖＋`font/music_ui.json`＋28 張 16×16 專屬像素圖示與 `item_model`，總體積 16.14 KB）、Java `MusicMenu` Bitmap Font 疊加標題與嚴格降級、基岩版 `FormImage` 反射封裝、QA 護欄 4／5 單元測試與雙端資源包 v1.10.0 打包；規格書已結案標記為 `✅ 已實作`。
 - **傢俱裝潢系統 `/furniture` 與 22 款五主題套組**（`2026-12-31`）：木工工作台＋傢俱扳手＋五主題 22 款複合 Display Entity 傢俱（支援 `item_model` 資源包覆蓋與 YAML 擴充）、分級佔位與真實光源、單／雙人座椅、11 木種／16 色微耗切換與收回 PDC 保留、展示架直立／平放與花盆、壁爐／落地鐘／留聲機（掛載 `MusicModule` 優先級 250）、領地／防複製防線、研究 `850027`、Java GUI＋基岩 `BedrockFurnitureForms` 與網頁圖鑑 258 筆同步（4 支新測試通過）。
 - **生存光源方塊 `SFU_LIGHT_BLOCK` 與 `/sfu light`**（`2026-12-31`）：Slimefun TOOLS 增強型工作檯合成（8 玻璃＋1 螢光石 → 4 個）、亮度 0～15 綁定堆疊、水下含水、Java GUI／基岩表單雙端編輯與一鍵回收、覆蓋／外力破壞統一退還亮度 15、雙端顯示模式與網頁圖鑑同步。
-- **模組級進度檔重構**（`2026-12-31`）：將 `PROJECT_STATUS.md` 改為全部 86 模組獨立條列並核對程式碼注意事項；舊版兩份規則檔已整合移除。
-- **村民交易無縫刷新 `/vt`**（`93320e4`）：Java 交易內 `F` 鍵、`MerchantView` 動態標題與 3 秒倒數、村民背包第 9 格綠寶石一鍵刷新、個人關注附魔（上限 5、無價 cap）與 8 秒二次確認、基岩表單、`VillagerTradeCatalogTest`。
-- **圖鑑站視覺精修與真實材質**（`c4076a0`、`864385b`、`773e18f`）：胡桃木＋黃銅＋羊皮紙配色、統一圖示框、結構藍圖真實方塊材質與等角示意、配方樹連線、雙端響應式驗證部署。
 
 ## 6. 待確認／設計中文件
 
-- [SFUtilityBridge-visual-conveyor-design.md](./SFUtilityBridge-visual-conveyor-design.md) — CargoNet 純視覺 3D 輸送帶設計定稿，待排程實作。
-- [SFUtilityBridge-music-playlists-design.md](./SFUtilityBridge-music-playlists-design.md) — 音樂歌單與復古木質視覺改版規格書（檢視實作／資源包進度後結案）。
-- [SFUtilityBridge-planner-web-bridge-design.md](./SFUtilityBridge-planner-web-bridge-design.md) — 規劃器網頁連動設計文件 v2（核心已上線，待實機確認後結案）。
+- （目前無待實作之定稿設計文件）

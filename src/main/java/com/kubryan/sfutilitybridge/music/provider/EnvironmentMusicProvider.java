@@ -4,7 +4,6 @@ import com.kubryan.sfutilitybridge.music.MusicConfig;
 import com.kubryan.sfutilitybridge.music.MusicContextProvider;
 import com.kubryan.sfutilitybridge.music.MusicModels;
 import org.bukkit.World;
-import org.bukkit.entity.FishHook;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
@@ -12,11 +11,11 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * Phase 2 情境提供者：依玩家環境情境（釣魚／雷雨／下雨／夜晚／白天）自動切換柔和 BGM。
+ * 日夜環境 BGM 提供者（{@code priority = 100}，高於 {@link WorldMusicProvider} = 10，低於 {@link BiomeMusicProvider} = 120）。
  * <ul>
- *     <li>優先級：{@code priority = 100}（高於 {@link WorldMusicProvider} = 10，低於 {@link LandMusicProvider} = 200）。</li>
- *     <li>內部優先序：{@code fishing > thunder > rain > night > day}。</li>
- *     <li>所有曲目 ID 皆於 {@code gameplay/music.yml} 的 {@code music.contexts.environment} 設定，留空則不強制覆寫。</li>
+ *     <li>實際執行期由 {@link DynamicEnvironmentMusicProvider}（130）優先處理 {@code fishing > thunder > rain}，
+ *         本類別則負責主世界 {@code night}／{@code day} 時段背景音樂。</li>
+ *     <li>保留 {@link #resolveMatch} 完整純邏輯方法供向後相容與單元測試。</li>
  * </ul>
  */
 public final class EnvironmentMusicProvider implements MusicContextProvider {
@@ -53,18 +52,34 @@ public final class EnvironmentMusicProvider implements MusicContextProvider {
             return null;
         }
         World world = player.getWorld();
-        FishHook hook = player.getFishHook();
-        boolean isFishing = (hook != null && hook.isValid());
         boolean isNormalWorld = world.getEnvironment() == World.Environment.NORMAL;
-        boolean isThundering = isNormalWorld && world.isThundering();
-        boolean isRaining = isNormalWorld && world.hasStorm();
         long worldTime = world.getTime();
-
-        return resolveMatch(isFishing, isNormalWorld, isThundering, isRaining, worldTime, cfg.environmentTrackMap());
+        return resolveTimeMatch(isNormalWorld, worldTime, cfg.environmentTrackMap());
     }
 
     /**
-     * 純邏輯環境 BGM 選擇器（供 JUnit 5 離線測試直接驗證優先序）。
+     * 純邏輯主世界日夜選擇器（供 JUnit 5 與本類別 {@link #match} 共用）。
+     */
+    public static @Nullable MusicModels.MusicContextMatch resolveTimeMatch(
+            boolean isNormalWorld,
+            long worldTime,
+            @Nullable Map<String, String> envTracks
+    ) {
+        if (!isNormalWorld || envTracks == null || envTracks.isEmpty()) {
+            return null;
+        }
+        long normalizedTime = Math.floorMod(worldTime, 24000L);
+        boolean isNight = normalizedTime >= 13000L && normalizedTime < 23000L;
+        String timeKey = isNight ? KEY_NIGHT : KEY_DAY;
+        String track = nonBlank(envTracks.get(timeKey));
+        if (track != null) {
+            return new MusicModels.MusicContextMatch("environment", "env:" + timeKey, track, true);
+        }
+        return null;
+    }
+
+    /**
+     * 完整純邏輯環境 BGM 選擇器（內部優先序：{@code fishing > thunder > rain > night > day}，維持既有測試相容）。
      */
     public static @Nullable MusicModels.MusicContextMatch resolveMatch(
             boolean isFishing,
@@ -98,14 +113,7 @@ public final class EnvironmentMusicProvider implements MusicContextProvider {
                 return new MusicModels.MusicContextMatch("environment", "env:" + KEY_RAIN, track, true);
             }
         }
-        long normalizedTime = Math.floorMod(worldTime, 24000L);
-        boolean isNight = normalizedTime >= 13000L && normalizedTime < 23000L;
-        String timeKey = isNight ? KEY_NIGHT : KEY_DAY;
-        String track = nonBlank(envTracks.get(timeKey));
-        if (track != null) {
-            return new MusicModels.MusicContextMatch("environment", "env:" + timeKey, track, true);
-        }
-        return null;
+        return resolveTimeMatch(true, worldTime, envTracks);
     }
 
     private static @Nullable String nonBlank(@Nullable String raw) {

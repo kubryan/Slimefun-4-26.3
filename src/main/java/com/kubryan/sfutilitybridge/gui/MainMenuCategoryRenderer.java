@@ -257,11 +257,10 @@ final class MainMenuCategoryRenderer {
         registerSquadButton(22);
         registerSoulProjectionButton(24, false);
 
-        // 下排（隨身實用工具，4 顆透氣間隔：37 / 39 / 41 / 43）
-        registerQuickSortButton(37);
-        registerXpBankButton(39);
-        registerAnvilPenaltyButton(41);
-        registerLightVisionButton(43);
+        // 下排（隨身實用工具，3 顆透氣置中：38 / 40 / 42，與上排呈 3＋3 完美對稱）
+        registerQuickSortButton(38);
+        registerXpBankButton(40);
+        registerAnvilPenaltyButton(42);
     }
 
     private void registerLightVisionButton(int slot) {
@@ -288,15 +287,60 @@ final class MainMenuCategoryRenderer {
     }
 
     void setupSlimefunTab() {
-        // 指南書已常駐頂排 Slot 7；多方塊批次已收進「個人功能總控面板」
-        // 上排（學習與指引，3 顆透氣置中：20 / 22 / 24）
-        registerResearchButton(20);
-        registerTutorialButton(22);
-        registerPonderButton(24);
+        // 黏液指南書收進本頁首位，釋出頂排 Slot 7 給「生活與裝潢」獨立分類
+        // 上排（指南與學習，3 顆透氣置中：20 / 22 / 24）
+        registerSlimefunGuideButton(20);
+        registerResearchButton(22);
+        registerTutorialButton(24);
 
-        // 下排（製作與收納，2 顆內縮置中對稱：39 / 41）
+        // 下排（組裝、收納、規劃與物流視覺，4 顆透氣置中：37 / 39 / 41 / 43）
+        registerPonderButton(37);
         registerQuickBackpackButton(39);
         registerMaterialPlannerButton(41);
+        registerVisualConveyorButton(43);
+    }
+
+    private void registerVisualConveyorButton(int slot) {
+        var mgr = plugin.getConveyorManager();
+        if (mgr == null || !mgr.isFeatureEnabled()) {
+            registerButton(null, "visual-conveyor", slot, Material.GRAY_DYE, "&6&l視覺輸送帶 &7(/conveyor)",
+                    List.of("&c（伺服器管理員已停用此功能）"));
+            return;
+        }
+        int owned = mgr.getRepository().countByOwner(viewer.getUniqueId());
+        int maxAllowed = mgr.getConfig().maxPerPlayer();
+        boolean bypass = viewer.isOp() || viewer.hasPermission(com.kubryan.sfutilitybridge.conveyor.ConveyorManager.BYPASS_PERMISSION);
+        int disconnected = mgr.countDisconnectedFor(viewer.getUniqueId());
+        boolean visible = mgr.isVisibleFor(viewer);
+        placeCustomIcon(
+                slot,
+                "visual-conveyor",
+                Material.POLISHED_DEEPSLATE_SLAB,
+                "&6&l視覺輸送帶 &7(/conveyor)",
+                List.of(
+                        "&7Slimefun CargoNet 專用 Create 風格 3D 視覺輸送帶",
+                        "&7磨製深板岩台階＋兩側銅條＋頻道色環機匣（100% 只讀）",
+                        "",
+                        "&7已建立數量：&e" + owned + " &7/ &f" + (bypass ? "∞" : maxAllowed)
+                                + (disconnected > 0 ? " &c（斷線 " + disconnected + "）" : ""),
+                        "&7個人動畫顯示：" + (visible ? "&a開啟中" : "&7已隱藏"),
+                        "&8於黏液指南「漏斗與搬家物流」合成視覺輸送帶捲",
+                        "",
+                        "&e▸ 點擊開啟視覺輸送帶控制台"
+                ),
+                owned > 0
+        );
+    }
+
+    void setupLifestyleTab() {
+        // 上排（裝潢、音樂與建築打光，3 顆透氣置中：20 / 22 / 24）
+        registerFurnitureCatalogButton(20);
+        registerMusicButton(22);
+        registerLightVisionButton(24);
+
+        // 下排（個人外觀與特效，2 顆內縮置中：39 / 41）
+        registerHomeTpAnimButton(39);
+        registerGuiThemeButton(41);
     }
 
     private void registerFluxEnergyButton(int slot) {
@@ -326,16 +370,14 @@ final class MainMenuCategoryRenderer {
     }
 
     void setupCollectionTab() {
-        // 上排（任務與三圖鑑，4 顆透氣排版：19 / 21 / 23 / 25）
-        registerQuestsButton(19);
-        registerFishingCodexButton(21);
-        registerGourmetCodexButton(23);
-        registerFurnitureCatalogButton(25);
+        // 純化為「進度與排行」：上排（任務與雙圖鑑，3 顆透氣置中：20 / 22 / 24）
+        registerQuestsButton(20);
+        registerFishingCodexButton(22);
+        registerGourmetCodexButton(24);
 
-        // 下排（技能、榮譽排行與休閒，3 顆透氣置中：38 / 40 / 42）
-        registerMcMmoButton(38);
-        registerHonorLeaderboardButton(40);
-        registerMusicButton(42);
+        // 下排（技能與榮譽排行，2 顆內縮置中：39 / 41）
+        registerMcMmoButton(39);
+        registerHonorLeaderboardButton(41);
     }
 
     private void registerFurnitureCatalogButton(int slot) {
@@ -381,16 +423,15 @@ final class MainMenuCategoryRenderer {
 
     void setupSettingsTab() {
         // 單純開關（準心 HUD／右鍵收割／多方塊批次等）已統一收進「個人功能總控面板」
+        // 個人外觀（傳送動畫／選單主題）已移至「生活與裝潢」頁籤
         // 上排（總控與物品規則，3 顆透氣置中：20 / 22 / 24）
         registerPreferencesHubButton(20);
         registerAutoSortButton(22);
         registerTrashFilterButton(24);
 
-        // 下排（介面與個人化，4 顆透氣間隔：37 / 39 / 41 / 43）
-        registerSidebarInfoButton(37);
-        registerHomeTpAnimButton(39);
-        registerGuiThemeButton(41);
-        registerShortcutEditorButton(43);
+        // 下排（介面資訊與捷徑，2 顆內縮置中：39 / 41）
+        registerSidebarInfoButton(39);
+        registerShortcutEditorButton(41);
     }
 
     private void registerGuiThemeButton(int slot) {

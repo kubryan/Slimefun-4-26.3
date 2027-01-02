@@ -7,6 +7,8 @@ import com.kubryan.sfutilitybridge.furniture.FurnitureDefinition.RecipeIngredien
 import com.kubryan.sfutilitybridge.furniture.FurnitureModelPart.MaterialRole;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * 內建 1 件「木工傢俱工作台」＋ 22 件五主題精選實戰傢俱的複合幾何藍圖與配方定義。
@@ -18,6 +20,30 @@ public final class FurnitureBuiltinDefinitions {
     public static final String WORKBENCH_ID = "furniture_workbench";
     public static final String WORKBENCH_SF_ID = "SFU_FURNITURE_WORKBENCH";
     public static final String WRENCH_SF_ID = "SFU_FURNITURE_WRENCH";
+    public static final String WORKBENCH_ICON_MODEL_PATH = "furniture/furniture_workbench";
+    public static final String WRENCH_ICON_MODEL_PATH = "furniture/furniture_wrench";
+
+    private static final Set<String> BUILTIN_ICON_IDS = Set.of(
+            WORKBENCH_ID,
+            "armchair", "sofa", "coffee_table", "fireplace", "woven_rug",
+            "dining_chair", "dining_table", "bar_stool", "display_cabinet",
+            "study_desk", "study_chair", "grandfather_clock", "gramophone", "wall_shelf",
+            "table_lamp", "floor_lamp", "wall_sconce", "chandelier",
+            "garden_bench", "picnic_table", "large_planter", "stone_lantern"
+    );
+
+    /**
+     * 回傳內建傢俱的專屬資源包 2D 物品圖示模型路徑（不含 {@code sfutilitybridge:} 命名空間），
+     * 僅供背包、GUI 與指南書使用，不影響世界內複合 3D Display Entity 渲染。
+     * 自訂 YAML 傢俱回傳 {@code null} 以安全保留原版材質。
+     */
+    public static String defaultIconModelPath(String furnitureId) {
+        if (furnitureId == null || furnitureId.isBlank()) {
+            return null;
+        }
+        String norm = furnitureId.trim().toLowerCase(Locale.ROOT);
+        return BUILTIN_ICON_IDS.contains(norm) ? "furniture/" + norm : null;
+    }
 
     private static final List<GridOffset> CELL_1X1 = List.of(new GridOffset(0, 0, 0));
     private static final List<GridOffset> CELL_1X2 = List.of(new GridOffset(0, 0, 0), new GridOffset(0, 1, 0));

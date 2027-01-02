@@ -604,6 +604,15 @@ public final class FurnitureManager implements BridgeModule {
     // ==================== 互動入口分派（主互動 vs 佈置編輯） ====================
 
     public void handleClickFurniture(Player player, FurnitureInstance inst, boolean forceEdit) {
+        handleClickFurniture(player, inst, forceEdit, null);
+    }
+
+    public void handleClickFurniture(
+            Player player,
+            FurnitureInstance inst,
+            boolean forceEdit,
+            @Nullable Location clickPoint
+    ) {
         if (!canUseSystem(player) || inst == null || !isReachable(player, inst)) {
             return;
         }
@@ -616,10 +625,15 @@ public final class FurnitureManager implements BridgeModule {
             openEditor(player, inst);
             return;
         }
-        handlePrimaryInteraction(player, inst, def);
+        handlePrimaryInteraction(player, inst, def, clickPoint);
     }
 
-    private void handlePrimaryInteraction(Player player, FurnitureInstance inst, FurnitureDefinition def) {
+    private void handlePrimaryInteraction(
+            Player player,
+            FurnitureInstance inst,
+            FurnitureDefinition def,
+            @Nullable Location clickPoint
+    ) {
         World world = Bukkit.getWorld(inst.anchor().world());
         if (world == null) {
             return;
@@ -687,7 +701,7 @@ public final class FurnitureManager implements BridgeModule {
             if (!checkRegionPermission(player, anchorBlock, LandFlag.USE, false)) {
                 return;
             }
-            seatManager.sitPlayer(player, inst, def);
+            seatManager.sitPlayer(player, inst, def, clickPoint);
             return;
         }
 
@@ -696,7 +710,7 @@ public final class FurnitureManager implements BridgeModule {
             if (!checkRegionPermission(player, anchorBlock, LandFlag.USE, false)) {
                 return;
             }
-            seatManager.sitPlayer(player, inst, def);
+            seatManager.sitPlayer(player, inst, def, clickPoint);
             return;
         }
 

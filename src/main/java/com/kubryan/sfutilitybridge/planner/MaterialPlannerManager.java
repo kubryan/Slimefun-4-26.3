@@ -53,7 +53,7 @@ public final class MaterialPlannerManager {
     private final NamespacedKey pinnedPlanIdKey;
     private final NamespacedKey webCartKey;
     private final Map<UUID, CachedProgress> hudProgressCache = new ConcurrentHashMap<>();
-z
+
     private boolean featureEnabled;
     private String webBaseUrl = "";
     private boolean startupDriftChecked;

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T11:50:30.990Z",
+  "generatedAt": "2027-01-02T02:57:40.228Z",
   "project": {
     "name": "SFUtilityBridge",
     "mcVersion": "Purpur / Paper 26.3",
@@ -7,13 +7,13 @@
     "repo": "kubryan/Slimefun-4-26.3"
   },
   "stats": {
-    "totalItems": 258,
-    "sfuItems": 143,
+    "totalItems": 259,
+    "sfuItems": 144,
     "coreItems": 115,
-    "craftableItems": 227,
+    "craftableItems": 228,
     "fishSpecies": 36,
     "rodModules": 12,
-    "textures": 89,
+    "textures": 141,
     "slimefunPackTextures": 115,
     "structures": 30,
     "equivalenceGroups": 17
@@ -258,7 +258,7 @@
       "keyName": "sfu_sub_furniture",
       "tier": 14,
       "iconMaterial": "OAK_STAIRS",
-      "modelPath": null,
+      "modelPath": "furniture/armchair",
       "rawName": "&6&l傢俱裝潢工坊",
       "originalName": "傢俱裝潢工坊",
       "name": "傢俱裝潢工坊",
@@ -1275,6 +1275,88 @@
         "▸ 主手蹲下＋右鍵領地內白名單容器：打包成地上紙箱方塊",
         "▸ 挖下地上紙箱方塊：掉落可搬運的打包紙箱",
         "※ 嚴禁界伏盒／背包／紙箱套娃與 Slimefun 方塊"
+      ],
+      "textureSource": "vanilla"
+    },
+    {
+      "id": "SFU_VISUAL_CONVEYOR_BELT",
+      "rawName": "&6&l視覺輸送帶捲",
+      "name": "視覺輸送帶捲",
+      "material": "POLISHED_DEEPSLATE_SLAB",
+      "lore": [
+        "&7為 Slimefun 原生物流網路（CargoNet）鋪設 Create 風格",
+        "&73D 磨製深板岩銅邊視覺輸送帶（可重複使用，不消耗）",
+        "",
+        "&e▸ 須先架設 Slimefun 物流網路並綁定同網同頻道節點",
+        "&a▸ 100% 純視覺只讀，絕不觸碰或複製任何真實物品",
+        "&7▸ 支援水平正交與 45° 上下斜坡、4 款外觀與頻道色環機匣",
+        "&8※ 視覺限制：同材質同光澤之細部附魔／PDC 差異在視覺上合併顯示",
+        "",
+        "&bJava：&f右鍵輸入節點 → 中繼節點 → 輸出節點（潛行右鍵既有起點拉新線）",
+        "&b基岩：&f點擊任意物流節點開啟表單（內建連續加點模式與管理入口）"
+      ],
+      "category": "LOGISTICS",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/conveyor/ConveyorSlimefunRegistry.java",
+      "recipeType": "ENHANCED_CRAFTING_TABLE",
+      "outputAmount": 1,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "DRIED_KELP_BLOCK",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "BLACK_WOOL",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "DRIED_KELP_BLOCK",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "REDSTONE",
+          "amount": 1
+        },
+        {
+          "kind": "SF",
+          "id": "CARGO_MOTOR",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "REDSTONE",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "DRIED_KELP_BLOCK",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "BLACK_WOOL",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "DRIED_KELP_BLOCK",
+          "amount": 1
+        }
+      ],
+      "texture": null,
+      "lorePlain": [
+        "為 Slimefun 原生物流網路（CargoNet）鋪設 Create 風格",
+        "3D 磨製深板岩銅邊視覺輸送帶（可重複使用，不消耗）",
+        "▸ 須先架設 Slimefun 物流網路並綁定同網同頻道節點",
+        "▸ 100% 純視覺只讀，絕不觸碰或複製任何真實物品",
+        "▸ 支援水平正交與 45° 上下斜坡、4 款外觀與頻道色環機匣",
+        "※ 視覺限制：同材質同光澤之細部附魔／PDC 差異在視覺上合併顯示",
+        "Java：右鍵輸入節點 → 中繼節點 → 輸出節點（潛行右鍵既有起點拉新線）",
+        "基岩：點擊任意物流節點開啟表單（內建連續加點模式與管理入口）"
       ],
       "textureSource": "vanilla"
     },
@@ -7999,7 +8081,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureSlimefunRegistry.java",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/furniture_workbench",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8052,7 +8134,7 @@
         "支援原版與 Slimefun 材料一鍵打造 22+ 款精選傢俱",
         "• 也可輸入 /furniture 隨時遠端瀏覽圖鑑"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURNITURE_WRENCH",
@@ -8069,7 +8151,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureSlimefunRegistry.java",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/furniture_wrench",
       "recipe": [
         null,
         {
@@ -8106,7 +8188,7 @@
         "支援旋轉 ±15°/±90°、三軸微調、換木種／換色與收回",
         "• 點擊空氣可快速切換「佈置模式」"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_ARMCHAIR",
@@ -8122,7 +8204,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/armchair",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8150,7 +8232,7 @@
         "溫潤木框搭配厚實軟墊的單人扶手椅，點擊即可入座",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_SOFA",
@@ -8166,7 +8248,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/sofa",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8194,7 +8276,7 @@
         "寬敞舒適的雙格布面沙發，可供兩位玩家並肩同坐",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_COFFEE_TABLE",
@@ -8210,7 +8292,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/coffee_table",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8234,7 +8316,7 @@
         "兩格寬低矮客廳茶几，桌面支援擺放 2 件物品展示（可切直立／平放）",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_FIREPLACE",
@@ -8250,7 +8332,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/fireplace",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8282,7 +8364,7 @@
         "點擊點火或熄滅爐火，燃燒時釋放溫暖火焰粒子、柴火劈啪聲與真實亮度 14 光源",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_WOVEN_RUG",
@@ -8298,7 +8380,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/woven_rug",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8322,7 +8404,7 @@
         "無碰撞寬幅編織地毯，支援 16 色換色、微調與任意角度旋轉而不阻擋移動",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_DINING_CHAIR",
@@ -8338,7 +8420,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/dining_chair",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8366,7 +8448,7 @@
         "俐落簡約的實木高背餐椅，適合搭配長條餐桌成組擺放",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_DINING_TABLE",
@@ -8382,7 +8464,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/dining_table",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8406,7 +8488,7 @@
         "兩格寬厚實長條餐桌，桌面提供 3 格展示位可擺放佳餚與餐具",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_BAR_STOOL",
@@ -8422,7 +8504,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/bar_stool",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8454,7 +8536,7 @@
         "搭配吧台與中島的高腳圓凳，坐姿略高於一般餐椅",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_DISPLAY_CABINET",
@@ -8470,7 +8552,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/display_cabinet",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8494,7 +8576,7 @@
         "兩格高三層實木展示架，可陳列 3 件珍藏物品或料理並獨立切換姿勢",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_STUDY_DESK",
@@ -8510,7 +8592,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/study_desk",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8538,7 +8620,7 @@
         "右側附抽屜櫃的雙格書房寫字桌，桌面提供 2 格展示位擺放書籍或文具",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_STUDY_CHAIR",
@@ -8554,7 +8636,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/study_chair",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8582,7 +8664,7 @@
         "具優雅高背與軟墊的單人書房椅，適合搭配書桌使用",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_GRANDFATHER_CLOCK",
@@ -8598,7 +8680,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/grandfather_clock",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8626,7 +8708,7 @@
         "兩格高古典實木落地鐘，點擊播報當前遊戲時間與晝夜階段，整點發出清脆報時鐘聲",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_GRAMOPHONE",
@@ -8642,7 +8724,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/gramophone",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8670,7 +8752,7 @@
         "深度整合伺服器音樂系統（MusicModule）：點擊切換播放或開啟選曲面板，為半徑內玩家播放音樂",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_WALL_SHELF",
@@ -8686,7 +8768,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/wall_shelf",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8710,7 +8792,7 @@
         "不擋路的懸空實木壁掛層架，支援 2 格展示位可擺放小物與紀念品",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_TABLE_LAMP",
@@ -8726,7 +8808,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/table_lamp",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8754,7 +8836,7 @@
         "溫馨布面燈罩檯燈，點擊開關真實亮度 12 光源與燈罩暖光",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_FLOOR_LAMP",
@@ -8770,7 +8852,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/floor_lamp",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8802,7 +8884,7 @@
         "兩格高優雅落地燈，點擊開關真實亮度 14 光源，適合擺放於沙發或書桌旁",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_WALL_SCONCE",
@@ -8818,7 +8900,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/wall_sconce",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8842,7 +8924,7 @@
         "懸掛於牆面的鍛鐵壁燈，不擋路且可點擊開關真實亮度 13 光源",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_CHANDELIER",
@@ -8858,7 +8940,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/chandelier",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8886,7 +8968,7 @@
         "懸吊於天花板的華麗四臂水晶吊燈，點擊開關真實亮度 15 全室照明",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_GARDEN_BENCH",
@@ -8902,7 +8984,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/garden_bench",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8926,7 +9008,7 @@
         "鐵藝腳架與實木條板組成的戶外雙人長椅，適合公園與花園步道",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_PICNIC_TABLE",
@@ -8942,7 +9024,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/picnic_table",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -8966,7 +9048,7 @@
         "結合桌面 2 格食物展示與前後雙人座位的戶外實木野餐桌",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_LARGE_PLANTER",
@@ -8982,7 +9064,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/large_planter",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -9010,7 +9092,7 @@
         "可插入任意原版花朵、樹苗、蕨類或菌類並即時立體呈現的大型裝飾花盆",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FURN_STONE_LANTERN",
@@ -9026,7 +9108,7 @@
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
       "recipeType": "SFU_FURNITURE_WORKBENCH",
       "outputAmount": 1,
-      "texture": null,
+      "texture": "furniture/stone_lantern",
       "recipe": [
         {
           "kind": "VANILLA",
@@ -9050,7 +9132,7 @@
         "日式石雕庭園燈籠，點擊開關真實亮度 12 暖光與微光粒子",
         "• 於木工傢俱工作台製作"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SIFTED_ORE",
@@ -15074,11 +15156,11 @@
       "fullSquare": false,
       "scale": 0.95
     },
-    "textures/fish/rain_swordfish.png": {
+    "textures/fish/rainbow_trout.png": {
       "fullSquare": false,
       "scale": 0.95
     },
-    "textures/fish/rainbow_trout.png": {
+    "textures/fish/rain_swordfish.png": {
       "fullSquare": false,
       "scale": 0.95
     },
@@ -15159,6 +15241,102 @@
       "scale": 0.95
     },
     "textures/flux_point.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/armchair.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/bar_stool.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/chandelier.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/coffee_table.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/dining_chair.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/dining_table.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/display_cabinet.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/fireplace.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/floor_lamp.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/furniture_workbench.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/furniture_wrench.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/garden_bench.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/gramophone.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/grandfather_clock.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/large_planter.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/picnic_table.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/sofa.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/stone_lantern.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/study_chair.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/study_desk.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/table_lamp.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/wall_sconce.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/wall_shelf.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/furniture/woven_rug.png": {
       "fullSquare": false,
       "scale": 0.95
     },
@@ -15273,6 +15451,118 @@
     "textures/modular/status_running.png": {
       "fullSquare": true,
       "scale": 1
+    },
+    "textures/music/btn_back.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/btn_broadcast_off.png": {
+      "fullSquare": false,
+      "scale": 1.08
+    },
+    "textures/music/btn_broadcast_on.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/btn_context_off.png": {
+      "fullSquare": false,
+      "scale": 1.08
+    },
+    "textures/music/btn_context_on.png": {
+      "fullSquare": false,
+      "scale": 1.08
+    },
+    "textures/music/btn_fav_mode_off.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/btn_fav_mode_on.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/btn_next.png": {
+      "fullSquare": false,
+      "scale": 1.1
+    },
+    "textures/music/btn_page_next.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/btn_page_prev.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/btn_play_seq.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/btn_play_shuffle.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/btn_prev.png": {
+      "fullSquare": false,
+      "scale": 1.1
+    },
+    "textures/music/btn_repeat_list.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/btn_repeat_off.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/btn_repeat_one.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/btn_sort.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/btn_stop.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/btn_vol_muted.png": {
+      "fullSquare": false,
+      "scale": 1.1
+    },
+    "textures/music/btn_vol_on.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/cover_jaychou.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/cover_vinyl.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/empty.png": {
+      "fullSquare": false,
+      "scale": 1
+    },
+    "textures/music/status_gramophone.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/tab_all.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/tab_category.png": {
+      "fullSquare": false,
+      "scale": 1.08
+    },
+    "textures/music/tab_favorites.png": {
+      "fullSquare": false,
+      "scale": 1.01
+    },
+    "textures/music/tab_playlists.png": {
+      "fullSquare": false,
+      "scale": 1.08
     },
     "textures/rod/rod_t1.png": {
       "fullSquare": false,
@@ -15402,10 +15692,6 @@
       "fullSquare": false,
       "scale": 1.42
     },
-    "textures/slimefun/carbon_chunk.png": {
-      "fullSquare": false,
-      "scale": 1.17
-    },
     "textures/slimefun/carbonado.png": {
       "fullSquare": false,
       "scale": 1.17
@@ -15413,6 +15699,10 @@
     "textures/slimefun/carbonado_edged_capacitor.png": {
       "fullSquare": false,
       "scale": 1.08
+    },
+    "textures/slimefun/carbon_chunk.png": {
+      "fullSquare": false,
+      "scale": 1.17
     },
     "textures/slimefun/cargo_input_node.png": {
       "fullSquare": false,
@@ -16927,15 +17217,6 @@
       "resourcepackPath": "assets/sfutilitybridge/textures/item/fish/night_catfish.png"
     },
     {
-      "id": "fish/rain_swordfish",
-      "name": "雨幕旗魚",
-      "fileName": "rain_swordfish.png",
-      "group": "fish",
-      "groupLabel": "生態收集魚",
-      "path": "textures/fish/rain_swordfish.png",
-      "resourcepackPath": "assets/sfutilitybridge/textures/item/fish/rain_swordfish.png"
-    },
-    {
       "id": "fish/rainbow_trout",
       "name": "急流虹鱒",
       "fileName": "rainbow_trout.png",
@@ -16943,6 +17224,15 @@
       "groupLabel": "生態收集魚",
       "path": "textures/fish/rainbow_trout.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/fish/rainbow_trout.png"
+    },
+    {
+      "id": "fish/rain_swordfish",
+      "name": "雨幕旗魚",
+      "fileName": "rain_swordfish.png",
+      "group": "fish",
+      "groupLabel": "生態收集魚",
+      "path": "textures/fish/rain_swordfish.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/fish/rain_swordfish.png"
     },
     {
       "id": "fish/reed_crucian",
@@ -17123,6 +17413,222 @@
       "groupLabel": "核心裝置與能源",
       "path": "textures/flux_point.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/flux_point.png"
+    },
+    {
+      "id": "furniture/armchair",
+      "name": "armchair",
+      "fileName": "armchair.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/armchair.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/armchair.png"
+    },
+    {
+      "id": "furniture/bar_stool",
+      "name": "bar stool",
+      "fileName": "bar_stool.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/bar_stool.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/bar_stool.png"
+    },
+    {
+      "id": "furniture/chandelier",
+      "name": "chandelier",
+      "fileName": "chandelier.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/chandelier.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/chandelier.png"
+    },
+    {
+      "id": "furniture/coffee_table",
+      "name": "coffee table",
+      "fileName": "coffee_table.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/coffee_table.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/coffee_table.png"
+    },
+    {
+      "id": "furniture/dining_chair",
+      "name": "dining chair",
+      "fileName": "dining_chair.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/dining_chair.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/dining_chair.png"
+    },
+    {
+      "id": "furniture/dining_table",
+      "name": "dining table",
+      "fileName": "dining_table.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/dining_table.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/dining_table.png"
+    },
+    {
+      "id": "furniture/display_cabinet",
+      "name": "display cabinet",
+      "fileName": "display_cabinet.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/display_cabinet.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/display_cabinet.png"
+    },
+    {
+      "id": "furniture/fireplace",
+      "name": "fireplace",
+      "fileName": "fireplace.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/fireplace.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/fireplace.png"
+    },
+    {
+      "id": "furniture/floor_lamp",
+      "name": "floor lamp",
+      "fileName": "floor_lamp.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/floor_lamp.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/floor_lamp.png"
+    },
+    {
+      "id": "furniture/furniture_workbench",
+      "name": "furniture workbench",
+      "fileName": "furniture_workbench.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/furniture_workbench.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/furniture_workbench.png"
+    },
+    {
+      "id": "furniture/furniture_wrench",
+      "name": "furniture wrench",
+      "fileName": "furniture_wrench.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/furniture_wrench.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/furniture_wrench.png"
+    },
+    {
+      "id": "furniture/garden_bench",
+      "name": "garden bench",
+      "fileName": "garden_bench.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/garden_bench.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/garden_bench.png"
+    },
+    {
+      "id": "furniture/gramophone",
+      "name": "gramophone",
+      "fileName": "gramophone.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/gramophone.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/gramophone.png"
+    },
+    {
+      "id": "furniture/grandfather_clock",
+      "name": "grandfather clock",
+      "fileName": "grandfather_clock.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/grandfather_clock.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/grandfather_clock.png"
+    },
+    {
+      "id": "furniture/large_planter",
+      "name": "large planter",
+      "fileName": "large_planter.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/large_planter.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/large_planter.png"
+    },
+    {
+      "id": "furniture/picnic_table",
+      "name": "picnic table",
+      "fileName": "picnic_table.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/picnic_table.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/picnic_table.png"
+    },
+    {
+      "id": "furniture/sofa",
+      "name": "sofa",
+      "fileName": "sofa.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/sofa.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/sofa.png"
+    },
+    {
+      "id": "furniture/stone_lantern",
+      "name": "stone lantern",
+      "fileName": "stone_lantern.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/stone_lantern.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/stone_lantern.png"
+    },
+    {
+      "id": "furniture/study_chair",
+      "name": "study chair",
+      "fileName": "study_chair.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/study_chair.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/study_chair.png"
+    },
+    {
+      "id": "furniture/study_desk",
+      "name": "study desk",
+      "fileName": "study_desk.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/study_desk.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/study_desk.png"
+    },
+    {
+      "id": "furniture/table_lamp",
+      "name": "table lamp",
+      "fileName": "table_lamp.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/table_lamp.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/table_lamp.png"
+    },
+    {
+      "id": "furniture/wall_sconce",
+      "name": "wall sconce",
+      "fileName": "wall_sconce.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/wall_sconce.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/wall_sconce.png"
+    },
+    {
+      "id": "furniture/wall_shelf",
+      "name": "wall shelf",
+      "fileName": "wall_shelf.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/wall_shelf.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/wall_shelf.png"
+    },
+    {
+      "id": "furniture/woven_rug",
+      "name": "woven rug",
+      "fileName": "woven_rug.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/woven_rug.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/woven_rug.png"
     },
     {
       "id": "gem/gem_amethyst_gem",
@@ -17375,6 +17881,258 @@
       "groupLabel": "模塊化重工機械",
       "path": "textures/modular/status_running.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/modular/status_running.png"
+    },
+    {
+      "id": "music/btn_back",
+      "name": "btn back",
+      "fileName": "btn_back.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_back.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_back.png"
+    },
+    {
+      "id": "music/btn_broadcast_off",
+      "name": "btn broadcast off",
+      "fileName": "btn_broadcast_off.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_broadcast_off.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_broadcast_off.png"
+    },
+    {
+      "id": "music/btn_broadcast_on",
+      "name": "btn broadcast on",
+      "fileName": "btn_broadcast_on.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_broadcast_on.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_broadcast_on.png"
+    },
+    {
+      "id": "music/btn_context_off",
+      "name": "btn context off",
+      "fileName": "btn_context_off.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_context_off.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_context_off.png"
+    },
+    {
+      "id": "music/btn_context_on",
+      "name": "btn context on",
+      "fileName": "btn_context_on.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_context_on.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_context_on.png"
+    },
+    {
+      "id": "music/btn_fav_mode_off",
+      "name": "btn fav mode off",
+      "fileName": "btn_fav_mode_off.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_fav_mode_off.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_fav_mode_off.png"
+    },
+    {
+      "id": "music/btn_fav_mode_on",
+      "name": "btn fav mode on",
+      "fileName": "btn_fav_mode_on.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_fav_mode_on.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_fav_mode_on.png"
+    },
+    {
+      "id": "music/btn_next",
+      "name": "btn next",
+      "fileName": "btn_next.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_next.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_next.png"
+    },
+    {
+      "id": "music/btn_page_next",
+      "name": "btn page next",
+      "fileName": "btn_page_next.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_page_next.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_page_next.png"
+    },
+    {
+      "id": "music/btn_page_prev",
+      "name": "btn page prev",
+      "fileName": "btn_page_prev.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_page_prev.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_page_prev.png"
+    },
+    {
+      "id": "music/btn_play_seq",
+      "name": "btn play seq",
+      "fileName": "btn_play_seq.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_play_seq.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_play_seq.png"
+    },
+    {
+      "id": "music/btn_play_shuffle",
+      "name": "btn play shuffle",
+      "fileName": "btn_play_shuffle.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_play_shuffle.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_play_shuffle.png"
+    },
+    {
+      "id": "music/btn_prev",
+      "name": "btn prev",
+      "fileName": "btn_prev.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_prev.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_prev.png"
+    },
+    {
+      "id": "music/btn_repeat_list",
+      "name": "btn repeat list",
+      "fileName": "btn_repeat_list.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_repeat_list.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_repeat_list.png"
+    },
+    {
+      "id": "music/btn_repeat_off",
+      "name": "btn repeat off",
+      "fileName": "btn_repeat_off.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_repeat_off.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_repeat_off.png"
+    },
+    {
+      "id": "music/btn_repeat_one",
+      "name": "btn repeat one",
+      "fileName": "btn_repeat_one.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_repeat_one.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_repeat_one.png"
+    },
+    {
+      "id": "music/btn_sort",
+      "name": "btn sort",
+      "fileName": "btn_sort.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_sort.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_sort.png"
+    },
+    {
+      "id": "music/btn_stop",
+      "name": "btn stop",
+      "fileName": "btn_stop.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_stop.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_stop.png"
+    },
+    {
+      "id": "music/btn_vol_muted",
+      "name": "btn vol muted",
+      "fileName": "btn_vol_muted.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_vol_muted.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_vol_muted.png"
+    },
+    {
+      "id": "music/btn_vol_on",
+      "name": "btn vol on",
+      "fileName": "btn_vol_on.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/btn_vol_on.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/btn_vol_on.png"
+    },
+    {
+      "id": "music/cover_jaychou",
+      "name": "cover jaychou",
+      "fileName": "cover_jaychou.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/cover_jaychou.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/cover_jaychou.png"
+    },
+    {
+      "id": "music/cover_vinyl",
+      "name": "cover vinyl",
+      "fileName": "cover_vinyl.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/cover_vinyl.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/cover_vinyl.png"
+    },
+    {
+      "id": "music/empty",
+      "name": "empty",
+      "fileName": "empty.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/empty.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/empty.png"
+    },
+    {
+      "id": "music/status_gramophone",
+      "name": "status gramophone",
+      "fileName": "status_gramophone.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/status_gramophone.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/status_gramophone.png"
+    },
+    {
+      "id": "music/tab_all",
+      "name": "tab all",
+      "fileName": "tab_all.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/tab_all.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/tab_all.png"
+    },
+    {
+      "id": "music/tab_category",
+      "name": "tab category",
+      "fileName": "tab_category.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/tab_category.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/tab_category.png"
+    },
+    {
+      "id": "music/tab_favorites",
+      "name": "tab favorites",
+      "fileName": "tab_favorites.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/tab_favorites.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/tab_favorites.png"
+    },
+    {
+      "id": "music/tab_playlists",
+      "name": "tab playlists",
+      "fileName": "tab_playlists.png",
+      "group": "music",
+      "groupLabel": "music",
+      "path": "textures/music/tab_playlists.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/music/tab_playlists.png"
     },
     {
       "id": "rod/rod_t1",

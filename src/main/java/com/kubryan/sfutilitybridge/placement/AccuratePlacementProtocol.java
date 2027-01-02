@@ -11,6 +11,7 @@ import org.bukkit.block.data.Waterlogged;
 import org.bukkit.block.data.type.Comparator;
 import org.bukkit.block.data.type.Repeater;
 import org.bukkit.block.data.type.Slab;
+import org.bukkit.block.data.type.Stairs;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
@@ -270,6 +271,70 @@ public final class AccuratePlacementProtocol {
         if (data instanceof Waterlogged wl) {
             wl.setWaterlogged(wasWater);
         }
+    }
+
+    /**
+     * 依照原版 {@code StairBlock#getStairsShape} 規則重新計算樓梯的轉角形狀（STRAIGHT / INNER_* / OUTER_*）。
+     * <p>V2 協定修改樓梯的 {@code facing} 或 {@code half} 後，原版在事件前算出的 {@code shape} 會變成舊方向的殘留值，
+     * 必須以新方向重新對照四鄰樓梯計算正確形狀。</p>
+     */
+    public static Stairs.Shape computeStairsShape(
+            BlockFace facing,
+            Bisected.Half half,
+            java.util.function.Function<BlockFace, @Nullable BlockData> neighborLookup
+    ) {
+        if (!isHorizontalCardinal(facing)) {
+            return Stairs.Shape.STRAIGHT;
+        }
+        BlockFace ccw = counterClockWise(facing);
+
+        BlockData frontData = neighborLookup.apply(facing);
+        if (frontData instanceof Stairs frontStairs && frontStairs.getHalf() == half) {
+            BlockFace frontFacing = frontStairs.getFacing();
+            if (isPerpendicularHorizontal(frontFacing, facing)
+                    && canStairTakeShape(facing, half, neighborLookup.apply(frontFacing.getOppositeFace()))) {
+                return frontFacing == ccw ? Stairs.Shape.OUTER_LEFT : Stairs.Shape.OUTER_RIGHT;
+            }
+        }
+
+        BlockData backData = neighborLookup.apply(facing.getOppositeFace());
+        if (backData instanceof Stairs backStairs && backStairs.getHalf() == half) {
+            BlockFace backFacing = backStairs.getFacing();
+            if (isPerpendicularHorizontal(backFacing, facing)
+                    && canStairTakeShape(facing, half, neighborLookup.apply(backFacing))) {
+                return backFacing == ccw ? Stairs.Shape.INNER_LEFT : Stairs.Shape.INNER_RIGHT;
+            }
+        }
+
+        return Stairs.Shape.STRAIGHT;
+    }
+
+    private static boolean canStairTakeShape(BlockFace facing, Bisected.Half half, @Nullable BlockData other) {
+        return !(other instanceof Stairs otherStairs)
+                || otherStairs.getFacing() != facing
+                || otherStairs.getHalf() != half;
+    }
+
+    private static boolean isHorizontalCardinal(BlockFace face) {
+        return face == BlockFace.NORTH || face == BlockFace.SOUTH
+                || face == BlockFace.EAST || face == BlockFace.WEST;
+    }
+
+    private static boolean isPerpendicularHorizontal(BlockFace a, BlockFace b) {
+        if (!isHorizontalCardinal(a) || !isHorizontalCardinal(b)) return false;
+        boolean aNs = (a == BlockFace.NORTH || a == BlockFace.SOUTH);
+        boolean bNs = (b == BlockFace.NORTH || b == BlockFace.SOUTH);
+        return aNs != bNs;
+    }
+
+    private static BlockFace counterClockWise(BlockFace face) {
+        return switch (face) {
+            case NORTH -> BlockFace.WEST;
+            case WEST -> BlockFace.SOUTH;
+            case SOUTH -> BlockFace.EAST;
+            case EAST -> BlockFace.NORTH;
+            default -> face;
+        };
     }
 
     /**

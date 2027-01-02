@@ -929,6 +929,7 @@ function extractAllSfuItems(constMap, modelToTexture, fishingData) {
   parseRegistryFile('logistics/HopperCounterManager.java', 'LOGISTICS');
   parseRegistryFile('logistics/HopperFilterManager.java', 'LOGISTICS');
   parseRegistryFile('cardboard/CardboardBoxModule.java', 'LOGISTICS');
+  parseRegistryFile('conveyor/ConveyorSlimefunRegistry.java', 'LOGISTICS');
   parseRegistryFile('chunkloader/ChunkLoaderSlimefunRegistry.java', 'DIMENSION');
   parseRegistryFile('portal/PortalSlimefunRegistry.java', 'DIMENSION');
   parseRegistryFile('inscription/SoulInscriptionSlimefunRegistry.java', 'SOUL_FORGE');
@@ -1388,7 +1389,7 @@ function extractAllSfuItems(constMap, modelToTexture, fishingData) {
       sourceFile: 'src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureSlimefunRegistry.java',
       recipeType: 'ENHANCED_CRAFTING_TABLE',
       outputAmount: 1,
-      texture: null,
+      texture: 'furniture/furniture_workbench',
       recipe: [
         { kind: 'VANILLA', id: 'OAK_PLANKS', amount: 1 },
         { kind: 'VANILLA', id: 'IRON_AXE', amount: 1 },
@@ -1416,7 +1417,7 @@ function extractAllSfuItems(constMap, modelToTexture, fishingData) {
       sourceFile: 'src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureSlimefunRegistry.java',
       recipeType: 'ENHANCED_CRAFTING_TABLE',
       outputAmount: 1,
-      texture: null,
+      texture: 'furniture/furniture_wrench',
       recipe: [
         null,
         { kind: 'VANILLA', id: 'GOLD_INGOT', amount: 1 },
@@ -1437,6 +1438,7 @@ function extractAllSfuItems(constMap, modelToTexture, fishingData) {
       if (!bal) continue;
       const args = splitTopLevelArgs(bal.content);
       if (args.length < 26) continue;
+      const defId = parseJavaStringExpr(args[0], constMap);
       const sfId = parseJavaStringExpr(args[1], constMap);
       if (!sfId || sfId === 'SFU_FURNITURE_WORKBENCH') continue;
       const displayName = parseJavaStringExpr(args[2], constMap) || sfId;
@@ -1465,7 +1467,7 @@ function extractAllSfuItems(constMap, modelToTexture, fishingData) {
         sourceFile: 'src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java',
         recipeType: 'SFU_FURNITURE_WORKBENCH',
         outputAmount: 1,
-        texture: null,
+        texture: defId ? `furniture/${defId}` : null,
         recipe: grid,
       });
     }

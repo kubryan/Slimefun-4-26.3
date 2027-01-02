@@ -1,0 +1,34 @@
+# ==============================================================================
+# SFUtilityBridge 視覺輸送帶設定（gameplay/visual-conveyor.yml）
+# ------------------------------------------------------------------------------
+# 純 Slimefun CargoNet 專用、Create 風格 3D 純視覺輸送帶（100% 只讀不碰物品）
+# 預設槽型磨製深板岩台階基底＋兩側切製銅導軌＋帶頻道色環無侵入滾輪機匣
+# 修改後輸入 /sfbridge reload conveyor 即可熱重載。
+# ==============================================================================
+
+visual-conveyor:
+  # 是否啟用視覺輸送帶系統（預設開啟）
+  enabled: true
+  # 每名玩家可建立之視覺輸送帶上限（OP 與 sfutilitybridge.conveyor.bypass 豁免）
+  max-per-player: 16
+  # 單段最大長度（預設對齊 Create 為 20 格）、單條最大總長與最多中繼 CARGO_NODE 數
+  max-segment-length-blocks: 20.0
+  max-total-length-blocks: 64.0
+  max-relay-nodes: 8
+  # 3D 渲染與快照偵測的可視半徑（格）：超過距離無在線玩家時自動休眠
+  visual-active-radius: 48.0
+  # GCP 友善全服上限：觸頂時依「近 60 秒有流動 → 距離玩家近」優先保留，其餘降級僅顯示底板
+  max-total-display-entities: 1500
+  max-active-belts: 80
+  active-flow-priority-seconds: 60
+  # 容器快照採樣間隔（ticks，建議 5～10，對齊 Slimefun 預設物流週期）
+  sample-interval-ticks: 10
+  # 單條輸送帶同時最多顯示的 3D 物品數（大流量自動節流，保護客戶端 FPS）
+  max-items-per-belt: 12
+  # 同一條輸送帶新生成物品動畫的最小間隔（ticks）
+  min-spawn-interval-ticks: 4
+  # 是否顯示兩側細銅導軌與滾動橫紋（關閉可進一步減少實體數）
+  render-rails: true
+  render-moving-slats: true
+  # 僅有基岩版玩家觀看時是否自動簡化橫紋動畫以維持手機端流暢度
+  bedrock-friendly-mode: true

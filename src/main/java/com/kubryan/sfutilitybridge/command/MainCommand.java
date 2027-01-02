@@ -880,8 +880,8 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("abp")) {
             String prefix = args[1].toLowerCase(Locale.ROOT);
-            List<String> opts = new ArrayList<>(3);
-            for (String s : List.of("status", "debug", "mode")) {
+            List<String> opts = new ArrayList<>(4);
+            for (String s : List.of("status", "debug", "mode", "hello")) {
                 if (s.startsWith(prefix)) opts.add(s);
             }
             return opts;

@@ -34,6 +34,18 @@ plugins/
 *secret*
 *token*
 
+### Local Music Tracks & Private Music Config (Copyright Boundary) ###
+local-music/
+mp3-永遠不要將我丟到github等等會違反版權的地方/
+*.nbs
+*.mp3
+*.wav
+*.flac
+*.m4a
+*.mid
+*.midi
+**/gameplay/music-local.yml
+
 ### Personal / Scratch Notes ###
 code_artifact.md
 project-structure.txt

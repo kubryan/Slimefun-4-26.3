@@ -49,13 +49,16 @@ final class NmsPlacementBridge {
     private volatile boolean initialized;
     private volatile boolean nettyReady;
     private volatile boolean v3StateReady;
+    private volatile boolean customPayloadReady;
 
     // Netty & ServerboundUseItemOnPacket reflection handles
     private Class<?> useItemOnPacketClass;
     private Method getHandMethod;
     private Method getHitResultMethod;
     private Method getSequenceMethod;
+    private @Nullable Method getTimestampMethod;
     private Constructor<?> useItemOnCtor;
+    private boolean useItemOnCtorHasTimestamp;
 
     private Class<?> blockHitResultClass;
     private Method hitGetBlockPosMethod;
@@ -67,9 +70,12 @@ final class NmsPlacementBridge {
     private boolean blockHitResultCtorHas5Args;
 
     private Constructor<?> vec3Ctor;
-    private Field vec3XField;
-    private Field vec3YField;
-    private Field vec3ZField;
+    private @Nullable Method vec3XMethod;
+    private @Nullable Method vec3YMethod;
+    private @Nullable Method vec3ZMethod;
+    private @Nullable Field vec3XField;
+    private @Nullable Field vec3YField;
+    private @Nullable Field vec3ZField;
     private Method blockPosGetX;
     private Method blockPosGetY;
     private Method blockPosGetZ;
@@ -82,6 +88,7 @@ final class NmsPlacementBridge {
     private Class<?> craftBlockDataClass;
     private Method craftBlockDataGetState;
     private Method craftBlockDataFromData;
+    private boolean craftBlockDataFromDataIsStatic;
     private Method blockStateGetBlock;
     private Method blockGetStateDefinition;
     private Method stateDefGetProperties;
@@ -90,11 +97,20 @@ final class NmsPlacementBridge {
     private Method blockStateGetValue;
     private Method blockStateSetValue;
 
-    // Player -> Netty Channel cached reflection path
+    // Player -> Netty Channel & CustomPayload cached reflection path
     private Method craftPlayerGetHandle;
     private Field serverPlayerConnectionField;
     private Field connectionField;
     private Field channelField;
+    private Method identifierParseMethod;
+    private Constructor<?> discardedPayloadCtor;
+    private Class<?> customPayloadPacketClass;
+    private Constructor<?> customPayloadPacketCtor;
+    private Method customPayloadPacketGetPayload;
+    private Method customPacketPayloadGetType;
+    private Method customPayloadTypeGetId;
+    private Class<?> packetInterface;
+    private Method gameListenerSendPacketMethod;
 
     NmsPlacementBridge(Logger logger) {
         this.logger = logger;
@@ -105,6 +121,7 @@ final class NmsPlacementBridge {
         initialized = true;
         initNettyPacketReflection();
         initV3StateReflection();
+        initCustomPayloadReflection();
     }
 
     boolean isNettyReady() {
@@ -115,58 +132,100 @@ final class NmsPlacementBridge {
         return v3StateReady;
     }
 
+    boolean isCustomPayloadReady() {
+        return customPayloadReady;
+    }
+
     private void initNettyPacketReflection() {
         try {
-            useItemOnPacketClass = Class.forName("net.minecraft.network.protocol.game.ServerboundUseItemOnPacket");
+            Class<?> packetClass = Class.forName("net.minecraft.network.protocol.game.ServerboundUseItemOnPacket");
             Class<?> handClass = Class.forName("net.minecraft.world.InteractionHand");
-            blockHitResultClass = Class.forName("net.minecraft.world.phys.BlockHitResult");
+            Class<?> hitResultClass = Class.forName("net.minecraft.world.phys.BlockHitResult");
             Class<?> vec3Class = Class.forName("net.minecraft.world.phys.Vec3");
             Class<?> blockPosClass = Class.forName("net.minecraft.core.BlockPos");
-            directionClass = Class.forName("net.minecraft.core.Direction");
+            Class<?> dirClass = Class.forName("net.minecraft.core.Direction");
 
-            getHandMethod = useItemOnPacketClass.getMethod("getHand");
-            getHitResultMethod = useItemOnPacketClass.getMethod("getHitResult");
-            getSequenceMethod = useItemOnPacketClass.getMethod("getSequence");
-            useItemOnCtor = useItemOnPacketClass.getConstructor(handClass, blockHitResultClass, int.class);
-
-            hitGetBlockPosMethod = blockHitResultClass.getMethod("getBlockPos");
-            hitGetDirectionMethod = blockHitResultClass.getMethod("getDirection");
-            hitGetLocationMethod = blockHitResultClass.getMethod("getLocation");
-            hitIsInsideMethod = blockHitResultClass.getMethod("isInside");
-            try {
-                hitIsWorldBorderMethod = blockHitResultClass.getMethod("isWorldBorderHit");
-            } catch (NoSuchMethodException ignored) {
-                hitIsWorldBorderMethod = null;
-            }
-
-            try {
-                blockHitResultCtor = blockHitResultClass.getConstructor(
-                        vec3Class, directionClass, blockPosClass, boolean.class, boolean.class);
-                blockHitResultCtorHas5Args = true;
-            } catch (NoSuchMethodException ignored) {
-                blockHitResultCtor = blockHitResultClass.getConstructor(
-                        vec3Class, directionClass, blockPosClass, boolean.class);
-                blockHitResultCtorHas5Args = false;
-            }
-
-            vec3Ctor = vec3Class.getConstructor(double.class, double.class, double.class);
-            vec3XField = vec3Class.getField("x");
-            vec3YField = vec3Class.getField("y");
-            vec3ZField = vec3Class.getField("z");
-
-            blockPosGetX = blockPosClass.getMethod("getX");
-            blockPosGetY = blockPosClass.getMethod("getY");
-            blockPosGetZ = blockPosClass.getMethod("getZ");
-
-            directionGet3dDataValue = directionClass.getMethod("get3DDataValue");
-            directionFrom3dDataValue = directionClass.getMethod("from3DDataValue", int.class);
-            directionGetOpposite = directionClass.getMethod("getOpposite");
-
+            bindNettyPacketClasses(packetClass, handClass, hitResultClass, vec3Class, blockPosClass, dirClass);
             nettyReady = true;
         } catch (Throwable ex) {
             nettyReady = false;
             logger.log(Level.WARNING, "[精準方塊放置] 初始化 Netty 封包反射失敗（本服版本可能不相容），將停用底層攔截。", ex);
         }
+    }
+
+    /**
+     * 綁定 {@code ServerboundUseItemOnPacket} 與相關幾何類別的反射控制代碼。
+     * <p>同時相容 Minecraft 26.3+ record 命名（{@code hand}/{@code hitResult}/{@code sequence}/{@code timestamp}）
+     * 與舊版 getter 命名（{@code getHand}/{@code getHitResult}/{@code getSequence}）。</p>
+     */
+    void bindNettyPacketClasses(
+            Class<?> packetClass,
+            Class<?> handClass,
+            Class<?> hitResultClass,
+            Class<?> vec3Class,
+            Class<?> blockPosClass,
+            Class<?> dirClass
+    ) throws NoSuchMethodException, NoSuchFieldException {
+        this.useItemOnPacketClass = packetClass;
+        this.blockHitResultClass = hitResultClass;
+        this.directionClass = dirClass;
+
+        // MC 26.3+ ServerboundUseItemOnPacket 改為 Java record（hand / hitResult / sequence / timestamp）
+        this.getHandMethod = resolveMethod(packetClass, new String[]{"hand", "getHand"});
+        this.getHitResultMethod = resolveMethod(packetClass, new String[]{"hitResult", "getHitResult"});
+        this.getSequenceMethod = resolveMethod(packetClass, new String[]{"sequence", "getSequence"});
+        this.getTimestampMethod = resolveOptionalMethod(packetClass, new String[]{"timestamp"});
+
+        if (this.getTimestampMethod != null) {
+            try {
+                this.useItemOnCtor = packetClass.getConstructor(handClass, hitResultClass, int.class, long.class);
+                this.useItemOnCtorHasTimestamp = true;
+            } catch (NoSuchMethodException ignored) {
+                this.useItemOnCtor = packetClass.getConstructor(handClass, hitResultClass, int.class);
+                this.useItemOnCtorHasTimestamp = false;
+            }
+        } else {
+            this.useItemOnCtor = packetClass.getConstructor(handClass, hitResultClass, int.class);
+            this.useItemOnCtorHasTimestamp = false;
+        }
+
+        this.hitGetBlockPosMethod = resolveMethod(hitResultClass, new String[]{"getBlockPos", "blockPos"});
+        this.hitGetDirectionMethod = resolveMethod(hitResultClass, new String[]{"getDirection", "direction"});
+        this.hitGetLocationMethod = resolveMethod(hitResultClass, new String[]{"getLocation", "location"});
+        this.hitIsInsideMethod = resolveMethod(hitResultClass, new String[]{"isInside", "inside"});
+        this.hitIsWorldBorderMethod = resolveOptionalMethod(hitResultClass, new String[]{"isWorldBorderHit", "worldBorderHit"});
+
+        try {
+            this.blockHitResultCtor = hitResultClass.getConstructor(
+                    vec3Class, dirClass, blockPosClass, boolean.class, boolean.class);
+            this.blockHitResultCtorHas5Args = true;
+        } catch (NoSuchMethodException ignored) {
+            this.blockHitResultCtor = hitResultClass.getConstructor(
+                    vec3Class, dirClass, blockPosClass, boolean.class);
+            this.blockHitResultCtorHas5Args = false;
+        }
+
+        this.vec3Ctor = vec3Class.getConstructor(double.class, double.class, double.class);
+        this.vec3XMethod = resolveOptionalMethod(vec3Class, new String[]{"x"});
+        this.vec3YMethod = resolveOptionalMethod(vec3Class, new String[]{"y"});
+        this.vec3ZMethod = resolveOptionalMethod(vec3Class, new String[]{"z"});
+        if (this.vec3XMethod == null || this.vec3YMethod == null || this.vec3ZMethod == null) {
+            this.vec3XField = vec3Class.getField("x");
+            this.vec3YField = vec3Class.getField("y");
+            this.vec3ZField = vec3Class.getField("z");
+        } else {
+            this.vec3XField = null;
+            this.vec3YField = null;
+            this.vec3ZField = null;
+        }
+
+        this.blockPosGetX = resolveMethod(blockPosClass, new String[]{"getX", "x"});
+        this.blockPosGetY = resolveMethod(blockPosClass, new String[]{"getY", "y"});
+        this.blockPosGetZ = resolveMethod(blockPosClass, new String[]{"getZ", "z"});
+
+        this.directionGet3dDataValue = dirClass.getMethod("get3DDataValue");
+        this.directionFrom3dDataValue = dirClass.getMethod("from3DDataValue", int.class);
+        this.directionGetOpposite = dirClass.getMethod("getOpposite");
     }
 
     private void initV3StateReflection() {
@@ -175,24 +234,12 @@ final class NmsPlacementBridge {
             Class<?> blockClass = Class.forName("net.minecraft.world.level.block.Block");
             Class<?> stateDefClass = Class.forName("net.minecraft.world.level.block.state.StateDefinition");
             Class<?> propertyClass = Class.forName("net.minecraft.world.level.block.state.properties.Property");
-            if (directionClass == null) {
-                directionClass = Class.forName("net.minecraft.core.Direction");
-                directionFrom3dDataValue = directionClass.getMethod("from3DDataValue", int.class);
-                directionGetOpposite = directionClass.getMethod("getOpposite");
-            }
+            Class<?> dirClass = this.directionClass != null
+                    ? this.directionClass
+                    : Class.forName("net.minecraft.core.Direction");
+            Class<?> craftBdClass = resolveCraftBlockDataClass();
 
-            blockStateGetBlock = blockStateClass.getMethod("getBlock");
-            blockGetStateDefinition = blockClass.getMethod("getStateDefinition");
-            stateDefGetProperties = stateDefClass.getMethod("getProperties");
-            propertyGetName = propertyClass.getMethod("getName");
-            propertyGetPossibleValues = propertyClass.getMethod("getPossibleValues");
-            blockStateGetValue = blockStateClass.getMethod("getValue", propertyClass);
-            blockStateSetValue = blockStateClass.getMethod("setValue", propertyClass, Comparable.class);
-
-            craftBlockDataClass = resolveCraftBlockDataClass();
-            craftBlockDataGetState = craftBlockDataClass.getMethod("getState");
-            craftBlockDataFromData = craftBlockDataClass.getMethod("fromData", blockStateClass);
-
+            bindV3StateClasses(blockStateClass, blockClass, stateDefClass, propertyClass, dirClass, craftBdClass);
             v3StateReady = true;
         } catch (Throwable ex) {
             v3StateReady = false;
@@ -200,17 +247,185 @@ final class NmsPlacementBridge {
         }
     }
 
+    private void initCustomPayloadReflection() {
+        try {
+            Class<?> idClass;
+            try {
+                idClass = Class.forName("net.minecraft.resources.Identifier");
+            } catch (ClassNotFoundException ignored) {
+                idClass = Class.forName("net.minecraft.resources.ResourceLocation");
+            }
+            Class<?> discardedClass = Class.forName("net.minecraft.network.protocol.common.custom.DiscardedPayload");
+            Class<?> customPayloadClass = Class.forName("net.minecraft.network.protocol.common.custom.CustomPacketPayload");
+            Class<?> clientboundPacketClass = Class.forName("net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket");
+            Class<?> pktClass = Class.forName("net.minecraft.network.protocol.Packet");
+
+            bindCustomPayloadClasses(idClass, discardedClass, customPayloadClass, clientboundPacketClass, pktClass);
+            customPayloadReady = true;
+        } catch (Throwable ex) {
+            customPayloadReady = false;
+            logger.log(Level.WARNING, "[精準方塊放置] 初始化自訂封包反射失敗，carpet:hello 將回退至 Bukkit sendPluginMessage。", ex);
+        }
+    }
+
+    void bindCustomPayloadClasses(
+            Class<?> idClass,
+            Class<?> discardedClass,
+            Class<?> customPayloadClass,
+            Class<?> clientboundPacketClass,
+            Class<?> pktClass
+    ) throws NoSuchMethodException {
+        this.identifierParseMethod = resolveMethod(idClass, new String[]{"parse", "tryParse"}, String.class);
+        this.discardedPayloadCtor = discardedClass.getConstructor(idClass, byte[].class);
+        this.customPayloadPacketClass = clientboundPacketClass;
+        this.customPayloadPacketCtor = clientboundPacketClass.getConstructor(customPayloadClass);
+        this.customPayloadPacketGetPayload = resolveOptionalMethod(clientboundPacketClass, new String[]{"payload", "getPayload"});
+        this.customPacketPayloadGetType = resolveOptionalMethod(customPayloadClass, new String[]{"type", "getType"});
+        if (this.customPacketPayloadGetType != null) {
+            this.customPayloadTypeGetId = resolveOptionalMethod(
+                    this.customPacketPayloadGetType.getReturnType(),
+                    new String[]{"id", "getId"}
+            );
+        } else {
+            this.customPayloadTypeGetId = null;
+        }
+        this.packetInterface = pktClass;
+    }
+
+    @Nullable String extractOutboundCustomPayloadChannel(Object packet) {
+        if (packet == null || customPayloadPacketClass == null || !customPayloadPacketClass.isInstance(packet)) {
+            return null;
+        }
+        if (customPayloadPacketGetPayload == null || customPacketPayloadGetType == null || customPayloadTypeGetId == null) {
+            return null;
+        }
+        try {
+            Object payload = customPayloadPacketGetPayload.invoke(packet);
+            if (payload == null) return null;
+            Object type = customPacketPayloadGetType.invoke(payload);
+            if (type == null) return null;
+            Object id = customPayloadTypeGetId.invoke(type);
+            return id != null ? id.toString() : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * 直接透過 NMS {@code ServerGamePacketListenerImpl#send(ClientboundCustomPayloadPacket)} 傳送自訂頻道封包。
+     * <p>Paper 的 {@code Player#sendPluginMessage} 會檢查客戶端是否先註冊該頻道，但 Litematica 並不會透過
+     * {@code minecraft:register} 註冊 {@code carpet:hello}（僅以 Mixin 被動攔截），因此必須直發才能讓
+     * Litematica Auto 模式識別伺服器並啟用精準放置協定。</p>
+     */
+    boolean sendRawCustomPayload(Player player, String channel, byte[] payload) {
+        if (!customPayloadReady || player == null || channel == null || payload == null) {
+            return false;
+        }
+        try {
+            Object gameListener = resolveGameListener(player);
+            if (gameListener == null) return false;
+            Object packet = buildCustomPayloadPacket(channel, payload);
+            if (gameListenerSendPacketMethod == null) {
+                gameListenerSendPacketMethod = gameListener.getClass().getMethod("send", packetInterface);
+            }
+            gameListenerSendPacketMethod.invoke(gameListener, packet);
+            return true;
+        } catch (Throwable ex) {
+            logger.log(Level.WARNING, "[精準方塊放置] 直發自訂封包失敗 (" + channel + ") -> " + player.getName() + ": " + ex.getMessage());
+            return false;
+        }
+    }
+
+    Object buildCustomPayloadPacket(String channel, byte[] payload) throws Exception {
+        Object id = identifierParseMethod.invoke(null, channel);
+        if (id == null) {
+            throw new IllegalArgumentException("Invalid channel identifier: " + channel);
+        }
+        Object discarded = discardedPayloadCtor.newInstance(id, payload);
+        return customPayloadPacketCtor.newInstance(discarded);
+    }
+
+    /**
+     * 綁定 NMS {@code BlockState} 與 {@code CraftBlockData} 互轉反射控制代碼。
+     * <p>Paper 26.3+ 使用 {@code CraftBlockData.createData(BlockState)}（或 {@code BlockState.asBlockData()}），
+     * 舊版使用 {@code CraftBlockData.fromData(BlockState)}。</p>
+     */
+    void bindV3StateClasses(
+            Class<?> blockStateClass,
+            Class<?> blockClass,
+            Class<?> stateDefClass,
+            Class<?> propertyClass,
+            Class<?> dirClass,
+            Class<?> craftBdClass
+    ) throws NoSuchMethodException {
+        this.directionClass = dirClass;
+        if (this.directionFrom3dDataValue == null) {
+            this.directionFrom3dDataValue = dirClass.getMethod("from3DDataValue", int.class);
+        }
+        if (this.directionGetOpposite == null) {
+            this.directionGetOpposite = dirClass.getMethod("getOpposite");
+        }
+
+        this.blockStateGetBlock = blockStateClass.getMethod("getBlock");
+        this.blockGetStateDefinition = blockClass.getMethod("getStateDefinition");
+        this.stateDefGetProperties = stateDefClass.getMethod("getProperties");
+        this.propertyGetName = propertyClass.getMethod("getName");
+        this.propertyGetPossibleValues = propertyClass.getMethod("getPossibleValues");
+        this.blockStateGetValue = blockStateClass.getMethod("getValue", propertyClass);
+        this.blockStateSetValue = blockStateClass.getMethod("setValue", propertyClass, Comparable.class);
+
+        this.craftBlockDataClass = craftBdClass;
+        this.craftBlockDataGetState = craftBdClass.getMethod("getState");
+
+        Method staticFactory = resolveOptionalMethod(craftBdClass, new String[]{"createData", "fromData"}, blockStateClass);
+        if (staticFactory != null) {
+            this.craftBlockDataFromData = staticFactory;
+            this.craftBlockDataFromDataIsStatic = true;
+        } else {
+            this.craftBlockDataFromData = resolveMethod(blockStateClass, new String[]{"asBlockData", "createCraftBlockData"});
+            this.craftBlockDataFromDataIsStatic = false;
+        }
+    }
+
+    private static Method resolveMethod(Class<?> owner, String[] candidateNames, Class<?>... paramTypes)
+            throws NoSuchMethodException {
+        Method found = resolveOptionalMethod(owner, candidateNames, paramTypes);
+        if (found != null) {
+            return found;
+        }
+        throw new NoSuchMethodException(owner.getName() + "." + String.join("|", candidateNames));
+    }
+
+    private static @Nullable Method resolveOptionalMethod(Class<?> owner, String[] candidateNames, Class<?>... paramTypes) {
+        for (String name : candidateNames) {
+            try {
+                return owner.getMethod(name, paramTypes);
+            } catch (NoSuchMethodException ignored) {
+            }
+        }
+        return null;
+    }
+
     private static Class<?> resolveCraftBlockDataClass() throws ClassNotFoundException {
         try {
             return Class.forName("org.bukkit.craftbukkit.block.data.CraftBlockData");
         } catch (ClassNotFoundException ignored) {
-            // 若為版本化 CraftBukkit 套件路徑，由一個實際 BlockData 實例直接取得類別
+            // 若為版本化 CraftBukkit 套件路徑，由實際 BlockData 實例向上定位 CraftBlockData 基類
             BlockData sample = Material.STONE.createBlockData();
-            return sample.getClass().getSuperclass();
+            for (Class<?> cur = sample.getClass(); cur != null && cur != Object.class; cur = cur.getSuperclass()) {
+                if ("CraftBlockData".equals(cur.getSimpleName())) {
+                    return cur;
+                }
+            }
+            return sample.getClass();
         }
     }
 
-    boolean inject(Player player, EncodedPacketCallback callback) {
+    boolean inject(
+            Player player,
+            EncodedPacketCallback callback,
+            @Nullable java.util.function.BiConsumer<UUID, String> onServuxOutbound
+    ) {
         if (!nettyReady || player == null) return false;
         try {
             Channel channel = resolveChannel(player);
@@ -236,10 +451,31 @@ final class NmsPlacementBridge {
                     }
                     super.channelRead(ctx, forward);
                 }
+
+                @Override
+                public void write(ChannelHandlerContext ctx, Object msg, io.netty.channel.ChannelPromise promise) throws Exception {
+                    if (onServuxOutbound != null && msg != null) {
+                        String channelId = extractOutboundCustomPayloadChannel(msg);
+                        if (channelId != null && channelId.toLowerCase(java.util.Locale.ROOT).startsWith("servux:")) {
+                            onServuxOutbound.accept(uuid, channelId.toLowerCase(java.util.Locale.ROOT));
+                        }
+                    }
+                    super.write(ctx, msg, promise);
+                }
             });
             return true;
         } catch (Throwable ex) {
-            logger.log(Level.FINE, "[精準方塊放置] 掛載玩家 Netty Pipeline 失敗: " + player.getName(), ex);
+            logger.log(Level.WARNING, "[精準方塊放置] 掛載玩家 Netty Pipeline 失敗: " + player.getName() + " (" + ex.getMessage() + ")");
+            return false;
+        }
+    }
+
+    boolean isInjected(Player player) {
+        if (!nettyReady || player == null) return false;
+        try {
+            Channel channel = resolveChannel(player);
+            return channel != null && channel.isOpen() && channel.pipeline().get(PIPELINE_HANDLER_NAME) != null;
+        } catch (Throwable ignored) {
             return false;
         }
     }
@@ -257,7 +493,7 @@ final class NmsPlacementBridge {
         }
     }
 
-    private Object inspectAndSanitizePacket(UUID playerUuid, Object packet, EncodedPacketCallback callback) throws Exception {
+    Object inspectAndSanitizePacket(UUID playerUuid, Object packet, EncodedPacketCallback callback) throws Exception {
         Object hitResult = getHitResultMethod.invoke(packet);
         if (hitResult == null) return packet;
 
@@ -269,9 +505,9 @@ final class NmsPlacementBridge {
         int bx = (int) blockPosGetX.invoke(blockPos);
         int by = (int) blockPosGetY.invoke(blockPos);
         int bz = (int) blockPosGetZ.invoke(blockPos);
-        double lx = vec3XField.getDouble(location);
-        double ly = vec3YField.getDouble(location);
-        double lz = vec3ZField.getDouble(location);
+        double lx = readVecCoord(location, vec3XMethod, vec3XField);
+        double ly = readVecCoord(location, vec3YMethod, vec3YField);
+        double lz = readVecCoord(location, vec3ZMethod, vec3ZField);
 
         DecodedHitVec decoded = AccuratePlacementProtocol.extractIfEncoded(bx, by, bz, lx, ly, lz);
         if (decoded == null) {
@@ -297,10 +533,24 @@ final class NmsPlacementBridge {
         }
         Object hand = getHandMethod.invoke(packet);
         int sequence = (int) getSequenceMethod.invoke(packet);
+        if (useItemOnCtorHasTimestamp && getTimestampMethod != null) {
+            long timestamp = (long) getTimestampMethod.invoke(packet);
+            return useItemOnCtor.newInstance(hand, cleanHit, sequence, timestamp);
+        }
         return useItemOnCtor.newInstance(hand, cleanHit, sequence);
     }
 
-    private @Nullable Channel resolveChannel(Player player) throws Exception {
+    private static double readVecCoord(Object vec3, @Nullable Method method, @Nullable Field field) throws Exception {
+        if (method != null) {
+            return (double) method.invoke(vec3);
+        }
+        if (field != null) {
+            return field.getDouble(vec3);
+        }
+        throw new IllegalStateException("Vec3 coordinate accessor not initialized");
+    }
+
+    private @Nullable Object resolveGameListener(Player player) throws Exception {
         if (craftPlayerGetHandle == null) {
             craftPlayerGetHandle = player.getClass().getMethod("getHandle");
         }
@@ -311,7 +561,11 @@ final class NmsPlacementBridge {
             serverPlayerConnectionField = findFieldByTypeName(serverPlayer.getClass(), "ServerGamePacketListenerImpl");
         }
         if (serverPlayerConnectionField == null) return null;
-        Object gameListener = serverPlayerConnectionField.get(serverPlayer);
+        return serverPlayerConnectionField.get(serverPlayer);
+    }
+
+    private @Nullable Channel resolveChannel(Player player) throws Exception {
+        Object gameListener = resolveGameListener(player);
         if (gameListener == null) return null;
 
         if (connectionField == null) {
@@ -460,13 +714,20 @@ final class NmsPlacementBridge {
                 }
             }
 
-            BlockData result = (BlockData) craftBlockDataFromData.invoke(null, state);
+            BlockData result = toBlockData(state);
             AccuratePlacementProtocol.enforceWaterloggedGuard(result, wasWater);
             return result;
         } catch (Throwable ex) {
             logger.log(Level.FINE, "[精準方塊放置] NMS V3 解碼失敗，降級 V2: " + ex.getMessage());
             return null;
         }
+    }
+
+    BlockData toBlockData(Object nmsState) throws Exception {
+        if (craftBlockDataFromDataIsStatic) {
+            return (BlockData) craftBlockDataFromData.invoke(null, nmsState);
+        }
+        return (BlockData) craftBlockDataFromData.invoke(nmsState);
     }
 
     @SuppressWarnings("rawtypes")

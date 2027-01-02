@@ -146,6 +146,11 @@ commands:
     usage: /furniture [catalog|mode|edit|give|stats|reload]
     aliases: [ furn ]
     permission: sfutilitybridge.furniture.use
+  conveyor:
+    description: 管理 Slimefun CargoNet 3D 視覺輸送帶清單、外觀、個人開關與管理員實體清理
+    usage: /conveyor [list|toggle|cleanup]
+    aliases: [ belt ]
+    permission: sfutilitybridge.conveyor.use
 
 permissions:
   sfutilitybridge.use:
@@ -228,6 +233,15 @@ permissions:
     default: op
   sfutilitybridge.furniture.bypass:
     description: 繞過單區塊傢俱數量上限、領地限制與 Slimefun 研究檢查
+    default: op
+  sfutilitybridge.conveyor.use:
+    description: 允許使用視覺輸送帶捲鋪設並管理個人視覺輸送帶（/conveyor）
+    default: true
+  sfutilitybridge.conveyor.admin:
+    description: 允許管理員管理所有視覺輸送帶並執行 /conveyor cleanup 強制清理
+    default: op
+  sfutilitybridge.conveyor.bypass:
+    description: 繞過個人視覺輸送帶條數、單段長度與中繼節點上限
     default: op
   sfutilitybridge.land.use:
     description: 允許使用領地保護系統相關功能

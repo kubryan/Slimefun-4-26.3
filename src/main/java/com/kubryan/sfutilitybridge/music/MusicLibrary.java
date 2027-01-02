@@ -15,20 +15,37 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * 統一曲庫註冊表：提供分類查詢、前／下一首循環、以及 {@code fallbackId} 鏈式解析與循環參考偵測。
+ * 統一曲庫與歌單註冊表：提供分類查詢、歌單查詢、前／下一首循環、以及 {@code fallbackId} 鏈式解析與驗證。
  */
 public final class MusicLibrary {
 
     public static final int MAX_FALLBACK_DEPTH = 4;
 
     private final Map<String, MusicModels.MusicTrack> tracks = new LinkedHashMap<>();
+    private final Map<String, MusicModels.MusicPlaylist> playlists = new LinkedHashMap<>();
 
+    /** 向後相容重載簽章（清空歌單）。 */
     public void reload(Map<String, MusicModels.MusicTrack> newTracks) {
+        reload(newTracks, Map.of());
+    }
+
+    public void reload(
+            @Nullable Map<String, MusicModels.MusicTrack> newTracks,
+            @Nullable Map<String, MusicModels.MusicPlaylist> newPlaylists
+    ) {
         tracks.clear();
         if (newTracks != null) {
             for (MusicModels.MusicTrack track : newTracks.values()) {
                 if (track != null && track.id() != null && !track.id().isBlank()) {
                     tracks.put(track.normalizedId(), track);
+                }
+            }
+        }
+        playlists.clear();
+        if (newPlaylists != null) {
+            for (MusicModels.MusicPlaylist pl : newPlaylists.values()) {
+                if (pl != null && pl.id() != null && !pl.id().isBlank()) {
+                    playlists.put(pl.normalizedId(), pl);
                 }
             }
         }
@@ -43,6 +60,79 @@ public final class MusicLibrary {
 
     public Collection<MusicModels.MusicTrack> all() {
         return Collections.unmodifiableCollection(tracks.values());
+    }
+
+    public @Nullable MusicModels.MusicPlaylist getPlaylist(@Nullable String playlistId) {
+        if (playlistId == null || playlistId.isBlank()) {
+            return null;
+        }
+        return playlists.get(playlistId.trim().toLowerCase(Locale.ROOT));
+    }
+
+    public Collection<MusicModels.MusicPlaylist> allPlaylists() {
+        return Collections.unmodifiableCollection(playlists.values());
+    }
+
+    public Set<String> playlistIds() {
+        return Collections.unmodifiableSet(playlists.keySet());
+    }
+
+    /**
+     * 依歌單內定義的順序回傳所有存在於曲庫中的有效曲目（自動過濾無效或已刪除的 ID）。
+     */
+    public List<MusicModels.MusicTrack> tracksInPlaylist(@Nullable String playlistId) {
+        MusicModels.MusicPlaylist pl = getPlaylist(playlistId);
+        if (pl == null || pl.trackIds().isEmpty()) {
+            return List.of();
+        }
+        List<MusicModels.MusicTrack> out = new ArrayList<>(pl.trackIds().size());
+        for (String tid : pl.trackIds()) {
+            MusicModels.MusicTrack track = tracks.get(tid);
+            if (track != null) {
+                out.add(track);
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    /** 驗證目標值是否為有效單曲 ID 或有效 {@code playlist:<id>}。 */
+    public boolean isValidTarget(@Nullable String targetId) {
+        if (targetId == null || targetId.isBlank()) {
+            return false;
+        }
+        if (MusicModels.isPlaylistReference(targetId)) {
+            String plId = MusicModels.extractPlaylistId(targetId);
+            return plId != null && !tracksInPlaylist(plId).isEmpty();
+        }
+        return get(targetId) != null;
+    }
+
+    /** 列出所有可綁定至地點／領地／纜車的目標 ID（有效歌單 {@code playlist:<id>} 在前，單曲 ID 在後）。 */
+    public List<String> allSelectableTargets() {
+        List<String> out = new ArrayList<>();
+        for (MusicModels.MusicPlaylist pl : playlists.values()) {
+            if (!tracksInPlaylist(pl.normalizedId()).isEmpty()) {
+                out.add(MusicModels.PLAYLIST_PREFIX + pl.normalizedId());
+            }
+        }
+        for (MusicModels.MusicTrack t : tracks.values()) {
+            out.add(t.normalizedId());
+        }
+        return List.copyOf(out);
+    }
+
+    /** 回傳單曲 ID 或 {@code playlist:<id>} 的人類可讀顯示標題（保留 {@code &} 色碼）。 */
+    public @Nullable String describeTarget(@Nullable String targetId) {
+        if (targetId == null || targetId.isBlank()) {
+            return null;
+        }
+        if (MusicModels.isPlaylistReference(targetId)) {
+            String plId = MusicModels.extractPlaylistId(targetId);
+            MusicModels.MusicPlaylist pl = getPlaylist(plId);
+            return (pl != null) ? "&6[歌單] " + pl.title() : "&f" + targetId;
+        }
+        MusicModels.MusicTrack t = get(targetId);
+        return (t != null) ? t.title() : "&f" + targetId;
     }
 
     public List<MusicModels.MusicTrack> byCategory(@Nullable String category) {
@@ -146,6 +236,27 @@ public final class MusicLibrary {
                     break;
                 }
                 cursor = next.fallbackId();
+            }
+        }
+        return warnings;
+    }
+
+    /**
+     * 檢查所有歌單引用的曲目 ID 是否存在於曲庫，以及過濾後有效曲目數是否為 0。
+     */
+    public List<String> validatePlaylists() {
+        List<String> warnings = new ArrayList<>();
+        for (MusicModels.MusicPlaylist pl : playlists.values()) {
+            int validCount = 0;
+            for (String tid : pl.trackIds()) {
+                if (tracks.containsKey(tid)) {
+                    validCount++;
+                } else {
+                    warnings.add("歌單「" + pl.id() + "」引用了不存在的曲目 ID：" + tid);
+                }
+            }
+            if (validCount == 0) {
+                warnings.add("歌單「" + pl.id() + "」沒有任何有效曲目（總定義數：" + pl.trackIds().size() + "）。");
             }
         }
         return warnings;

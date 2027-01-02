@@ -49,10 +49,23 @@ final class BedrockFormSupport {
     private Method simpleTitleMethod;
     private Method simpleContentMethod;
     private Method simpleButtonMethod;
+    private Method simpleButtonWithImageMethod;
+    private Method formImageOfMethod;
+    private Object formImageTypePath;
     private Method simpleValidHandlerMethod;
     private Method simpleCloseHandlerMethod;
     private Method simpleBuildMethod;
     private Method simpleClickedIdMethod;
+
+    record SimpleButton(String text, @org.jetbrains.annotations.Nullable String imagePath) {
+        static SimpleButton of(String text) {
+            return new SimpleButton(text, null);
+        }
+
+        static SimpleButton of(String text, @org.jetbrains.annotations.Nullable String imagePath) {
+            return new SimpleButton(text, imagePath);
+        }
+    }
 
     private Method modalBuilderFactory;
     private Method modalTitleMethod;
@@ -313,6 +326,21 @@ final class BedrockFormSupport {
             Consumer<Integer> onSelect,
             Runnable onClose
     ) {
+        List<SimpleButton> wrapped = new java.util.ArrayList<>(buttons.size());
+        for (String btn : buttons) {
+            wrapped.add(SimpleButton.of(btn));
+        }
+        return sendSimpleFormWithIcons(player, title, content, wrapped, onSelect, onClose);
+    }
+
+    boolean sendSimpleFormWithIcons(
+            Player player,
+            String title,
+            String content,
+            List<SimpleButton> buttons,
+            Consumer<Integer> onSelect,
+            Runnable onClose
+    ) {
         if (isBlockedByHomeAnimation(player)) {
             return true;
         }
@@ -320,8 +348,16 @@ final class BedrockFormSupport {
             Object builder = simpleBuilderFactory.invoke(null);
             simpleTitleMethod.invoke(builder, title);
             simpleContentMethod.invoke(builder, content);
-            for (String btn : buttons) {
-                simpleButtonMethod.invoke(builder, btn);
+            for (SimpleButton btn : buttons) {
+                if (btn.imagePath() != null && !btn.imagePath().isBlank()
+                        && simpleButtonWithImageMethod != null
+                        && formImageOfMethod != null
+                        && formImageTypePath != null) {
+                    Object img = formImageOfMethod.invoke(null, formImageTypePath, btn.imagePath());
+                    simpleButtonWithImageMethod.invoke(builder, btn.text(), img);
+                } else {
+                    simpleButtonMethod.invoke(builder, btn.text());
+                }
             }
 
             Consumer<Object> validHandler = response -> {
@@ -596,6 +632,29 @@ final class BedrockFormSupport {
             this.simpleTitleMethod = simpleBuilderClass.getMethod("title", String.class);
             this.simpleContentMethod = simpleBuilderClass.getMethod("content", String.class);
             this.simpleButtonMethod = simpleBuilderClass.getMethod("button", String.class);
+            try {
+                Class<?> formImageClass = Class.forName("org.geysermc.cumulus.util.FormImage");
+                Class<?> formImageTypeClass = Class.forName("org.geysermc.cumulus.util.FormImage$Type");
+                Object[] constants = formImageTypeClass.getEnumConstants();
+                Object pathConst = null;
+                if (constants != null) {
+                    for (Object constant : constants) {
+                        if ("PATH".equals(constant.toString())) {
+                            pathConst = constant;
+                            break;
+                        }
+                    }
+                }
+                if (pathConst != null) {
+                    this.formImageTypePath = pathConst;
+                    this.formImageOfMethod = formImageClass.getMethod("of", formImageTypeClass, String.class);
+                    this.simpleButtonWithImageMethod = simpleBuilderClass.getMethod("button", String.class, formImageClass);
+                }
+            } catch (Throwable ignored) {
+                this.formImageTypePath = null;
+                this.formImageOfMethod = null;
+                this.simpleButtonWithImageMethod = null;
+            }
             this.simpleValidHandlerMethod = simpleBuilderClass.getMethod("validResultHandler", Consumer.class);
             this.simpleCloseHandlerMethod = simpleBuilderClass.getMethod("closedOrInvalidResultHandler", Runnable.class);
             this.simpleBuildMethod = simpleBuilderClass.getMethod("build");

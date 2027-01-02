@@ -14,7 +14,7 @@ class SfuResearchRegistryTest {
     @Test
     void defaultSpecsHaveUniqueIdsKeysAndLightweightCostRange() {
         List<SfuResearchRegistry.ResearchSpec> specs = SfuResearchRegistry.defaultSpecs();
-        assertEquals(22, specs.size());
+        assertEquals(23, specs.size());
 
         Set<Integer> seenIds = new HashSet<>();
         Set<String> seenKeys = new HashSet<>();

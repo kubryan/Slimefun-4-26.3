@@ -1,6 +1,6 @@
-# SFUtilityBridge 視覺輸送帶設計規格書（Visual Conveyor Overlay）
+# SFUtilityBridge 視覺輸送帶設計規格書（Visual Conveyor Overlay）（✅ 已實作）
 
-> **文件狀態**：設計定稿（2026-12-28 討論定案）  
+> **文件狀態**：✅ 已實作（2027-01-02 完工並通過 `.\gradlew.bat build --no-daemon` 全數單元測試）  
 > **目標專案**：`SFUtilityBridge`（`kubryan/Slimefun-4-26.3`）  
 > **目標平台**：Paper / Purpur 26.3（Java 25）、Slimefun4 RC-37、Java + 基岩版（Geyser / Floodgate）、GCP 生存伺服器  
 > **架構原則**：遵循 `AGENTS.md`，零新增主依賴、無 Vault 金錢經濟、100% 只讀零侵入、完全尊重 Slimefun 原版物流機制。
@@ -230,24 +230,29 @@ visual-conveyor:
 
 ### 8.2 測試與實機驗證清單
 - **JUnit 5 單元測試（`src/test/java/.../conveyor/`，不呼叫 Paper `Registry`）**：
-  - `ConveyorPathMathTest`：水平正交、45° 上下斜坡通過；歪斜線、單段超過 20 格、總長超過 64 格拒絕；距離採樣座標驗證。
-  - `ConveyorDiffEngineTest`：雙端交叉驗證（正常傳輸、手動拿取不誤觸、機器消耗不誤觸）、藥水／附魔指紋區分與同時顯示上限節流。
-  - `ConveyorBudgetPolicyTest`：全服 1500 實體／80 條上限觸發時，「近 60 秒有流動」與「距離玩家近」優先保留完整動畫，空轉／較遠輸送帶降級為僅顯示底板。
-  - `ConveyorRepositoryTest`：記憶體內 SQLite 遷移 v1、CRUD、反序列化中繼節點 JSON。
-- **建置驗證**：執行 `./gradlew.bat build --no-daemon` 全數通過。
-- **實機驗證（Java + 基岩版）**：
-  - 確認預設 `enabled: false` 時不啟動排程；改為 `true` 並執行 `/sfbridge reload conveyor` 後生效。
-  - 驗證未接入同 `CargoNet`、不同頻道、或非 Slimefun 節點時明確拒絕建立；拆掉 `CARGO_MANAGER` 或中繼 `CARGO_NODE` 後輸送帶自動停機。
-  - 驗證 Slimefun `CARGO_NODE_INPUT` → `CARGO_NODE` → `CARGO_NODE_OUTPUT` 搬運礦石、不同藥水與附魔物品時正確滑動顯示。
-  - 驗證離開 48 格休眠再返回、`/sfbridge reload conveyor`、關服重開後無幽靈實體殘留。
-  - **基岩版驗證**：手持輸送帶捲點擊節點透過 Cumulus 表單（含連續加點模式）完成鋪設，點擊端點由表單進入「管理」切換主題／模式與二次確認刪除，全程不需潛行右鍵。
+  - [x] `ConveyorPathMathTest`：水平正交、45° 上下斜坡通過；歪斜線、單段超過 20 格、總長超過 64 格拒絕；距離採樣座標與每 2 格分段數驗證。
+  - [x] `ConveyorDiffEngineTest`：雙端交叉驗證（正常傳輸、手動拿取不誤觸、機器消耗不誤觸）、單端互動視窗排除、藥水／附魔指紋區分與同時顯示上限節流。
+  - [x] `ConveyorBudgetPolicyTest`：全服 1500 實體／80 條上限觸發時，「近 60 秒有流動」與「距離玩家近」優先保留完整動畫，空轉／較遠輸送帶降級為僅顯示底板。
+  - [x] `ConveyorRepositoryTest`：記憶體內 SQLite 遷移 v1、CRUD、1 對多分流／重複配對攔截、反序列化中繼節點 JSON 與 YAML 降級驗證。
+- **建置與圖鑑驗證**：
+  - [x] 執行 `.\gradlew.bat build --no-daemon` 全數編譯與單元測試通過（2027-01-02）。
+  - [x] 執行 `node web/scripts/extract-data.mjs` 同步 `SFU_VISUAL_CONVEYOR_BELT` 至 `web/src/data/catalog.json` 與 `planner-web-catalog-ids.txt`（259 筆）。
+- **實機驗證（Java + 基岩版，待部署至正式／測試服目視確認）**：
+  - [ ] 確認預設 `enabled: true` 啟動正常，並支援 `/sfbridge reload conveyor` 熱重載。
+  - [ ] 驗證未接入同 `CargoNet`、不同頻道、或非 Slimefun 節點時明確拒絕建立；拆掉 `CARGO_MANAGER` 或中繼 `CARGO_NODE` 後輸送帶自動停機並於清單置頂標紅。
+  - [ ] 驗證 Slimefun `CARGO_NODE_INPUT` → `CARGO_NODE` → `CARGO_NODE_OUTPUT` 搬運礦石、不同藥水與附魔物品時正確於槽型深板岩台階＋兩側銅條間滑動顯示，且頭顱機匣無侵入不影響原版右鍵設定。
+  - [ ] 驗證離開 48 格休眠再返回、`/conveyor toggle` 個人隱藏、`/sfbridge reload conveyor`、關服重開後無幽靈實體殘留。
+  - [ ] **基岩版驗證**：手持輸送帶捲點擊節點透過 Cumulus 表單（含連續加點模式）完成鋪設，點擊端點由表單進入「管理」切換主題／模式與二次確認刪除，全程不需潛行右鍵。
 
-## 9. 設計定案與審查紀錄（2026-12-28）
+## 9. 設計定案與實作決議紀錄（2026-12-28 ～ 2027-01-02）
 
-1. **預設關閉**：`visual-conveyor.enabled` 預設 `false`，由管理員確認後開啟。
-2. **純 Slimefun 原版物流尊重**：嚴格限定同張 `CargoNet`、同頻道的 `CARGO_NODE_INPUT` → 中繼 `CARGO_NODE` → `CARGO_NODE_OUTPUT`（／進階輸出），配方使用 `CARGO_MOTOR`，拆節點／斷網／改頻道自動停機。
-3. **Create 風格幾何**：單段嚴格限制水平正交或 45° 斜坡（上限 20 格），端點與轉角具旋轉滾輪與滾動皮帶。
-4. **基岩版操作入口**：點擊節點開 Cumulus 表單逐步確認，內建「連續加點模式」，端點點擊提供「管理」入口，不要求潛行右鍵。
-5. **指紋與已知限制**：指紋納入 `PotionType` 與 `hasEnchants`，細部附魔詞條／PDC 差異屬純視覺合併限制，於文件與遊戲內明示。
-6. **GCP 友善全服上限**：預設 `1500` 展示實體與 `80` 條活躍輸送帶，達上限時採「近 60 秒有流動 → 距離近優先」保留完整動畫，其餘降級為僅顯示底板並於控制台提示。
+1. **預設啟用**：經 2027-01-02 實作前對齊，調整為預設 `visual-conveyor.enabled: true`（支援 `/sfbridge reload conveyor` 熱切換）。
+2. **純 Slimefun 原版物流尊重與 1 對多拓撲**：嚴格限定同張 `CargoNet`、同頻道的 `CARGO_NODE_INPUT` → 中繼 `CARGO_NODE` → `CARGO_NODE_OUTPUT`（／進階輸出），允許 1 對多分流、多對 1 匯流與共用中繼節點（禁止相同 `(input, output)` 重複配對）；配方使用 `CARGO_MOTOR` 且工具可重複使用不消耗；Slimefun 機器 `BlockMenu` 優先掃描 `WITHDRAW`/`INSERT` 槽位並歸一化 `DoubleChest`。
+3. **Create 風格槽型深板岩＋兩側銅條與無侵入頭顱機匣**：
+   - 單段嚴格限制水平正交或 45° 斜坡（上限 20 格，每 2 格分段拼接防拉伸）。
+   - 預設主題採 `POLISHED_DEEPSLATE_SLAB` 槽型半高基底（寬 `0.84` × 高 `0.44` 貼齊 `y = 0.0`）＋左右 `WAXED_CUT_COPPER` 導軌細條（寬 `0.08` × 高 `0.50`，總寬 `1.00`）＋薄型滾動橫紋。
+   - 端點與中繼節點保留真實 Slimefun 方塊與 `BlockStorage`，外層以無碰撞 `0.66×0.58×0.66` `BlockDisplay` 滾輪機匣＋旋轉軸心＋頂部對應頻道 0～15 羊毛色環完整包覆頭顱（共用中繼點自動去重防 Z-fighting）。
+4. **雙端操作入口與個人開關**：空手／他物右鍵一律放行給 Slimefun 原版節點 GUI；Java 手持捲軸右鍵既有端點開管理 GUI（內附「＋由此建立新輸送帶」）、潛行右鍵既有起點直接拉新；基岩點擊節點開 Cumulus 表單並支援連續加點模式；`/conveyor toggle` 實作 `Player#hideEntity`/`showEntity` 並整合 `PlayerPreferencesManager` 持久化。
+5. **共居維護與斷線清理**：允許擁有者、同領地 `BUILD+CONTAINER` 成員與 OP 管理；斷線條目保留於 DB 並置頂標紅，附一鍵清理斷線按鈕（二次確認）。
+6. **系統整合**：同步新增 Slimefun 研究 `#850028`（視覺輸送帶，15 級）、Java／基岩主選單「黏液科技」頁籤入口與 `web/` 圖鑑站同步（259 筆）。
 7. **名稱統一**：中文統一為「視覺輸送帶」，英文識別字維持 `visual_conveyor`。

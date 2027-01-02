@@ -28,7 +28,8 @@ public enum PreferenceKey {
     DOUBLE_DOOR_SYNC("double_door_sync", "雙扇木門同步", "點擊任一扇雙開木門時自動同步開關另一扇（蹲下可繞過）", Material.OAK_DOOR),
     TOOL_TRANSFORM_GUARD("tool_transform_guard", "工具右鍵改方塊保護", "防止斧／鏟／鋤普通右鍵誤觸去皮、刮銅、鏟徑或耕地（蹲下右鍵放行）", Material.IRON_AXE),
     SHULKER_OPEN_IN_HAND("shulker_open_in_hand", "界伏盒免放置開啟", "主手手持界伏盒右鍵空氣（或 /shulker）直接開啟 27 格箱子", Material.SHULKER_BOX),
-    MULTIBLOCK_BATCH("multiblock_batch", "多方塊批次合成", "對黏液科技多方塊機器蹲下右鍵一次批次合成（含發射器）", Material.DISPENSER);
+    MULTIBLOCK_BATCH("multiblock_batch", "多方塊批次合成", "對黏液科技多方塊機器蹲下右鍵一次批次合成（含發射器）", Material.DISPENSER),
+    VISUAL_CONVEYOR("visual_conveyor", "視覺輸送帶動畫", "顯示或隱藏所有 3D 視覺輸送帶實體（/conveyor toggle）", Material.POLISHED_DEEPSLATE_SLAB);
 
     private final String id;
     private final String displayName;
@@ -67,6 +68,7 @@ public enum PreferenceKey {
             case TOOL_TRANSFORM_GUARD -> plugin.getToolTransformGuardManager() != null && plugin.getToolTransformGuardManager().isFeatureEnabled();
             case SHULKER_OPEN_IN_HAND -> plugin.getShulkerOpenInHandManager() != null && plugin.getShulkerOpenInHandManager().isFeatureEnabled();
             case MULTIBLOCK_BATCH -> plugin.getMultiblockBatchListener() != null && plugin.getMultiblockBatchListener().isFeatureEnabled();
+            case VISUAL_CONVEYOR -> plugin.getConveyorManager() != null && plugin.getConveyorManager().isFeatureEnabled();
         };
     }
 
@@ -92,6 +94,7 @@ public enum PreferenceKey {
             case TOOL_TRANSFORM_GUARD -> plugin.getToolTransformGuardManager() != null && plugin.getToolTransformGuardManager().isEnabledFor(player);
             case SHULKER_OPEN_IN_HAND -> plugin.getShulkerOpenInHandManager() != null && plugin.getShulkerOpenInHandManager().isEnabledFor(player);
             case MULTIBLOCK_BATCH -> plugin.getMultiblockBatchListener() != null && plugin.getMultiblockBatchListener().isBatchEnabledFor(player);
+            case VISUAL_CONVEYOR -> plugin.getConveyorManager() == null || plugin.getConveyorManager().isVisibleFor(player);
         };
     }
 
@@ -124,6 +127,7 @@ public enum PreferenceKey {
             case TOOL_TRANSFORM_GUARD -> plugin.getToolTransformGuardManager().toggle(player);
             case SHULKER_OPEN_IN_HAND -> plugin.getShulkerOpenInHandManager().toggle(player);
             case MULTIBLOCK_BATCH -> plugin.getMultiblockBatchListener().toggleBatch(player);
+            case VISUAL_CONVEYOR -> plugin.getConveyorManager().setVisibleFor(player, desired);
         }
     }
 
