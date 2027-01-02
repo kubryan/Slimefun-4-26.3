@@ -389,6 +389,8 @@ function copyAndIndexTextures() {
     gem: '寶石與結晶',
     modular: '模塊化重工機械',
     storage: '簡易儲物終端',
+    cableway: '空中纜車',
+    elevator: '平滑實體電梯',
     root: '核心裝置與能源',
   };
 
@@ -446,6 +448,13 @@ function copyAndIndexTextures() {
     'gem/gem_ruby': '紅寶石',
     'gem/gem_sapphire': '藍寶石',
     'gem/gem_topaz': '黃玉寶石',
+    'elevator/pulley': '電梯捲揚機主機',
+    'elevator/call_panel': '樓層呼叫面板',
+    'elevator/cabin_kit': '轎廂主題套件',
+    'elevator/wrench': '電梯調校扳手',
+    'elevator/cabin_walnut_brass': '胡桃木黃銅古典梯 3D 轎廂',
+    'elevator/cabin_panorama_glass': '全景玻璃現代觀光梯 3D 轎廂',
+    'elevator/cabin_copper_freight': '切製銅工業貨梯 3D 轎廂',
   };
 
   const itemTexDir = path.join(RP_TEXTURES_ROOT, 'item');
@@ -818,20 +827,20 @@ function extractAllSfuItems(constMap, modelToTexture, fishingData) {
       putItem(meta);
     }
 
-    // 3. Detect model assignments: applyItemModel(var, "path") or setItemModel(... "path")
+    // 3. Detect model assignments: applyItemModel(var, "path") or Class.CONST
     for (const mm of src.matchAll(
-      /(?:applyOptionalItemModel|applyItemModel)\s*\(\s*(?:this\.)?([a-zA-Z0-9_]+)\s*,\s*(?:"([^"]+)"|StorageTerminalDisplayManager\.([A-Z0-9_]+))\s*\)/g
+      /(?:applyOptionalItemModel|applyItemModel)\s*\(\s*(?:this\.)?([a-zA-Z0-9_]+)\s*,\s*(?:"([^"]+)"|([A-Za-z0-9_]+)\.([A-Z0-9_]+))\s*\)/g
     )) {
       const v = mm[1];
       let modelPath = mm[2];
-      if (!modelPath && mm[3]) {
+      if (!modelPath && mm[3] && mm[4]) {
         const storageModelMap = {
           MODEL_STORAGE_TERMINAL: 'storage/storage_terminal',
           MODEL_CRAFTING_TERMINAL: 'storage/crafting_terminal',
           MODEL_WIRELESS_STORAGE: 'storage/wireless_storage_terminal',
           MODEL_WIRELESS_CRAFTING: 'storage/wireless_crafting_terminal',
         };
-        modelPath = storageModelMap[mm[3]];
+        modelPath = storageModelMap[mm[4]] || constMap[`${mm[3]}.${mm[4]}`] || constMap[mm[4]];
       }
       if (varStacks[v] && modelPath) {
         varStacks[v].texture = resolveModelTex(modelPath);
@@ -941,6 +950,7 @@ function extractAllSfuItems(constMap, modelToTexture, fishingData) {
   parseRegistryFile('farm/FarmManagerService.java', 'FARMING');
   parseRegistryFile('fishing/FishingSlimefunRegistry.java', 'FISHING');
   parseRegistryFile('cableway/CablewaySlimefunRegistry.java', 'SKY_TRANSIT');
+  parseRegistryFile('elevator/ElevatorSlimefunRegistry.java', 'SKY_TRANSIT');
   parseRegistryFile('kinetic/KineticSlimefunRegistry.java', 'KINETIC_ENERGY');
   parseRegistryFile('crusher/CrushingMillSlimefunRegistry.java', 'HEAVY_INDUSTRY');
   parseRegistryFile('modular/ModularSlimefunRegistry.java', 'HEAVY_INDUSTRY');

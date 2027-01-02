@@ -1,6 +1,6 @@
-# SFUtilityBridge 平滑實體電梯設計規格書（Smooth Entity Elevator）
+# SFUtilityBridge 平滑實體電梯設計規格書（Smooth Entity Elevator）（✅ 已實作）
 
-> **文件狀態**：🚧 Phase 1 + Phase 2 已實作並通過驗證（2027-01-02）；Phase 3（`pack-v13` 3D 建模與 `web/` 圖鑑同步）待下一輪實作  
+> **文件狀態**：✅ 已實作（2027-01-02，Phase 1～3 全數完成並通過 448 項單元測試、Vite 圖鑑建置與 `pack-v14` 發佈）  
 > **目標專案**：`SFUtilityBridge`（`kubryan/Slimefun-4-26.3`）  
 > **目標平台**：Paper / Purpur 26.3（Java 25）、Slimefun4 RC-37、Java + 基岩版（Geyser / Floodgate）、GCP 生存伺服器  
 > **架構原則**：遵循 `AGENTS.md`，零新增主依賴、無 Vault 金錢經濟、100% 雙端友好、零實方塊搬運防複製／吃物、GCP 友善休眠護欄。
@@ -193,7 +193,7 @@ elevator:
 ### 8.2 實作與驗證階段
 - [x] **Phase 1（純邏輯與資料庫）**（2027-01-02 完成）：完成 `ElevatorModels`、`ElevatorMotionMath`、`ElevatorRepository` 與版本化遷移（`elevator` v1），通過 `ElevatorLogicTest`（6 項涵蓋 S-curve、井道校驗、2×2 象限、權限矩陣、音樂門檻優先級 `290`、記憶體 SQLite 遷移／CRUD／`ON DELETE CASCADE` 與 YAML 降級恢復）。
 - [x] **Phase 2（核心運行與雙端互動）**（2027-01-02 完成）：完成 `ElevatorManager`（含異層兩段式自動接送、簡易呼叫佇列、48 格休眠、雙擊 Shift 原地緩降）、`ElevatorCabinRenderer`（複合 `BlockDisplay` 3 款主題轎廂、轎廂內門＋各樓層外門雙重聯動 0.5 秒滑門、伸縮鋼索與 `use-3d-pack-models` 分流預留）、`ElevatorAudioService`、`ElevatorMusicProvider`、`ElevatorSlimefunRegistry`（4 件套掛入 `SKY_TRANSIT` 與研究 `#850029`，主題採首換消耗套件永久解鎖制）、`ElevatorMenu`、`BedrockElevatorForms`、`ElevatorCommand`、領地 `PUBLIC`/`SQUAD` 面板與 `RIDING` 放行、`PoseManager#clearPose` 與 `MainMenu`「生活與裝潢」雙端入口。全套 `.\gradlew.bat build --no-daemon` 448 項測試全數通過。
-- [ ] **Phase 3（3D 材質包 `pack-v13` 與圖鑑同步）**：待下一輪實作 `resourcepack/tools/build_elevator_assets.py`、3 款 3D 轎廂建模與 Geyser v2 映射、開啟 `use-3d-pack-models: true`、同步 `planner-web-catalog-ids.txt` 與 `web/` 圖鑑資料並發佈 `pack-v13`。
+- [x] **Phase 3（3D 材質包 `pack-v14` 與圖鑑同步）**（2027-01-02 完成）：新增 `resourcepack/tools/build_elevator_assets.py` 產出 3 款 3D 主題轎廂（正面留空無縫銜接雙開滑門）＋4 件 Slimefun 物品 64×64 貼圖與 `.bbmodel`、更新 `build-pack.ps1` Geyser v2 映射（120 項）與 `manifest.json`（v1.14.0，172 張貼圖）、對齊 `ElevatorCabinRenderer` 3×3／2×2 精確縮放並啟用 `use-3d-pack-models: true`、同步 `web/` 圖鑑（264 項）與 `planner-web-catalog-ids.txt`、發佈 GitHub Release `pack-v14` 並更新 `config.yml` URL／SHA-1；全套 `.\gradlew.bat build --no-daemon` 448 項測試與 `web` Vite 建置全數通過。
 
 ### 8.3 必測項目（`ElevatorLogicTest`）
 1. S-curve 運動曲線邊界（起點＝0、終點＝1、短程 3 格不超速震盪、2× 超頻時間減半）。

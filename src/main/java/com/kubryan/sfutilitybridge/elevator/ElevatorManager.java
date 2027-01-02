@@ -89,7 +89,7 @@ public final class ElevatorManager implements Listener, BridgeModule {
 
     // ==================== 設定快取 ====================
     private volatile boolean enabled = true;
-    private volatile boolean use3dPackModels = false;
+    private volatile boolean use3dPackModels = true;
     private volatile boolean consumeCabinKitToUnlock = true;
     private volatile int maxShaftsPerClaim = 4;
     private volatile int maxActiveRidesGlobal = 20;
@@ -193,7 +193,7 @@ public final class ElevatorManager implements Listener, BridgeModule {
         FileConfiguration cfg = plugin.getConfig();
         String p = "elevator.";
         this.enabled = cfg.getBoolean(p + "enabled", true);
-        this.use3dPackModels = cfg.getBoolean(p + "use-3d-pack-models", false);
+        this.use3dPackModels = cfg.getBoolean(p + "use-3d-pack-models", true);
         this.consumeCabinKitToUnlock = cfg.getBoolean(p + "consume-cabin-kit-to-unlock", true);
         this.maxShaftsPerClaim = Math.max(1, cfg.getInt(p + "max-shafts-per-claim", 4));
         this.maxActiveRidesGlobal = Math.max(1, cfg.getInt(p + "max-active-rides-global", 20));

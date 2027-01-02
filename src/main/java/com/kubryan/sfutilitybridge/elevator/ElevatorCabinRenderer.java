@@ -55,8 +55,12 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class ElevatorCabinRenderer {
 
-    private static final float MODEL_DISPLAY_SCALE_3X3 = 2.6f;
-    private static final float MODEL_DISPLAY_SCALE_2X2 = 1.7f;
+    /** 1 model unit = 0.10 格（模型寬 26 units = 2.60 格、高 30 units = 3.00 格） */
+    private static final float MODEL_SCALE_3X3_XZ = 1.6f;
+    private static final float MODEL_SCALE_3X3_Y = 1.6f;
+    /** 2×2 緊湊型等比縮放至 1.70 × 2.80 × 1.70 格 */
+    private static final float MODEL_SCALE_2X2_XZ = 1.6f * (1.7f / 2.6f);
+    private static final float MODEL_SCALE_2X2_Y = 1.6f * (2.8f / 3.0f);
     private static final double FLOOR_THICKNESS = 0.16;
 
     private final SFUtilityBridge plugin;
@@ -755,7 +759,8 @@ public final class ElevatorCabinRenderer {
     private ItemDisplay spawnModelDisplay(
             World world, double x, double y, double z, float yawDeg, String modelPath, ShaftSize size
     ) {
-        float scale = (size == ShaftSize.COMPACT_2X2) ? MODEL_DISPLAY_SCALE_2X2 : MODEL_DISPLAY_SCALE_3X3;
+        float scaleXZ = (size == ShaftSize.COMPACT_2X2) ? MODEL_SCALE_2X2_XZ : MODEL_SCALE_3X3_XZ;
+        float scaleY = (size == ShaftSize.COMPACT_2X2) ? MODEL_SCALE_2X2_Y : MODEL_SCALE_3X3_Y;
         ItemStack stack = new ItemStack(Material.PAPER);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
@@ -772,7 +777,7 @@ public final class ElevatorCabinRenderer {
             d.setTransformation(new Transformation(
                     new Vector3f(0f, 0f, 0f),
                     new Quaternionf(),
-                    new Vector3f(scale, scale, scale),
+                    new Vector3f(scaleXZ, scaleY, scaleXZ),
                     new Quaternionf()
             ));
             d.setTeleportDuration(2);

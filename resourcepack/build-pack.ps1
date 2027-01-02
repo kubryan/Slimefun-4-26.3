@@ -224,6 +224,12 @@ if (Test-Path $BedrockSrc) {
         & $addEntry "minecraft:minecart"             "sfutilitybridge:cableway/gondola_item"      "sfub_cableway_gondola_item"      $false
         & $addEntry "minecraft:chest_minecart"       "sfutilitybridge:cableway/cargo_basket_item" "sfub_cableway_cargo_basket_item" $false
 
+        # --- Smooth Entity Elevator System (4 Slimefun Items) ---
+        & $addEntry "minecraft:crafter"               "sfutilitybridge:elevator/pulley"     "sfub_elevator_pulley"     $false
+        & $addEntry "minecraft:waxed_chiseled_copper" "sfutilitybridge:elevator/call_panel" "sfub_elevator_call_panel" $false
+        & $addEntry "minecraft:copper_door"           "sfutilitybridge:elevator/cabin_kit"  "sfub_elevator_cabin_kit"  $false
+        & $addEntry "minecraft:iron_hoe"              "sfutilitybridge:elevator/wrench"     "sfub_elevator_wrench"     $true
+
         # Group by vanilla item & guarantee globally unique bedrock_identifier + (vanilla, model) pairs
         $itemsMap = [ordered]@{}
         $usedBedrockIds = New-Object 'System.Collections.Generic.HashSet[string]'

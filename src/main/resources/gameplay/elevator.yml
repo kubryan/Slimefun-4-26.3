@@ -8,9 +8,8 @@
 
 elevator:
   enabled: true
-  # Phase 3 上線 pack-v13 後改為 true 以對已載入 Java 材質包玩家啟用 3D 精細轎廂模型
-  # Phase 2 期間維持 false（雙端統一以高質感複合 BlockDisplay 與原版圖示渲染，避免缺材質方塊）
-  use-3d-pack-models: false
+  # 對已載入 Java 附加材質包（pack-v14+）的玩家啟用 3D 精細轎廂模型；基岩版與未載包玩家自動降級為複合 BlockDisplay
+  use-3d-pack-models: true
   # 首次解鎖非預設主題（全景玻璃／切製銅）是否消耗 1 個 SFU_ELEVATOR_CABIN_KIT（解鎖後該電梯永久免費切換）
   consume-cabin-kit-to-unlock: true
   # Slimefun 經驗研究 #850029 消耗等級（設為 0 即免研究，重啟伺服器後生效）

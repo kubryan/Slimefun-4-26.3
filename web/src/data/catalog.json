@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T07:32:10.824Z",
+  "generatedAt": "2027-01-02T09:56:04.547Z",
   "project": {
     "name": "SFUtilityBridge",
     "mcVersion": "Purpur / Paper 26.3",
@@ -7,13 +7,13 @@
     "repo": "kubryan/Slimefun-4-26.3"
   },
   "stats": {
-    "totalItems": 259,
-    "sfuItems": 144,
+    "totalItems": 264,
+    "sfuItems": 149,
     "coreItems": 115,
-    "craftableItems": 228,
+    "craftableItems": 232,
     "fishSpecies": 36,
     "rodModules": 12,
-    "textures": 164,
+    "textures": 172,
     "slimefunPackTextures": 115,
     "structures": 30,
     "equivalenceGroups": 17
@@ -2205,7 +2205,7 @@
           "amount": 1
         }
       ],
-      "texture": null,
+      "texture": "textures/agro/farm_manager.png",
       "lorePlain": [
         "自動偵測相連的「單一封閉柵欄圈」（支援混搭柵欄／柵欄門）",
         "▪ 自動消耗食物槽繁殖圍欄內成年動物",
@@ -2214,7 +2214,7 @@
         "▪ 戰利品優先輸出至相鄰箱子／木桶（可直連簡易儲物網路）",
         "▸ 放置後右鍵開啟管理介面"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_FISH_SCALES",
@@ -2615,14 +2615,14 @@
           "amount": 1
         }
       ],
-      "texture": null,
+      "texture": "textures/cableway/station.png",
       "lorePlain": [
         "架設於月台上方鋼索高度之驅動與停靠核心",
         "基礎觀光完全免電力；接入 Slimefun 能源網或通量電力",
         "即可解鎖 2× 超頻高速 與 27 格自動貨運排程",
         "▸ 用「纜線連接器」串聯車站與纜柱，再掛載車廂即可發車"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_CABLEWAY_PYLON",
@@ -2639,7 +2639,7 @@
       "source": "SFU",
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/cableway/CablewaySlimefunRegistry.java",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
-      "outputAmount": 2,
+      "outputAmount": 1,
       "recipe": [
         {
           "kind": "SF",
@@ -2687,13 +2687,13 @@
           "amount": 1
         }
       ],
-      "texture": null,
+      "texture": "textures/cableway/pylon.png",
       "lorePlain": [
         "放置於塔頂用於拉長跨距（每段最高 96 格）與空中轉彎",
         "每條路線最多串接 20 個節點，支援自然懸鏈線與筆直鋼索",
         "▸ 以「纜線連接器」依序右鍵串聯即可（一次合成 2 顆）"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_CABLEWAY_CALL_PANEL",
@@ -2759,14 +2759,14 @@
           "amount": 1
         }
       ],
-      "texture": null,
+      "texture": "textures/cableway/call_panel.png",
       "lorePlain": [
         "擺放於月台地板並綁定頭頂的「車站核心」",
         "玩家站上月台右鍵即可一鍵叫車、共乘上車與查看即時班次",
         "同時作為該站乘客抵達時的安全下車著陸點",
         "▸ 用「纜線連接器」先右鍵頭頂車站、再右鍵此終端完成綁定"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_CABLEWAY_LINKER",
@@ -2827,14 +2827,14 @@
           "amount": 1
         }
       ],
-      "texture": null,
+      "texture": "textures/cableway/linker.png",
       "lorePlain": [
         "用來串聯車站與纜柱架設空中纜車路線、以及綁定月台終端",
         "▪ 右鍵車站／纜柱 → 依序加入路線節點",
         "▪ 蹲下+右鍵終點站 → 扣除鋼索捲軸並完成建線",
         "▪ 蹲下+右鍵空氣 → 清空目前選取草稿"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_CABLEWAY_CABLE_COIL",
@@ -2849,7 +2849,7 @@
       "source": "SFU",
       "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/cableway/CablewaySlimefunRegistry.java",
       "recipeType": "ENHANCED_CRAFTING_TABLE",
-      "outputAmount": 4,
+      "outputAmount": 1,
       "recipe": [
         {
           "kind": "VANILLA",
@@ -2897,12 +2897,12 @@
           "amount": 1
         }
       ],
-      "texture": null,
+      "texture": "textures/cableway/cable_coil.png",
       "lorePlain": [
         "架設空中纜線專用鋼索（每 16 格跨距消耗 1 捲）",
         "拆除路線時所有消耗之鋼索捲軸皆會全額無損退還"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_CABLEWAY_GONDOLA",
@@ -2966,13 +2966,13 @@
           "amount": 1
         }
       ],
-      "texture": null,
+      "texture": "textures/cableway/gondola_item.png",
       "lorePlain": [
         "手持右鍵已建好的車站或月台終端即可掛載上線",
         "支援 4 套免費主題外觀、進站報站與路線觀光 BGM",
         "卸載或拆除路線時 100% 無損退回背包"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_CABLEWAY_CARGO_BASKET",
@@ -3036,13 +3036,285 @@
           "amount": 1
         }
       ],
-      "texture": null,
+      "texture": "textures/cableway/cargo_basket_item.png",
       "lorePlain": [
         "手持右鍵已建好的車站或月台終端即可掛載上線",
         "自動對接起終點相鄰箱子／簡易儲物網路，中途 0 區塊加載",
         "卸載或拆除路線時 100% 無損退回吊籃與所有貨物"
       ],
-      "textureSource": "vanilla"
+      "textureSource": "sfu"
+    },
+    {
+      "id": "SFU_ELEVATOR_PULLEY",
+      "rawName": "&b&l電梯捲揚機主機",
+      "name": "電梯捲揚機主機",
+      "material": "PAPER",
+      "lore": [
+        "&7放置於電梯井最頂部中央，建立平滑實體電梯主控核心",
+        "&7免電力可正常運作（基礎 4 格/秒）；接入 Slimefun 電網或",
+        "&7相鄰放置 &c通量輸出點 (SFU_FLUX_POINT) &7即可升級 &e2× 超頻高速",
+        "",
+        "&e▸ 支援 3×3（4 人）與 2×2（2 人）規格，內外雙滑門同步開關"
+      ],
+      "category": "SKY_TRANSIT",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/elevator/ElevatorSlimefunRegistry.java",
+      "recipeType": "ENHANCED_CRAFTING_TABLE",
+      "outputAmount": 1,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "IRON_BLOCK",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_CHAIN",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_BLOCK",
+          "amount": 1
+        },
+        {
+          "kind": "SF",
+          "id": "REINFORCED_ALLOY_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "SF",
+          "id": "ELECTRIC_MOTOR",
+          "amount": 1
+        },
+        {
+          "kind": "SF",
+          "id": "REINFORCED_ALLOY_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "REDSTONE_BLOCK",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_CHAIN",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "REDSTONE_BLOCK",
+          "amount": 1
+        }
+      ],
+      "texture": "textures/elevator/pulley.png",
+      "lorePlain": [
+        "放置於電梯井最頂部中央，建立平滑實體電梯主控核心",
+        "免電力可正常運作（基礎 4 格/秒）；接入 Slimefun 電網或",
+        "相鄰放置 通量輸出點 (SFU_FLUX_POINT) 即可升級 2× 超頻高速",
+        "▸ 支援 3×3（4 人）與 2×2（2 人）規格，內外雙滑門同步開關"
+      ],
+      "textureSource": "sfu"
+    },
+    {
+      "id": "SFU_ELEVATOR_CALL_PANEL",
+      "rawName": "&e&l樓層呼叫面板",
+      "name": "樓層呼叫面板",
+      "material": "PAPER",
+      "lore": [
+        "&7嵌入各樓層電梯門旁壁面，點擊開啟樓層選擇與一鍵叫梯",
+        "&7使用「&a電梯調校扳手&7」先點擊頂部捲揚機、再點擊此面板完成綁定",
+        "&8系統自動偵測前方安全出口落腳點與開門朝向（可隨時重設）"
+      ],
+      "category": "SKY_TRANSIT",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/elevator/ElevatorSlimefunRegistry.java",
+      "recipeType": "ENHANCED_CRAFTING_TABLE",
+      "outputAmount": 1,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "POLISHED_DEEPSLATE",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GLASS_PANE",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "POLISHED_DEEPSLATE",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "COPPER_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "STONE_BUTTON",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "COPPER_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "POLISHED_DEEPSLATE",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "REDSTONE",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "POLISHED_DEEPSLATE",
+          "amount": 1
+        }
+      ],
+      "texture": "textures/elevator/call_panel.png",
+      "lorePlain": [
+        "嵌入各樓層電梯門旁壁面，點擊開啟樓層選擇與一鍵叫梯",
+        "使用「電梯調校扳手」先點擊頂部捲揚機、再點擊此面板完成綁定",
+        "系統自動偵測前方安全出口落腳點與開門朝向（可隨時重設）"
+      ],
+      "textureSource": "sfu"
+    },
+    {
+      "id": "SFU_ELEVATOR_CABIN_KIT",
+      "rawName": "&d&l轎廂主題套件",
+      "name": "轎廂主題套件",
+      "material": "PAPER",
+      "lore": [
+        "&7用於為實體電梯解鎖並切換 3 款精選主題轎廂外觀：",
+        "&8▪ &6胡桃木黃銅古典梯 &8（初始解鎖）",
+        "&8▪ &b全景玻璃現代觀光梯 &8｜ &c切製銅工業貨梯",
+        "",
+        "&e▸ 首次解鎖新主題消耗 1 個套件，解鎖後該電梯永久免費切換！"
+      ],
+      "category": "SKY_TRANSIT",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/elevator/ElevatorSlimefunRegistry.java",
+      "recipeType": "ENHANCED_CRAFTING_TABLE",
+      "outputAmount": 1,
+      "recipe": [
+        {
+          "kind": "VANILLA",
+          "id": "DARK_OAK_PLANKS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "GLASS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "DARK_OAK_PLANKS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "COPPER_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "COPPER_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "DARK_OAK_PLANKS",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "LANTERN",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "DARK_OAK_PLANKS",
+          "amount": 1
+        }
+      ],
+      "texture": "textures/elevator/cabin_kit.png",
+      "lorePlain": [
+        "用於為實體電梯解鎖並切換 3 款精選主題轎廂外觀：",
+        "▪ 胡桃木黃銅古典梯 （初始解鎖）",
+        "▪ 全景玻璃現代觀光梯 ｜ 切製銅工業貨梯",
+        "▸ 首次解鎖新主題消耗 1 個套件，解鎖後該電梯永久免費切換！"
+      ],
+      "textureSource": "sfu"
+    },
+    {
+      "id": "SFU_ELEVATOR_WRENCH",
+      "rawName": "&a&l電梯調校扳手",
+      "name": "電梯調校扳手",
+      "material": "IRON_HOE",
+      "lore": [
+        "&7綁定電梯捲揚機與各樓層呼叫面板、預覽井道淨空與管理設定",
+        "&f▪ 點擊捲揚機 &7→ 選取目標電梯（並顯示粒子井道框線）",
+        "&f▪ 再點擊樓層面板 &7→ 將該樓層綁定至已選電梯",
+        "&f▪ 點擊空氣 &7→ 清除目前選取狀態（雙端免潛行鍵操作）"
+      ],
+      "category": "SKY_TRANSIT",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/elevator/ElevatorSlimefunRegistry.java",
+      "recipeType": "ENHANCED_CRAFTING_TABLE",
+      "outputAmount": 1,
+      "recipe": [
+        null,
+        {
+          "kind": "VANILLA",
+          "id": "COPPER_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        },
+        null,
+        {
+          "kind": "VANILLA",
+          "id": "REDSTONE",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "COPPER_INGOT",
+          "amount": 1
+        },
+        {
+          "kind": "VANILLA",
+          "id": "IRON_INGOT",
+          "amount": 1
+        },
+        null,
+        null
+      ],
+      "texture": "textures/elevator/wrench.png",
+      "lorePlain": [
+        "綁定電梯捲揚機與各樓層呼叫面板、預覽井道淨空與管理設定",
+        "▪ 點擊捲揚機 → 選取目標電梯（並顯示粒子井道框線）",
+        "▪ 再點擊樓層面板 → 將該樓層綁定至已選電梯",
+        "▪ 點擊空氣 → 清除目前選取狀態（雙端免潛行鍵操作）"
+      ],
+      "textureSource": "sfu"
     },
     {
       "id": "SFU_WIND_BLADE",
@@ -8314,6 +8586,38 @@
       ],
       "lorePlain": [
         "兩格寬低矮客廳茶几，桌面支援擺放 2 件物品展示（可切直立／平放）",
+        "• 於木工傢俱工作台製作"
+      ],
+      "textureSource": "sfu"
+    },
+    {
+      "id": "SFU_FURN_BOARD_GAME_TABLE",
+      "rawName": "&6胡桃木棋盤桌",
+      "name": "胡桃木棋盤桌",
+      "material": "DARK_OAK_SLAB",
+      "lore": [
+        "&72×2 可圍觀實體客廳棋盤桌！內建九路五子棋、8×8 黑白棋與 4×4 記憶翻牌，附全息懸浮大廳與本桌連勝牌坊",
+        "&8• 於木工傢俱工作台製作"
+      ],
+      "category": "FURNITURE",
+      "source": "SFU",
+      "sourceFile": "src/main/java/com/kubryan/sfutilitybridge/furniture/FurnitureBuiltinDefinitions.java",
+      "recipeType": "SFU_FURNITURE_WORKBENCH",
+      "outputAmount": 1,
+      "texture": "furniture/board_game_table",
+      "recipe": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "lorePlain": [
+        "2×2 可圍觀實體客廳棋盤桌！內建九路五子棋、8×8 黑白棋與 4×4 記憶翻牌，附全息懸浮大廳與本桌連勝牌坊",
         "• 於木工傢俱工作台製作"
       ],
       "textureSource": "sfu"
@@ -15180,6 +15484,34 @@
       "fullSquare": true,
       "scale": 1
     },
+    "textures/elevator/cabin_copper_freight.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/elevator/cabin_kit.png": {
+      "fullSquare": false,
+      "scale": 1.17
+    },
+    "textures/elevator/cabin_panorama_glass.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/elevator/cabin_walnut_brass.png": {
+      "fullSquare": false,
+      "scale": 0.95
+    },
+    "textures/elevator/call_panel.png": {
+      "fullSquare": false,
+      "scale": 1.08
+    },
+    "textures/elevator/pulley.png": {
+      "fullSquare": false,
+      "scale": 1.08
+    },
+    "textures/elevator/wrench.png": {
+      "fullSquare": false,
+      "scale": 1.15
+    },
     "textures/fish/amethyst_bass.png": {
       "fullSquare": false,
       "scale": 0.95
@@ -15343,6 +15675,10 @@
     "textures/furniture/bar_stool.png": {
       "fullSquare": false,
       "scale": 0.95
+    },
+    "textures/furniture/board_game_table.png": {
+      "fullSquare": false,
+      "scale": 1.01
     },
     "textures/furniture/chandelier.png": {
       "fullSquare": false,
@@ -17259,7 +17595,7 @@
       "name": "cable coil",
       "fileName": "cable_coil.png",
       "group": "cableway",
-      "groupLabel": "cableway",
+      "groupLabel": "空中纜車",
       "path": "textures/cableway/cable_coil.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/cable_coil.png"
     },
@@ -17268,7 +17604,7 @@
       "name": "call panel",
       "fileName": "call_panel.png",
       "group": "cableway",
-      "groupLabel": "cableway",
+      "groupLabel": "空中纜車",
       "path": "textures/cableway/call_panel.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/call_panel.png"
     },
@@ -17277,7 +17613,7 @@
       "name": "cargo basket",
       "fileName": "cargo_basket.png",
       "group": "cableway",
-      "groupLabel": "cableway",
+      "groupLabel": "空中纜車",
       "path": "textures/cableway/cargo_basket.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/cargo_basket.png"
     },
@@ -17286,7 +17622,7 @@
       "name": "cargo basket item",
       "fileName": "cargo_basket_item.png",
       "group": "cableway",
-      "groupLabel": "cableway",
+      "groupLabel": "空中纜車",
       "path": "textures/cableway/cargo_basket_item.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/cargo_basket_item.png"
     },
@@ -17295,7 +17631,7 @@
       "name": "gondola glass capsule",
       "fileName": "gondola_glass_capsule.png",
       "group": "cableway",
-      "groupLabel": "cableway",
+      "groupLabel": "空中纜車",
       "path": "textures/cableway/gondola_glass_capsule.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/gondola_glass_capsule.png"
     },
@@ -17304,7 +17640,7 @@
       "name": "gondola item",
       "fileName": "gondola_item.png",
       "group": "cableway",
-      "groupLabel": "cableway",
+      "groupLabel": "空中纜車",
       "path": "textures/cableway/gondola_item.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/gondola_item.png"
     },
@@ -17313,7 +17649,7 @@
       "name": "gondola sakura pavilion",
       "fileName": "gondola_sakura_pavilion.png",
       "group": "cableway",
-      "groupLabel": "cableway",
+      "groupLabel": "空中纜車",
       "path": "textures/cableway/gondola_sakura_pavilion.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/gondola_sakura_pavilion.png"
     },
@@ -17322,7 +17658,7 @@
       "name": "gondola tech maglev",
       "fileName": "gondola_tech_maglev.png",
       "group": "cableway",
-      "groupLabel": "cableway",
+      "groupLabel": "空中纜車",
       "path": "textures/cableway/gondola_tech_maglev.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/gondola_tech_maglev.png"
     },
@@ -17331,7 +17667,7 @@
       "name": "gondola wooden alpine",
       "fileName": "gondola_wooden_alpine.png",
       "group": "cableway",
-      "groupLabel": "cableway",
+      "groupLabel": "空中纜車",
       "path": "textures/cableway/gondola_wooden_alpine.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/gondola_wooden_alpine.png"
     },
@@ -17340,7 +17676,7 @@
       "name": "linker",
       "fileName": "linker.png",
       "group": "cableway",
-      "groupLabel": "cableway",
+      "groupLabel": "空中纜車",
       "path": "textures/cableway/linker.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/linker.png"
     },
@@ -17349,7 +17685,7 @@
       "name": "pylon",
       "fileName": "pylon.png",
       "group": "cableway",
-      "groupLabel": "cableway",
+      "groupLabel": "空中纜車",
       "path": "textures/cableway/pylon.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/pylon.png"
     },
@@ -17358,9 +17694,72 @@
       "name": "station",
       "fileName": "station.png",
       "group": "cableway",
-      "groupLabel": "cableway",
+      "groupLabel": "空中纜車",
       "path": "textures/cableway/station.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/cableway/station.png"
+    },
+    {
+      "id": "elevator/cabin_copper_freight",
+      "name": "切製銅工業貨梯 3D 轎廂",
+      "fileName": "cabin_copper_freight.png",
+      "group": "elevator",
+      "groupLabel": "平滑實體電梯",
+      "path": "textures/elevator/cabin_copper_freight.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/elevator/cabin_copper_freight.png"
+    },
+    {
+      "id": "elevator/cabin_kit",
+      "name": "轎廂主題套件",
+      "fileName": "cabin_kit.png",
+      "group": "elevator",
+      "groupLabel": "平滑實體電梯",
+      "path": "textures/elevator/cabin_kit.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/elevator/cabin_kit.png"
+    },
+    {
+      "id": "elevator/cabin_panorama_glass",
+      "name": "全景玻璃現代觀光梯 3D 轎廂",
+      "fileName": "cabin_panorama_glass.png",
+      "group": "elevator",
+      "groupLabel": "平滑實體電梯",
+      "path": "textures/elevator/cabin_panorama_glass.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/elevator/cabin_panorama_glass.png"
+    },
+    {
+      "id": "elevator/cabin_walnut_brass",
+      "name": "胡桃木黃銅古典梯 3D 轎廂",
+      "fileName": "cabin_walnut_brass.png",
+      "group": "elevator",
+      "groupLabel": "平滑實體電梯",
+      "path": "textures/elevator/cabin_walnut_brass.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/elevator/cabin_walnut_brass.png"
+    },
+    {
+      "id": "elevator/call_panel",
+      "name": "樓層呼叫面板",
+      "fileName": "call_panel.png",
+      "group": "elevator",
+      "groupLabel": "平滑實體電梯",
+      "path": "textures/elevator/call_panel.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/elevator/call_panel.png"
+    },
+    {
+      "id": "elevator/pulley",
+      "name": "電梯捲揚機主機",
+      "fileName": "pulley.png",
+      "group": "elevator",
+      "groupLabel": "平滑實體電梯",
+      "path": "textures/elevator/pulley.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/elevator/pulley.png"
+    },
+    {
+      "id": "elevator/wrench",
+      "name": "電梯調校扳手",
+      "fileName": "wrench.png",
+      "group": "elevator",
+      "groupLabel": "平滑實體電梯",
+      "path": "textures/elevator/wrench.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/elevator/wrench.png"
     },
     {
       "id": "fish/amethyst_bass",
@@ -17730,6 +18129,15 @@
       "groupLabel": "furniture",
       "path": "textures/furniture/bar_stool.png",
       "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/bar_stool.png"
+    },
+    {
+      "id": "furniture/board_game_table",
+      "name": "board game table",
+      "fileName": "board_game_table.png",
+      "group": "furniture",
+      "groupLabel": "furniture",
+      "path": "textures/furniture/board_game_table.png",
+      "resourcepackPath": "assets/sfutilitybridge/textures/item/furniture/board_game_table.png"
     },
     {
       "id": "furniture/chandelier",
