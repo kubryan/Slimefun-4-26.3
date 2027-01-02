@@ -26,6 +26,10 @@ glass-display:
 double-door-sync:
   enabled: true
 
+# 被擋箱子照常開啟（上方有完整方塊或貓咪坐著時仍可開啟普通箱／陷阱箱／銅箱／終界箱與被擋展開方向的界伏盒；蹲下手持物品維持貼箱放置）
+blocked-chest-open:
+  enabled: true
+
 # 工具右鍵改方塊保護（防止斧／鏟／鋤普通右鍵誤觸去皮、刮銅、去蠟、鏟徑、耕地；蹲下右鍵放行）
 tool-transform-guard:
   enabled: true

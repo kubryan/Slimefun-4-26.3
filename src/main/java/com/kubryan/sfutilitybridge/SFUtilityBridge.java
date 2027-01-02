@@ -90,6 +90,7 @@ import com.kubryan.sfutilitybridge.gourmet.GourmetCodexManager;
 import com.kubryan.sfutilitybridge.cardboard.CardboardBoxModule;
 import com.kubryan.sfutilitybridge.compass.BiomeCompassManager;
 import com.kubryan.sfutilitybridge.decor.GlassDisplayManager;
+import com.kubryan.sfutilitybridge.chest.BlockedChestOpenManager;
 import com.kubryan.sfutilitybridge.door.DoubleDoorSyncManager;
 import com.kubryan.sfutilitybridge.jei.JeiBridgeModule;
 import com.kubryan.sfutilitybridge.shulker.ShulkerOpenInHandManager;
@@ -202,6 +203,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     GlassDisplayManager glassDisplayManager;
     JeiBridgeModule jeiBridgeModule;
     DoubleDoorSyncManager doubleDoorSyncManager;
+    BlockedChestOpenManager blockedChestOpenManager;
     ToolTransformGuardManager toolTransformGuardManager;
     ShulkerOpenInHandManager shulkerOpenInHandManager;
     DecorToolManager decorToolManager;
@@ -352,6 +354,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public GlassDisplayManager getGlassDisplayManager() { return glassDisplayManager; }
     public JeiBridgeModule getJeiBridgeModule() { return jeiBridgeModule; }
     public DoubleDoorSyncManager getDoubleDoorSyncManager() { return doubleDoorSyncManager; }
+    public BlockedChestOpenManager getBlockedChestOpenManager() { return blockedChestOpenManager; }
     public ToolTransformGuardManager getToolTransformGuardManager() { return toolTransformGuardManager; }
     public ShulkerOpenInHandManager getShulkerOpenInHandManager() { return shulkerOpenInHandManager; }
     public DecorToolManager getDecorToolManager() { return decorToolManager; }

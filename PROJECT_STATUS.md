@@ -1,6 +1,6 @@
 # SFUtilityBridge — PROJECT_STATUS.md
 
-> 最後更新：**2027-01-02**｜全專案共 **89 個 Java 套件**、`106` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
+> 最後更新：**2027-01-02**｜全專案共 **90 個 Java 套件**、`107` 支 `*Test.java`（JUnit 5 純邏輯 + 記憶體 SQLite）。  
 > 常駐規則見 [AGENTS.md](./AGENTS.md)。本檔**不常駐載入**，採「**每個模組獨立一條、原地更新**」原則，只記錄經程式碼／設定確認的注意事項，不堆疊流水帳（完整歷史請查 `git log`）。
 
 ---
@@ -96,7 +96,7 @@
 
 ---
 
-## 3. 生存便利、世界互動與裝飾（28 模組）
+## 3. 生存便利、世界互動與裝飾（29 模組）
 
 - **`alchemy/`** — 靈魂火焰世界內轉化（`gameplay/survival.yml` `soul-fire-alchemy`；1 測試）
   - 留意 `SOUL_SAND` 碰撞箱高度 `0.875`，偵測上方 `SOUL_FIRE` 不可只寫死整格 `dy = +1` 偏移。
@@ -106,6 +106,8 @@
   - 掃描主背包／快捷欄／副手所有 `SlimefunBackpack`；1 個直開，≥2 個開雙端選擇介面。
 - **`beehive/`** — 蜂箱／蜂窩內部資訊檢視與絲綢 Lore（`gameplay/survival.yml` `beehive-info`）
   - 蹲下＋右鍵僅限空手或非方塊／非剪刀／非玻璃瓶，避免誤吃剪蜂巢／取蜜動作。
+- **`chest/`** — 被擋箱子照常開啟（`gameplay/decor-and-building.yml` `blocked-chest-open`，預設啟用；1 測試）
+  - 支援上方有完整方塊或貓咪坐著的普通箱／陷阱箱／全 8 種銅箱（含大箱）、終界箱，以及 6 個朝向展開受阻的 17 色界伏盒；蹲下手持物品維持貼箱放置、排除 Slimefun 方塊與旁觀者／靈魂出竅；大箱雙半領地 `CONTAINER` 檢查防跨領地漏洞，終界箱以引用計數同步 `Lidded` 開關蓋動畫與音效。
 - **`chop/`** — 連鎖砍樹（`gameplay/survival.yml` `tree-chop`）
   - 與 `mining/SlimefunToolCompatPolicy` 共用邏輯，自動避開 `SlimyTreeTaps` 樹液龍頭與擴充神斧；完成後銜接 `leafdecay/`。
 - **`copper/`** — 原版斧頭蹲下調整未上蠟銅塊氧化階級（`gameplay/survival.yml` `copper-oxidation`）
@@ -221,11 +223,11 @@
 
 ## 5. 近期已完成里程碑（維持最近 5 筆）
 
+- **被擋箱子照常開啟模組（`chest/`）**（`2027-01-02`）：新增 `BlockedChestOpenManager`（`gameplay/decor-and-building.yml` `blocked-chest-open.enabled`，已掛入 `ModuleRegistry` 支援熱重載），解除上方完整方塊與坐貓阻擋，涵蓋普通箱、陷阱箱、全 8 種銅箱（含大箱）、終界箱與 6 朝向受阻的 17 色界伏盒；保留蹲下手持物品貼箱放置、排除 Slimefun 方塊與旁觀者／靈魂出竅、大箱雙半領地 `CONTAINER` 與 `Lockable` 驗證，並為終界箱補齊引用計數 `Lidded` 開關蓋動畫與音效（`BlockedChestOpenLogicTest` 6/6 全過）。
 - **自動化農牧林業防漏修復＋6 機立體 3D 材質包（`pack-v11`）**（`2027-01-02`）：重構 `ForestryTreeFeller` 與 `AgroMachineService` 導入安全跨葉側枝橋接、紅樹根系連砍與中心單點補種、距離 7 格／2560 片樹冠 BFS 清葉＋異種孤兒葉收尾、五向果實頭顱與藤蔓等附屬物清理（保護蜂窩與樹液龍頭）、邊界物理更新＋FastLeafDecay 銜接與圍欄模式分片空閒清掃（`ForestryTreeFellerTest` 13/13 全過）；同步完成 6 台自動化農牧機器 64×64 貼圖、立體 3D 模型、`AgroMachineDisplayManager` 世界貼皮渲染與 `pack-v11` 雙端資源包發佈。
 - **Slimefun CargoNet 3D 視覺輸送帶 `/conveyor`**（`2027-01-02`）：實作 100% 只讀容器快照引擎（`WITHDRAW`/`INSERT` 槽位＋`DoubleChest` 歸一化）、Create 風格正交／45° 斜坡幾何、每 2 格分段磨製深板岩槽型台階＋兩側切製銅細條＋無侵入頻道色環滾輪機匣、48 格休眠與全服 1500 實體／80 條智慧降級、`/conveyor toggle` 個人偏好持久化、研究 `#850028`、Java／基岩雙端鋪設與管理控制台、主選單「黏液科技」入口與網頁圖鑑 259 筆同步（4 支新單元測試通過；規格書已標記 `✅ 已實作`）。
 - **主選單 7 分類直覺重整（Java＋基岩同步）**（`2027-01-02`）：將常駐黏液指南書收進「黏液科技」頁籤首位，釋出頂排第 7 格新增獨立分類「**生活與裝潢**」（傢俱裝潢、音樂播放器、周圍光源、傳送動畫、選單主題；基岩版含坐下），原「收集與任務」純化為「**進度與排行**」（開荒任務、釣魚／美食圖鑑、mcMMO、榮譽排行），並同步更新所有子選單返回指向與 `MainMenuLayoutTest`。
 - **音樂歌單 Phase 3 復古木質純視覺改版與全案結案**（`2027-01-02`）：新增純 Python 標準庫資產生成器 `resourcepack/tools/build_music_assets.py`（256×256 復古胡桃木底圖＋`font/music_ui.json`＋28 張 16×16 專屬像素圖示與 `item_model`，總體積 16.14 KB）、Java `MusicMenu` Bitmap Font 疊加標題與嚴格降級、基岩版 `FormImage` 反射封裝、QA 護欄 4／5 單元測試與雙端資源包 v1.10.0 打包；規格書已結案標記為 `✅ 已實作`。
-- **傢俱裝潢系統 `/furniture` 與 22 款五主題套組**（`2026-12-31`）：木工工作台＋傢俱扳手＋五主題 22 款複合 Display Entity 傢俱（支援 `item_model` 資源包覆蓋與 YAML 擴充）、分級佔位與真實光源、單／雙人座椅、11 木種／16 色微耗切換與收回 PDC 保留、展示架直立／平放與花盆、壁爐／落地鐘／留聲機（掛載 `MusicModule` 優先級 250）、領地／防複製防線、研究 `850027`、Java GUI＋基岩 `BedrockFurnitureForms` 與網頁圖鑑 258 筆同步（4 支新測試通過）。
 
 ## 6. 待確認／設計中文件
 

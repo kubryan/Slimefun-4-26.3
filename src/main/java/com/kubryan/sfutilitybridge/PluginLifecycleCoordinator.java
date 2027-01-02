@@ -49,6 +49,7 @@ import com.kubryan.sfutilitybridge.logistics.FurnaceIngredientGuardManager;
 import com.kubryan.sfutilitybridge.logistics.HopperCounterManager;
 import com.kubryan.sfutilitybridge.logistics.HopperFilterManager;
 import com.kubryan.sfutilitybridge.decor.GlassDisplayManager;
+import com.kubryan.sfutilitybridge.chest.BlockedChestOpenManager;
 import com.kubryan.sfutilitybridge.door.DoubleDoorSyncManager;
 import com.kubryan.sfutilitybridge.jei.JeiBridgeModule;
 import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
@@ -341,6 +342,8 @@ final class PluginLifecycleCoordinator {
         plugin.moduleRegistry.register(plugin.jeiBridgeModule);
         plugin.doubleDoorSyncManager = new DoubleDoorSyncManager(plugin);
         plugin.moduleRegistry.register(plugin.doubleDoorSyncManager);
+        plugin.blockedChestOpenManager = new BlockedChestOpenManager(plugin);
+        plugin.moduleRegistry.register(plugin.blockedChestOpenManager);
         plugin.toolTransformGuardManager = new ToolTransformGuardManager(plugin);
         plugin.moduleRegistry.register(plugin.toolTransformGuardManager);
         plugin.shulkerOpenInHandManager = new ShulkerOpenInHandManager(plugin);
@@ -475,6 +478,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.doubleDoorSyncManager != null) {
             pm.registerEvents(plugin.doubleDoorSyncManager, plugin);
+        }
+        if (plugin.blockedChestOpenManager != null) {
+            pm.registerEvents(plugin.blockedChestOpenManager, plugin);
         }
         if (plugin.toolTransformGuardManager != null) {
             pm.registerEvents(plugin.toolTransformGuardManager, plugin);
@@ -982,6 +988,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.glassDisplayManager != null) plugin.glassDisplayManager.reload();
         if (plugin.jeiBridgeModule != null) plugin.jeiBridgeModule.reload();
         if (plugin.doubleDoorSyncManager != null) plugin.doubleDoorSyncManager.reload();
+        if (plugin.blockedChestOpenManager != null) plugin.blockedChestOpenManager.reload();
         if (plugin.toolTransformGuardManager != null) plugin.toolTransformGuardManager.reload();
         if (plugin.shulkerOpenInHandManager != null) plugin.shulkerOpenInHandManager.reload();
         if (plugin.decorToolManager != null) plugin.decorToolManager.reload();
@@ -1174,6 +1181,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.glassDisplayManager != null) {
             runShutdownSafely("GlassDisplayManager", plugin.glassDisplayManager::shutdown);
+        }
+        if (plugin.blockedChestOpenManager != null) {
+            runShutdownSafely("BlockedChestOpenManager", plugin.blockedChestOpenManager::shutdown);
         }
         if (plugin.jeiBridgeModule != null) {
             runShutdownSafely("JeiBridgeModule", plugin.jeiBridgeModule::shutdown);
