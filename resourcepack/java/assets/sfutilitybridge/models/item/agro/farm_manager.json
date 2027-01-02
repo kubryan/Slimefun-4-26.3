@@ -1,0 +1,109 @@
+{
+  "textures": {
+    "front": "sfutilitybridge:item/agro/farm_manager",
+    "side": "sfutilitybridge:item/agro/agro_casing",
+    "top": "sfutilitybridge:item/agro/agro_top_wood",
+    "copper": "sfutilitybridge:item/agro/copper_metal",
+    "particle": "sfutilitybridge:item/agro/farm_manager"
+  },
+  "elements": [
+    {
+      "name": "base_cabinet",
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 16], "texture": "#side" },
+        "east":  { "uv": [0, 0, 16, 16], "texture": "#side" },
+        "south": { "uv": [0, 0, 16, 16], "texture": "#front" },
+        "west":  { "uv": [0, 0, 16, 16], "texture": "#side" },
+        "up":    { "uv": [0, 0, 16, 16], "texture": "#top" },
+        "down":  { "uv": [0, 0, 16, 16], "texture": "#side" }
+      }
+    },
+    {
+      "name": "top_radar_collar",
+      "from": [5, 16, 5],
+      "to": [11, 17.2, 11],
+      "faces": {
+        "north": { "uv": [2, 10, 14, 14], "texture": "#copper" },
+        "east":  { "uv": [2, 10, 14, 14], "texture": "#copper" },
+        "south": { "uv": [2, 10, 14, 14], "texture": "#copper" },
+        "west":  { "uv": [2, 10, 14, 14], "texture": "#copper" },
+        "up":    { "uv": [2, 2, 14, 14], "texture": "#copper" }
+      }
+    },
+    {
+      "name": "radar_mast",
+      "from": [7.2, 17.2, 7.2],
+      "to": [8.8, 19.2, 8.8],
+      "faces": {
+        "north": { "uv": [6, 2, 10, 14], "texture": "#copper" },
+        "east":  { "uv": [6, 2, 10, 14], "texture": "#copper" },
+        "south": { "uv": [6, 2, 10, 14], "texture": "#copper" },
+        "west":  { "uv": [6, 2, 10, 14], "texture": "#copper" }
+      }
+    },
+    {
+      "name": "radar_beacon_tip",
+      "from": [6.8, 19.0, 6.8],
+      "to": [9.2, 20.4, 9.2],
+      "faces": {
+        "north": { "uv": [4, 4, 12, 6], "texture": "#front" },
+        "east":  { "uv": [4, 4, 12, 6], "texture": "#front" },
+        "south": { "uv": [4, 4, 12, 6], "texture": "#front" },
+        "west":  { "uv": [4, 4, 12, 6], "texture": "#front" },
+        "up":    { "uv": [4, 4, 12, 6], "texture": "#front" },
+        "down":  { "uv": [4, 4, 12, 6], "texture": "#front" }
+      }
+    },
+    {
+      "name": "front_console_lip",
+      "from": [3.5, 2.0, 16.0],
+      "to": [12.5, 3.2, 16.6],
+      "faces": {
+        "east":  { "uv": [0, 0, 2, 4], "texture": "#copper" },
+        "south": { "uv": [2, 6, 14, 10], "texture": "#copper" },
+        "west":  { "uv": [0, 0, 2, 4], "texture": "#copper" },
+        "up":    { "uv": [2, 6, 14, 10], "texture": "#copper" },
+        "down":  { "uv": [2, 6, 14, 10], "texture": "#copper" }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [30, 45, 0],
+      "translation": [0, -0.75, 0],
+      "scale": [0.56, 0.56, 0.56]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 3, 0],
+      "scale": [0.25, 0.25, 0.25]
+    },
+    "fixed": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 0, 0],
+      "scale": [1.0, 1.0, 1.0]
+    },
+    "thirdperson_righthand": {
+      "rotation": [75, 45, 0],
+      "translation": [0, 2.5, 0],
+      "scale": [0.375, 0.375, 0.375]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [75, 45, 0],
+      "translation": [0, 2.5, 0],
+      "scale": [0.375, 0.375, 0.375]
+    },
+    "firstperson_righthand": {
+      "rotation": [0, 45, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.4, 0.4, 0.4]
+    },
+    "firstperson_lefthand": {
+      "rotation": [0, 225, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.4, 0.4, 0.4]
+    }
+  }
+}

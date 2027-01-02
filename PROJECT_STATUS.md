@@ -54,7 +54,7 @@
 - **`ranking/`** — 跨端榮譽排行榜 `/rank`（純榮譽無經濟；1 測試）
   - 聚合 mcMMO 戰力、有效遊玩時數、釣魚／美食圖鑑與 SFU 任務進度。
 - **`resourcepack/`** — Paper 26.3 原生多材質包疊加推送（`config.yml` `resource-pack`）
-  - 使用獨立 `pack-id` UUID 透過 `Player#addResourcePack` 疊加，不覆蓋 `server.properties` 的 Slimefun 主材質包；打包腳本 `resourcepack/build-pack.bat` 同步產出 Java `.zip` 與基岩 `.mcpack`（v1.10.0），音樂復古木質純視覺資產由 `resourcepack/tools/build_music_assets.py` 生成。
+  - 使用獨立 `pack-id` UUID 透過 `Player#addResourcePack` 疊加，不覆蓋 `server.properties` 的 Slimefun 主材質包；打包腳本 `resourcepack/build-pack.ps1` 同步產出 Java `.zip`、基岩 `.mcpack`（v1.11.0，152 張貼圖）與 Geyser v2 映射（108 項）並以 `pack-v11` 發佈於 GitHub Releases，音樂復古木質純視覺資產由 `resourcepack/tools/build_music_assets.py` 生成。
 - **`service/`** — 核心服務介面與 `ServiceResult`（`Home`/`Warp`/`Back`/`Rtp`/`PlayerInfo`）
   - **`ServiceResult` 方法名為 `ok(...)` / `fail(...)`**（不是 `success`/`failure`）。
 - **`system/`** — 定時自動重啟管理（`config.yml` `auto-restart`，預設啟用）
@@ -175,7 +175,8 @@
 - **`debugstick/`** — 生存安全調試棒 `SFU_DEBUG_STICK`（`gameplay/survival.yml` `debug-stick`）
   - 僅調整安全外觀屬性，須遵守領地與防刷檢查。
 - **`farm/`** — 自動化農牧系統（農場／農田／林業／溫室灑水器／牧場／自動漁網，`gameplay/survival.yml`；2 測試）
-  - 林業管理器預設半徑 10、共用 `SlimyTreeTaps` 保護；灑水器預設 6 秒催熟且有 4 秒單格冷卻防重疊；自動存檔已拉長至 60s 降 SSD 寫入放大。
+  - 林業管理器支援安全跨葉橋接（不誤併獨立扎根鄰樹）、紅樹根系連砍＋單點中心補種、距離 7 格／2560 片樹冠 BFS 清葉＋異種孤兒葉收尾、正下方＋四側面黏液果實頭顱與藤蔓／可可豆／苔蘚地毯收割（保護蜂窩與 `SlimyTreeTaps`）、邊界物理更新＋`FastLeafDecayManager` 銜接，以及圍欄模式分片空閒殘局清掃。
+  - 6 台農牧機器全套整合 64×64 農牧木工銅鐵貼圖與立體 3D 模型（`sfutilitybridge:agro/*`）＋ `AgroMachineDisplayManager`（Java 世界內 3D 外殼貼皮、基岩自動隱藏防浮紙並走 Geyser v2 映射）；灑水器預設 6 秒催熟且有 4 秒單格冷卻防重疊；自動存檔拉長至 60s 降 SSD 寫入放大。
 - **`fishing/`** — 生態釣魚與圖鑑系統（`gameplay/fishing.yml`，預設啟用；1 測試）
   - 含魚群生態池、Rarity 色階、釣竿模組與魚料理；圖鑑站 `web/` 同步顯示對應材質與稀有度色階。
 - **`flux/`** — 通量無線電力網路 `/flux`（`gameplay/storage.yml` `flux-energy`，預設啟用；1 測試）
@@ -219,11 +220,11 @@
 
 ## 5. 近期已完成里程碑（維持最近 5 筆）
 
+- **自動化農牧林業防漏修復＋6 機立體 3D 材質包（`pack-v11`）**（`2027-01-02`）：重構 `ForestryTreeFeller` 與 `AgroMachineService` 導入安全跨葉側枝橋接、紅樹根系連砍與中心單點補種、距離 7 格／2560 片樹冠 BFS 清葉＋異種孤兒葉收尾、五向果實頭顱與藤蔓等附屬物清理（保護蜂窩與樹液龍頭）、邊界物理更新＋FastLeafDecay 銜接與圍欄模式分片空閒清掃（`ForestryTreeFellerTest` 13/13 全過）；同步完成 6 台自動化農牧機器 64×64 貼圖、立體 3D 模型、`AgroMachineDisplayManager` 世界貼皮渲染與 `pack-v11` 雙端資源包發佈。
 - **Slimefun CargoNet 3D 視覺輸送帶 `/conveyor`**（`2027-01-02`）：實作 100% 只讀容器快照引擎（`WITHDRAW`/`INSERT` 槽位＋`DoubleChest` 歸一化）、Create 風格正交／45° 斜坡幾何、每 2 格分段磨製深板岩槽型台階＋兩側切製銅細條＋無侵入頻道色環滾輪機匣、48 格休眠與全服 1500 實體／80 條智慧降級、`/conveyor toggle` 個人偏好持久化、研究 `#850028`、Java／基岩雙端鋪設與管理控制台、主選單「黏液科技」入口與網頁圖鑑 259 筆同步（4 支新單元測試通過；規格書已標記 `✅ 已實作`）。
 - **主選單 7 分類直覺重整（Java＋基岩同步）**（`2027-01-02`）：將常駐黏液指南書收進「黏液科技」頁籤首位，釋出頂排第 7 格新增獨立分類「**生活與裝潢**」（傢俱裝潢、音樂播放器、周圍光源、傳送動畫、選單主題；基岩版含坐下），原「收集與任務」純化為「**進度與排行**」（開荒任務、釣魚／美食圖鑑、mcMMO、榮譽排行），並同步更新所有子選單返回指向與 `MainMenuLayoutTest`。
 - **音樂歌單 Phase 3 復古木質純視覺改版與全案結案**（`2027-01-02`）：新增純 Python 標準庫資產生成器 `resourcepack/tools/build_music_assets.py`（256×256 復古胡桃木底圖＋`font/music_ui.json`＋28 張 16×16 專屬像素圖示與 `item_model`，總體積 16.14 KB）、Java `MusicMenu` Bitmap Font 疊加標題與嚴格降級、基岩版 `FormImage` 反射封裝、QA 護欄 4／5 單元測試與雙端資源包 v1.10.0 打包；規格書已結案標記為 `✅ 已實作`。
 - **傢俱裝潢系統 `/furniture` 與 22 款五主題套組**（`2026-12-31`）：木工工作台＋傢俱扳手＋五主題 22 款複合 Display Entity 傢俱（支援 `item_model` 資源包覆蓋與 YAML 擴充）、分級佔位與真實光源、單／雙人座椅、11 木種／16 色微耗切換與收回 PDC 保留、展示架直立／平放與花盆、壁爐／落地鐘／留聲機（掛載 `MusicModule` 優先級 250）、領地／防複製防線、研究 `850027`、Java GUI＋基岩 `BedrockFurnitureForms` 與網頁圖鑑 258 筆同步（4 支新測試通過）。
-- **生存光源方塊 `SFU_LIGHT_BLOCK` 與 `/sfu light`**（`2026-12-31`）：Slimefun TOOLS 增強型工作檯合成（8 玻璃＋1 螢光石 → 4 個）、亮度 0～15 綁定堆疊、水下含水、Java GUI／基岩表單雙端編輯與一鍵回收、覆蓋／外力破壞統一退還亮度 15、雙端顯示模式與網頁圖鑑同步。
 
 ## 6. 待確認／設計中文件
 

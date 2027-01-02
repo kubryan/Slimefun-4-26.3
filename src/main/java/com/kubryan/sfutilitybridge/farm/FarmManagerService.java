@@ -170,6 +170,7 @@ public final class FarmManagerService implements Listener {
                 "",
                 "&e▸ 放置後右鍵開啟管理介面"
         );
+        AgroMachineDisplayManager.applyItemModel(farmItem, AgroMachineDisplayManager.MODEL_FARM_MANAGER);
 
         ItemStack[] recipe = {
                 new ItemStack(Material.OAK_FENCE), new ItemStack(Material.WHEAT), new ItemStack(Material.OAK_FENCE),
@@ -237,6 +238,10 @@ public final class FarmManagerService implements Listener {
                 player.getUniqueId(), player.getName(), true, true, false, 8
         );
         farms.put(key, record);
+        AgroMachineDisplayManager dm = plugin.getAgroMachineDisplayManager();
+        if (dm != null) {
+            dm.onMachinePlaced(block, AgroMachineDisplayManager.MODEL_FARM_MANAGER, player.getFacing().getOppositeFace());
+        }
         FenceLoopScanner.ScanResult scan = rescanPen(record);
         saveNowAsync();
 
@@ -261,6 +266,10 @@ public final class FarmManagerService implements Listener {
         String key = FarmManagerRecord.makeBlockKey(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
         FarmManagerRecord removed = farms.remove(key);
         cachedScans.remove(key);
+        AgroMachineDisplayManager dm = plugin.getAgroMachineDisplayManager();
+        if (dm != null) {
+            dm.removeDisplay(block);
+        }
         if (removed == null) return;
 
         ItemStack weapon = removed.getWeapon();
@@ -337,6 +346,10 @@ public final class FarmManagerService implements Listener {
         }
         if (player.getUniqueId().equals(record.getOwnerUuid())) {
             record.setOwnerName(player.getName());
+        }
+        AgroMachineDisplayManager dm = plugin.getAgroMachineDisplayManager();
+        if (dm != null) {
+            dm.ensureDisplayForBlock(block, AgroMachineDisplayManager.MODEL_FARM_MANAGER, player);
         }
         new FarmManagerMenu(plugin, this, player, record).open();
     }

@@ -33,6 +33,7 @@ import com.kubryan.sfutilitybridge.logistics.HopperFilterManager;
 import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
 import com.kubryan.sfutilitybridge.durability.DurabilityGuardManager;
 import com.kubryan.sfutilitybridge.durability.HeadEquipGuardManager;
+import com.kubryan.sfutilitybridge.farm.AgroMachineDisplayManager;
 import com.kubryan.sfutilitybridge.farm.AgroMachineService;
 import com.kubryan.sfutilitybridge.farm.FarmManagerService;
 import com.kubryan.sfutilitybridge.filter.TrashFilterManager;
@@ -165,6 +166,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     LeashEnhancementManager leashEnhancementManager;
     FarmManagerService farmManagerService;
     AgroMachineService agroMachineService;
+    AgroMachineDisplayManager agroMachineDisplayManager;
     PlayerPreferencesManager playerPreferencesManager;
     ChatItemShowcaseManager chatItemShowcaseManager;
     MultiblockHologramManager multiblockHologramManager;
@@ -308,6 +310,7 @@ public class SFUtilityBridge extends JavaPlugin implements SlimefunAddon {
     public LeashEnhancementManager getLeashEnhancementManager() { return leashEnhancementManager; }
     public FarmManagerService getFarmManagerService() { return farmManagerService; }
     public AgroMachineService getAgroMachineService() { return agroMachineService; }
+    public AgroMachineDisplayManager getAgroMachineDisplayManager() { return agroMachineDisplayManager; }
     public PlayerPreferencesManager getPlayerPreferencesManager() { return playerPreferencesManager; }
     public ChatItemShowcaseManager getChatItemShowcaseManager() { return chatItemShowcaseManager; }
     public MultiblockHologramManager getMultiblockHologramManager() { return multiblockHologramManager; }

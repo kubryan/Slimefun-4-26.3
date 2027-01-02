@@ -1,6 +1,66 @@
 {
     "format_version":  2,
     "items":  {
+                  "minecraft:cartography_table":  [
+                                                      {
+                                                          "type":  "definition",
+                                                          "bedrock_identifier":  "sfutilitybridge:agro_farm_manager",
+                                                          "model":  "sfutilitybridge:agro/farm_manager",
+                                                          "bedrock_options":  {
+                                                                                  "icon":  "sfub_agro_farm_manager"
+                                                                              }
+                                                      }
+                                                  ],
+                  "minecraft:composter":  [
+                                              {
+                                                  "type":  "definition",
+                                                  "bedrock_identifier":  "sfutilitybridge:agro_crop_harvester",
+                                                  "model":  "sfutilitybridge:agro/crop_harvester",
+                                                  "bedrock_options":  {
+                                                                          "icon":  "sfub_agro_crop_harvester"
+                                                                      }
+                                              }
+                                          ],
+                  "minecraft:loom":  [
+                                         {
+                                             "type":  "definition",
+                                             "bedrock_identifier":  "sfutilitybridge:agro_ranch_collector",
+                                             "model":  "sfutilitybridge:agro/ranch_collector",
+                                             "bedrock_options":  {
+                                                                     "icon":  "sfub_agro_ranch_collector"
+                                                                 }
+                                         }
+                                     ],
+                  "minecraft:fletching_table":  [
+                                                    {
+                                                        "type":  "definition",
+                                                        "bedrock_identifier":  "sfutilitybridge:agro_tree_forester",
+                                                        "model":  "sfutilitybridge:agro/tree_forester",
+                                                        "bedrock_options":  {
+                                                                                "icon":  "sfub_agro_tree_forester"
+                                                                            }
+                                                    }
+                                                ],
+                  "minecraft:copper_grate":  [
+                                                 {
+                                                     "type":  "definition",
+                                                     "bedrock_identifier":  "sfutilitybridge:agro_greenhouse_sprinkler",
+                                                     "model":  "sfutilitybridge:agro/greenhouse_sprinkler",
+                                                     "bedrock_options":  {
+                                                                             "icon":  "sfub_agro_greenhouse_sprinkler"
+                                                                         }
+                                                 }
+                                             ],
+                  "minecraft:dried_kelp_block":  [
+                                                     {
+                                                         "type":  "definition",
+                                                         "bedrock_identifier":  "sfutilitybridge:agro_auto_fisher",
+                                                         "model":  "sfutilitybridge:agro/auto_fisher",
+                                                         "bedrock_options":  {
+                                                                                 "icon":  "sfub_agro_auto_fisher"
+                                                                             }
+                                                     }
+                                                 ],
                   "minecraft:smithing_table":  [
                                                    {
                                                        "type":  "definition",

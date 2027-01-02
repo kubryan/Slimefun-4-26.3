@@ -54,6 +54,7 @@ import com.kubryan.sfutilitybridge.jei.JeiBridgeModule;
 import com.kubryan.sfutilitybridge.discord.DiscordBridgeManager;
 import com.kubryan.sfutilitybridge.durability.DurabilityGuardManager;
 import com.kubryan.sfutilitybridge.durability.HeadEquipGuardManager;
+import com.kubryan.sfutilitybridge.farm.AgroMachineDisplayManager;
 import com.kubryan.sfutilitybridge.farm.AgroMachineService;
 import com.kubryan.sfutilitybridge.farm.FarmManagerService;
 import com.kubryan.sfutilitybridge.filter.TrashFilterManager;
@@ -266,6 +267,7 @@ final class PluginLifecycleCoordinator {
         plugin.leashEnhancementManager = new LeashEnhancementManager(plugin);
         plugin.farmManagerService = new FarmManagerService(plugin);
         plugin.agroMachineService = new AgroMachineService(plugin);
+        plugin.agroMachineDisplayManager = new AgroMachineDisplayManager(plugin);
         plugin.playerPreferencesManager = new PlayerPreferencesManager(plugin);
         plugin.chatItemShowcaseManager = new ChatItemShowcaseManager(plugin);
         plugin.multiblockHologramManager = new MultiblockHologramManager(plugin);
@@ -419,6 +421,10 @@ final class PluginLifecycleCoordinator {
         pm.registerEvents(plugin.leashEnhancementManager, plugin);
         pm.registerEvents(plugin.farmManagerService, plugin);
         pm.registerEvents(plugin.agroMachineService, plugin);
+        if (plugin.agroMachineDisplayManager != null) {
+            pm.registerEvents(plugin.agroMachineDisplayManager, plugin);
+            plugin.agroMachineDisplayManager.scheduleInitialWorldScan();
+        }
         pm.registerEvents(plugin.playerPreferencesManager, plugin);
         pm.registerEvents(plugin.chatItemShowcaseManager, plugin);
         pm.registerEvents(plugin.multiblockHologramManager, plugin);
@@ -813,6 +819,7 @@ final class PluginLifecycleCoordinator {
         plugin.moduleRegistry.registerSimple("farm", "農場與自動化農牧系統", () -> {
             if (plugin.farmManagerService != null) plugin.farmManagerService.reload();
             if (plugin.agroMachineService != null) plugin.agroMachineService.reload();
+            if (plugin.agroMachineDisplayManager != null) plugin.agroMachineDisplayManager.reload();
         });
         plugin.moduleRegistry.registerSimple("fishing", "生態釣魚收集系統", () -> {
             if (plugin.fishingManager != null) plugin.fishingManager.reload();
@@ -937,6 +944,7 @@ final class PluginLifecycleCoordinator {
         if (plugin.leashEnhancementManager != null) plugin.leashEnhancementManager.reload();
         if (plugin.farmManagerService != null) plugin.farmManagerService.reload();
         if (plugin.agroMachineService != null) plugin.agroMachineService.reload();
+        if (plugin.agroMachineDisplayManager != null) plugin.agroMachineDisplayManager.reload();
         if (plugin.villagerInventoryManager != null) plugin.villagerInventoryManager.reload();
         if (plugin.villagerTradeCycleManager != null) plugin.villagerTradeCycleManager.reload();
         if (plugin.specialNamingManager != null) plugin.specialNamingManager.reload();
@@ -1043,6 +1051,9 @@ final class PluginLifecycleCoordinator {
         }
         if (plugin.agroMachineService != null) {
             runShutdownSafely("AgroMachineService", plugin.agroMachineService::shutdown);
+        }
+        if (plugin.agroMachineDisplayManager != null) {
+            runShutdownSafely("AgroMachineDisplayManager", plugin.agroMachineDisplayManager::shutdown);
         }
         if (plugin.playerPreferencesManager != null) {
             runShutdownSafely("PlayerPreferencesManager", plugin.playerPreferencesManager::shutdown);

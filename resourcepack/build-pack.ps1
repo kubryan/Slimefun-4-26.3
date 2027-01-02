@@ -112,6 +112,14 @@ if (Test-Path $BedrockSrc) {
             })
         }
 
+        # --- Automated Farming & Ranching Machines (6 Machines) ---
+        & $addEntry "minecraft:cartography_table" "sfutilitybridge:agro/farm_manager"         "sfub_agro_farm_manager"         $false
+        & $addEntry "minecraft:composter"         "sfutilitybridge:agro/crop_harvester"       "sfub_agro_crop_harvester"       $false
+        & $addEntry "minecraft:loom"              "sfutilitybridge:agro/ranch_collector"      "sfub_agro_ranch_collector"      $false
+        & $addEntry "minecraft:fletching_table"   "sfutilitybridge:agro/tree_forester"        "sfub_agro_tree_forester"        $false
+        & $addEntry "minecraft:copper_grate"      "sfutilitybridge:agro/greenhouse_sprinkler" "sfub_agro_greenhouse_sprinkler" $false
+        & $addEntry "minecraft:dried_kelp_block"  "sfutilitybridge:agro/auto_fisher"          "sfub_agro_auto_fisher"          $false
+
         # --- Simple Storage Network 4 Terminals ---
         & $addEntry "minecraft:smithing_table" "sfutilitybridge:storage/storage_terminal" "sfub_storage_storage_terminal" $false
         & $addEntry "minecraft:crafting_table" "sfutilitybridge:storage/crafting_terminal" "sfub_storage_crafting_terminal" $false

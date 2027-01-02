@@ -8,6 +8,7 @@
 - **語言與風格**：一律使用簡潔的**繁體中文**回覆，所有檔案與符號附可點擊連結。
 - **設計文件**：產出或修改 `.md` 設計文件時，直接提供檔案連結與重點摘要，**不要在聊天室貼出全文**。
 - **Git 推送**：作者已授權**測試通過後直接 commit 並 push 到 `origin/main`**。提交前確認 `git status`，勿混入無關檔案（建置產物、`.idea`、無關 `catalog.json` 時間戳變動）或任何受版權保護的曲檔（`*.nbs`／`*.mp3`／`*.ogg`／`local-music/`）。
+- **資源包自動推送**：凡新增或修改 `resourcepack/` 材質／模型時，作者已授權自動遞增 `resourcepack/bedrock/manifest.json` 版本、執行 `resourcepack/build-pack.ps1` 打包、以 `gh release create pack-v<N>` 直接推送至 `kubryan/Slimefun-4-26.3` Releases（附 `SFUtilityBridge-Pack.zip`、`SFUtilityBridge-Pack-Bedrock.mcpack`、`sfutilitybridge_mappings.json`），並同步更新 `src/main/resources/config.yml` 的 `resource-pack.url` 與 `sha1`。
 - **強制同步更新進度（防膨脹）**：
   - 每次完成功能新增、重大修改、修復或架構變更並驗證通過後，**必須同步更新 [PROJECT_STATUS.md](./PROJECT_STATUS.md)**（更新「最後更新」日期、模組狀態與里程碑；舊細目適時收合，歷史細節交給 `git log`）。
   - 本檔 `AGENTS.md` 僅在**規則、架構硬原則、建置方式或關鍵踩雷變更時**才更新，不附加每次 commit 的流水帳。
